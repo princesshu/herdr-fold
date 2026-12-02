@@ -198,9 +198,11 @@ as the panel opens: `This chat ~$4.12 API value` (`spent` with an API key), a ro
 ~$3.70`, `Haiku 5.5 · 1 subagent ~$0.42`; a model with no price says `no price`), then `1.2M tokens · 82% from
 cache` and `Usage`, which shows the Agents tab's [Usage](harness.md#the-usage-view) with this chat's row marked.
 
-Over the prompt a chat also says when an agent on an API key has spent 80% of the monthly budget you set for it, or
-is on pace to pass it: `Codex has spent ~$45.10 of $50 this month · on pace for ~$58 by Nov 30` (core's words and
-threshold, looked at every 5 minutes while the chat is in front). Its × closes it for that month, in both clients.
+Over the prompt a chat says what concerns its own agent alone. On an API key: when it has spent 80% of the monthly
+budget you set for it, or is on pace to pass it (a pace from the month's seventh day): `Codex has spent ~$45.10 of $50
+this month · on pace for ~$58 by Nov 30` (core's words and threshold, looked at every 5 minutes while the chat is in
+front). On a plan: a usage window from 80%, the week's or the 5 hours' (`You've used 88% of your weekly limit`). An
+agent herdr-fold reads neither of says nothing there. Its × closes it for that month or window, in both clients.
 
 ### The task list and the plan
 

@@ -99,7 +99,11 @@ class View(unittest.TestCase):
         read = mock.patch.object(usage_view, "figures", lambda period, agents, theme, home, agent=None, state=None: (
             self.asked.append((period, agent)), {"report": self.answer, "left": self.left[0]})[1])
         agents = mock.patch.object(usage_view.agent_state, "machine_agents", lambda home: [dict(one) for one in AGENTS])
-        for patch in (read, agents):
+        # the report's week is November's (usage.html's): the month's chip says it on any day the tests run
+        real = time.localtime
+        month = mock.patch.object(usage_view.time, "localtime", lambda *seconds: real(*seconds) if seconds
+                                  else real(1794484800))
+        for patch in (read, agents, month):
             patch.start()
             self.addCleanup(patch.stop)
         self.now = [100.0]
@@ -298,6 +302,8 @@ class View(unittest.TestCase):
                          {Style(fg="modified")})
         self.assertEqual(usage_view.pace_bar(month()), (9, 24, 22))
         self.assertEqual(usage_view.pace_bar(month(60.0, 150.0)), (10, 8, 23))  # spent past it: the bar runs on
+        # before its seventh day core tells no pace: no mark, the bar the budget's (never stretched to a pace)
+        self.assertEqual(usage_view.pace_bar({**month(9.8, 147.0), "paced": False}), (5, 24, None))
 
     def test_a_month_with_no_budget_is_its_words_alone_under_its_name(self):
         self.answer = reported([month(budget=None)])

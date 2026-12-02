@@ -9,6 +9,7 @@ import { exec, focused, hc, home, knownAgents, notify, panes, playSound, readTex
 import { AGENT_SETUP, AGENT_STATE, CHAT, CHATS, CHECKPOINTS, CONNECTORS, COSTS, GIT, REPORT, SEARCH }
   from "./helper.js";
 import { ADAPTERS, agentChoices, AGENTS_OPEN, agentsOpen, atTyped, barFolds, budgetNotice, cardFor, claudeArgv,
+  limitsOf,
   contextColor, contextLine, contextParts, costBlock, DRAWABLE, effortAt, effortLabel, exportName, limitNotice,
   defaultRan, mentionMenu, mentionPick, mentionQuery, menuSkills, modelName, modelOf, modelRows, modeOf, modeRows,
   nearEffort,
@@ -1690,7 +1691,9 @@ export class Chat {
    * closed by its ×), the plan strip, then what Claude waits on in the prompt's place (else a restore's card), else the
    * prompt and its bar. */
   bottom(t, code) {
-    const limit = limitNotice(this.status, this.dismissed), budget = budgetNotice(this.budget, this.dismissed);
+    const agent = String(this.props.agent ?? "");          // its own agent's: the status line's, else core's reading
+    const limit = limitNotice(this.status?.limits ? this.status : limitsOf(this.budget, agent), this.dismissed);
+    const budget = budgetNotice(this.budget, this.dismissed, agent);
     const place = bottomLayout(this.carded());
     const notice = (/** @type {string} */ id, /** @type {string} */ text, /** @type {(cx: any) => void} */ close) =>
       h_flex().px(R.inset).py(R.inner).gap(R.gap).rounded(8).bg(t.ansi3 + "1f").border(1)

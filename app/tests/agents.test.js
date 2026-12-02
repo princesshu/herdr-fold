@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { budgetNotice, costBlock } from "../mods/herdr-fold/agents.js";
+import { budgetNotice, costBlock, limitsOf } from "../mods/herdr-fold/agents.js";
 import { ADAPTERS, agentChoices, agentsOpen, barFolds, cardFor, claudeArgv, claudeSettings, contextColor,
   contextLine, contextParts, DRAWABLE, effortAt, effortLabel, exportName, limitNotice, menuSkills, modelName,
   defaultRan, modelOf, modelRows, modeOf, modeRows, nearEffort, newAgent, nextScope, opensAs, panelStep, promptText,
@@ -685,15 +685,29 @@ test("Add context lists the changed files first, then the folder's; typed, what 
   assert.deepEqual(mentionMenu([], [], "", 2), { parts: [], more: 0 });
 });
 
-test("the budget's notice is core's, the first not closed here; an answer of another shape is none", () => {
+test("a chat on a plan says its own agent's usage windows as core read them where no status line tells them", () => {
+  // the owner, 2026-12-02: on a plan the week's use, for every agent herdr-fold reads it of (Codex too); else nothing
+  const codex = { five_hour: { used: 23, resets: 1 }, week: { used: 86, resets: 2 } };
+  const answer = { notices: [], limits: [{ agent: "codex", ...codex, at: 9, source: "codex" },
+    { agent: "claude", five_hour: { used: 64, resets: 3 }, week: { used: 38, resets: 4 } }] };
+  assert.deepEqual(limitsOf(answer, "codex"), { limits: codex });
+  assert.equal(limitsOf(answer, "gemini"), null);                             // one with no reading: nothing
+  for (const odd of [null, {}, { limits: "x" }, { limits: [{ agent: "codex" }] }]) {
+    assert.equal(limitsOf(odd, "codex"), null);
+  }
+});
+
+test("the budget's notice is core's for the chat's own agent, the first not closed here; another shape none", () => {
+  // the owner, 2026-12-02: a chat says its own agent's spend (on an API key), never another agent's
   const said = { key: "codex:2026-11", agent: "codex",
     text: "Codex has spent $45.10 of $50 this month · on pace for $58 by Nov 30" };
-  assert.deepEqual(budgetNotice({ notices: [said] }, new Set()), { key: said.key, text: said.text });
-  assert.equal(budgetNotice({ notices: [said] }, new Set(["codex:2026-11"])), null);       // closed for the month
-  assert.deepEqual(budgetNotice({ notices: [said, { key: "claude:2026-11", text: "Claude has spent…" }] },
-    new Set(["codex:2026-11"]))?.key, "claude:2026-11");
+  assert.deepEqual(budgetNotice({ notices: [said] }, new Set(), "codex"), { key: said.key, text: said.text });
+  assert.equal(budgetNotice({ notices: [said] }, new Set(), "claude"), null);         // a Claude chat: not Codex's
+  assert.equal(budgetNotice({ notices: [said] }, new Set(["codex:2026-11"]), "codex"), null);   // closed, the month
+  assert.deepEqual(budgetNotice({ notices: [said, { key: "claude:2026-11", agent: "claude", text: "Claude has "
+    + "spent…" }] }, new Set(), "claude")?.key, "claude:2026-11");
   for (const odd of [null, {}, { notices: "x" }, { notices: [{ key: 1, text: "x" }, { key: "k" }] }]) {
-    assert.equal(budgetNotice(odd, new Set()), null);
+    assert.equal(budgetNotice(odd, new Set(), "codex"), null);
   }
 });
 

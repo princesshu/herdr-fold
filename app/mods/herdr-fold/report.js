@@ -97,13 +97,14 @@ export const tipFor = (day) => ({ title: `${day.label} · ${money(day.total, tru
  * month's end and the budget's line; null with no month. @param {any} month */
 export function monthLine(month) {
   if (!month) return null;
-  const marks = ticks(Math.max(month.budget ?? 0, month.pace, month.today)), top = marks[marks.length - 1];
+  const paced = month.paced !== false;          // core tells no pace before a month's seventh day
+  const marks = ticks(Math.max(month.budget ?? 0, paced ? month.pace : 0, month.today)), top = marks[marks.length - 1];
   const x = (/** @type {number} */ d) => d / month.days, y = (/** @type {number} */ v) => 1 - v / top;
   const now = /** @type {[number, number]} */ ([x(month.day), y(month.today)]);
   return { ticks: marks.map((value) => ({ y: y(value), label: tickLabel(value, marks) })),
     spent: [[0, 1], ...month.spent.map((/** @type {[number, number]} */ [d, v]) => [x(d), y(v)])],
     today: { x: now[0], y: now[1], label: `${money(month.today, true)} today` },
-    pace: month.day < month.days ? { from: now, to: [1, y(month.pace)],
+    pace: paced && month.day < month.days ? { from: now, to: [1, y(month.pace)],
       label: `on pace for ${whole(month.pace, true)}` } : null,
     budget: month.budget ? { y: y(month.budget), label: `Budget ${whole(month.budget)}` } : null,
     first: `${String(month.end).split(" ")[0]} 1`, last: String(month.end) };

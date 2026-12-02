@@ -113,6 +113,10 @@ test("a month with no budget has no budget line, and its last day no pace on fro
   const free = monthLine({ ...MONTH, budget: null });
   assert.equal(free.budget, null);
   assert.deepEqual(free.ticks.map((one) => one.label), ["$0", "$20", "$40", "$60"]);       // the pace still fits
+  // before its seventh day core tells no pace: none drawn, the ticks the budget's (never stretched to a pace)
+  const early = monthLine({ ...MONTH, day: 2, spent: [[1, 4], [2, 9.8]], today: 9.8, pace: 147, paced: false });
+  assert.equal(early?.pace, null);
+  assert.deepEqual(early?.ticks.map((one) => one.label), ["$0", "$20", "$40", "$60"]);
   const ended = monthLine({ ...MONTH, day: 30, spent: [...MONTH.spent, [30, 44]], today: 44, pace: 44 });
   assert.equal(ended.pace, null);
   assert.equal(monthLine(null), null);

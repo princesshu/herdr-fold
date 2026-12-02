@@ -37,8 +37,9 @@ and `herdr-fold.spaces 0.4.0` (in Tab Layout's place), with herdr-fold's mod for
   switch. Picked before the agent runs, they go with its start; after, as `/model`, `/effort` and Claude's own
   shift+tab. See [Model, mode and effort](docs/app.md#model-mode-and-effort).
 - The chat's context and cost: the bar's meter (`context 34%`) opens the Context panel, with what fills the context in
-  the Agent panel's colors, what the chat cost by model, Compact and `Show all in Agent`; over the prompt, a notice
-  once a month when an agent on an API key nears or passes its budget. See
+  the Agent panel's colors, what the chat cost by model, Compact and `Show all in Agent`; over the prompt, a notice of
+  the chat's own agent alone: on an API key once a month as it nears or passes its budget (a pace from the month's
+  seventh day), on a plan from 80% of a usage window, Claude's and Codex's alike. See
   [Context and cost](docs/app.md#context-and-cost).
 - The chat's + and / menus: + uploads files from your Mac or adds a file by "@" (the changed files first), and turns
   each connector on or off in the folder; / lists this chat's Export the chat…, the folder's skills and Claude's

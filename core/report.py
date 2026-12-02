@@ -24,6 +24,7 @@ BUDGET = usage.SETTINGS         # each API-key agent's monthly budget in dollars
 LARGEST = 1_000_000             # dollars a month a budget may be: more is a slip of the hand
 API_KEY = "API key"             # the agents' list's word for an agent on an API key: its cost is spent
 NEAR = 0.8                      # the share of a budget spent from which a chat says so
+PACE_DAYS = 7                   # a month's days before its pace is told: two days say nothing of thirty
 TITLE = 80                      # characters of a chat's title kept
 MOST = 200                      # chats listed, the costliest first
 NOTICE = re.compile(r"(claude|codex):\d{4}-(0[1-9]|1[0-2])")           # a notice's key: its agent and month
@@ -152,11 +153,13 @@ def notice(month, dismissed, now):
     if not month or not month.get("budget") or now >= month["to"]:
         return None
     key = f"{month['agent']}:{month['id']}"
-    if key in dismissed or month["today"] < NEAR * month["budget"] and month["pace"] <= month["budget"]:
+    paced = month.get("day", PACE_DAYS) >= PACE_DAYS
+    if key in dismissed or month["today"] < NEAR * month["budget"] and (not paced or month["pace"] <= month["budget"]):
         return None
+    pace_words = f" · on pace for {whole(month['pace'], True)} by {month['end']}" if paced else ""
     return {"key": key, "agent": month["agent"],
             "text": f"{month['name']} has spent {money(month['today'], True)} of {amount(month['budget'])} this "
-                    f"month · on pace for {whole(month['pace'], True)} by {month['end']}"}
+                    f"month{pace_words}"}
 
 
 # --- the report
@@ -251,15 +254,16 @@ def month_of(agent, rows, told, budgets, now):
     for n, start in enumerate(start for start in starts if start <= now):
         sum_ += sum(row["cost"] for row in by_day.get(day(start)[0], []))
         spent.append([n + 1, sum_])
-    limit, on = budgets.get(agent), pace(sum_, len(spent), len(starts))
-    top, over = most_first(grouped(rows, lambda row: row["model"])), bool(limit) and max(on, sum_) > limit
+    limit, on, paced = budgets.get(agent), pace(sum_, len(spent), len(starts)), len(spent) >= PACE_DAYS
+    top = most_first(grouped(rows, lambda row: row["model"]))
+    over = bool(limit) and max(on if paced else 0, sum_) > limit
     said = {"spent": money(sum_, True), "of": f"of {amount(limit)}" if limit else "",
-            "pace": f"on pace for {whole(on, True)}"}
+            "pace": f"on pace for {whole(on, True)}" if paced else ""}
     end = time.localtime(until - 43200)
     return {"agent": agent, "name": told[agent][0], "key": said_as(agent, told), "id": day(since)[0][:7],
             "label": MONTHS[time.localtime(since).tm_mon - 1], "budget": limit, "days": len(starts),
-            "day": len(spent), "spent": spent, "today": sum_, "pace": on, "over": over,
-            "line": f"{said['spent']} {said['of']} · {said['pace']}" if limit else f"{said['spent']} · {said['pace']}",
+            "day": len(spent), "spent": spent, "today": sum_, "pace": on, "paced": paced, "over": over,
+            "line": " · ".join(part for part in (f"{said['spent']} {said['of']}".strip(), said["pace"]) if part),
             "words": said, "level": ("bad" if sum_ >= limit else "warn" if over else "ok") if limit else None,
             "pace_line": {"text": f"{said['pace']} by {MONTHS[end.tm_mon - 1]} {end.tm_mday}",
                           "narrow": f"{said['pace']} by {day(until - 43200)[1]}"} if over else None,
@@ -435,8 +439,8 @@ def main(argv):
             sys.stdout.write(csv(state, home, args[0], **asked))
         elif command == "budget" and len(args) in (0, 2):
             print(json.dumps(set_budget(state, *args) if args else budget(state)))
-        elif command == "notice" and not args:
-            print(json.dumps({"notices": notices(state, agents=agents)}))
+        elif command == "notice" and not args:            # and each agent's usage windows: a plan's chat says them
+            print(json.dumps({"notices": notices(state, agents=agents), "limits": usage.limits(home, time.time())}))
         elif command == "dismiss" and len(args) == 1:
             dismiss(state, args[0])
             print(json.dumps({"ok": True}))

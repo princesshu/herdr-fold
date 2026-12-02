@@ -108,7 +108,8 @@ The panel's first section: a row an agent, the agent shown first.
   one run in since with no reading yet. The reset stands under the row only while a window is yellow or red (`5h
   resets 14:46`, in this machine's time).
 - On an API key: the month spent against the budget you set (`Codex  API key   ~$56.60 of $150`), yellow on pace
-  past it, red once spent; the pace under it only then (`on pace for ~$58 by November 30`).
+  past it, red once spent; the pace under it only then (`on pace for ~$58 by November 30`). A pace is told from the
+  month's seventh day: two days say nothing of a month.
 - The chosen row's properties say each window's reset, the reading's age and Open Usage.
 - Folded, the head shows one figure: the agent shown's tighter limit (`Claude 5h 72%`) or its month, or another
   agent's where that one is yellow or red and stands worse.
@@ -354,8 +355,8 @@ reads `spent`.
 - The summary: an agent a cell (`~$130.90 API value`, `no charge on the plan`; `~$46.08 spent in 7 days`), then the
   tokens with the share read from the cache.
 - `Per day, by model`: a day a column, its models stacked in their colors.
-- For each agent on an API key, its month against its budget, with the pace it is on (`~$18.40 of $50 · on pace for
-  ~$46`).
+- For each agent on an API key, its month against its budget, with the pace it is on from the month's seventh day
+  (`~$18.40 of $50 · on pace for ~$46`; before it, what was spent alone).
 - `By project`, a bar a folder.
 - `Chats` by cost: its space, turns, tokens, the cache's share and its cost.
 - `Models`: each with its input, cache write, cache read and output tokens and its cost; one with no price says `no
@@ -367,7 +368,8 @@ The summary's and the charts' dollar figures wear `~`; the tables' cells do not.
 
 `Budget…` on a month (the TUI: Enter too) sets the monthly budget of an agent on an API key; an empty field takes it
 away. It is kept in herdr-fold's own `~/.local/state/herdr-fold/usage.json`, one for both clients. From 80% of it
-spent, or on a pace past it, an app chat says so once a month over its prompt.
+spent, or on a pace past it, a chat of that agent says so once a month over its prompt; an agent on a plan says its
+usage windows there instead, from 80% of one, and one herdr-fold reads neither of says nothing.
 
 The differences: the app has `Export CSV` (the period where macOS's save panel says, a row for each day, agent,
 model and chat) and shows a day's or a row's figures under the pointer; the TUI has neither, steps the periods with

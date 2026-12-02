@@ -556,12 +556,21 @@ export function limitNotice(status, dismissed, now = new Date()) {
   return used.find((notice) => !dismissed.has(notice.key)) ?? null;
 }
 
+/** AGENT's usage windows as core read them (ANSWER: report.py notice's limits, usage.py's), in a status line's shape
+ * for limitNotice(); null for an agent with no reading (herdr-fold reads none of it: nothing said).
+ * @param {any} answer @param {string} agent */
+export function limitsOf(answer, agent) {
+  const found = (Array.isArray(answer?.limits) ? answer.limits : []).find((/** @type {any} */ one) =>
+    one?.agent === agent && (one.five_hour || one.week));
+  return found ? { limits: { five_hour: found.five_hour ?? null, week: found.week ?? null } } : null;
+}
+
 /** The budget's notice above the prompt: the first of core's (ANSWER: report.py notice's, an agent's month near or
- * past its budget, in core's words) not closed here (DISMISSED, by key); null for none.
- * @param {any} answer @param {Set<string>} dismissed @returns {{ key: string, text: string } | null} */
-export function budgetNotice(answer, dismissed) {
+ * past its budget on an API key, in core's words) for the chat's own AGENT, not closed here (DISMISSED, by key); null
+ * for none. @param {any} answer @param {Set<string>} dismissed @param {string} agent */
+export function budgetNotice(answer, dismissed, agent) {
   const found = (Array.isArray(answer?.notices) ? answer.notices : []).find((/** @type {any} */ one) =>
-    typeof one?.key === "string" && typeof one.text === "string" && !dismissed.has(one.key));
+    typeof one?.key === "string" && typeof one.text === "string" && one.agent === agent && !dismissed.has(one.key));
   return found ? { key: found.key, text: found.text } : null;
 }
 

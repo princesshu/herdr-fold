@@ -331,9 +331,24 @@ class Month(Used):
         self.assertAlmostEqual(report.pace(45.10, 23, 30), 58.826, places=2)
         self.assertEqual(report.pace(5, 0, 30), 150)         # never by nothing: the first day counts whole
 
-    def month(self, today, pace, budget=50):
+    def month(self, today, pace, budget=50, day=12):
         return {"agent": "codex", "name": "Codex", "id": "2026-11", "budget": budget, "today": today, "pace": pace,
-                "end": "Nov 30", "to": NOW + 18 * DAY}
+                "day": day, "end": "Nov 30", "to": NOW + 18 * DAY}
+
+    def test_no_pace_before_the_months_seventh_day(self):
+        # two days tell nothing of a month (the owner, 2026-12-02: "on pace for ~$291 by Dec 31" on its second day):
+        # what was spent alone until its seventh, no pace past the budget, no notice for one
+        report.set_budget(self.state, "codex", 50)
+        month = self.report("today", now=NOW - 10 * DAY)["month"]
+        self.assertEqual((month["day"], month["line"], month["over"], month["level"], month["pace_line"]),
+                         (2, "~$9.80 of $50", False, "ok", None))
+        self.assertEqual((month["words"]["pace"], month["paced"]), ("", False))
+        self.assertTrue(self.report("today")["month"]["paced"])             # its twelfth day: told
+        self.assertIsNone(report.notice(self.month(12, 147, day=2), [], NOW))
+        self.assertEqual(report.notice(self.month(45.10, 147, day=2), [], NOW)["text"],
+                         "Codex has spent ~$45.10 of $50 this month")
+        self.assertEqual(report.notice(self.month(12, 51, day=7), [], NOW)["text"],
+                         "Codex has spent ~$12.00 of $50 this month · on pace for ~$51 by Nov 30")
 
     def test_the_notice_from_four_fifths_of_the_budget_or_a_pace_past_it(self):
         self.assertEqual(report.notice(self.month(45.10, 58.2), [], NOW),
@@ -472,7 +487,10 @@ class Cli(Used):
         self.assertEqual(json.loads(self.run_cli("report", "month")[1])["summary"][0]["unit"], "API value")
         self.assertEqual(json.loads(self.run_cli("notice", agents)[1])["notices"][0]["key"], "codex:2026-11")
         self.assertEqual(self.run_cli("dismiss", "codex:2026-11"), (0, '{"ok": true}\n'))
-        self.assertEqual(json.loads(self.run_cli("notice", agents)[1]), {"notices": []})
+        # and each agent's usage windows as read (usage.py's limits()): a chat on a plan says its own from 80%
+        found = json.loads(self.run_cli("notice", agents)[1])
+        self.assertEqual((found["notices"], [one["agent"] for one in found["limits"]]), ([], ["claude"]))
+        self.assertEqual(set(found["limits"][0]) >= {"five_hour", "week"}, True)
         code, out = self.run_cli("csv", "7d", agents)
         self.assertEqual((code, out.split("\r\n")[0][:10]), (0, "day,agent,"))
 

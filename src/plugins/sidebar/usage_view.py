@@ -112,11 +112,13 @@ def day_labels(daily, pitch):
 
 
 def pace_bar(month, cells=MONTH):
-    """A month against its budget in CELLS: (the cells spent, the cells the budget takes, the cell its pace ends in),
-    the whole the budget, or the pace where that is more."""
-    scale = max(month["budget"], month["pace"], month["today"])
+    """A month against its budget in CELLS: (the cells spent, the cells the budget takes, the cell its pace ends in,
+    None before core tells one), the whole the budget, or the pace where that is more."""
+    paced = month.get("paced", True)
+    scale = max(month["budget"], month["pace"] if paced else 0, month["today"])
     spent = min(cells, max(1 if month["today"] > 0 else 0, round(cells * month["today"] / scale)))
-    return spent, max(1, round(cells * month["budget"] / scale)), min(cells - 1, int(cells * month["pace"] / scale))
+    pace = min(cells - 1, int(cells * month["pace"] / scale)) if paced else None
+    return spent, max(1, round(cells * month["budget"] / scale)), pace
 
 
 class Row:
