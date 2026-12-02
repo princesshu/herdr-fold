@@ -417,12 +417,10 @@ setup has a problem, red for a server that failed, else yellow for one to sign i
 here (`Show all in Agent` shows the panel as that chat's agent's, beside the rail while the dock is folded), and an
 agent not installed, picked in a new chat's list, shows it at how it installs. The command palette's Agent shows it.
 
-The picture is from before the panel's redesign: its head, sections and tags are as that page says.
-
 ![A chat at work in lumen-api: Claude's two edits of tests/test_books.py open in the timeline, then git diff --stat,
-the prompt queuing a message while Claude works; beside it the Agent panel: Claude on Max, its 5 hours at 64% and the
-week at 38%, Codex's month against its budget, the project's rules and permissions with its mode, Edit
-automatically](../assets/screenshots/app-chat.webp)
+the prompt queuing a message while Claude works; beside it the Agent panel: Claude on Max, its 5 hours at 64%, the week
+at 38% and Fable's week at 24%, Codex's month against its budget, its subagents, the project's rules and
+skills](../assets/screenshots/app-chat.webp)
 
 ## Settings
 
@@ -508,10 +506,10 @@ herdr-fold) and Open in Browser, Preview or Player at the end (QuickTime Player,
 like one that is none stays shut, and says so), what each did said at their left. Runs counts the same
 files as its media.
 
-![A PDF's pages one under another in the preview tab, its first page in view under the page count and Open in
-Browser; beside it Files](../assets/screenshots/app-pdf.webp)
+![A PDF's pages one under another in the preview tab, where its first page meets the second, under the page count and
+Open in Browser; beside it Files](../assets/screenshots/app-pdf.webp)
 
-![An HTML page's code left and the page right, drawn for its side, under Code, Split and Picture; beside it
+![An HTML page's code above the page drawn for its width, under Code, Split and Picture; beside it
 Files](../assets/screenshots/app-split.webp)
 
 ## Editing files
@@ -543,16 +541,13 @@ its graph and the Agent panel's `Show in graph` on a row's node; the palette's U
 chat's `Usage` open it on Usage; the palette's Runs and the status bar's `1 run working` on Runs; opened again, the
 same tab is shown.
 
-The two pictures are from before the redesign (the switch says `This chat` now, the gates read `allow pytest`, and
-`Budget…` stands on the month's card).
+![The Agents tab's graph, Wiring: Claude in lumen-api, Opus 5.5 at Extra high, Edit automatically, between the
+project's CLAUDE.md, AGENTS.md and five skills on the left and Read · Edit · Write and Bash with their allow, ask and
+deny gates, and the project's ElevenLabs, fal, GitHub, Linear, Runway and Sentry behind an ask on the right; six more
+subagents on demand](../assets/screenshots/app-agents-graph.webp)
 
-![The Agents tab's graph, Wiring: Claude in lumen-api, Edit automatically, between the project's CLAUDE.md, AGENTS.md
-and three skills on the left and Read · Edit · Write and Bash with their allow, ask and deny gates, and the project's
-github, linear and sentry behind an ask, on the right](../assets/screenshots/app-agents-graph.webp)
-
-![The Agents tab's Usage, seven days of all spaces: Claude on Max as API value, Codex on an API key spent with
-November against its $150 budget, 35.3M tokens, per day by model, the month's line and pace, and by
-project](../assets/screenshots/app-agents-usage.webp)
+![The Agents tab's Usage, seven days of all spaces: Claude on Max as API value, Codex on an API key spent, 36.2M tokens,
+per day by model, December against Codex's $150 budget, and by project](../assets/screenshots/app-agents-usage.webp)
 
 ## Machines
 

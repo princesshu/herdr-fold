@@ -16,9 +16,9 @@ https://github.com/princesshu/herdr-fold/releases/latest)
 https://img.shields.io/badge/clients-TUI%20%28herdr%200.9.5%2B%29%20%C2%B7%20Herdr%20app-cba6f7?labelColor=313244)
 ![License: MIT](https://img.shields.io/badge/license-MIT-45475a?labelColor=313244)
 
-![Spaces with how long two agents have waited, AI Sessions under them; Claude's report of the issue it fixed, its change
-and its status line (model, context); and on the right the sidebar's Agent view, Usage open with Claude's limits,
-Codex's month against its budget and what each space cost, above a terminal](assets/screenshots/tui-hero.webp)
+![Spaces with two agents waiting, AI Sessions under them; Claude's fix of an empty page past the last one and its
+status line; on the right the sidebar's Agent view, Usage with Claude's limits and Codex's month against its budget,
+subagents, rules, skills, permissions and connectors, above a terminal](assets/screenshots/tui-hero.webp)
 
 ## What you get
 
