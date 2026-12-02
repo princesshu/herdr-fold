@@ -9,7 +9,7 @@ from commit_message import secret_looking
 from git import Change, Commit, taken
 from github import checks_said
 from icons import GIT_LETTER, glyphs, icon
-from screen import AIR, BAND, CONTENT, GIT_ROLE, PAD, PLAIN, Canvas, Style, after, centered, short_count, \
+from screen import AIR, BAND, CONTENT, GIT_ROLE, MAIN_BUTTON, PAD, PLAIN, Canvas, Style, after, centered, short_count, \
     truncate, width
 from pulls import mark, review_word
 from vt import Key, Mouse
@@ -293,7 +293,7 @@ class Scm:
         for r in range(y, y + taken):
             canvas.region(r, 1, 1 + main, "commit")
             canvas.region(r, side, side + SIDE, "mode")
-        fill = Style(fg="button_text", bg="button", bold=True) if lit == "button" else Style(fg="muted", bg=lit,
+        fill = MAIN_BUTTON if lit == "button" else Style(fg="muted", bg=lit,
                                                                                                bold=True)
         label = truncate(f" {marks['check']} {MODES[self.mode]} ", main - 4)
         canvas.put(row, 1 + max(0, (main - width(label)) // 2), label, fill)

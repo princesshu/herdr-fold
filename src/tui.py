@@ -1,6 +1,6 @@
 """Shared helpers for the herdr popup scripts (commit_push.py, close_tab.py, new_workspace.py, add_machine.py,
-themes/picker.py, open_file.py): reading keys, the close button, finding programs, showing names from elsewhere.
-herdr launches the popup with a minimal PATH, so these helpers also look for programs in the usual places."""
+themes/picker.py, open_file.py): keys, the close button, their colors (the sidebar's, look()), names from elsewhere,
+and programs found in the usual places too (herdr launches a popup with a minimal PATH)."""
 import atexit
 import glob
 import os
@@ -20,14 +20,37 @@ _saved_mode = None
 _pending = b""            # a byte read after Esc that does not belong to it
 _mouse = False            # clicks and the wheel reported to the window
 MOUSE_REPORT = re.compile(r"\x1b\[<(\d+);(\d+);(\d+)([Mm])")
-GRAY, INVERT, RESET = "\x1b[90m", "\x1b[7m", "\x1b[0m"
+RESET, BOLD, NORMAL = "\x1b[0m", "\x1b[1m", "\x1b[22m"
 GAP = 2                   # cells between two buttons
 MARGIN = 1                # cells kept clear at a window's left edge
-RIGHT = 0                 # and at its right one: herdr's popup keeps a blank column of its own there, as About has it
+RIGHT = 1                 # and at its right one: herdr's own blank column there has the popup's fill, not the window's,
+                          # so a lit button or row against it looked cut off at the edge
 CLOSE_TIP, TIP_DELAY = "Close (Esc)", 0.5       # the close button's tip, once the mouse rests on it that long
 MOVE = 32                 # a mouse report's flag for a move (the moves asked for: mouse(True, moves=True))
 CLOSED = "close"          # read_key()'s answer for a click on the close button: the popup's cancel, whatever typed
 CLOSE_ROOM = 4            # what the close button takes of its row: its three cells and one of air before them
+
+
+def sidebar_theme():
+    """The sidebar's colors (theme.py's roles): herdr-fold's theme setter writes them, else the terminal's own."""
+    import herdrlib                                       # the sidebar's modules on the path
+    from theme import Theme
+    return Theme.load(herdrlib.PLUGIN_STATE)
+
+
+def look(colors):
+    """The popups' colors as SGR escapes from COLORS (a Theme), the sidebar's own looks (screen.py): a chosen row, the
+    default button and the others on the input's fill, a chosen chip and the others in subtext, faint text in muted
+    (muted_row on a lit row)."""
+    from screen import CHOSEN_CHIP, CHOSEN_ROW, MAIN_BUTTON, Style
+    return {"chosen": colors.sgr(CHOSEN_ROW), "button": colors.sgr(MAIN_BUTTON),
+            "other": colors.sgr(Style(fg="text", bg="input")), "chip": colors.sgr(CHOSEN_CHIP),
+            "chip_off": colors.sgr(Style(fg="subtext")), "faint": colors.sgr(Style(fg="muted")),
+            "faint_lit": colors.sgr(Style(fg="muted_row"))}
+
+
+LOOK = look(sidebar_theme())
+CHOSEN, BUTTON, FAINT = LOOK["chosen"], LOOK["button"], LOOK["faint"]
 
 
 def printable(text):
@@ -66,7 +89,8 @@ def clicked(key):
 
 def buttons(labels, width, left=""):
     """A row with LEFT, faint, at its start and the button LABELS at its end, MARGIN and RIGHT in, the last one
-    the default (inverted: Enter presses it); and where each button is, for button_at(): (first column, last, label)."""
+    the default (as the sidebar's: Enter presses it), the others on the input's fill; and where each button is, for
+    button_at(): (first column, last, label)."""
     cells = [f" {label} " for label in labels]
     column = start = max(MARGIN + len(left) + GAP + 1,
                          width - RIGHT - sum(map(len, cells)) - GAP * (len(cells) - 1) + 1)
@@ -74,8 +98,8 @@ def buttons(labels, width, left=""):
     for label, cell in zip(labels, cells):
         spans.append((column, column + len(cell) - 1, label))
         column += len(cell) + GAP
-    shown = [(INVERT + cell + RESET) if n == len(cells) - 1 else cell for n, cell in enumerate(cells)]
-    return (" " * MARGIN + f"{GRAY}{left}{RESET}" + " " * (start - 1 - MARGIN - len(left)) + (" " * GAP).join(shown)
+    shown = [(BUTTON if n == len(cells) - 1 else LOOK["other"]) + cell + RESET for n, cell in enumerate(cells)]
+    return (" " * MARGIN + f"{FAINT}{left}{RESET}" + " " * (start - 1 - MARGIN - len(left)) + (" " * GAP).join(shown)
             + " " * RIGHT), spans
 
 
@@ -155,11 +179,10 @@ def read_key(close, width, redraw, timeout=None, read=None):
 def close_button():
     """The close button as the sidebar draws its own: its glyph (Codicons' close, or × with its icons off) and its
     theme's colors (herdr-fold's theme setter writes them; else the terminal's own)."""
-    import herdrlib                                       # the sidebar's modules on the path
+    import herdrlib
     from icons import glyphs
     from screen import icons_on
-    from theme import Theme
-    theme = Theme.load(herdrlib.PLUGIN_STATE)
+    theme = sidebar_theme()
     text = theme.color("text", "fg")
     colors = {"glyph": theme.color("subtext", "fg"), "lit": text, "hover": theme.color("hover", "bg"),
               "tip": f"{text};{theme.color('selection', 'bg')}"}

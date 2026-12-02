@@ -85,15 +85,15 @@ class CloseTab(unittest.TestCase):
         self.assertTrue(ANSI.sub("", shown.split("\x1b7")[0]).rstrip().endswith("Cancel    Close"), shown[-80:])
         lines = ANSI.sub("", shown.split("\x1b[H")[-1].split("\x1b7")[0]).split("\n")     # the close button apart
         self.assertTrue(lines[0].startswith(" Close the tab"), lines[0])            # a cell clear at each edge
-        self.assertTrue(lines[-1].endswith(" Close ") and not lines[-1].endswith("  "), lines[-1])    # herdr's cell
+        self.assertTrue(lines[-1].endswith(" Close  ") and not lines[-1].endswith("   "), lines[-1])   # a cell clear
         self.assertEqual(closed, [("tab", "close", "w1:t2")])
         _, closed = self.confirm(self.click_on("Cancel"))
         self.assertEqual(closed, [("tab", "close", "w1:t2")])                  # the first one's, no other
 
     def test_its_close_button_at_the_top_right_keeps_the_tab(self):
-        # every popup's: air, Codicons' close, air, at the right edge of its first row (80 cells; herdr's column after)
-        shown, closed = self.confirm(lambda shown: "\x1b[<0;78;1M")
-        self.assertIn("\x1b[1;78H", shown)
+        # every popup's: air, Codicons' close, air, a cell from the right edge of its first row (80 cells)
+        shown, closed = self.confirm(lambda shown: "\x1b[<0;77;1M")
+        self.assertIn("\x1b[1;77H", shown)
         self.assertIn(" \uea76 ", ANSI.sub("", shown.split("\x1b7", 1)[1]))
         self.assertEqual(closed, [])
 

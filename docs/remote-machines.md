@@ -224,7 +224,7 @@ whose SSH server lets nothing through (`AllowTcpForwarding no`) says `lumen-api 
 other machines (AllowTcpForwarding no in its sshd_config).`, and with lumen-api away its own sentence comes under
 build-01's ([When a machine is away](#when-a-machine-is-away)).
 
-`./machines.sh remove lumen-api` asks first `build-01 and db-02 go through lumen-api: take them off too?`, default no. A
+`./machines.sh remove lumen-api` asks first `Take build-01 and db-02 off too? They go through lumen-api.`, default no. A
 yes takes them off first, each through lumen-api, then lumen-api; a no keeps them working, lumen-api staying their jump
 host by its address (`through:root@lumen-api.tail0000.ts.net` on their lines): `build-01 and db-02 stay: lumen-api
 remains their jump host.` Its key stays pinned there: written to `~/.ssh/known_hosts` at that address (where it is

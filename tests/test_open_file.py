@@ -7,6 +7,7 @@ import io
 import json
 import os
 import pty
+import re
 import select
 import shutil
 import struct
@@ -161,7 +162,7 @@ class Picker(Root):
         self.picker = open_file.Picker([named_files.Found(self.path(name), 1)], self.root)
         shown = open_file.screen(self.picker, 10, 60)
         self.assertNotIn("\x1b]", shown)
-        self.assertIn("?]52;c;ZWNobyBoaQ==?app.py:1", shown)
+        self.assertIn("?]52;c;ZWNobyBoaQ==?app.py:1", re.sub(r"\x1b\[[0-9;]*m", "", shown))
 
 
 class Open(Root):
@@ -260,9 +261,9 @@ class Popup(Root):
             return out.decode("utf-8", "replace"), [json.loads(one) for one in f]
 
     def test_its_close_button_closes_it_and_opens_nothing(self):
-        # every popup's: air, Codicons' close, air, at the right edge of its first row (herdr's blank column after)
-        shown, calls = self.run_popup(b"src\x1b[<0;78;1M")                 # a filter typed first: Esc would clear it
-        self.assertIn("\x1b[1;78H", shown)
+        # every popup's: air, Codicons' close, air, a cell from the right edge of its first row
+        shown, calls = self.run_popup(b"src\x1b[<0;77;1M")                 # a filter typed first: Esc would clear it
+        self.assertIn("\x1b[1;77H", shown)
         self.assertIn(" \uea76 ", shown)
         self.assertFalse([call for call in calls if call[:2] == ["tab", "create"]])
 

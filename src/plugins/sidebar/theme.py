@@ -1,6 +1,7 @@
-"""The sidebar's colors: the terminal's own 16 by default, so it follows the terminal's theme; colors.json (the theme
-setter's) gives each role an exact color: subtext, guide and done herdr's own, muted_row the faint text on a lit row,
-panel its menus' background, account the start-up rule's blue; a role that is #rrggbb is that color."""
+# Generated from core/theme.py by tools/build.py: change it there, then run /usr/bin/python3 tools/build.py
+"""herdr-fold's one palette, every TUI surface's (sidebar, popups, preview, Claude's status line): the terminal's 16
+colors, following its theme, unless colors.json (the theme setter's, in STATE) gives a role its own (muted_row: faint
+on a lit row; panel: the menus'; account: the start-up rule's blue); a role that is #rrggbb is that color."""
 import json
 import os
 import re
@@ -12,6 +13,14 @@ PALETTE_FG = {"text": "39", "subtext": "39", "muted": "90", "muted_row": "90", "
               "ignored": "90", "account": "34", "badge_text": "39", "button_text": "30"}
 PALETTE_BG = {"selection": "100", "hover": "100", "badge": "49", "button": "45", "input": "100", "panel": "49"}
 HEX = re.compile(r"#([0-9a-fA-F]{6})")
+# the sidebar plugin's state folder, whoever asks (a popup of another plugin too): colors.json, the right column's
+# width as last dragged, what each tab has had
+STATE = os.path.join(os.path.expanduser("~"), ".local", "state", "herdr", "plugins", "herdr-fold.sidebar")
+
+
+def plugin_state():
+    """The state folder herdr gives the sidebar's own processes (HERDR_PLUGIN_STATE_DIR), else STATE."""
+    return os.environ.get("HERDR_PLUGIN_STATE_DIR") or STATE
 
 
 class Theme:
@@ -20,9 +29,10 @@ class Theme:
                        if isinstance(value, str) and HEX.fullmatch(value)}
 
     @classmethod
-    def load(cls, state_dir):
+    def load(cls, state_dir=None):
+        """STATE_DIR's colors.json (STATE's by default, read when asked); none or a damaged one: the terminal's own."""
         try:
-            with open(os.path.join(state_dir, "colors.json"), encoding="utf-8") as f:
+            with open(os.path.join(state_dir or STATE, "colors.json"), encoding="utf-8") as f:
                 colors = json.load(f)
         except (OSError, ValueError):
             colors = None

@@ -15,6 +15,8 @@ import column
 import filekinds
 import media
 import statefile
+from screen import Style
+from theme import Theme
 
 PAGER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pager.py")
 LABEL = "preview: "
@@ -175,24 +177,21 @@ def commit_spec(root, commit, which=shutil.which):
     return {"title": commit, "line": None, "file": None, "pipeline": pipeline}
 
 
-# a tree row's role as its colors: the terminal's own, so they follow its theme (pager.py lets colors alone through);
-# a network's brand letter its own #rrggbb (core/icons.py's), as the Machines view draws it
-ROLES = {"bold": "1", "dim": "90", "ok": "32", "bad": "31", "warn": "33", "accent": "1;35", "bold_dim": "1;90"}
+# a tree row's role as the sidebar's look (theme.py's roles; pager.py lets colors alone through); a network's brand
+# letter its own #rrggbb (core/icons.py's), as the Machines view draws it
+ROLES = {"bold": Style(bold=True), "dim": Style(fg="muted"), "ok": Style(fg="added"), "bad": Style(fg="deleted"),
+         "warn": Style(fg="modified"), "accent": Style(fg="accent", bold=True),
+         "bold_dim": Style(fg="muted", bold=True)}
 GRAPH_VIEWS = (("w", "wiring", False), ("c", "run", True))    # a graph's views: its key, core's name, tree()'s RUN
 MACHINES = "machines"         # the machines' tree's title, the preview tab's name after "preview: "
 
 
-def colored(role):
-    """ROLE's SGR numbers: ROLES', else a brand's #rrggbb as a 24-bit color."""
-    if role in ROLES:
-        return ROLES[role]
-    return "38;2;" + ";".join(str(int(role[at:at + 2], 16)) for at in (1, 3, 5))
-
-
-def painted(rows):
-    """A tree's ROWS (layers.py's tree_rows()) as the pager's lines, each part in its role's colors."""
-    return ["".join(f"\x1b[{colored(role)}m{words}\x1b[0m" if role else words for words, role in row).rstrip()
-            for row in rows]
+def painted(rows, colors=None):
+    """A tree's ROWS (layers.py's tree_rows()) as the pager's lines, each part in its role's COLORS (a Theme, the
+    sidebar's by default): ROLES', else a brand's #rrggbb as it is."""
+    colors = colors or Theme.load()
+    return ["".join(f"{colors.sgr(ROLES.get(role) or Style(fg=role))}{words}\x1b[0m" if role else words
+                    for words, role in row).rstrip() for row in rows]
 
 
 def graph_spec(graph, rows, view="w"):

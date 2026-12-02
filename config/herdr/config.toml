@@ -198,10 +198,12 @@ description = "color theme (Cmd+K Cmd+T)"
 width = "80%"
 height = "60%"
 
-# Select with the mouse, copy with Cmd+C (the selection stays until you copy it).
-# Ghostty keeps Cmd+C only for its own selection (performable:), otherwise it passes it on to herdr.
+# Select with the mouse, copy with Cmd+C (the selection stays until you copy it); Ghostty keeps Cmd+C only for its
+# own selection (performable:), else herdr gets it. The left sidebar 30 cells, four more than herdr's own: a space's
+# name and its wait beside it fit on one row ("● harbor-web · waiting 22m"; at 26 the wait was cut to "waiting …")
 [ui]
 copy_on_select = false
+sidebar_width = 30
 
 # An agent in another tab that starts waiting on you says so once, in herdr's own toast at the bottom right: "claude
 # needs attention" (a question) or "claude finished" (an answer not read yet), with its space and tab. The sidebar's

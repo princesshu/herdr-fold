@@ -17,11 +17,10 @@ import statefile  # noqa: E402
 from i18n import line, t  # noqa: E402
 from icons import icon  # noqa: E402
 from screen import after, icons_on  # noqa: E402
-from tui import (CLOSE_ROOM, CLOSED, GRAY, INVERT, MARGIN, RESET, RIGHT, button_at, buttons, clicked,  # noqa: E402
-                 close_button, mouse, printable, read_key, wait_and_exit)
+from tui import (BOLD, CHOSEN, CLOSE_ROOM, CLOSED, FAINT, LOOK, MARGIN, RESET, RIGHT, button_at, buttons,  # noqa: E402
+                 clicked, close_button, mouse, printable, read_key, wait_and_exit)
 
 HOME = os.path.expanduser("~")
-BOLD = "\x1b[1m"
 FIRST_ROW = 3              # the list's first row on screen, under the title and the filter
 DOUBLE = 0.4               # seconds within which a second click on a row opens it
 
@@ -97,17 +96,18 @@ def picker_buttons(width, any_file):
 
 
 def row(found, root, chosen, width, icons):
-    """A file's row: its folder faint, its name, its line faint; the chosen one inverted across the width; a name too
-    long for it cut at its start."""
+    """A file's row: its folder faint, its name, its line faint; the chosen one lit across, as the sidebar's (its faint
+    parts in muted_row); a name too long for it cut at its start."""
     text = printable(shown(found, root))
     mark = icon(os.path.basename(found.path)) + after(True) if icons else ""
-    cells = width - 2 - len(mark)
+    cells = width - MARGIN - RIGHT - 2 - len(mark)
     text = text if len(text) <= cells else "…" + text[len(text) - cells + 1:]
-    if chosen:
-        return f"{INVERT} {mark}{text:{cells}} {RESET}"
     folder, _, rest = text.rpartition("/")
     name, colon, at = rest.partition(":")
-    return f" {mark}{GRAY}{folder + '/' if folder else ''}{RESET}{name}{GRAY}{colon}{at}{RESET}"
+    lit, faint = (CHOSEN, LOOK["faint_lit"]) if chosen else ("", FAINT)
+    plain = RESET + lit                                  # back to the row's own colors after a faint part
+    body = f"{faint}{folder + '/' if folder else ''}{plain}{name}{faint}{colon}{at}{plain}"
+    return " " * MARGIN + f"{lit} {mark}{body}{' ' * (cells - len(text))} {RESET}"
 
 
 def screen(picker, height, width):
@@ -118,7 +118,7 @@ def screen(picker, height, width):
              " " * MARGIN + f"{picker.filt}▏" if picker.filt else ""]
     lines += [row(one, picker.root, n == picker.chosen, width, icons) for n, one in enumerate(rows, picker.top)]
     if not picker.files:
-        lines.append(" " * MARGIN + GRAY + t("named.none") + RESET)
+        lines.append(" " * MARGIN + FAINT + t("named.none") + RESET)
     lines += ["", picker_buttons(width, bool(picker.files))[0]]
     return "\x1b[2J\x1b[H" + "\n".join(lines)
 

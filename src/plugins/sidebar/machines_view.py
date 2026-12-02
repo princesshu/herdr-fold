@@ -18,13 +18,15 @@ import fileops  # noqa: E402
 import panels  # noqa: E402
 import panes  # noqa: E402
 import preview  # noqa: E402
+import theme  # noqa: E402
 from icons import glyphs, network_mark  # noqa: E402
 from layers import GRAPH_KEY, tree_rows  # noqa: E402
 from loop import Loop  # noqa: E402
 from machine_graph import (ACTIONS, BY_ADDRESS, CONTROLS, MOST, OTHER, clean, first_command, graph,  # noqa: E402
                            grouped, listed, machine_actions, machine_properties, name_ok, right_words, seen,
                            seen_words, state_words, to_add)
-from screen import CONTENT, INSET, SPIN, SPINNER, Canvas, Style, after, icons_on, truncate, width  # noqa: E402
+from screen import (CONTENT, INSET, MAIN_BUTTON, SPIN, SPINNER, Canvas, Style, after, icons_on, truncate,  # noqa: E402
+                    width)
 from settings import CLOSE_CELLS  # noqa: E402
 from usage_view import Row  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
@@ -629,7 +631,7 @@ class MachinesView(Loop):
         row, at = Row(), x
         for n, (id, words) in enumerate(actions(one)):
             lit = n and (n == self.button or self.pointed == ("button", id))
-            style = Style(fg="button_text", bg="button", bold=True) if not n else Style(
+            style = MAIN_BUTTON if not n else Style(
                 fg="text" if lit else "subtext", bg="hover" if lit else "input")
             if id == "more":
                 row.more = at + width(words) + 2
@@ -644,8 +646,7 @@ def main():
         context = json.loads(os.environ.get("HERDR_PLUGIN_CONTEXT_JSON") or "{}")
     except ValueError:
         context = {}
-    state = os.environ.get("HERDR_PLUGIN_STATE_DIR") or os.path.join(
-        os.path.expanduser("~"), ".local", "state", "herdr", "plugins", "herdr-fold.sidebar")
+    state = theme.plugin_state()
     if os.name == "nt":
         from keys_windows import WindowsTerminal as Terminal
     else:

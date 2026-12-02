@@ -337,7 +337,7 @@ class Behind(Home):
         # a no: lumen-api goes, the two stay, jumping by its address from now on
         self.write(".config/herdr-fold/machines.txt", behind)
         prompts = self.run_questions([""], "remove", "lumen-api")
-        self.assertEqual(prompts, ["build-01 and db-02 go through lumen-api: take them off too? [y/N]"])
+        self.assertEqual(prompts, ["Take build-01 and db-02 off too? They go through lumen-api. [y/N]"])
         self.assertIn("== lumen-api (Tailscale, linux)\n", self.shown)
         self.assertIn("  [✓] lumen-api is off the machine list\n"
                       "      build-01 and db-02 stay: lumen-api remains their jump host.\n", self.shown)
@@ -351,7 +351,7 @@ class Behind(Home):
         os.remove(self.path(".config/herdr-fold/ssh_config"))
         self.write(".config/herdr-fold/machines.txt", behind)
         prompts = self.run_questions(["y"], "remove", "lumen-api")
-        self.assertEqual(prompts, ["build-01 and db-02 go through lumen-api: take them off too? [y/N]"])
+        self.assertEqual(prompts, ["Take build-01 and db-02 off too? They go through lumen-api. [y/N]"])
         headings = [line for line in self.shown.splitlines() if line.startswith("== ")]
         self.assertEqual(headings, ["== build-01 (through lumen-api, linux)", "== db-02 (through lumen-api, linux)",
                                     "== lumen-api (Tailscale, linux)"])

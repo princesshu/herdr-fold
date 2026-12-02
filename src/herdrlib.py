@@ -15,8 +15,7 @@ from panes import AGENTS, PLACEHOLDER, on_windows  # noqa: E402
 
 HERDR = os.environ.get("HERDR_BIN_PATH") or shutil.which("herdr") or next(
     (p for p in ("/opt/homebrew/bin/herdr", "/usr/local/bin/herdr") if os.path.exists(p)), "herdr")
-# the sidebar plugin's state: the right column's width as last dragged, what each tab has had
-PLUGIN_STATE = os.path.join(os.path.expanduser("~"), ".local", "state", "herdr", "plugins", "herdr-fold.sidebar")
+from theme import STATE as PLUGIN_STATE  # noqa: E402  the sidebar plugin's state folder
 SIDEBAR_COMMAND = "bash ~/.config/herdr-fold/sidebar.sh"
 # On Windows the pane's shell is PowerShell: it expands $HOME; the ExecutionPolicy is bypassed for this call only
 WINDOWS_SIDEBAR_COMMAND = ('powershell -NoProfile -ExecutionPolicy Bypass '

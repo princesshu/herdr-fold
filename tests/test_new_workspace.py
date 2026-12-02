@@ -223,20 +223,27 @@ class Screen(unittest.TestCase):
         self.assertEqual(herdrlib.space_name("C:\\projects\\app", None, "\\"), "app")
 
     def test_the_title_is_the_folder_the_tree_under_it_as_files_shows_it(self):
+        # a row across from the title's edge, a cell of air inside it, its tags at the right end, as the sidebar's
         lines = self.lines()
         self.assertTrue(lines[0].startswith(" ~/projects"))
         self.assertEqual([line.rstrip() for line in lines[2:5]],
-                         [f" {OPEN} projects", f"   {CLOSED} app" + " " * 42 + "git open", f"   {CLOSED} notes"])
+                         [f"  {OPEN} projects", f"    {CLOSED} app" + " " * 61 + "git open", f"    {CLOSED} notes"])
+        self.assertEqual(len(lines[2]), 79)                                    # a cell clear at the right too
+
+    def test_the_chosen_row_is_lit_from_the_titles_edge(self):
+        chosen = next(line for line in self.screen().split("\n")[2:] if new_workspace.CHOSEN in line)
+        self.assertTrue(chosen.startswith(" " + new_workspace.CHOSEN + " "), repr(chosen))
 
     def test_the_agent_is_a_toggle_with_the_chosen_one_marked(self):
+        # the chosen one as the sidebar's chips (bold on the hover's fill), the others in subtext
+        chip = new_workspace.LOOK["chip"]
         first = self.screen().split("\n")[0]
-        self.assertIn(new_workspace.INVERT + " claude " + new_workspace.RESET, first)
-        self.assertNotIn(new_workspace.INVERT + " codex ", first)
-        self.assertIn(new_workspace.INVERT + " codex " + new_workspace.RESET, self.screen(agent="codex").split("\n")[0])
+        self.assertIn(chip + " claude " + new_workspace.RESET, first)
+        self.assertIn(new_workspace.LOOK["chip_off"] + " codex " + new_workspace.RESET, first)
+        self.assertIn(chip + " codex " + new_workspace.RESET, self.screen(agent="codex").split("\n")[0])
         self.assertTrue(self.lines()[0].rstrip().endswith("opencode  │  copilot"))  # on the right of the title row
         for agent in ("opencode", "copilot"):
-            self.assertIn(new_workspace.INVERT + f" {agent} " + new_workspace.RESET,
-                          self.screen(agent=agent).split("\n")[0])
+            self.assertIn(chip + f" {agent} " + new_workspace.RESET, self.screen(agent=agent).split("\n")[0])
 
     def test_the_filter_shows_only_while_typing(self):
         self.assertNotIn("filter", " ".join(self.lines()).lower())
@@ -251,10 +258,10 @@ class Screen(unittest.TestCase):
         self.assertTrue(keys.rstrip().endswith("Cancel    Open"), keys)
 
     def test_the_title_and_the_toggle_keep_a_cell_clear_at_each_edge(self):
-        # the toggle a cell before the close button, which takes the row's last three cells (herdr's column after)
+        # the toggle a cell before the close button, which takes three cells a cell from the row's end
         first = self.lines()[0]
         self.assertEqual(len(first), 80)
-        self.assertTrue(first.startswith(" ~/projects") and first.endswith(" copilot     "), first)
+        self.assertTrue(first.startswith(" ~/projects") and first.endswith(" copilot      "), first)
         self.assertTrue(self.lines(filt="no")[1].startswith(" no"))
 
     def test_every_row_fits_a_narrow_window(self):

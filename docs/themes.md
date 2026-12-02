@@ -29,7 +29,10 @@ Changes over the terminal), with its loading sheep and its app icon](../assets/s
 - the prompt's colors. The prompt never names the repository, which the space already shows: at a repository's top
   it is the branch, its status and the ❯ on one line; below the top, the path inside it (`/src`) stands above them;
   outside a repository, the path;
-- the sidebar's colors (`herdr-fold.sidebar`), in its state folder; a running sidebar switches at once;
+- the sidebar's colors (`herdr-fold.sidebar`), in its state folder; a running sidebar switches at once. They are the
+  TUI's one palette: the small windows (New space, Open file, Close tab), the preview tab and Claude's status line draw
+  with them too, a chosen row in the selection's color, the default button as the sidebar's, never the terminal's
+  inverse; with no theme set, every one takes the terminal's own colors;
 - in the Herdr app, herdr-fold's layout: its `theme` names the theme's `themes/herdr-fold-<id>.json`, and a running
   app switches at once; the theme picker in the app's Settings overrides a layout's theme, as the app has it;
 - on a Mac, Ghostty's app icon in the Dock and the app switcher: herdr-fold's logo, the sheep, in the theme's colors

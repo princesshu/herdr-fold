@@ -23,8 +23,9 @@ A space is a row of the Spaces list in herdr's sidebar; herdr's own commands and
    (Ctrl + B, then Shift + M's): a space on another machine starts with the machine
    ([Remote machines](remote-machines.md)).
 
-![The New space folder picker over the new space: Documents as a tree with its four repositories, lumen-api already
-open, Claude or Codex at its top right, Cancel and Open at the bottom](../assets/screenshots/tui-new-space.webp)
+![The New space folder picker over the new space: Documents as a tree with its three repositories, each open already,
+the agent toggle (claude, codex, opencode, copilot) at its top right, Add machine…, Cancel and Open at the
+bottom](../assets/screenshots/tui-new-space.webp)
 
 The space's main tab is named after the folder (the home folder's is `home`, the root's `root`, a Windows drive's
 its letter, `C:`): the agent on the left, and on the right the sidebar above a terminal. The sidebar's views are
@@ -81,10 +82,11 @@ remote branch (any git host); where it holds several, the one its active pane is
 ```
 
 The Spaces list says how long an agent has waited on you, blocked or done, beside its space's name: `waiting 12m`
-in the theme's yellow, the longest wait when several agents wait there. It counts on while you work elsewhere and goes
-once you answer, or look at the finished one. To come back to one you have seen, mark it unread: Cmd + Shift + U on its
-pane, and its space says `waiting` again, from now, until you return to it after leaving it (Cmd + Shift + U again
-takes the mark off). The Herdr app's herdr-fold layout does the same: [Spaces](app.md#spaces).
+in the theme's yellow, the longest wait when several agents wait there (herdr-fold opens herdr's sidebar 30 cells wide,
+so a name and its wait share the row). It counts on while you work elsewhere and goes once you answer, or look at the
+finished one. To come back to one you have seen, mark it unread: Cmd + Shift + U on its pane, and its space says
+`waiting` again, from now, until you return to it after leaving it (Cmd + Shift + U again takes the mark off). The
+Herdr app's herdr-fold layout does the same: [Spaces](app.md#spaces).
 
 An agent in another tab that starts waiting on you says so once, in herdr's own toast at the bottom right:
 `claude needs attention` (blocked) or `claude finished` (done), with its space and tab; never for the tab in front (off
@@ -92,8 +94,8 @@ and on in the sidebar's Settings, Notifications). herdr's sounds stay off (`[ui.
 `~/.config/herdr/config.toml`: `enabled = true` there plays them). The sidebar's Chats button has a dot while a chat
 there asks you something.
 
-![The Spaces list: lumen-api's Claude done and waiting 6 minutes, tidepool's blocked and waiting 32 minutes, beside
-their name](../assets/screenshots/tui-waiting.webp)
+![The Spaces list: lumen-api's Claude done and waiting 2 minutes, tidepool's blocked and waiting 34 minutes, beside
+their names](../assets/screenshots/tui-waiting.webp)
 
 A chat goes by one name: in AI Sessions, on its pane's border, in the sidebar's Chats, and on its
 tab when it has the tab to itself (a reopened one's); the space's main tab keeps the space's name. To rename it:
@@ -250,9 +252,6 @@ For a repository on GitHub:
 3. When the agent is done, the ✦ beside the message has Claude or Codex write it, ending with that line (Cmd + Shift +
    C adds it too); meanwhile the field says who writes it. Once the commit is pushed, GitHub closes the issue.
 
-![An issue from the sidebar goes to Claude, which fixes it, and the message it writes closes the
-issue](../assets/screenshots/tui-issue-to-agent.webp)
-
 ## Chats
 
 Every chat of the spaces under Spaces, running or closed, in the list the sidebar's ✦ opens over it:
@@ -273,8 +272,8 @@ the step at work (◐) and the ones to do (○), what one waits for at the right
 one line, `Plan All 4 done`, until the next message. The other rows have none, and the agent's own pane keeps its own
 list.
 
-![Chats open in the sidebar beside Claude: each space's chats, lumen-api's open with Claude's two and Codex's
-four, a running one's mark in its state's color, the closed ones faint](../assets/screenshots/tui-chats.webp)
+![Chats open in the sidebar beside Claude: each space's chats, lumen-api's open with Claude's and Codex's four,
+the open one's mark in its state's color, the closed ones faint](../assets/screenshots/tui-chats.webp)
 
 A right click on a chat offers Open, Copy chat (all of it, formatted for Notes, Mail or Docs), Rename
 and, for a closed one, Archive: it leaves the list (`Archived "Login redirect fix"` at the sidebar's foot) and its file

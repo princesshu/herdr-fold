@@ -10,6 +10,7 @@ src/restore_panes.py                        | .config/herdr-fold/restore_panes.p
 src/statusline_setup.py                     | .config/herdr-fold/statusline_setup.py | all | both
 src/statusline.py                           | .config/herdr-fold/statusline.py | all | both
 src/usage.py                                | .config/herdr-fold/usage.py | all | both
+src/theme.py                                | .config/herdr-fold/theme.py | all | both
 src/statefile.py                            | .config/herdr-fold/statefile.py | all | both
 src/plugins/sessions-view/herdr-plugin.toml | .config/herdr-fold/plugins/sessions-view/herdr-plugin.toml | all | tui
 src/plugins/sessions-view/sessions.py       | .config/herdr-fold/plugins/sessions-view/sessions.py | all | tui

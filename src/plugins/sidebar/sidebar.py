@@ -20,6 +20,7 @@ import panels  # noqa: E402
 import preview  # noqa: E402
 import stack  # noqa: E402
 import statefile  # noqa: E402
+import theme  # noqa: E402
 import update  # noqa: E402
 from agent_panel import Agent  # noqa: E402
 from changes_panel import Changes  # noqa: E402
@@ -31,7 +32,8 @@ from machines_view import LOADING as MACHINES_LOADING, MACHINES, MACHINES_GRAPH,
 from machines_view import package as machines_package  # noqa: E402
 from dock import GROUPS, PANELS  # noqa: E402
 from layers import FOLDED, STATE_ROLE as LAYER_ROLE  # noqa: E402
-from screen import DONE, GIT_ROLE, INSET, MARGIN, ROOMY, Canvas, Style, short_count, truncate, width  # noqa: E402
+from screen import (CHOSEN_ROW, DONE, GIT_ROLE, INSET, MARGIN, ROOMY, Canvas, Style, short_count,  # noqa: E402
+                    truncate, width)
 from tree import git_marks  # noqa: E402
 from vt import Focus, Key, Mouse, Resize  # noqa: E402
 from widgets import Menu, wrap  # noqa: E402
@@ -502,7 +504,7 @@ class App(Loop):
         left = max(inset, min(start, canvas.width - inset - cells))
         for row, line in enumerate(lines):
             label = truncate(" " * air + line + " " * air, room)
-            canvas.put(top + row, left, label + " " * (cells - width(label)), Style(fg="text", bg="selection"))
+            canvas.put(top + row, left, label + " " * (cells - width(label)), CHOSEN_ROW)
 
     # --- settings
 
@@ -1146,8 +1148,7 @@ class App(Loop):
 def main(argv):
     reap()
     home = os.path.expanduser("~")
-    state = os.environ.get("HERDR_PLUGIN_STATE_DIR") or os.path.join(home, ".local", "state", "herdr", "plugins",
-                                                                     "herdr-fold.sidebar")
+    state = theme.plugin_state()
     if os.name == "nt":
         from keys_windows import WindowsTerminal as Terminal
     else:

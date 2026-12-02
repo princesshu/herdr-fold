@@ -184,6 +184,10 @@ and `herdr-fold.spaces 0.4.0` (in Tab Layout's place), with herdr-fold's mod for
 
 ### Changed
 
+- One palette in the TUI: the small windows (New space, Open file, Close tab), the preview tab and Claude's status
+  line draw with the sidebar's theme colors, a chosen row in the selection's color, the default button as the
+  sidebar's and the others on the input's fill, where they used the terminal's inverse or fixed colors; a lit row or
+  button keeps a cell clear of the window's edges.
 - The installer no longer lists Tailscale as missing, and the machine questions (the installer's step 8, Add a
   machine) start by saying any network works: a machine is added by its address or name, Tailscale's, NetBird's and
   this local network's also by name.
@@ -201,7 +205,8 @@ and `herdr-fold.spaces 0.4.0` (in Tab Layout's place), with herdr-fold's mod for
   on you; the chat column, its rail and a tab's third column are gone.
 - The TUI sidebar shows one view at a time under a row of buttons, each its icon over its name (the icons alone when
   narrow); the right column keeps one width, in cells, in every tab and window and after a restart.
-- The TUI's Spaces list stands a space's branch under its name, its wait (`waiting 12m`) beside the name.
+- The TUI's Spaces list stands a space's branch under its name, its wait (`waiting 12m`) beside the name; herdr's left
+  sidebar opens 30 cells wide, four more than herdr's own, so a name and its wait fit on one row.
 - A root's space is named by a word in both clients, as home's is: `root`, or the drive (`C:`).
 - The terminal's prompt no longer names the repository, which the space already shows: at its top the branch, its
   status and the ❯ alone; below it the path inside it above them.

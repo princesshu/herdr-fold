@@ -15,10 +15,11 @@ import panels  # noqa: E402
 import panes  # noqa: E402
 import preview  # noqa: E402
 import statefile  # noqa: E402
+import theme  # noqa: E402
 import update  # noqa: E402
 from icons import glyphs  # noqa: E402
 from loop import Loop  # noqa: E402
-from screen import SPIN, SPINNER, Canvas, Style, icons_on, truncate  # noqa: E402
+from screen import CHOSEN_ROW, MAIN_BUTTON, SPIN, SPINNER, Canvas, Style, icons_on, truncate  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
 
 LICENSE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "LICENSE")     # the plugin's own: a fork's its own
@@ -284,7 +285,7 @@ class Settings(Loop):
             self.draw_about(canvas, self.found or {})
         if self.tip:                                  # under the button at its right edge, as the sidebar's tips
             words = f" {CLOSE_TIP} "
-            canvas.put(NAME, corner + CLOSE_CELLS - len(words), words, Style(fg="text", bg="selection"))
+            canvas.put(NAME, corner + CLOSE_CELLS - len(words), words, CHOSEN_ROW)
         self.canvas = canvas
         self.term.write(self.renderer.frame(canvas))
         self.term.flush()
@@ -311,7 +312,7 @@ class Settings(Loop):
         for on, words in options.items():
             target = (key, on)
             if on == held:
-                style = Style(fg="button_text", bg="button", bold=True)
+                style = MAIN_BUTTON
             else:
                 style = Style(fg="text", bg="hover") if self.pointed == target else Style(fg="muted")
             end = canvas.put(LEGAL, x, f" {words} ", style)
@@ -346,7 +347,7 @@ class Settings(Loop):
             first = "Release notes ↗" if found.get("newer") else "What's new"
             x = INSET
             for name, label in (("first", first), ("check", "Check now")):
-                style = Style(fg="button_text", bg="button", bold=True) if self.chosen == name else Style(bg="input")
+                style = MAIN_BUTTON if self.chosen == name else Style(bg="input")
                 end = canvas.put(BUTTONS, x, f" {label} ", style)
                 canvas.region(BUTTONS, x, end, name)
                 x = end + 1
@@ -397,8 +398,7 @@ def main():
         context = json.loads(os.environ.get("HERDR_PLUGIN_CONTEXT_JSON") or "{}")
     except ValueError:
         context = {}
-    state = os.environ.get("HERDR_PLUGIN_STATE_DIR") or os.path.join(
-        os.path.expanduser("~"), ".local", "state", "herdr", "plugins", "herdr-fold.sidebar")
+    state = theme.plugin_state()
     if os.name == "nt":
         from keys_windows import WindowsTerminal as Terminal
     else:

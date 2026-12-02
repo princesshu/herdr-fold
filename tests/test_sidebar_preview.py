@@ -536,6 +536,9 @@ def tree_rows(run):
 class Graph(unittest.TestCase):
     """An agent's graph as a tree in the preview tab: a text spec with its views, the pager's w and c switching them."""
 
+    def setUp(self):
+        set_attrs(self, sys.modules["theme"], STATE=os.path.join(SRC, "no-theme"))    # no theme set: the terminal's
+
     def spec(self, **more):
         return preview.graph_spec({**GRAPH, **more}, tree_rows)
 
@@ -623,6 +626,7 @@ class MachinesTree(unittest.TestCase):
         set_env(self, TZ="UTC")
         time.tzset()
         self.addCleanup(time.tzset)
+        set_attrs(self, sys.modules["theme"], STATE=os.path.join(SRC, "no-theme"))    # no theme set: the terminal's
 
     @staticmethod
     def spec(netbird="on"):
@@ -929,10 +933,10 @@ class Pictures(unittest.TestCase):
         """As Xcode's canvas at the bottom: the code full width on top, the picture under a divider."""
         view, term = self.split(40, 60)
         view.draw(term)
-        self.assertIn("\x1b[31;1H\x1b[2m" + "─" * 40, term.out)               # the divider half way down 59 rows
+        self.assertIn("\x1b[31;1H" + pager.GUIDE + "─" * 40, term.out)               # the divider half way down 59 rows
         self.assertIn("<rect", term.out)
         self.assertTrue(self.rows_placed(term.out) and all(row > 31 for row in self.rows_placed(term.out)))
-        self.assertNotIn("\x1b[2m│", term.out)
+        self.assertNotIn(pager.GUIDE + "│", term.out)
 
     def test_v_and_the_right_click_turn_between_side_by_side_and_stacked(self):
         view, term = self.split(80)
@@ -945,7 +949,7 @@ class Pictures(unittest.TestCase):
         self.assertTrue(view.choose("Side by Side"))
         term.out = ""
         view.draw(term)
-        self.assertIn("\x1b[2m│", term.out)
+        self.assertIn(pager.GUIDE + "│", term.out)
         self.assertIn("v \ueb57 Stacked", self.bar_row(term)[1])
         view.handle(Key("char", "c"))                                        # the picture alone: nothing to turn
         term.out = ""
@@ -960,7 +964,7 @@ class Pictures(unittest.TestCase):
             view.handle(event)
         term.out = ""
         view.draw(term)
-        self.assertIn("\x1b[16;1H\x1b[2m" + "─" * 80, term.out)
+        self.assertIn("\x1b[16;1H" + pager.GUIDE + "─" * 80, term.out)
         self.assertTrue(all(row > 16 for row in self.rows_placed(term.out)))
 
     def test_an_svg_shows_its_code_and_picture_side_by_side_at_once(self):
@@ -968,19 +972,19 @@ class Pictures(unittest.TestCase):
         view, term = self.split(80)
         view.draw(term)
         self.assertIn("<rect", term.out)
-        self.assertIn("\x1b[1;41H\x1b[2m│", term.out)                       # the divider in the middle
+        self.assertIn("\x1b[1;41H" + pager.GUIDE + "│", term.out)                       # the divider in the middle
         self.assertTrue(self.places(term.out) and all(column > 41 for column in self.places(term.out)))
 
     def bar_row(self, term):
         """The status row as last drawn: as written, and its text alone (the spaces that fill it out left off)."""
-        row = re.findall(rf"\x1b\[{term.rows};1H\x1b\[0;7m(.*?)\x1b\[0m", term.out)[-1]
+        row = re.findall(rf"\x1b\[{term.rows};1H\x1b\[0m{re.escape(pager.BAR)}(.*?)\x1b\[0m", term.out)[-1]
         return row, pager.plain(row).rstrip()
 
     def test_the_status_row_spans_the_pane(self):
         """Its gray reaches the pane's edge, however short its text: a terminal clears the rest without it."""
         view, term = self.split(80)
         view.draw(term)
-        row = re.findall(rf"\x1b\[{term.rows};1H\x1b\[0;7m(.*?)\x1b\[0m", term.out)[-1]
+        row = re.findall(rf"\x1b\[{term.rows};1H\x1b\[0m{re.escape(pager.BAR)}(.*?)\x1b\[0m", term.out)[-1]
         self.assertEqual(width(pager.plain(row)), 80)
         # no erase after it: at the last column the cursor waits there, and an erase would clear that cell too
         self.assertFalse(row.endswith("\x1b[K"))
@@ -994,7 +998,7 @@ class Pictures(unittest.TestCase):
         view.draw(term)
         row, text = self.bar_row(term)
         self.assertEqual(text, " c Code  Split  Picture  v \ueb57 Stacked  logo.svg  1-3/3")
-        self.assertIn(pager.CHOSEN + " Split \x1b[0;7m", row)
+        self.assertIn(pager.CHOSEN + " Split \x1b[22m" + pager.BAR, row)
         self.assertIn(pager.FAINT + "c", row)
 
     def test_a_click_on_the_status_row_turns_the_view_and_the_split(self):
@@ -1042,7 +1046,7 @@ class Pictures(unittest.TestCase):
             view.handle(event)
         term.out = ""
         view.draw(term)
-        self.assertIn("\x1b[1;71H\x1b[2m│", term.out)
+        self.assertIn("\x1b[1;71H" + pager.GUIDE + "│", term.out)
         self.assertTrue(all(column > 71 for column in self.places(term.out)))
         view.handle(Mouse("move", 20, 5, 0))                                  # no button held: no drag
         for event in (Mouse("press", 70, 5, 0), Mouse("move", 2, 5, 0), Mouse("release", 2, 5, 0)):
@@ -1320,7 +1324,7 @@ class Made(unittest.TestCase):
         picture.draw(term)
         self.assertEqual(picture.lines(), ["fal-ai/flux-pro/v1.1 · 16:9 · fal · 2 calls · hero-image", pager.plain(
             "tide chart behind a calm harbour at dawn, flat colour, no text, 16:9")])
-        self.assertIn("\x1b[23;3H\x1b[2mtide chart", term.out)                # under it, above the status row
+        self.assertIn("\x1b[23;3H" + pager.FAINT + "tide chart", term.out)       # under it, above the status row
         self.assertIn("\x1b_Ga=T", term.out)
 
     def test_a_picture_no_chat_made_has_nothing_under_it(self):
@@ -1365,7 +1369,7 @@ class Made(unittest.TestCase):
         self.addCleanup(clip.close, term)
         clip.draw(term)
         self.assertIsInstance(clip, pager.Clip)
-        self.assertIn("\x1b[35m", term.out)
+        self.assertIn(pager.ACCENT, term.out)
         self.assertIn("█", term.out)
         self.assertNotIn("\x1b_Ga=T", term.out)                         # no picture: cells
         self.assertEqual(clip.lines(), ["2 s"])                         # no chat made it: its length alone
@@ -1451,7 +1455,7 @@ class PictureChanges(unittest.TestCase):
         view, term = self.shown("logo.png")
         self.assertIn("Index", term.out)                                     # an unstaged change: Index, Working Tree
         self.assertIn("Working Tree", term.out)
-        self.assertIn("\x1b[1;41H\x1b[2m│", term.out)
+        self.assertIn("\x1b[1;41H" + pager.GUIDE + "│", term.out)
         columns = [int(c) for c in re.findall(r"\x1b\[\d+;(\d+)H\x1b_Ga=T", term.out)]
         self.assertEqual(len(columns), 2)
         self.assertTrue(columns[0] < 41 < columns[1])
@@ -1467,14 +1471,15 @@ class PictureChanges(unittest.TestCase):
     def test_a_tall_pane_shows_the_before_above_the_after_and_v_turns_them(self):
         png(os.path.join(self.repo, "logo.png"), 30, 40)
         view, term = self.shown("logo.png", columns=40, rows=60)
-        self.assertIn("\x1b[2m" + "─" * 40, term.out)
-        row = re.findall(r"\x1b\[60;1H\x1b\[0;7m(.*?)\x1b\[0m", term.out)[-1]
+        self.assertIn(pager.GUIDE + "─" * 40, term.out)
+        row = re.findall(r"\x1b\[60;1H\x1b\[0m" + re.escape(pager.BAR) + r"(.*?)\x1b\[0m", term.out)[-1]
         self.assertTrue(pager.plain(row).startswith(" v \ueb56 Side by Side  "), pager.plain(row))
         view.handle(Key("char", "v"))
         term.out = ""
         view.draw(term)
-        self.assertIn("\x1b[2m│", term.out)
-        x = pager.plain(re.findall(r"\x1b\[60;1H\x1b\[0;7m(.*?)\x1b\[0m", term.out)[-1]).index("Stacked")
+        self.assertIn(pager.GUIDE + "│", term.out)
+        bar = re.findall(r"\x1b\[60;1H\x1b\[0m" + re.escape(pager.BAR) + r"(.*?)\x1b\[0m", term.out)[-1]
+        x = pager.plain(bar).index("Stacked")
         view.handle(Mouse("press", x, 59, 0))                                # a click on the turn turns it back
         self.assertTrue(view.stacking or view.stacked)
 

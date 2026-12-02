@@ -11,13 +11,14 @@ import agent_state  # noqa: E402
 import preview  # noqa: E402
 import report  # noqa: E402
 import statefile  # noqa: E402
+import theme  # noqa: E402
 import tokens  # noqa: E402
 import usage  # noqa: E402
 from icons import glyphs  # noqa: E402
 from layers import SWATCH  # noqa: E402
 from loop import Loop  # noqa: E402
 from prices import money  # noqa: E402
-from screen import INSET, SPIN, SPINNER, Canvas, Style, icons_on, truncate, width  # noqa: E402
+from screen import CHOSEN_CHIP, CHOSEN_ROW, INSET, SPIN, SPINNER, Canvas, Style, icons_on, truncate, width  # noqa: E402
 from settings import CLOSE_CELLS, CLOSE_TIP, TIP_DELAY  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
 from words import tokens as short  # noqa: E402
@@ -345,7 +346,7 @@ class UsageView(Loop):
             line.draw(canvas, head + 1 + n)
         if self.tip:                                  # under the button at its right edge, as the sidebar's tips
             words = f" {CLOSE_TIP} "
-            canvas.put(1, cells - len(words), words, Style(fg="text", bg="selection"))
+            canvas.put(1, cells - len(words), words, CHOSEN_ROW)
         self.canvas = canvas
         self.term.write(self.renderer.frame(canvas))
         self.term.flush()
@@ -355,7 +356,7 @@ class UsageView(Loop):
         end."""
         if lit:
             canvas.chip(y, x, width(words) + 2, "hover")
-        canvas.put(y, x + 1, words, Style(fg="text", bg="hover", bold=True) if lit else Style(
+        canvas.put(y, x + 1, words, CHOSEN_CHIP if lit else Style(
             fg="text" if self.pointed == target else "subtext"))
         canvas.region(y, x, x + width(words) + 2, target)
         return x + width(words) + 2
@@ -607,8 +608,7 @@ class UsageView(Loop):
 
 
 def main():
-    state = os.environ.get("HERDR_PLUGIN_STATE_DIR") or os.path.join(
-        os.path.expanduser("~"), ".local", "state", "herdr", "plugins", "herdr-fold.sidebar")
+    state = theme.plugin_state()
     if os.name == "nt":
         from keys_windows import WindowsTerminal as Terminal
     else:

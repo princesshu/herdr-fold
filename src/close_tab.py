@@ -8,7 +8,7 @@ sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from herdrlib import agents, has_chat, herdr          # noqa: E402
 from i18n import t  # noqa: E402
-from tui import (CLOSE_ROOM, CLOSED, MARGIN, RIGHT, button_at, buttons, clicked,  # noqa: E402
+from tui import (BOLD, CLOSE_ROOM, CLOSED, MARGIN, NORMAL, RIGHT, button_at, buttons, clicked,  # noqa: E402
                  close_button, getkey, mouse, printable, read_key)
 
 
@@ -33,7 +33,7 @@ def confirm(tab):
     pad, width, close = " " * MARGIN, shutil.get_terminal_size().columns, close_button()
     ask = t("close.ask", printable(label))
     room = width - MARGIN - RIGHT - CLOSE_ROOM
-    lines = [pad + "\x1b[1m" + (ask if len(ask) <= room else ask[:max(0, room - 1)] + "…") + "\x1b[22m", ""]
+    lines = [pad + BOLD + (ask if len(ask) <= room else ask[:max(0, room - 1)] + "…") + NORMAL, ""]
     lines += [f"{pad}  {printable(agent.get('terminal_title_stripped') or agent.get('agent'))}"
               for agent in chats(tab)]
     lines += ["", pad + "  " + t("close.stays_saved"), ""]

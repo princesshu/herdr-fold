@@ -3,7 +3,7 @@ first, those whose turn wrote files Claude still keeps with Restore files to her
 shows what changes and what stays first; after a restore one line says so, u undoes it. Actions go to Chats."""
 from datetime import datetime
 
-from screen import CONTENT, PLAIN, Style, truncate, width
+from screen import CONTENT, MAIN_BUTTON, PLAIN, Style, truncate, width
 from vt import Key, Mouse
 from widgets import Action, ListView, wrap
 
@@ -200,7 +200,7 @@ class CheckpointList:
             start = max(x, cells - 1 - width(label))
             if kind == "restore" and x + width("Esc cancels") + 2 <= start:
                 canvas.put(y, x, "Esc cancels", Style(fg="guide"))
-            look = (Style(fg="button_text", bg="button", bold=True) if kind == "restore"
+            look = (MAIN_BUTTON if kind == "restore"
                     else Style(fg="text", bg="input"))
             canvas.region(y, start, canvas.put(y, start, label, look), f"points:{kind}")
         elif kind == "sum":

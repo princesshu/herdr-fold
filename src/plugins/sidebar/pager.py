@@ -22,7 +22,8 @@ import media  # noqa: E402
 import preview  # noqa: E402
 import runs  # noqa: E402
 from preview import Herdr  # noqa: E402
-from screen import char_width, width  # noqa: E402
+from screen import MAIN_BUTTON, Style, char_width, width  # noqa: E402
+from theme import Theme  # noqa: E402
 from vt import Key, Mouse  # noqa: E402
 
 # any escape sequence: CSI, OSC (ended by BEL or ST, or by the line), DCS SOS PM APC (ended by ST), or ESC and one more
@@ -35,7 +36,6 @@ WATCH = 0.3                   # seconds between looks at the spec's file: a new 
 SIDE = 10                     # an SVG's or a page's code and picture: the least columns a side keeps (rows: a third)
 VIEWS = ("code", "split", "picture")   # an SVG's or a page's views, in its status row's order; c turns to the next
 CLOSE = "Close Preview"                     # a right click's menu: the tab closed
-MENU = "48;5;237;38;5;252"    # its colors: a background of its own, which a picture lies under
 BELOW = -1073741825           # a picture's z in the Kitty graphics protocol: under a cell with a background of its own
 WAIT = 30                     # seconds a pipeline may run (gh asking GitHub, a program that never ends): then stopped
 PICTURE = 4271                # the picture's id in the Kitty graphics protocol: one at a time
@@ -132,10 +132,26 @@ def shown(sgr):
 
 
 KEY_HINT = re.compile(r"  \S: [^:]*$")    # a status row's last key hint, left out where the row has no room for it
-CHOSEN = "\x1b[27;1;30;45m"  # a status row's chosen control: dark bold letters on the accent, as a sidebar button's
-FAINT = "\x1b[100m"          # a control's key letter: in the row's reverse, the palette's gray
 TURN = {False: ("\ueb57", "Stacked"), True: ("\ueb56", "Side by Side")}   # the turn's glyph and word: where it goes
 NAME = 8                     # cells a status row keeps for its file's name before the turn's word gives way
+
+
+def look(colors):
+    """The pager's colors from COLORS (a Theme), the sidebar's looks: its last row on the badge's fill, a chosen control
+    or menu row as the default button, faint words in muted, dividers as guides, a waveform in the accent, the right
+    click's menu on the panel's fill (its own background, which a picture lies under) framed in the accent."""
+    reset = "\x1b[0m"
+    return (colors.sgr(Style(fg="badge_text", bg="badge")), colors.sgr(MAIN_BUTTON),
+            colors.sgr(Style(fg="muted")), colors.sgr(Style(fg="guide")), colors.sgr(Style(fg="accent")),
+            reset + colors.sgr(Style(fg="text", bg="panel")), reset + colors.sgr(Style(fg="accent", bg="panel")))
+
+
+BAR, CHOSEN, FAINT, GUIDE, ACCENT, MENU, FRAME = look(Theme.load())
+
+
+def last_row(row, text):
+    """TEXT as the pane's last ROW, on its colors (BAR)."""
+    return f"\x1b[{row};1H\x1b[0m{BAR}{text}\x1b[0m"
 
 
 def browse(path):
@@ -207,11 +223,11 @@ def controls(groups, cells):
     for short in (False, True):
         out, spans, at = [], [], 0
         for key, items in groups:
-            out.append(f" {FAINT}{key}\x1b[49m")
+            out.append(f" {FAINT}{key}{BAR}")
             at += 2
             for label, brief, chosen, action in items:
                 text = f" {brief if short else label} "
-                out.append(f"{CHOSEN}{text}\x1b[0;7m" if chosen else text)
+                out.append(f"{CHOSEN}{text}\x1b[22m{BAR}" if chosen else text)
                 spans.append((at, at + width(text), action))
                 at += width(text)
         if cells - at - 1 >= NAME:
@@ -345,7 +361,7 @@ class Pager:
     def draw(self, term):
         cells, height = term.size()
         out = [f"\x1b[{row + 1};1H\x1b[0m{text}\x1b[0m\x1b[K" for row, text in enumerate(self.rows(cells, height - 1))]
-        out.append(f"\x1b[{height};1H\x1b[0;7m{bar(self.status(), cells, self.lead)}\x1b[0m")
+        out.append(last_row(height, bar(self.status(), cells, self.lead)))
         term.write("".join(out))
         term.flush()
 
@@ -488,7 +504,7 @@ GONE = gone()
 
 def opening(term, columns, height, what):
     """The pane cleared, saying WHAT opens: its first draw compiles a helper, a few seconds the first time."""
-    term.write(f"\x1b[0m\x1b[2J\x1b[{height};1H\x1b[0;7m{visible(f' Opening the {what}…', columns)}\x1b[K\x1b[0m")
+    term.write("\x1b[0m\x1b[2J" + last_row(height, visible(f" Opening the {what}…", columns) + "\x1b[K"))
     term.flush()
 
 
@@ -561,9 +577,9 @@ class Picture:
         lines = self.lines()
         room = max(1, height - 1 - (len(lines) + 1 if lines else 0))
         out = [self.taken(), "\x1b[0m\x1b[2J", self.place(columns, room)]
-        out += [f"\x1b[{room + 2 + n};3H\x1b[2m{visible(line, max(1, columns - 4))}\x1b[0m"
+        out += [f"\x1b[{room + 2 + n};3H{FAINT}{visible(line, max(1, columns - 4))}\x1b[0m"
                 for n, line in enumerate(lines)]
-        out.append(f"\x1b[{height};1H\x1b[0;7m{bar(self.status(), columns, self.lead)}\x1b[0m")
+        out.append(last_row(height, bar(self.status(), columns, self.lead)))
         term.write("".join(out))
         term.flush()
 
@@ -668,7 +684,7 @@ class Clip(Picture):
         bars = [max(levels[n * len(levels) // wide:max(n * len(levels) // wide + 1, (n + 1) * len(levels) // wide)])
                 for n in range(wide)]
         first = top + (rows - tall) // 2 + 1
-        return "".join(f"\x1b[{first + row};{left + 3}H\x1b[35m" + "".join(
+        return "".join(f"\x1b[{first + row};{left + 3}H{ACCENT}" + "".join(
             BLOCKS[min(8, max(0, max(1, round(level / loudest * tall * 8)) - (tall - 1 - row) * 8))] for level in bars)
             + "\x1b[0m" for row in range(tall))
 
@@ -821,18 +837,18 @@ class PictureAndCode:
             at = self.divider(rows, max(1, rows // 3))
             for row, text in enumerate(self.code.rows(columns, at)):
                 out.append(f"\x1b[{row + 1};1H\x1b[0m{text}\x1b[0m")
-            out.append(f"\x1b[{at + 1};1H\x1b[2m{'─' * columns}\x1b[0m")
+            out.append(f"\x1b[{at + 1};1H{GUIDE}{'─' * columns}\x1b[0m")
             box, left, top = (columns, rows - at - 1), 0, at + 1
         else:
             at = self.divider(columns)
             for row, text in enumerate(self.code.rows(at, rows)):
                 out.append(f"\x1b[{row + 1};1H\x1b[0m{text}\x1b[0m")
-            out += [f"\x1b[{row + 1};{at + 1}H\x1b[2m│\x1b[0m" for row in range(rows)]
+            out += [f"\x1b[{row + 1};{at + 1}H{GUIDE}│\x1b[0m" for row in range(rows)]
             box, left, top = (columns - at - 1, rows), at + 1, 0
         if not self.dragging or self.side is None:   # made for its part once let go: fitted meanwhile, as made
             self.side = box
         out.append(self.picture.place(*box, left, self.side, top))
-        out.append(f"\x1b[{height};1H\x1b[0;7m{bar(self.status(), columns, self.code.lead)}\x1b[0m")
+        out.append(last_row(height, bar(self.status(), columns, self.code.lead)))
         term.write("".join(out))
         term.flush()
         return None
@@ -928,20 +944,20 @@ class PictureChange:
         out = [gone(PICTURE), gone(PICTURE + 1), "\x1b[0m\x1b[2J"]
         if len(self.sides) == 2 and self.stacking:
             at = rows // 2
-            out.append(f"\x1b[{at + 1};1H\x1b[2m{'─' * columns}\x1b[0m")
+            out.append(f"\x1b[{at + 1};1H{GUIDE}{'─' * columns}\x1b[0m")
             parts = [(0, 0, columns, at), (0, at + 1, columns, rows - at - 1)]
         elif len(self.sides) == 2:
             at = columns // 2
-            out += [f"\x1b[{row + 1};{at + 1}H\x1b[2m│\x1b[0m" for row in range(rows)]
+            out += [f"\x1b[{row + 1};{at + 1}H{GUIDE}│\x1b[0m" for row in range(rows)]
             parts = [(0, 0, at, rows), (at + 1, 0, columns - at - 1, rows)]
         else:
             parts = [(0, 0, columns, rows)]
         for (side, label), (left, top, wide, tall) in zip(self.sides, parts):
             side.cell, shape = size, media.pixels(side.path)
             caption = f"{label} · {shape[0]} × {shape[1]}" if shape else label
-            out.append(f"\x1b[{top + 1};{left + 2}H\x1b[2m{visible(caption, max(1, wide - 2))}\x1b[0m")
+            out.append(f"\x1b[{top + 1};{left + 2}H{FAINT}{visible(caption, max(1, wide - 2))}\x1b[0m")
             out.append(side.place(wide, max(1, tall - 1), left, None, top + 1))
-        out.append(f"\x1b[{height};1H\x1b[0;7m{bar(self.status(), columns, lead)}\x1b[0m")
+        out.append(last_row(height, bar(self.status(), columns, lead)))
         term.write("".join(out))
         term.flush()
         return None
@@ -987,14 +1003,13 @@ class Popup:
 
     def draw(self):
         """The menu as escapes: a box over the pane (a background of its own, over a picture), the chosen row lit."""
-        rows = ["┌" + "─" * (self.wide - 2) + "┐"]
+        rows = [f"{FRAME}┌{'─' * (self.wide - 2)}┐"]
         for n, (label, on) in enumerate(self.choices):
             mark = ("✓ " if on else "  ") if self.checks else ""
             text = f" {mark}{label}".ljust(self.wide - 2)
-            rows.append(f"│\x1b[{'7' if n == self.index else '27'}m{text}\x1b[27m│")
-        rows.append("└" + "─" * (self.wide - 2) + "┘")
-        return "".join(f"\x1b[{self.top + n + 1};{self.left + 1}H\x1b[0;{MENU}m{row}\x1b[0m"
-                       for n, row in enumerate(rows))
+            rows.append(f"{FRAME}│{CHOSEN if n == self.index else MENU}{text}{FRAME}│")
+        rows.append(f"{FRAME}└{'─' * (self.wide - 2)}┘")
+        return "".join(f"\x1b[{self.top + n + 1};{self.left + 1}H{row}\x1b[0m" for n, row in enumerate(rows))
 
     def handle(self, event):
         """EVENT on the menu: the choice's label, "" when it is dropped, None while it stays."""

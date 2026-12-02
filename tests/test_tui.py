@@ -65,18 +65,26 @@ class Cursor(unittest.TestCase):
         self.assertIsNone(tui.clicked("\x1b[B"))
         self.assertIsNone(tui.clicked("a"))
 
-    def test_the_buttons_sit_at_the_rows_right_end_a_cell_from_each_side_the_default_one_inverted(self):
-        # herdr's popup keeps a blank column inside its right edge: that one is the right side's cell
+    def test_the_buttons_sit_at_the_rows_right_end_a_cell_from_each_side_the_default_one_as_the_sidebars(self):
+        # the right side's cell inside herdr's own blank column, whose fill is the popup's, not the window's
         import tui
         row, spans = tui.buttons(["Cancel", "Open"], 40, "Tab agent")
         plain = re.sub(r"\x1b\[[0-9;]*m", "", row)
         self.assertEqual(len(plain), 40)
-        self.assertTrue(plain.startswith(" Tab agent") and plain.endswith(" Cancel    Open "), plain)
-        self.assertIn(tui.INVERT + " Open " + tui.RESET, row)                 # Enter's, the last one
-        self.assertNotIn(tui.INVERT + " Cancel ", row)
-        self.assertEqual(spans, [(25, 32, "Cancel"), (35, 40, "Open")])
-        self.assertEqual([tui.button_at(column, spans) for column in (24, 25, 32, 33, 35, 40, 41)],
+        self.assertTrue(plain.startswith(" Tab agent") and plain.endswith(" Cancel    Open  "), plain)
+        self.assertIn(tui.BUTTON + " Open " + tui.RESET, row)                 # Enter's, the last one
+        self.assertIn(tui.LOOK["other"] + " Cancel " + tui.RESET, row)        # the others on the input's fill
+        self.assertEqual(spans, [(24, 31, "Cancel"), (34, 39, "Open")])
+        self.assertEqual([tui.button_at(column, spans) for column in (23, 24, 31, 32, 34, 39, 40)],
                          [None, "Cancel", "Cancel", None, "Open", "Open", None])
+
+    def test_the_colors_are_the_sidebars_roles(self):
+        import tui
+        from theme import Theme
+        look = tui.look(Theme({"selection": "#4a4060", "button": "#cba6f7", "button_text": "#181825"}))
+        self.assertEqual(look["chosen"], "\x1b[39;48;2;74;64;96m")             # text on the selection
+        self.assertEqual(look["button"], "\x1b[1;38;2;24;24;37;48;2;203;166;247m")
+        self.assertEqual(tui.look(Theme())["chosen"], "\x1b[39;100m")       # no theme set: the terminal's own
 
     def test_nothing_written_where_the_output_is_no_terminal(self):
         typed, keys = os.openpty()                            # the keys come from a terminal, the output goes to a pipe
@@ -88,8 +96,8 @@ class Cursor(unittest.TestCase):
 
 
 class CloseButtons(unittest.TestCase):
-    """Every popup's close button at its top right, at its edge (herdr's blank column is the cell of air there): air,
-    the close glyph, air, as the sidebar's icons alone, lit under the mouse, its tip after a moment; a click closes."""
+    """Every popup's close button at its top right, a cell from its edge as all in it: air, the close glyph, air, as
+    the sidebar's icons alone, lit under the mouse, its tip after a moment; a click closes."""
 
     def setUp(self):
         sys.path.insert(0, SRC)
@@ -99,16 +107,16 @@ class CloseButtons(unittest.TestCase):
                                       clock=lambda: self.now[0])
 
     def test_it_sits_at_the_top_right_a_cell_from_the_edge(self):
-        self.assertEqual(self.button.span(40), (38, 40))
-        self.assertEqual(self.button.overlay(40), "\x1b7\x1b[1;38H\x1b[90m x \x1b[0m\x1b8")      # as about.html
+        self.assertEqual(self.button.span(40), (37, 39))
+        self.assertEqual(self.button.overlay(40), "\x1b7\x1b[1;37H\x1b[90m x \x1b[0m\x1b8")      # as about.html
 
     def test_the_mouse_lights_it_and_its_tip_comes_after_a_moment(self):
         self.assertEqual(self.button.take("\x1b[<35;38;1M", 40), "kept")              # a move onto it
-        self.assertEqual(self.button.overlay(40), "\x1b7\x1b[1;38H\x1b[39;100m x \x1b[0m\x1b8")
+        self.assertEqual(self.button.overlay(40), "\x1b7\x1b[1;37H\x1b[39;100m x \x1b[0m\x1b8")
         self.assertEqual(self.button.wait(), 0.5)
         self.now[0] += 0.5
         self.assertEqual(self.button.take(None, 40), "kept")                            # the wait ran out
-        self.assertIn("\x1b[2;28H\x1b[39;45m Close (Esc) \x1b[0m", self.button.overlay(40))   # under it, at its edge
+        self.assertIn("\x1b[2;27H\x1b[39;45m Close (Esc) \x1b[0m", self.button.overlay(40))   # under it, at its edge
         self.assertIsNone(self.button.wait())
         self.assertEqual(self.button.take("\x1b[<35;10;5M", 40), "redraw")            # off it: what the tip hid
         self.assertEqual(self.button.take("\x1b[<35;38;1M", 40), "kept")
@@ -117,7 +125,7 @@ class CloseButtons(unittest.TestCase):
 
     def test_a_click_on_it_closes_and_any_other_key_is_the_popups(self):
         self.assertEqual(self.button.take("\x1b[<0;39;1M", 40), "close")
-        for key in ("\x1b[<0;37;1M", "\x1b[<0;38;2M", "\x1b", "\r", "a"):
+        for key in ("\x1b[<0;36;1M", "\x1b[<0;38;2M", "\x1b", "\r", "a"):
             with self.subTest(key=key):
                 self.assertIsNone(self.button.take(key, 40))
 

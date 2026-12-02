@@ -12,9 +12,11 @@ import agent_state  # noqa: E402
 import media  # noqa: E402
 import preview  # noqa: E402
 import runs  # noqa: E402
+import theme  # noqa: E402
 from icons import glyphs  # noqa: E402
 from loop import Loop  # noqa: E402
-from screen import CONTENT, INSET, SPIN, SPINNER, Canvas, Style, icons_on, truncate, width  # noqa: E402
+from screen import (CHOSEN_CHIP, CONTENT, INSET, MAIN_BUTTON, SPIN, SPINNER, Canvas, Style, icons_on,  # noqa: E402
+                    truncate, width)
 from settings import CLOSE_CELLS  # noqa: E402
 from usage_view import Row  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
@@ -399,7 +401,7 @@ class RunsView(Loop):
             words, chosen = NAMES[agent], agent == self.agent
             if chosen:
                 canvas.chip(0, x, width(words) + 2, "hover")
-            canvas.put(0, x + 1, words, Style(fg="text", bg="hover", bold=True) if chosen else Style(
+            canvas.put(0, x + 1, words, CHOSEN_CHIP if chosen else Style(
                 fg="text" if self.pointed == ("agent", agent) else "subtext"))
             canvas.region(0, x, x + width(words) + 2, ("agent", agent))
             x += width(words) + 3
@@ -532,7 +534,7 @@ class RunsView(Loop):
             row.put(x, label, Style(fg="text" if lit else "muted"))
             for value, words, usable in self.choices(stop):
                 chosen = form[stop] == value
-                row.put(at, f" {words} ", Style(fg="text", bg="hover", bold=True) if chosen else Style(
+                row.put(at, f" {words} ", CHOSEN_CHIP if chosen else Style(
                     fg="subtext" if usable else "muted"))
                 if usable:
                     row.regions.append((at, at + width(words) + 2, ("form", (stop, value))))
@@ -545,14 +547,13 @@ class RunsView(Loop):
         words = "Starting…" if form["busy"] else "Open in a chat" if form["agent"] == "claude" \
             and form["when"] == "schedule" else "Start"
         lines.append(Row())
-        lines[-1].put(x, f" {words} ", Style(fg="button_text", bg="button", bold=True) if self.ready() or form["busy"]
+        lines[-1].put(x, f" {words} ", MAIN_BUTTON if self.ready() or form["busy"]
                       else Style(fg="muted", bg="input"))
         lines[-1].regions.append((x, x + width(words) + 2, ("form", ("start",))))
         return lines
 
 def main():
-    state = os.environ.get("HERDR_PLUGIN_STATE_DIR") or os.path.join(
-        os.path.expanduser("~"), ".local", "state", "herdr", "plugins", "herdr-fold.sidebar")
+    state = theme.plugin_state()
     if os.name == "nt":
         from keys_windows import WindowsTerminal as Terminal
     else:

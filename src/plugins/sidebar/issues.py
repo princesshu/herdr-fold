@@ -9,7 +9,7 @@ from github import (ISSUE_GROUPS, LEVELS, ME, STATES, TYPES, Query, ago, issue_f
                     matches, priority, rank, ranked, shown_labels)
 from icons import glyphs
 from pulls import Pulls
-from screen import AIR, BAND, PAD, PLAIN, SPIN, SPINNER, Canvas, Style, truncate, width
+from screen import AIR, BAND, MAIN_BUTTON, PAD, PLAIN, SPIN, SPINNER, Canvas, Style, truncate, width
 from vt import Key, Mouse
 from widgets import TYPED, Action, Confirm, Heading, ListView, Menu, Popup, Row, TextInput
 
@@ -201,7 +201,7 @@ class Issues(Filtered):
             chosen, pointed = name == self.query.state, self.pointed == ("state", name)
             if chosen or pointed:
                 canvas.chip(y, x, width(label) + 2, "button" if chosen else "hover")
-            style = (Style(fg="button_text", bg="button", bold=True) if chosen
+            style = (MAIN_BUTTON if chosen
                      else Style(fg="text", bg="hover") if pointed else Style(fg="muted"))
             end = canvas.put(y, x + 1, truncate(label, max(1, refresh - AIR - x - 1)), style)
             canvas.region(y, x, end + 1, ("state", name))

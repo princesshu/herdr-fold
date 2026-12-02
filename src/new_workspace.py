@@ -19,16 +19,14 @@ from projects import repositories, start  # noqa: E402
 import widgets  # noqa: E402  the sidebar's, on the path herdrlib gives
 from icons import icon  # noqa: E402  the sidebar's, on the path herdrlib gives
 from screen import after, icons_on, truncate  # noqa: E402  the sidebar's, on the path herdrlib gives
-from tui import (CLOSE_ROOM, CLOSED, GAP, GRAY, INVERT, MARGIN, RESET, RIGHT, button_at, buttons, clicked,  # noqa: E402
-                 close_button, mouse, printable, read_key, wait_and_exit)
+from tui import (BOLD, CHOSEN, CLOSE_ROOM, CLOSED, FAINT, GAP, LOOK, MARGIN, RESET, RIGHT, button_at,  # noqa: E402
+                 buttons, clicked, close_button, mouse, printable, read_key, wait_and_exit)
 
 HOME = os.path.expanduser("~")
-BOLD = "\x1b[1m"
 FIRST_ROW = 3              # the tree's first row on screen, under the title and the filter
 DOUBLE = 0.4               # seconds within which a second click on a row opens it
 ADD_MACHINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "add_machine.py")    # Add machine…'s popup
-NAME_CELLS = 48            # a row's cells before its tags, fewer in a narrower window (a wrapped row moves the clicks)
-TAGS_CELLS = 8             # "git open"
+TAGS_CELLS = 8             # "git open", at a row's right end
 TITLE_LEAST = 12           # a title's cells the whole agent toggle leaves at least: in less, it shows the chosen one
 
 Row = collections.namedtuple("Row", "path name depth open")
@@ -206,7 +204,7 @@ class Picker:
         if not FIRST_ROW <= at < FIRST_ROW + len(shown):
             return None
         row, self.chosen = shown[at - FIRST_ROW], self.top + at - FIRST_ROW
-        mark = 2 + len(indent(row.depth))
+        mark = 2 + MARGIN + len(indent(row.depth))
         if row.depth and mark <= column <= mark + 1:
             self.shown(row.path, row.path not in self.opened)
             self.last = None
@@ -265,9 +263,10 @@ def screen(picker, opened, height, width):
     """The picker: the folder as the title with the agent toggle on its right, what you type to filter by (only then),
     the tree, and the keys that are not obvious with Cancel and Open."""
     rows, icons = picker.fit(height), icons_on(PLUGIN_STATE)
-    cells = max(1, min(NAME_CELLS, width - TAGS_CELLS - 3))
+    cells = max(1, width - MARGIN - RIGHT - TAGS_CELLS - 3)     # a row across, its tags at the end, as the sidebar's
     agents = toggled(picker.agent, width)
-    toggle = " │ ".join(f"{INVERT} {a} {RESET}" if a == picker.agent else f" {a} " for a in agents)
+    toggle = f" {FAINT}│{RESET} ".join(f"{LOOK['chip'] if a == picker.agent else LOOK['chip_off']} {a} {RESET}"
+                                         for a in agents)
     title = title_of(picker.root, width, agents)
     lines = [" " * MARGIN + f"{BOLD}{title}{RESET}" + " " * (toggle_start(title, width, agents) - MARGIN - len(title))
              + toggle
@@ -277,8 +276,10 @@ def screen(picker, opened, height, width):
         folder = icon(row.name, True, row.open) + after(True) if icons else ""
         cell = indent(row.depth) + mark + folder + printable(row.name)
         tags = " ".join(tag for tag, on in (("git", is_repo(row.path)), ("open", row.path in opened)) if on)
-        color = INVERT if n == picker.chosen else GRAY if row.depth and row.name.startswith(".") else ""
-        lines.append(f"{color} {cell[:cells]:{cells}} {GRAY if n != picker.chosen else ''}{tags:{TAGS_CELLS}} {RESET}")
+        chosen = n == picker.chosen
+        color = CHOSEN if chosen else FAINT if row.depth and row.name.startswith(".") else ""
+        faint = LOOK["faint_lit"] if chosen else FAINT
+        lines.append(" " * MARGIN + f"{color} {cell[:cells]:{cells}} {faint}{tags:>{TAGS_CELLS}} {RESET}")
     lines += ["", picker_buttons(width)[0]]
     return "\x1b[2J\x1b[H" + "\n".join(lines)
 

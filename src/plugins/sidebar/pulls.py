@@ -8,9 +8,9 @@ from filters import Filtered, Filters, counted
 from github import ME, PULL_GROUPS, PULL_STATES, Query, ago, checks_mark, checks_said, pull_facets, pull_search, \
     review_state
 from icons import glyphs
-from screen import AIR, BAND, PAD, SPIN, SPINNER, Style, truncate, width
+from screen import AIR, BAND, MAIN_BUTTON, PAD, SPIN, SPINNER, Style, truncate, width
 from vt import Key, Mouse
-from widgets import TYPED, Action, ListView, Popup, TextInput
+from widgets import TYPED, Action, ListView, TextInput
 
 KEYS = {"t": "pull_to_agent", "b": "pull_web", "o": "preview_pull", "enter": "preview_pull"}
 HOVER = ("agent", "web")                  # the buttons a pull request shows on hover, in this order
@@ -158,7 +158,7 @@ class Pulls(Filtered):
             chosen, pointed = name == self.state, self.pointed == ("state", name)
             if chosen or pointed:
                 canvas.chip(y, x, width(label) + 2, "button" if chosen else "hover")
-            style = (Style(fg="button_text", bg="button", bold=True) if chosen
+            style = (MAIN_BUTTON if chosen
                      else Style(fg="text", bg="hover") if pointed else Style(fg="muted"))
             end = canvas.put(y, x + 1, truncate(label, max(1, refresh - AIR - x - 1)), style)
             canvas.region(y, x, end + 1, ("state", name))

@@ -22,6 +22,7 @@ src/projects.py        | .config/herdr-fold/projects.py | tui
 src/statusline_setup.py | .config/herdr-fold/statusline_setup.py | both
 src/statusline.py      | .config/herdr-fold/statusline.py | both
 src/usage.py           | .config/herdr-fold/usage.py | both
+src/theme.py           | .config/herdr-fold/theme.py | both
 src/statefile.py       | .config/herdr-fold/statefile.py | both
 src/claude_trust.py    | .config/herdr-fold/claude_trust.py | tui
 src/i18n.py            | .config/herdr-fold/i18n.py | both

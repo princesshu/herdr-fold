@@ -12,9 +12,8 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 import apply  # noqa: E402
 from i18n import line, t  # noqa: E402
-from tui import CLOSE_ROOM, CLOSED, MARGIN, RIGHT, close_button, mouse, read_key, wait_and_exit  # noqa: E402
-
-RESET, BOLD, NORMAL = "\x1b[0m", "\x1b[1m", "\x1b[22m"
+from tui import (BOLD, CLOSE_ROOM, CLOSED, MARGIN, NORMAL, RESET, RIGHT, close_button, mouse, read_key,  # noqa: E402
+                 wait_and_exit)
 
 
 def rgb(color):

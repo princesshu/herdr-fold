@@ -10,6 +10,7 @@ import sys
 import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
+import theme  # noqa: E402  (core/theme.py's copy beside it: herdr-fold's one palette)
 import usage  # noqa: E402  (core/usage.py's copy beside it: the limits as every chat told them)
 
 CHOICE = os.path.join(os.path.expanduser("~"), ".config", "herdr-fold", "statusline.json")
@@ -20,19 +21,22 @@ HOURS = ("ObjC.import('Foundation'); "
          "$.NSDateFormatter.dateFormatFromTemplateOptionsLocale('j', 0, $.NSLocale.currentLocale).js")
 
 
-def rgb(r, g, b):
-    return f"\x1b[38;2;{r};{g};{b}m"
+COLORS = theme.Theme.load()     # the sidebar's (the theme setter's), else the terminal's own: the TUI's one palette
 
 
-TEAL = rgb(78, 201, 212)        # the model
-PURPLE = rgb(197, 134, 192)     # the effort, next to the model
-YELLOW = rgb(215, 186, 125)     # the context
-GREEN = rgb(166, 227, 161)      # a limit's use: below 50%
-WARN = rgb(249, 226, 175)       # from 50%
-CRIT = rgb(243, 139, 168)       # from 80%
-GRAY = rgb(147, 153, 178)       # labels, separators, details
+def paint(role):
+    return f"\x1b[{COLORS.color(role, 'fg')}m"
+
+
+MODEL = paint("done")           # the model
+EFFORT = paint("accent")        # the effort, next to the model
+CONTEXT = paint("modified")     # the context
+LOW = paint("added")            # a limit's use: below 50%
+HALF = paint("modified")        # from 50%
+HIGH = paint("deleted")         # from 80%
+LABEL = paint("muted")          # labels, separators, details
 RESET = "\x1b[0m"
-SEP = f"{GRAY}|{RESET}"
+SEP = f"{LABEL}|{RESET}"
 COLOR = re.compile(r"\x1b\[[0-9;]*m")
 NOTE = re.compile(r"\s*\(.*\)$")                       # the model name's note: "Opus 5.5 (1M context)"
 INDENT = 2                                              # Claude Code draws the line two cells in
@@ -88,7 +92,7 @@ def tokens(value):
 
 
 def level(used):
-    return CRIT if used >= 80 else WARN if used >= 50 else GREEN
+    return HIGH if used >= 80 else HALF if used >= 50 else LOW
 
 
 def until(reset, now, short=False):
@@ -196,34 +200,34 @@ def draw(data, show, now, step, limits):
     if model not in (None, ""):
         if step >= NO_NOTE:
             model = NOTE.sub("", model) or model
-        line = f"{TEAL}{model}{RESET}"
+        line = f"{MODEL}{model}{RESET}"
         effort = field(data, "effort", "level")             # absent where the model has no reasoning effort
         if show["effort"] and effort not in (None, "") and step < NO_EFFORT:
-            line += f" {GRAY}({RESET}{PURPLE}{effort}{RESET}{GRAY}){RESET}"
+            line += f" {LABEL}({RESET}{EFFORT}{effort}{RESET}{LABEL}){RESET}"
     label = {key: names[step >= SHORT_LABELS] for key, names in LABELS.items()}
     # the context, and the limits (Pro and Max subscribers only), from the first answer on
     used = percent(field(data, "context_window", "used_percentage"))
     if show["context"] and used is not None:
         size = tokens(field(data, "context_window", "context_window_size")) if step < NO_SIZE else ""
-        line += f" {SEP} {GRAY}{label['context']}{RESET} {YELLOW}{used}%{RESET}"
-        line += f"{GRAY}{size}{RESET}" if size else ""
+        line += f" {SEP} {LABEL}{label['context']}{RESET} {CONTEXT}{used}%{RESET}"
+        line += f"{LABEL}{size}{RESET}" if size else ""
     five, week = limits["five_hour"], limits["week"]
     if show["five_hour"] and five:
         used, reset = five["used"], five["resets"]
         extra = until(reset, now, step >= SHORT_TIMES) if step < NO_RESET else ""
-        line += f" {SEP} {GRAY}{label['five_hour']}{RESET} {level(used)}{used}%{RESET}{GRAY}{extra}{RESET}"
+        line += f" {SEP} {LABEL}{label['five_hour']}{RESET} {level(used)}{used}%{RESET}{LABEL}{extra}{RESET}"
     if show["weekly"] and week:
         used, reset = week["used"], week["resets"]
         extra = "" if reset is None or step >= NO_WEEKLY_RESET else weekday(reset, now, step >= SHORT_TIMES)
-        line += f" {SEP} {GRAY}{label['weekly']}{RESET} {level(used)}{used}%{RESET}{GRAY}{extra}{RESET}"
+        line += f" {SEP} {LABEL}{label['weekly']}{RESET} {level(used)}{used}%{RESET}{LABEL}{extra}{RESET}"
     # a model's own week, where the account has one; past its reset (Claude's cache not fetched since) its use unknown
     for one in limits["models"] if show["model_weekly"] and step < NO_MODELS else ():
         if one["resets"] is None or one["resets"] > now:
-            line += f" {SEP} {GRAY}{one['name']}:{RESET} {level(one['used'])}{one['used']}%{RESET}"
+            line += f" {SEP} {LABEL}{one['name']}:{RESET} {level(one['used'])}{one['used']}%{RESET}"
     spent = field(data, "cost", "total_cost_usd")       # Claude's own count of the session
     if show["cost"] and usage.number(spent) and spent >= 0.005 and step < NO_COST:
         # Claude's count at list prices, an estimate on a plan (its API value) and with an API key: ~, as herdr-fold's
-        line += f" {SEP} {GRAY}~${spent:,.2f}{RESET}" if line else f"{GRAY}~${spent:,.2f}{RESET}"
+        line += f" {SEP} {LABEL}~${spent:,.2f}{RESET}" if line else f"{LABEL}~${spent:,.2f}{RESET}"
     return line
 
 

@@ -112,6 +112,7 @@ class View(unittest.TestCase):
         time.tzset()
         self.addCleanup(time.tzset)
         set_attrs(self, machines_view, BESIDE=self.beside)
+        set_attrs(self, sys.modules["theme"], STATE=os.path.join(SRC, "no-theme"))    # the tree: no theme set
         self.said, self.looked = here(), []
         patch = mock.patch.object(machines_view, "look", lambda folder, listed: (
             self.looked.append((folder, listed)), self.said)[1])

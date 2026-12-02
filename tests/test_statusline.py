@@ -27,17 +27,23 @@ MONDAY = 1793019600                                     # Monday, 26 October 202
 FULL = ('{"model":{"display_name":"Opus 5.5"},"effort":{"level":"high"},"context_window":{"used_percentage":12.5},'
         '"rate_limits":{"five_hour":{"used_percentage":63.5,"resets_at":1000},'
         '"seven_day":{"used_percentage":91,"resets_at":%d}}}' % MONDAY)
-TEAL, PURPLE, YELLOW = "\x1b[38;2;78;201;212m", "\x1b[38;2;197;134;192m", "\x1b[38;2;215;186;125m"
-GREEN, WARN, CRIT = "\x1b[38;2;166;227;161m", "\x1b[38;2;249;226;175m", "\x1b[38;2;243;139;168m"
-GRAY, RESET = "\x1b[38;2;147;153;178m", "\x1b[0m"
-SEP = f" {GRAY}|{RESET} "
+# the theme's roles, no theme set (no colors.json): the terminal's own colors, which follow its theme
+MODEL, EFFORT, CONTEXT = "\x1b[36m", "\x1b[35m", "\x1b[33m"           # done, accent, modified
+LOW, HALF, HIGH = "\x1b[32m", "\x1b[33m", "\x1b[31m"                  # added, modified, deleted
+LABEL, RESET = "\x1b[90m", "\x1b[0m"                                    # muted
+SEP = f" {LABEL}|{RESET} "
 
 
-def run(data, choice=None, columns=None, twelve=True, kept=None, blocked=False, before=None, cache=None):
+def run(data, choice=None, columns=None, twelve=True, kept=None, blocked=False, before=None, cache=None, colors=None):
     """What the status line prints for Claude's JSON DATA, CHOICE as statusline.json, COLUMNS the pane's width, hours
-    TWELVE or 24 (time.json's), in UTC, nothing on the PATH. KEPT gets the limits it kept (None for none); BLOCKED puts
-    a file where their folder goes; BEFORE: another chat's kept; CACHE: Claude's own .claude.json."""
+    TWELVE or 24 (time.json's), in UTC, no PATH; KEPT gets the limits kept (None: none); BLOCKED puts a file where their
+    folder goes; BEFORE: another chat's kept; CACHE: Claude's .claude.json; COLORS: the theme setter's colors.json."""
     with tempfile.TemporaryDirectory() as home:
+        if colors is not None:
+            sidebar = os.path.join(home, ".local", "state", "herdr", "plugins", "herdr-fold.sidebar")
+            os.makedirs(sidebar)
+            with open(os.path.join(sidebar, "colors.json"), "w") as f:
+                json.dump(colors, f)
         if cache is not None:
             with open(os.path.join(home, ".claude.json"), "w") as f:
                 json.dump(cache, f)
@@ -74,26 +80,26 @@ class Statusline(unittest.TestCase):
 
     def test_the_whole_line(self):
         self.assertEqual(run(FULL),
-                         f"{TEAL}Opus 5.5{RESET} {GRAY}({RESET}{PURPLE}high{RESET}{GRAY}){RESET}"
-                         f"{SEP}{GRAY}context:{RESET} {YELLOW}12%{RESET}"
-                         f"{SEP}{GRAY}current:{RESET} {WARN}64%{RESET}{GRAY}{RESET}"
-                         f"{SEP}{GRAY}weekly:{RESET} {CRIT}91%{RESET}{GRAY}/Monday 1pm{RESET}")
+                         f"{MODEL}Opus 5.5{RESET} {LABEL}({RESET}{EFFORT}high{RESET}{LABEL}){RESET}"
+                         f"{SEP}{LABEL}context:{RESET} {CONTEXT}12%{RESET}"
+                         f"{SEP}{LABEL}current:{RESET} {HALF}64%{RESET}{LABEL}{RESET}"
+                         f"{SEP}{LABEL}weekly:{RESET} {HIGH}91%{RESET}{LABEL}/Monday 1pm{RESET}")
 
     def test_only_the_chosen_items(self):
         self.assertEqual(run(FULL, '{"claude": {"effort": false, "weekly": false}}'),
-                         f"{TEAL}Opus 5.5{RESET}{SEP}{GRAY}context:{RESET} {YELLOW}12%{RESET}"
-                         f"{SEP}{GRAY}current:{RESET} {WARN}64%{RESET}{GRAY}{RESET}")
+                         f"{MODEL}Opus 5.5{RESET}{SEP}{LABEL}context:{RESET} {CONTEXT}12%{RESET}"
+                         f"{SEP}{LABEL}current:{RESET} {HALF}64%{RESET}{LABEL}{RESET}")
 
     def test_the_context_window_size_beside_the_context(self):
         # one item with the context, as Codex's line has it (context-window-size): the same items for both agents
-        model = f"{TEAL}Opus 5.5{RESET}{SEP}"
+        model = f"{MODEL}Opus 5.5{RESET}{SEP}"
         for size, shown in ((1000000, "/1M"), (200000, "/200k"), (1500000, "/1.5M")):
             data = ('{"model":{"display_name":"Opus 5.5"},"context_window":{"used_percentage":12.5,'
                     '"context_window_size":%d}}' % size)
-            self.assertEqual(run(data), f"{model}{GRAY}context:{RESET} {YELLOW}12%{RESET}{GRAY}{shown}{RESET}")
+            self.assertEqual(run(data), f"{model}{LABEL}context:{RESET} {CONTEXT}12%{RESET}{LABEL}{shown}{RESET}")
         data = ('{"model":{"display_name":"Opus 5.5"},"context_window":{"used_percentage":12.5,'
                 '"context_window_size":1000000}}')
-        self.assertEqual(run(data, '{"claude": {"context": false}}'), f"{TEAL}Opus 5.5{RESET}")
+        self.assertEqual(run(data, '{"claude": {"context": false}}'), f"{MODEL}Opus 5.5{RESET}")
 
     def test_the_context_and_its_window_size_are_one_choice(self):
         # two would show the context twice in the installer's list (context: 22% and context: 22%/1M)
@@ -111,10 +117,10 @@ class Statusline(unittest.TestCase):
         key = ('{"model":{"display_name":"Opus 5.5"},"context_window":{"used_percentage":34},'
                '"cost":{"total_cost_usd":4.12}}')
         on = '{"claude": {"cost": true}}'                             # the one item switched on by its user
-        start = f"{TEAL}Opus 5.5{RESET}{SEP}{GRAY}context:{RESET} {YELLOW}34%{RESET}"
-        self.assertEqual(run(plan, on), f"{start}{SEP}{GRAY}current:{RESET} {WARN}72%{RESET}{GRAY}{RESET}"
-                                    f"{SEP}{GRAY}~$4.12{RESET}")
-        self.assertEqual(run(key, on), f"{start}{SEP}{GRAY}~$4.12{RESET}")
+        start = f"{MODEL}Opus 5.5{RESET}{SEP}{LABEL}context:{RESET} {CONTEXT}34%{RESET}"
+        self.assertEqual(run(plan, on), f"{start}{SEP}{LABEL}current:{RESET} {HALF}72%{RESET}{LABEL}{RESET}"
+                                    f"{SEP}{LABEL}~$4.12{RESET}")
+        self.assertEqual(run(key, on), f"{start}{SEP}{LABEL}~$4.12{RESET}")
         self.assertEqual(re.sub(r"\x1b\[[0-9;]*m", "", run(plan, on, columns="42")),
                          "Opus 5.5 | context: 34% | current: 72%")
 
@@ -122,8 +128,8 @@ class Statusline(unittest.TestCase):
         data = FULL[:-1] + ',"cost":{"total_cost_usd":1234.5}}'
         on = '{"claude": {"cost": true}}'
         whole = run(data, on)
-        self.assertTrue(whole.endswith(f"{SEP}{GRAY}~$1,234.50{RESET}"), whole)
-        self.assertEqual(whole[:-len(f"{SEP}{GRAY}~$1,234.50{RESET}")], run(FULL))
+        self.assertTrue(whole.endswith(f"{SEP}{LABEL}~$1,234.50{RESET}"), whole)
+        self.assertEqual(whole[:-len(f"{SEP}{LABEL}~$1,234.50{RESET}")], run(FULL))
         plain = len(re.sub(r"\x1b\[[0-9;]*m", "", whole))
         self.assertEqual(run(data, on, columns=str(plain + 2)), whole)          # it fits: Claude's two cells of indent
         self.assertEqual(run(data, on, columns=str(plain + 1)), run(FULL))      # a cell short: the cost goes, alone
@@ -135,21 +141,27 @@ class Statusline(unittest.TestCase):
     def test_a_damaged_choice_shows_everything(self):
         self.assertEqual(run(FULL, '{"claude": '), run(FULL))
 
+    def test_its_colors_are_the_themes_as_every_tui_surface(self):
+        colors = {"done": "#94e2d5", "accent": "#cba6f7", "muted": "#7f849c"}
+        self.assertEqual(run('{"model":{"display_name":"Haiku 5.5"},"effort":{"level":"medium"}}', colors=colors),
+                         "\x1b[38;2;148;226;213mHaiku 5.5\x1b[0m \x1b[38;2;127;132;156m(\x1b[0m"
+                         "\x1b[38;2;203;166;247mmedium\x1b[0m\x1b[38;2;127;132;156m)\x1b[0m")
+
     def test_before_the_first_answer(self):
         self.assertEqual(run('{"model":{"display_name":"Haiku 5.5"},"effort":{"level":"medium"}}'),
-                         f"{TEAL}Haiku 5.5{RESET} {GRAY}({RESET}{PURPLE}medium{RESET}{GRAY}){RESET}")
+                         f"{MODEL}Haiku 5.5{RESET} {LABEL}({RESET}{EFFORT}medium{RESET}{LABEL}){RESET}")
 
     def test_none_used_yet_is_zero_and_a_half_rounds_to_even(self):
         self.assertEqual(run('{"model":{"display_name":"Opus 5.5"},"context_window":{"used_percentage":0},'
                              '"rate_limits":{"five_hour":{"used_percentage":13.5}}}'),
-                         f"{TEAL}Opus 5.5{RESET}{SEP}{GRAY}context:{RESET} {YELLOW}0%{RESET}"
-                         f"{SEP}{GRAY}current:{RESET} {GREEN}14%{RESET}{GRAY}{RESET}")
+                         f"{MODEL}Opus 5.5{RESET}{SEP}{LABEL}context:{RESET} {CONTEXT}0%{RESET}"
+                         f"{SEP}{LABEL}current:{RESET} {LOW}14%{RESET}{LABEL}{RESET}")
 
     def test_the_time_left_until_the_five_hour_reset(self):
         now = int(time.time())
         for left, shown in ((7530, "/2hr 5m"), (330, "/5m")):          # 30 seconds to spare for a slow start
             data = '{"rate_limits":{"five_hour":{"used_percentage":80,"resets_at":%d}}}' % (now + left)
-            self.assertIn(f"{CRIT}80%{RESET}{GRAY}{shown}{RESET}", run(data))
+            self.assertIn(f"{HIGH}80%{RESET}{LABEL}{shown}{RESET}", run(data))
 
     def test_a_narrow_pane_gets_a_shorter_line_one_step_at_a_time(self):
         data = ('{"model":{"display_name":"Opus 5.5 (1M context)"},"effort":{"level":"high"},'
@@ -167,7 +179,7 @@ class Statusline(unittest.TestCase):
             self.assertEqual(re.sub(r"\x1b\[[0-9;]*m", "", run(data, columns=columns)), line, columns)
 
     def test_the_weekly_reset_in_the_machines_24_hours(self):
-        self.assertIn(f"{CRIT}91%{RESET}{GRAY}/Monday 13:00{RESET}", run(FULL, twelve=False))
+        self.assertIn(f"{HIGH}91%{RESET}{LABEL}/Monday 13:00{RESET}", run(FULL, twelve=False))
         self.assertIn("wk 91%/Mon 13:00", re.sub(r"\x1b\[[0-9;]*m", "", run(FULL, columns="70", twelve=False)))
 
     def test_without_a_width_the_line_stays_whole(self):
@@ -203,7 +215,7 @@ class Statusline(unittest.TestCase):
              "resets_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now + 4 * 86400)),
              "scope": {"model": {"display_name": "Fable"}}, "is_active": False}]}}}
         line = run(FULL, cache=cache)
-        self.assertEqual(line, run(FULL) + f"{SEP}{GRAY}Fable:{RESET} {GREEN}38%{RESET}")
+        self.assertEqual(line, run(FULL) + f"{SEP}{LABEL}Fable:{RESET} {LOW}38%{RESET}")
         self.assertEqual(run(FULL, '{"claude": {"model_weekly": false}}', cache=cache), run(FULL))
         # a narrower pane drops it first, the rest as before
         self.assertEqual(run(FULL, columns=str(len(plain(line)) + 1), cache=cache), run(FULL))

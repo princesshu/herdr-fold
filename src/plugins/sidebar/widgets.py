@@ -5,7 +5,7 @@ import time
 from dataclasses import dataclass, replace
 
 from icons import glyphs
-from screen import PLAIN, Style, char_width, truncate, width
+from screen import MAIN_BUTTON, PLAIN, Style, char_width, truncate, width
 
 DOUBLE_CLICK = 0.4            # seconds: a click on the same place sooner than this after one is a double (or triple)
 TURN, TURNING = 0.08, "⌟"     # a fold's chevron turning: a terminal turns nothing, so a frame at 45° between › and ⌄
@@ -455,7 +455,7 @@ class Menu:
                 canvas.put(y + i, x, "├" + "─" * (cells - 2) + "┤", frame)
                 continue
             chosen = i - 1 == self.index and self.choosable(choice)
-            style = (Style(fg="button_text", bg="button", bold=True) if chosen
+            style = (MAIN_BUTTON if chosen
                      else Style(fg="text", bg="hover" if i - 1 == self.hover and self.choosable(choice) else "panel"))
             canvas.put(y + i, x, "│", frame)                 # lit from frame to frame, a cell of air round its text
             canvas.put(y + i, x + 1, " " * (cells - 2), style)
@@ -532,7 +532,7 @@ class Confirm:
         col = x + 1
         for name, label in (("yes", self.yes), ("no", "Cancel")):
             chosen = self.choice == name
-            style = Style(fg="button_text", bg="button", bold=True) if chosen else Style(bg="input")
+            style = MAIN_BUTTON if chosen else Style(bg="input")
             text = f" {label} "
             end = canvas.put(y + row, col, text, style)
             canvas.region(y + row, col, end, f"confirm:{name}")

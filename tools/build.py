@@ -1,6 +1,6 @@
 """Writes the copies of core/, the shared data layer: into the TUI sidebar (src/plugins/sidebar/), Spaces (git.py), the
-status line (usage.py), the Herdr app mod (helper.js, the source it runs with Python's -c on the space's machine;
-icons.js, the icons); and the app's themes, from the TUI's. Edit those, run this: tests/test_tools_build.py checks."""
+status line (usage.py, theme.py), the Herdr app mod (helper.js, the source it runs with Python's -c on the space's
+machine; icons.js, the icons); and the app's themes, from the TUI's. Edit those, run this; test_tools_build checks."""
 import ast
 import importlib.util
 import io
@@ -15,8 +15,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIDEBAR = os.path.join("src", "plugins", "sidebar")
 # Spaces' copies: core/git.py, its Spaces row's repository inside a folder (the app's list's too), and its imports
 SPACES, SPACES_CORE = os.path.join("src", "plugins", "spaces"), ["git.py"]
-# the status line's (src/statusline.py, both clients'): the limits every chat told, and their imports
-STATUSLINE, STATUSLINE_CORE = "src", ["usage.py"]
+# the status line's (src/statusline.py, both clients'): the limits every chat told, the sidebar's colors, and their
+# imports
+STATUSLINE, STATUSLINE_CORE = "src", ["usage.py", "theme.py"]
 # the installer's (src/herdr_config.py): herdr's config.toml read by line, which the sidebar's Settings changes too
 CONFIG, CONFIG_CORE = "src", ["herdr_toml.py"]
 WIDTH = 110                   # a string literal's cells on a line of helper.js

@@ -33,6 +33,11 @@ class Style:
 
 
 PLAIN = Style()
+# the looks every view shares, the popups and the preview too (one palette): a chosen row, the default button (Enter's,
+# a menu's chosen row), a chosen chip
+CHOSEN_ROW = Style(fg="text", bg="selection")
+MAIN_BUTTON = Style(fg="button_text", bg="button", bold=True)
+CHOSEN_CHIP = Style(fg="text", bg="hover", bold=True)
 
 
 def char_width(ch):
