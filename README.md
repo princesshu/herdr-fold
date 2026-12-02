@@ -59,9 +59,6 @@ In the workspace's own order, the TUI's (herdr in Ghostty) and the Herdr app's a
 - **The Herdr app**: all of it as a layout of herdr's desktop app, alone or beside the TUI, with its own command palette
   and one Settings: [The Herdr app](docs/app.md).
 
-![An issue from the sidebar goes to Claude, which fixes it, and the message it writes closes the
-issue](assets/screenshots/tui-issue-to-agent.webp)
-
 ## Requirements
 
 - a Mac with Apple silicon and macOS 15 or later (what Homebrew supports; on an Intel Mac the install may get

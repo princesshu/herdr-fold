@@ -114,8 +114,8 @@ the issue it fixes and the Graph, Issues by priority](../../../assets/screenshot
   **Chats: find** (`actions.py find-chat`) opens the list, its filter empty and the keys going to it, in the tab's
   sidebar (one closed by hand comes back) or the space's first.
 
-  ![Chats open in the sidebar beside Claude: each space's chats, lumen-api's open with Claude's two and Codex's
-  four, a running one's mark in its state's color, the closed ones faint](../../../assets/screenshots/tui-chats.webp)
+  ![Chats open in the sidebar beside Claude: each space's chats, lumen-api's open with Claude's and Codex's four,
+  the open one's mark in its state's color, the closed ones faint](../../../assets/screenshots/tui-chats.webp)
 - **Agent:** what the agent in the tab starts with in the folder: its model, effort and start-up context, then Usage
   (a plan's limits or an API key's month against its budget), Subagents, Rules, Skills, Permissions (Mode, Sandbox,
   the rules, every hook) and Connectors. The chosen row has its properties, its buttons and, where it can be changed,

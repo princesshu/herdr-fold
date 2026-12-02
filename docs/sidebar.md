@@ -101,18 +101,12 @@ fal…`, `Add ElevenLabs…` and the like fill the add form ([Media services](ha
 service made shows in the preview tab with where it came from ([Pictures, audio and video an agent
 made](usage.md#pictures-audio-and-video-an-agent-made)).
 
-The pictures below are from before the view's redesign; its sections, their order and the words are in that page.
+![The Usage view over lumen-api's tab, 7 days of every agent: Claude on Max as API value with no charge on the plan,
+Codex on an API key spent, December against its $150 budget, the tokens, per day by model, by project and the
+chats](../assets/screenshots/tui-usage.webp)
 
-![The Agent view beside Claude in lumen-api: Usage folded to Claude's 5 hours at 64%, Rules, Permissions open with
-the mode (Edit automatically) and the project's allow and ask rules, Skills, Connectors and
-Agents](../assets/screenshots/tui-agent.webp)
-
-![The Usage view over lumen-api's tab, 7 days of every agent: Claude on Max as API value, Codex on an API key spent,
-November against its $150 budget, the tokens, per day by model, by project and the
-conversations](../assets/screenshots/tui-usage.webp)
-
-![The preview tab's graph on This conversation: Claude's path numbered (Read · Edit · Write, then Bash), its cost,
-model and tokens, and each tool's calls; the sidebar's Agent view beside it](../assets/screenshots/tui-graph.webp)
+![The preview tab's graph on This chat: Claude's path numbered (Read · Edit · Write, then Bash), its cost and tokens,
+and each tool's calls; the sidebar's Agent view beside it](../assets/screenshots/tui-graph.webp)
 
 It reads the setup again every 30 s while shown and every 5 minutes behind another view, for its dot (not at all
 while More leaves it off the row).
