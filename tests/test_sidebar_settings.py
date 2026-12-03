@@ -105,7 +105,7 @@ class General(Popup):
         self.assertEqual({(style.fg, style.bg, style.bold) for _ch, style in rows[2][1:LIST - 1]},
                          {("subtext", None, False)})
         self.assertEqual({rows[y][LIST] for y in range(HIGH)}, {("│", settings.Style(fg="guide"))})
-        lit = settings.Style(fg="button_text", bg="button", bold=True)
+        lit = settings.Style(fg="text", bg="hover", bold=True)                   # a chosen chip, never the accent
         self.assertEqual([style for _ch, style in rows[2][AT:AT + 11]], [lit] * 11)
         self.assertEqual(rows[2][AT + 11][1].bg, None)                           # a cell between the two
         self.assertEqual({style for _ch, style in rows[2][AT + 13:AT + 24]}, {settings.Style(fg="muted")})
@@ -125,7 +125,7 @@ class General(Popup):
         rows = self.rows(app)
         self.assertEqual((rows[0][-1], rows[2]), ("×", line(" Nerd Font   Plain marks", " Notifications")))
         self.assertEqual([app.canvas.rows[2][x][1].bg for x in (AT, AT + 11, AT + 12, AT + 24, AT + 25)],
-                         [None, None, "button", "button", None])
+                         [None, None, "hover", "hover", None])
         self.assertEqual(app.canvas.rows[2][AT + 1][1], settings.Style(fg="muted"))
         app.handle(Key("left"))
         app.draw()
@@ -149,14 +149,14 @@ class General(Popup):
         with open(os.path.join(self.state, "settings.json"), "w", encoding="utf-8") as f:
             json.dump({"icons": False}, f)
         app = self.open(section=None)
-        self.assertEqual((self.rows(app)[0][-1], app.canvas.rows[2][AT + 13][1].bg), ("×", "button"))
+        self.assertEqual((self.rows(app)[0][-1], app.canvas.rows[2][AT + 13][1].bg), ("×", "hover"))   # a chosen chip
 
     def test_settings_that_cannot_be_written_leave_the_option_as_it_was(self):
         app = self.open(section=None)
         with mock.patch.object(settings.statefile, "update", side_effect=OSError("read-only")):
             app.handle(Key("right"))
         app.draw()
-        self.assertEqual(app.canvas.rows[2][AT][1].bg, "button")
+        self.assertEqual(app.canvas.rows[2][AT][1].bg, "hover")
 
     def test_abouts_keys_do_nothing_in_general(self):
         check = mock.Mock(return_value=FOUND)

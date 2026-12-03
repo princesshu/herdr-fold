@@ -873,8 +873,9 @@ class IssuesTab(Harness):
         self.assertEqual(strays(canvas), [], self.screen())
         edges = (INSET, self.NAMED - INSET)
         self.assertEqual([reach(canvas, row) for row in (field - 1, field, field + 1)], [edges] * 3)
+        # Open's chosen chip on the hover's (its air counted as a highlight's), the bar at its edge, the age inside
         self.assertEqual((reach(canvas, self.at("Open"))[0], reach(canvas, y)[0], reach(canvas, y + 1)),
-                         (INSET, INSET, (INSET, self.NAMED - CONTENT)))      # the bar at its edge, the age inside
+                         (CONTENT, INSET, (INSET, self.NAMED - CONTENT)))
         self.assertEqual(text(canvas, y)[INSET], "▌")                       # its priority's bar first
         set_env(self, GH_ISSUES="[]")
         self.term.type(Key("char", "R"))

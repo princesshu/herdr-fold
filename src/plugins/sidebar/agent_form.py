@@ -2,7 +2,7 @@
 harness-editing.html's TUI frames: its controls, the layer, the lines it changes, when and what overrides it, all in
 core's words; its keys and presses. It only asks: the family plans and saves."""
 from harness_edit import MANAGED
-from screen import AIR, INSET, Style, truncate, width
+from screen import AIR, CHOSEN_CHIP, INSET, Style, truncate, width
 from widgets import Action, TextInput, wrap
 
 SWITCH = ((True, "on"), (False, "off"))      # a switch's two chips, as the frames draw them
@@ -346,9 +346,8 @@ class Form:
                 "choose", one["id"], choice["id"]))
             if lit:
                 canvas.chip(y, x, width(words) + 2, "hover" if self.entered else "input")
-            canvas.put(y, x + 1, words, Style(fg="muted") if choice["off"] else Style(
-                fg="text", bg="hover", bold=True) if lit and self.entered else Style(
-                fg="text", bg="input") if lit else Style(fg="text" if hover == target else "subtext"))
+            canvas.put(y, x + 1, words, Style(fg="muted") if choice["off"] else CHOSEN_CHIP if lit and self.entered
+                       else Style(fg="text", bg="input") if lit else Style(fg="text" if hover == target else "subtext"))
             if not choice["off"]:
                 canvas.region(y, x, x + width(words) + 2, target)
             if held and (lit or one["value"] is None and first and not n):

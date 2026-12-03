@@ -226,12 +226,13 @@ export function small(t, id, label, tip, enabled, onClick) {
 
 export const END = 24;             // a row's last column: a section's count, its files' letters centered under it
 
-/** A choice of a few, as GitHub's Open and Closed: LIST's [value, label] side by side, the CHOSEN one filled; a click
- * on another gives PICK its value. @param {[string, string][]} list @param {(value: string, cx: any) => void} pick */
+/** A choice of a few, as GitHub's Open and Closed: LIST's [value, label] side by side, the CHOSEN one raised and bold
+ * (a chosen chip, never the accent: that is a button's); a click on another gives PICK its value.
+ * @param {[string, string][]} list @param {(value: string, cx: any) => void} pick */
 export function choices(t, id, list, chosen, pick) {
   return h_flex().flex_none().gap(6).children(list.map(([value, label]) => div().id(`${id}-${value}`).h(24).px(8)
     .flex().items_center().rounded(6).text_size(12).cursor_pointer()
-    .when(value === chosen, (e) => e.bg(t.solid).text_color(t.solid_foreground).font_bold())
+    .when(value === chosen, (e) => e.bg(t.raised).text_color(t.foreground).font_bold())   // a chosen chip: no accent
     .when(value !== chosen, (e) => e.text_color(t.muted).hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => pick(value, cx)))
     .child(label)));

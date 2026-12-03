@@ -201,7 +201,7 @@ class View(unittest.TestCase):
             line = text(self.canvas, y)
             self.assertIn(f"Open {totals['open']}   Closed {totals['closed']}", line)
             row = self.canvas.rows[y]
-            filled = [x for x, (_, style) in enumerate(row) if style.bg == "button"]
+            filled = [x for x, (_, style) in enumerate(row) if style.bg == "hover"]       # the chosen chip, bold
             self.assertEqual((row[filled[0]][0], row[filled[-1]][0], row[filled[0] + 1][0], row[filled[-1] - 1][0]),
                              (" ", " ", "O", str(totals["open"])[-1]), totals)
             closed = line.index("Closed")
@@ -220,7 +220,7 @@ class View(unittest.TestCase):
         style = self.canvas.rows[y][x][1]
         self.assertEqual((style.fg, style.bg), ("text", "hover"))
         chosen = self.canvas.rows[y][text(self.canvas, y).index("Open")][1]
-        self.assertEqual(chosen.bg, "button")                                   # the chosen one stays filled
+        self.assertEqual((chosen.bg, chosen.bold), ("hover", True))            # the chosen one stays, bold
 
     def test_a_click_on_a_state(self):
         self.draw()

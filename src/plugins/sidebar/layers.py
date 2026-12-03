@@ -12,7 +12,7 @@ from agent_state import HERE
 from connectors import BRANDS
 from icons import glyphs, network_mark
 from machine_graph import COLUMNS as MACHINE_COLUMNS, IN_USE, MAC, STANDBY, seen_words
-from screen import AIR, CONTENT, INSET, PAD, SPINNER, Style, after, truncate, width
+from screen import AIR, CHOSEN_CHIP, CONTENT, INSET, PAD, SPINNER, Style, after, truncate, width
 from vt import Key, Mouse
 from widgets import MENU_WIDEST, Action, Keyed, Menu, Popup, TextInput, wrap
 
@@ -1195,7 +1195,7 @@ class Layers:
                 lit, words = one["id"] == form["scope"], truncate(one["label"], max(1, end - value - 2))
                 if lit:                         # bold on the hover's: the accent is Add's alone
                     canvas.chip(y, value, width(words) + 2, "hover")
-                canvas.put(y, value + 1, words, Style(fg="text", bg="hover", bold=True) if lit
+                canvas.put(y, value + 1, words, CHOSEN_CHIP if lit
                            else Style(fg="subtext"))
                 canvas.region(y, value, value + width(words) + 2, ("scope", one["id"]))
                 if lit and at == "scope":

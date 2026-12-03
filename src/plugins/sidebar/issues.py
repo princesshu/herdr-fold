@@ -9,7 +9,7 @@ from github import (ISSUE_GROUPS, LEVELS, ME, STATES, TYPES, Query, ago, issue_f
                     matches, priority, rank, ranked, shown_labels)
 from icons import glyphs
 from pulls import Pulls
-from screen import AIR, BAND, MAIN_BUTTON, PAD, PLAIN, SPIN, SPINNER, Canvas, Style, truncate, width
+from screen import AIR, BAND, CHOSEN_CHIP, PAD, PLAIN, SPIN, SPINNER, Canvas, Style, truncate, width
 from vt import Key, Mouse
 from widgets import TYPED, Action, Confirm, Heading, ListView, Menu, Popup, Row, TextInput
 
@@ -138,10 +138,9 @@ class Issues(Filtered):
     def draw(self, canvas, top, height, roomy):
         """The view from row TOP, HEIGHT rows: the switch, Issues or Pull requests, then the list it shows."""
         self.canvas, x = canvas, 1
-        for name, label in BOARDS.items():              # a choice of two, never the accent: Open's is the screen's
+        for name, label in BOARDS.items():              # a choice of two, the chosen one a chosen chip (no accent)
             chosen = name == self.board
-            end = canvas.put(top, x, f" {label} ", Style(fg="text" if chosen else "muted", bold=chosen,
-                                                         bg="selection" if chosen else None))
+            end = canvas.put(top, x, f" {label} ", CHOSEN_CHIP if chosen else Style(fg="muted"))
             canvas.region(top, x, end, ("board", name))
             x = end + 1
         if self.board == "pulls":
@@ -203,8 +202,8 @@ class Issues(Filtered):
             label = counted(label, self.totals, name)
             chosen, pointed = name == self.query.state, self.pointed == ("state", name)
             if chosen or pointed:
-                canvas.chip(y, x, width(label) + 2, "button" if chosen else "hover")
-            style = (MAIN_BUTTON if chosen
+                canvas.chip(y, x, width(label) + 2, "hover")    # the chosen one bold: the accent is a button's
+            style = (CHOSEN_CHIP if chosen
                      else Style(fg="text", bg="hover") if pointed else Style(fg="muted"))
             end = canvas.put(y, x + 1, truncate(label, max(1, refresh - AIR - x - 1)), style)
             canvas.region(y, x, end + 1, ("state", name))

@@ -19,7 +19,7 @@ import theme  # noqa: E402
 import update  # noqa: E402
 from icons import glyphs  # noqa: E402
 from loop import Loop  # noqa: E402
-from screen import CHOSEN_ROW, MAIN_BUTTON, SPIN, SPINNER, Canvas, Style, icons_on, truncate  # noqa: E402
+from screen import CHOSEN_CHIP, CHOSEN_ROW, MAIN_BUTTON, SPIN, SPINNER, Canvas, Style, icons_on, truncate  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
 
 LICENSE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "LICENSE")     # the plugin's own: a fork's its own
@@ -333,13 +333,13 @@ class Settings(Loop):
 
     def draw_options(self, canvas, name, key, options, held):
         """A setting of two: its NAME, its OPTIONS side by side, a cell of air round each and one between them, the
-        one HELD lit as a chosen button; a press on one is (KEY, the option)."""
+        one HELD a chosen chip (bold on the hover's, as the app's raised part); a press on one is (KEY, the option)."""
         canvas.put(NAME, INSET, name, Style(fg="text"))
         x = INSET
         for on, words in options.items():
             target = (key, on)
             if on == held:
-                style = MAIN_BUTTON
+                style = CHOSEN_CHIP
             else:
                 style = Style(fg="text", bg="hover") if self.pointed == target else Style(fg="muted")
             end = canvas.put(LEGAL, x, f" {words} ", style)

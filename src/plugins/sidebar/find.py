@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass
 
 from icons import glyphs, icon
-from screen import AIR, CONTENT, MAIN_BUTTON, Style, after, char_width, truncate, width
+from screen import AIR, CHOSEN_CHIP, CONTENT, Style, after, char_width, truncate, width
 from search import Hit, Query, Result, pattern
 from vt import Key, Mouse
 from widgets import Action, ListView, TextInput
@@ -152,11 +152,11 @@ class Find:
         if clear:
             canvas.put(row, x - 3, "×", Style(fg="text" if self.pointed == "clear" else "muted", bg="input"))
             canvas.region(row, x - 3, x - 2, "clear")
-        lit, pad = MAIN_BUTTON, (slot - 2) // 2
+        lit, pad = CHOSEN_CHIP, (slot - 2) // 2
         for name, label, _ in SWITCHES:
             on, pointed = self.switches[name], self.pointed == name
             if (on or pointed) and pad:                  # on: filled; under the mouse: lit; a chip where there is room
-                canvas.chip(row, x, slot, "button" if on else "hover", under="input")   # half a cell of air each side
+                canvas.chip(row, x, slot, "hover", under="input")   # half a cell of air each side; on: bold
             off = Style(fg="text", bg="hover") if pointed else Style(fg="muted", bg="input")
             canvas.put(row, x + pad, label, lit if on else off)
             canvas.region(row, x, x + slot, name)

@@ -8,7 +8,7 @@ from filters import Filtered, Filters, counted
 from github import ME, PULL_GROUPS, PULL_STATES, REVIEW_WORDS, Query, ago, checks_mark, checks_said, pull_facets, \
     pull_search, review_state
 from icons import glyphs
-from screen import AIR, BAND, MAIN_BUTTON, PAD, SPIN, SPINNER, Style, truncate, width
+from screen import AIR, BAND, CHOSEN_CHIP, PAD, SPIN, SPINNER, Style, truncate, width
 from vt import Key, Mouse
 from widgets import TYPED, Action, ListView, TextInput
 
@@ -157,8 +157,8 @@ class Pulls(Filtered):
             label = counted(label, self.totals, name)
             chosen, pointed = name == self.state, self.pointed == ("state", name)
             if chosen or pointed:
-                canvas.chip(y, x, width(label) + 2, "button" if chosen else "hover")
-            style = (MAIN_BUTTON if chosen
+                canvas.chip(y, x, width(label) + 2, "hover")    # the chosen one bold, as Issues'
+            style = (CHOSEN_CHIP if chosen
                      else Style(fg="text", bg="hover") if pointed else Style(fg="muted"))
             end = canvas.put(y, x + 1, truncate(label, max(1, refresh - AIR - x - 1)), style)
             canvas.region(y, x, end + 1, ("state", name))

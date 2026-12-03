@@ -22,7 +22,7 @@ import media  # noqa: E402
 import preview  # noqa: E402
 import runs  # noqa: E402
 from preview import Herdr  # noqa: E402
-from screen import MAIN_BUTTON, Style, char_width, width  # noqa: E402
+from screen import CHOSEN_CHIP, MAIN_BUTTON, Style, char_width, width  # noqa: E402
 from theme import Theme  # noqa: E402
 from vt import Key, Mouse  # noqa: E402
 
@@ -138,16 +138,16 @@ NAME = 8                     # cells a status row keeps for its file's name befo
 
 
 def look(colors):
-    """The pager's colors from COLORS (a Theme), the sidebar's looks: its last row on the badge's fill, a chosen control
-    or menu row as the default button, faint words in muted, dividers as guides, a waveform in the accent, the right
-    click's menu on the panel's fill (its own background, which a picture lies under) framed in the accent."""
+    """The pager's colors from COLORS (a Theme), the sidebar's: its last row on the badge's fill, a chosen control a
+    chosen chip, a menu's lit row the default button, faint words muted, dividers guides, a waveform in the accent, the
+    right click's menu on the panel's fill (a picture lies under its own background) framed in the accent."""
     reset = "\x1b[0m"
-    return (colors.sgr(Style(fg="badge_text", bg="badge")), colors.sgr(MAIN_BUTTON),
+    return (colors.sgr(Style(fg="badge_text", bg="badge")), colors.sgr(CHOSEN_CHIP), colors.sgr(MAIN_BUTTON),
             colors.sgr(Style(fg="muted")), colors.sgr(Style(fg="guide")), colors.sgr(Style(fg="accent")),
             reset + colors.sgr(Style(fg="text", bg="panel")), reset + colors.sgr(Style(fg="accent", bg="panel")))
 
 
-BAR, CHOSEN, FAINT, GUIDE, ACCENT, MENU, FRAME = look(Theme.load())
+BAR, CHOSEN, LIT, FAINT, GUIDE, ACCENT, MENU, FRAME = look(Theme.load())
 
 
 def last_row(row, text):
@@ -1006,7 +1006,7 @@ class Popup:
         """The menu as escapes: a box over the pane (a background of its own, over a picture), the chosen row lit."""
         rows = [f"{FRAME}┌{'─' * (self.wide - 2)}┐"]
         for n, (label, on) in enumerate(self.choices):
-            ground = CHOSEN if n == self.index else MENU
+            ground = LIT if n == self.index else MENU
             mark = ("✓ " if on else "  ") if self.checks else ""
             text = f" {mark}{label}".ljust(self.wide - 2)
             if on and self.checks and n != self.index:                  # its ✓ in the accent, every check's colour

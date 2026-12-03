@@ -273,6 +273,9 @@ and `herdr-fold.spaces 0.4.0` (in Tab Layout's place), with herdr-fold's mod for
 - One chosen-row fill across the Herdr app, the theme's selected (the TUI's active row), stepped toward the card
   where its words would read under 4.5:1 (One Dark, Solarized); a dimmed chosen node keeps its ring whole in both
   graph tabs; the inspector's buttons wrap in both.
+- A chosen chip is never the accent, in both clients: Issues | Pull requests, Open and Closed, Search's switches,
+  Settings' two-way choices and the preview's views stand out raised and bold (the TUI's hover, bold); the accent is a
+  view's default button alone.
 - One agent list in the Herdr app: the Agent panel's head, the Agents tab's and a new chat's agent chip draw the same
   rows, the agent's own icon, its plan's word or sign in, ✓ on the one in use; a new chat's chip opens a panel as the
   model chip does. A change Claude asks for and one in the timeline are drawn alike, the file's folder beside its

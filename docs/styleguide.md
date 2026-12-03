@@ -554,14 +554,15 @@ rows then take.
 
 ### Pull requests
 
-The Issues tab's switch (Issues | Pull requests) is a choice of two, never the accent: Open and Closed below it keep
-the screen's one. A pull request's row is an issue's, 48 high: its checks' mark in a column of 14 (Lucide's check
-in `ansi2`, a dot in `ansi3` while they run, Lucide's x in `ansi1`; the check and the x 12, centred), its number in
-`muted`, its title; its review's state one word at its end (your
-review `ansi3`, as it waits on you; changes requested `ansi1`; approved `ansi2`; Draft a neutral tag, 18 high,
-`raised`, 11 `muted`); its branch, author and age 11 `dim` under them, the checks too unless they passed. Changes'
-row of the branch's pull request is 32 high under the repository, a hairline round it on `chrome`, rounded 8; its
-form takes the composer's place, its labels 12 `muted` in a column of 44, one solid button whose words follow Draft
+The Issues tab's switch (Issues | Pull requests) is a choice of two, never the accent, and so are Open and Closed below
+it: the chosen one raised and bold, a chosen chip, as the TUI's (`hover`, bold); the accent is a button's. A pull
+request's row is an issue's, 48 high: its checks' mark in a column of 14 (Lucide's check in `ansi2`, a dot in `ansi3`
+while they run, Lucide's x in `ansi1`; the check and the x 12, centred), its number in `muted`, its title; its review's
+state one word at its end (your review `ansi3`, as it waits on you; changes requested `ansi1`; approved `ansi2`;
+Draft a neutral tag, 18 high, `raised`, 11 `muted`); its branch, author and age 11 `dim` under them, the checks too
+unless they passed. Changes' row of the branch's pull request is 32 high under the repository, a hairline round it
+on `chrome`, rounded 8; its form takes the composer's place, its labels 12 `muted` in a column of 44, one solid button
+whose words follow Draft
 or Ready. Commit is not lit (raised, `dim`) while nothing is to commit. In the preview tab a review: its head 15, a
 file's bar 32 high on `chrome`, a line 20 high in the code font, its number in a column of 44 (a press there writes
 a comment), a thread or a comment added a card under its line (a hairline, rounded 8, `chrome`), each author's mark
@@ -574,7 +575,7 @@ a comment), a thread or a comment added a card under its line (a hairline, round
 ![A page in the preview tab: its code and picture side by side, its code above its picture, its code alone and its
 picture alone](../assets/styleguide/preview-page.webp)
 
-Code, Split and Picture are a choice of a few, as Issues' Open and Closed: side by side, the chosen one filled.
+Code, Split and Picture are a choice of a few, as Issues' Open and Closed: side by side, the chosen one raised.
 With Split chosen, an icon button after them turns the two the other way, its icon the way they turn to.
 
 An image, audio or a video (`mediaView`): a bar 40 high, 16 in, 12: its path semibold, its pixels and length in

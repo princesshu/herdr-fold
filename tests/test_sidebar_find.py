@@ -119,7 +119,7 @@ class View(unittest.TestCase):
         self.draw()
         x = text(self.canvas, 0).index(".*")
         on = self.canvas.rows[0][x][1]
-        self.assertEqual((on.fg, on.bg), ("button_text", "button"))                # a switch that is on is filled
+        self.assertEqual((on.fg, on.bg, on.bold), ("text", "hover", True))         # on: a chosen chip, no accent
 
     def test_a_switch_under_the_mouse_gets_a_hover_background(self):
         self.answer(three())
@@ -132,9 +132,9 @@ class View(unittest.TestCase):
         self.assertEqual([(ch, style.fg, style.bg) for ch, style in ends],
                          [("▐", "hover", "input"), ("▌", "hover", "input")])
         self.assertEqual(self.canvas.rows[0][text(self.canvas, 0).index("Aa")][1].bg, "input")  # the others stay
-        self.click("ab")                                                                        # on: filled
+        self.click("ab")                                                                        # on: bold
         self.draw()
-        self.assertEqual(self.canvas.rows[0][x][1].bg, "button")
+        self.assertEqual((self.canvas.rows[0][x][1].bg, self.canvas.rows[0][x][1].bold), ("hover", True))
         self.view.handle(Mouse("move", 2, 8, 3))                                               # the mouse leaves
         self.view.handle(Key("char", "w", alt=True))
         self.draw()
@@ -295,9 +295,9 @@ class View(unittest.TestCase):
         canvas = self.draw(width=33)
         for label in ("Aa", "ab", ".*"):
             x = text(canvas, 0).index(label)
-            self.assertEqual([canvas.rows[0][x + d][1].bg for d in (0, 1)], ["button"] * 2, label)
+            self.assertEqual([canvas.rows[0][x + d][1].bg for d in (0, 1)], ["hover"] * 2, label)
             self.assertEqual([(canvas.rows[0][x + d][0], canvas.rows[0][x + d][1].fg) for d in (-1, 2)],
-                             [("▐", "button"), ("▌", "button")], label)
+                             [("▐", "hover"), ("▌", "hover")], label)
         self.assertIn("▐Aa▌▐ab▌▐.*▌", text(canvas, 0))                    # side by side: their halves the air between
         self.assertGreaterEqual(text(canvas, 0).index("Aa") - text(canvas, 0).index("foo"), 8)  # room to type
 

@@ -829,8 +829,8 @@ export default class HerdrFold extends View {
   /** The search field with its switches (Aa, ab, .*), then the folder searched or what the search found. */
   query(t) {
     const toggle = (name, label, tip) => div().id(`switch-${name}`).h(24).px(6).flex().items_center().rounded(4)
-      .text_size(12).cursor_pointer().tooltip(tip).text_color(this.switches[name] ? t.accent : t.muted)
-      .when(this.switches[name], (e) => e.bg(t.selected)).hover((s) => s.bg(t.hover))
+      .text_size(12).cursor_pointer().tooltip(tip).text_color(this.switches[name] ? t.foreground : t.muted)
+      .when(this.switches[name], (e) => e.bg(t.raised).font_bold()).hover((s) => s.bg(t.hover))   // a chosen chip
       .on_click((_e, cx) => {
         cx.stop_propagation();
         this.switches[name] = !this.switches[name];
