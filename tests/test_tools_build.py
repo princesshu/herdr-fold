@@ -291,16 +291,17 @@ class AppTheme(unittest.TestCase):
         self.assertEqual(len(themes), len(self.themes) + 1)        # each theme, and the layout's own
 
     def test_an_agents_state_wears_the_tuis_color(self):
-        # as the TUI's column marks it: the state's role (chat_list.py), the role's palette color (theme.py)
-        sys.path.insert(0, os.path.join(PACKAGE, "src", "plugins", "sidebar"))
-        import chat_list
-        import theme
+        # as the TUI marks it: the state's role (theme.py's STATE_ROLE), the accent the theme's own, another role its
+        # palette color; waiting on you yellow, working the accent
+        theme = build.module("theme")
         for tui in self.themes:
             with self.subTest(tui["id"]):
                 made, palette = self.made(f"herdr-fold-{tui['id']}.json")["colors"], tui["colors"]["palette"]
-                for state, role in chat_list.STATE_ROLE.items():
+                for state, role in theme.STATE_ROLE.items():
                     code = int(theme.PALETTE_FG[role])                  # 31-37, or 90-97 the bright ones
-                    self.assertEqual(made[state], palette[code - 30 if code < 90 else code - 82], state)
+                    want = made["accent"] if role == "accent" else palette[code - 30 if code < 90 else code - 82]
+                    self.assertEqual(made[state], want, state)
+                self.assertEqual((made["blocked"], made["working"]), (palette[3], made["accent"]))
 
     def test_a_control_shows_its_fill_its_edge_and_the_mouse_over_it(self):
         # Herdr draws a button as its fill (raised) in a frame (border), lighter under the mouse (hover), on a panel

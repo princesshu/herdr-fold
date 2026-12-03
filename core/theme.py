@@ -11,6 +11,9 @@ PALETTE_FG = {"text": "39", "subtext": "39", "muted": "90", "muted_row": "90", "
               "accent": "35", "added": "32", "modified": "33", "deleted": "31", "done": "36", "conflict": "91",
               "ignored": "90", "account": "34", "badge_text": "39", "button_text": "30"}
 PALETTE_BG = {"selection": "100", "hover": "100", "badge": "49", "button": "45", "input": "100", "panel": "49"}
+# herdr's agent states as every view marks them, the TUI's column and the app's theme (tools/build.py): working in the
+# accent, waiting on you (blocked) yellow, never an error's red; done, idle, unknown faint
+STATE_ROLE = {"blocked": "modified", "done": "done", "working": "accent", "idle": "added", "unknown": "ignored"}
 HEX = re.compile(r"#([0-9a-fA-F]{6})")
 # the sidebar plugin's state folder, whoever asks (a popup of another plugin too): colors.json, the right column's
 # width as last dragged, what each tab has had

@@ -473,7 +473,7 @@ export class SpacesView {
       .when(!g.connected && !g.rebuilt, (e) => e.child(div().flex_none().child(g.state.replace(/_/g, " "))))
       .when(g.rebuilt, (e) => e.child(h_flex().flex_none().gap(4).items_center()
         .child(div().max_w(140).truncate().child(g.error || "rebuilt"))
-        .child(div().id(`machine-connect-${id}`).text_color(g.error ? t.blocked ?? t.ansi1 : t.muted)
+        .child(div().id(`machine-connect-${id}`).text_color(g.error ? t.ansi1 : t.muted)
           .hover((s) => s.text_color(t.foreground))
           .tooltip(g.error || "This machine was rebuilt or replaced. Click to connect to the new one.")
           .on_click((_e, cx) => {

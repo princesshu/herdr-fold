@@ -9,13 +9,12 @@ from agent_setup import KNOWN
 from chats import TRASHED
 from checkpoint_list import CheckpointList
 from screen import AIR, CONTENT, PAD, PLAIN, Canvas, Style, truncate, width
+from theme import STATE_ROLE
 from vt import Key, Mouse
 from widgets import Action, Confirm, ListView, Menu, Popup, TextInput, wrap
 from words import since
 
-# herdr's states, as its Spaces list and AI Sessions mark and color them (unknown: its overlay0, the sidebar's
-# "ignored"); a closed chat, which herdr has no state for, "·" in the faint guide color
-STATE_ROLE = {"blocked": "deleted", "done": "done", "working": "modified", "idle": "added", "unknown": "ignored"}
+# herdr's states as theme.py's STATE_ROLE colors them; a closed chat, which herdr has no state for, "·" faint
 STATE_MARK = {"blocked": "●", "done": "●", "working": "●", "idle": "○", "unknown": "·"}
 SHOW, HIDE = "Show archived", "Hide archived"           # the archived ones in sight or not: More's line, the list's
 MENU = ("Open", "Copy chat", "Rename")

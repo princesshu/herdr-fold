@@ -36,7 +36,7 @@
     "hover": "#4e4842",
     "border": "#32302f",
     "input": "#5f594f",
-    "blocked": "#cc241d",
+    "blocked": "#d79921",
     "done": "#689d6a",
     "working": "#d79921",
     "idle": "#98971a",

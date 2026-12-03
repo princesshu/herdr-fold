@@ -953,8 +953,8 @@ export const floatHeight = (shown, room = Infinity) => {
   return Math.min(TALL, rows(shown), Math.max(rows(1), room));
 };
 
-/** The ✦'s count, as the TUI's: the chats waiting on you, this Mac's (LOCAL spaces') Claude and Codex blocked and
- * the chat tabs waiting (CHATS: their agents), each agent once (a chat's terminal shown in a pane is among AGENTS).
+/** The ✦'s count, as the TUI's: the chats waiting on you, this computer's (LOCAL spaces') agents whose chats core lists
+ * blocked and the chat tabs waiting (CHATS: their agents), each agent once (a chat's terminal in a pane is in AGENTS).
  * @param {any[]} agents @param {Set<string>} local @param {Set<string>} [chats] */
 export const waitingChats = (agents, local, chats = new Set()) => new Set([...coreAgents(agents, [], local)
   .filter((a) => a.agent_status === "blocked").map((a) => a.pane_id), ...chats]).size;

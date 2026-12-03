@@ -336,7 +336,7 @@ export function systemForms() {
   return forms;
 }
 
-const NOTE_DOT = { error: "blocked", warning: "working" };   // a note's level's color, as the app's toast has it
+const NOTE_DOT = { error: "ansi1", warning: "ansi3" };   // a note's level's color: an error red, a warning yellow
 
 /** A NOTE (a toast's props) as the app's own toast draws it, while An agent waits on you is off: its icon (else its
  * level's dot), the title and the body's first line; a click runs its action and closes it. @param {{ title?: string,

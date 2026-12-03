@@ -28,10 +28,11 @@ are the layout's theme, Catppuccin Mocha, as in the TUI.
 | `foreground` | body text |
 | `muted` | icons and captions |
 | `dim` | folders, line numbers, authors, the command field's space name and key |
-| `accent` | the checked-out commit, branches and tags, the commit message's ✦, a count's badge |
+| `accent` | the checked-out commit, branches and tags, the commit message's ✦, a count's badge, every check mark |
 | `solid`, `solid_foreground` | Commit and its arrow, and their words |
 | `ansi2` | an added or untracked file, an added line, an update ready (the status bar's dot) |
-| `blocked` | a modified file |
+| `ansi3` | a modified file; waiting on you: a wait's words, a run that needs you, the waiting card's edge |
+| `blocked`, `working` | an agent's state's mark: waiting on you yellow, working in the accent (`core/theme.py`'s `STATE_ROLE`, the TUI's too) |
 | `ansi1` | a deleted file, a conflict, a removed line, an error |
 
 The app draws its surfaces as the TUI does (`app_theme()` in `tools/build.py`): every card on the terminals' background,
@@ -318,7 +319,7 @@ issue the next commit fixes is a chip at the field's end, and a commit, a sync, 
 a spinner whose tip names the step, Commit keeping its words.
 
 A note herdr-fold draws itself, an error or a warning while Settings' An agent waits on you is off, is the app's own
-toast: on popover, 16 in, its parts 12 apart; its icon 18, else its level's dot 8 (error `blocked`, warning `working`);
+toast: on popover, 16 in, its parts 12 apart; its icon 18, else its level's dot 8 (error `ansi1`, warning `ansi3`);
 the title 13 semibold, the body's first line 12 muted; a click runs its action and closes it.
 
 ### The Agent panel

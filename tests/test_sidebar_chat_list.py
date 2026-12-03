@@ -140,7 +140,7 @@ class List(unittest.TestCase):
 
     def test_a_running_one_is_lit_in_its_states_color_and_a_closed_one_faint(self):
         self.draw()
-        self.assertEqual(self.style("●", at="Login redirect fix").fg, "modified")  # working
+        self.assertEqual(self.style("●", at="Login redirect fix").fg, "accent")    # working
         self.assertEqual(self.style("Login redirect fix").fg, "subtext")
         self.assertEqual(self.style("·", at="Price list").fg, "guide")
         self.assertEqual(self.style("Price list").fg, "muted")

@@ -319,15 +319,18 @@ def app_theme(theme):
     # it, Solarized's 4.1); the faintest words (folders, line numbers) legible on a card, as the TUI keeps its own
     muted = apply.readable(frame["subtext0"], text, raised, READ)
     dim = apply.readable(frame["overlay0"], text, card, apply.GUIDE)
-    # an agent's state as the TUI's column marks it, its role's terminal color: blocked red, done cyan, working
-    # yellow, idle green, unknown faint
-    states = {"blocked": 1, "done": 6, "working": 3, "idle": 2, "unknown": 8}
+    # an agent's state as the TUI marks it (theme.py's STATE_ROLE): the accent the theme's own, another role its
+    # terminal color (31-37 the palette's 1-7, 90-97 its bright 8-15)
+    shades = module("theme")
+    code = {state: int(shades.PALETTE_FG[role]) for state, role in shades.STATE_ROLE.items()}
+    states = {state: frame["accent"] if role == "accent" else colors["palette"][code[state] - (30 if code[state] < 90
+              else 82)] for state, role in shades.STATE_ROLE.items()}
     ink = on_accent(frame["accent"], level["surface"], text)
     made = {"background": colors["background"], "foreground": colors["foreground"], "selection": selection,
             "cursor": colors["cursor"], "ansi": colors["palette"],
             "colors": {**level, **{name: frame[key] for name, key in panels.items()},
                        "muted": muted, "dim": dim, **controls,
-                       **{state: colors["palette"][n] for state, n in states.items()},
+                       **states,
                        "selection": selection, "accent_foreground": ink, "solid_foreground": ink}}
     return json.dumps(made, indent=2) + "\n"
 
