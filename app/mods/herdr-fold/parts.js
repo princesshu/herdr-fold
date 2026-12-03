@@ -2,14 +2,16 @@
 // herdr-fold's own parts, which its views and its styleguide draw with: an icon, a button, a row's button, a chip, a
 // choice of a few.
 import { div, image, PathBuilder, svg } from "gpui-kit";
-import { h_flex, HoverCard, Input } from "gpui-base";
+import { h_flex, HoverCard, Input, v_flex } from "gpui-base";
 import { closeOverlay, exec, layout, settings, run as command } from "herdr";
 import { ringArc } from "./agents.js";
 import { BRANDS, ICONS } from "./icons.js";
 import { tile } from "./layers.js";
 
 /** @typedef {import("./icons.js").IconName} IconName */
-import { avatarFill, BADGE, badgeSpot, lastLine, LIST, networkLook, NOTE_MS, PAD, shortCount } from "./logic.js";
+import { agentPicture, avatarFill, BADGE, badgeSpot, diffRows, lastLine, LIST, networkLook, NOTE_MS, PAD,
+  shortCount } from "./logic.js";
+import { filePlace, RHYTHM as R } from "./timeline.js";
 
 export const GAP = 4;              // between two hover backgrounds side by side, everywhere: tabs, icon buttons
 // fixed-width text's one font, every view's and the styleguide's: the layout's terminals' (herdr-fold's own, which
@@ -62,19 +64,15 @@ export function brandMark(t, brand, name, size = 16) {
     .text_size(10).line_height(`${size}px`).font_bold().text_color("#ffffff").child(letter);
 }
 
-/** A network's mark, SIZE square, as brandMark draws a connector's: its logo with no tile (one-color in its color or
- * the text's), a plain icon in muted, else its letter muted on a raised tile (WireGuard, Cloudflare); none for none
- * known. @param {string | null | undefined} network @param {number} [size] */
+/** A network's mark, SIZE square, as brandMark draws a connector's: its brand's logo with no tile (one-color in its
+ * color or the text's), else a plain icon in muted; none for none known.
+ * @param {string | null | undefined} network @param {number} [size] */
 export function networkMark(t, network, size = 16) {
   const look = networkLook(network);
   if (!look) return null;
-  const tint = (/** @type {string} */ tone) => tone.startsWith("#") ? tone : t[tone];
-  if (look.path) {
-    return look.image ? image(look.path).size(size).flex_none()
-      : svg(look.path).size(size).flex_none().text_color(tint(String(look.tint)));
-  }
-  return div().size(size).flex_none().flex().items_center().justify_center().rounded(4).bg(t.raised)
-    .text_size(10).line_height(`${size}px`).font_bold().text_color(tint(String(look.tint))).child(look.letter);
+  const tone = String(look.tint);
+  return look.image ? image(look.path).size(size).flex_none()
+    : svg(look.path).size(size).flex_none().text_color(tone.startsWith("#") ? tone : t[tone]);
 }
 
 /** A sign-in's spinner (connectors.html's .spin): 12, in the accent, a turn in 0.9 s. */
@@ -354,3 +352,34 @@ export const noteToast = (t, note) => h_flex().id("note").size_full().px(16).gap
     .child(div().truncate().font_semibold().text_size(13).text_color(t.foreground).child(note.title ?? ""))
     .when(Boolean(note.body), (e) => e.child(div().truncate().text_size(12).text_color(t.muted)
       .child(String(note.body).split("\n", 1)[0]))));
+
+/** A file's change in the timeline and in the card Claude waits on: its name, folder from ROOT and counts over a
+ * hairline, its lines numbered by the file; MAX px high at most (the card's), scrolled past it.
+ * @param {{ path: string, lines: string[] }} change @param {string} root @param {number | null} [max] */
+export function diffBox(t, code, change, root, max = null) {
+  const added = change.lines.filter((l) => l.startsWith("+")).length;
+  const removed = change.lines.filter((l) => l.startsWith("-")).length;
+  const { name, folder } = filePlace(change.path, root);
+  const line = (/** @type {{ kind: string, number?: number, text?: string }} */ { kind, number, text }) =>
+    kind === "gap" ? div().h(8) : h_flex().w_full().gap(R.inset).px(R.gap)
+      .when(kind === "+", (e) => e.bg(t.ansi2 + "18")).when(kind === "-", (e) => e.bg(t.ansi1 + "18"))
+      .child(div().w(32).flex_none().text_right().text_color(t.dim).child(number === undefined ? "" : String(number)))
+      .child(div().w(10).flex_none().text_color(kind === "+" ? t.ansi2 : kind === "-" ? t.ansi1 : t.dim)
+        .child(kind === "+" || kind === "-" ? kind : ""))
+      .child(div().flex_1().min_w(0).truncate().child(text ?? ""));
+  const rows = v_flex().py(R.pad).font_family(code).text_size(12).children(diffRows(change.lines).map(line));
+  return v_flex().rounded(6).border(1).border_color(t.border).bg(t.chrome).overflow_hidden()
+    .child(h_flex().px(R.gap).py(R.pad).gap(R.gap).border_b(1).border_color(t.border).text_size(12)
+      .child(div().flex_none().font_family(code).child(name))
+      .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(folder))
+      .child(div().text_color(t.ansi2).child(`+${added}`)).child(div().text_color(t.ansi1).child(`−${removed}`)))
+    .child(max ? div().id("change").max_h(max).overflow_y_scrollbar().child(rows) : rows);
+}
+
+/** PROGRAM's icon (agentPicture's), SIZE square, a one-color one in the text's color; null while not known.
+ * @param {any} program @param {number} size */
+export function agentMark(program, size) {
+  const picture = agentPicture(program);
+  return !picture ? null : picture.tint ? svg(picture.path).size(size).flex_none()
+    : image(picture.path).size(size).flex_none();
+}

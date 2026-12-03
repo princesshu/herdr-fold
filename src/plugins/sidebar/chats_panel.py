@@ -200,9 +200,9 @@ class Chats(Family):
         return path, item.title
 
     def show_plan(self, found):
-        """The plan in the user's editor, named after its chat."""
-        path, title = found
-        self.host.open_file(path, None, os.path.dirname(path), f"plan · {preview.label(title)}")
+        """The plan in the preview tab, read only, as the app shows it: Claude's plan to read, not a file to edit."""
+        path, _title = found
+        self.host.open_preview(preview.file_spec(os.path.dirname(path), path, None), os.path.dirname(path))
 
     def do_archive(self, *items):
         self.file(items, True)

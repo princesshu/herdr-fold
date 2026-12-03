@@ -4,7 +4,7 @@
 import { div, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex, Popover } from "gpui-base";
 import { panes, setShared, settings, shared, spaces } from "herdr";
-import { agentMark, programs, watchSetup } from "./agent.js";
+import { programs, watchSetup } from "./agent.js";
 import { mixColor, panelStep, RECENT_AGENTS } from "./agents.js";
 import { AGENT, AGENTS_ASK, agentsAsked, agentsTab, badgeAt, boxes, DISC, dragTo, dropLayout, EDGE, edgePath, extent,
   faded, gateAt, gatesRoom, GRAPH_LAYOUT, HEADS, keepLayout, layout, layoutKey, legendOf, nodeFor, nodeLines,
@@ -14,10 +14,10 @@ import { AGENT_STATE, COSTS, GRAPH } from "./helper.js";
 import { AGENT_CHOSEN, agentList, errorColors, GRAPHED, graphAgent, keepAgent, NAMES, tagWord, toneInk, usageAgents }
   from "./layers.js";
 import { said } from "./logic.js";
-import { listNote, panelRow, panelSurface } from "./menus.js";
+import { agentRows, listNote, panelSurface } from "./menus.js";
 import { openAgentPanel } from "./panel.js";
-import { actButton, brandMark, BUTTON, codeFont, icon, PAD, propertyLine, scopeTag, segmented, swatch, viewId }
-  from "./parts.js";
+import { actButton, agentMark, brandMark, BUTTON, codeFont, icon, PAD, propertyLine, scopeTag, segmented, swatch,
+  viewId } from "./parts.js";
 import { showPreview } from "./preview.js";
 import { RunsView } from "./runsview.js";
 import { UsageView } from "./usageview.js";
@@ -232,14 +232,14 @@ export class AgentsView {
   }
 
   /** A key in the open list: ↑ ↓ step its rows (from the one shown), Enter or Space picks, Esc shuts it.
-   * @param {import("./layers.js").Listed[]} rows */
+   * @param {{ row: import("./layers.js").Listed, act: (cx: any) => void }[]} rows */
   listKey(e, cx, rows) {
     if (e.key === "escape") this.list(false, cx);
     else if (e.key === "up" || e.key === "down") {
       this.cursor = panelStep(rows.length, this.cursor, e.key === "down" ? 1 : -1, () => false,
-        rows.findIndex((one) => one.check));
+        rows.findIndex((one) => one.row.check));
     } else if ((e.key === "enter" || e.key === "space") && this.cursor !== null && rows[this.cursor]) {
-      this.pick(rows[this.cursor].key, cx);
+      rows[this.cursor].act(cx);
     } else return;
     cx.stop_propagation();
     cx.notify();
@@ -471,28 +471,17 @@ export class AgentsView {
       .trigger(chip).when(open && !this.still, (/** @type {any} */ e) => e.content(this.listed(t, look).mt(4)));
   }
 
-  /** The head's list, the Agent panel's form (agent-picker.html's .agm) under core's head: the installed agents the
-   * graph draws, each with its icon, name and plan's word, ✓ on the one shown. A press or Enter picks; ↑ ↓ step.
-   * @param {Look} look */
+  /** The head's list, every agent list's form (menus.js agentRows): the installed agents the graph draws. A press or
+   * Enter picks; ↑ ↓ step. @param {Look} look */
   listed(t, look) {
     const rows = agentList(this.agents, look.programs, look.agent).filter((row) => !row.dim
-      && GRAPHED.includes(row.key));
+      && GRAPHED.includes(row.key)).map((row) => ({ row, act: (/** @type {any} */ cx) => this.pick(row.key, cx) }));
     const none = this.agentsError ? listNote(t, `Couldn't list the agents: ${this.agentsError}`, true, PAD)
       : !this.agents ? listNote(t, "Loading agents…", false, PAD) : null;
     return panelSurface(t, "agents-list-surface", LIST).p(4).gap(2).track_focus(this.listFocus)
       .on_key_down((/** @type {any} */ e, /** @type {any} */ cx) => this.listKey(e, cx, rows))
-      .when(rows.length > 0, (e) => e.child(div().flex_none().px(PAD).pt(6).pb(4).text_size(12).line_height("16px")
-        .font_semibold().text_color(t.muted).child(rows[0].group)))
       .when(Boolean(none), (e) => e.child(none))
-      .children(rows.map((row, n) => panelRow(t, this, n, true, row.check).id(`agents-pick-${row.key}`)
-        .line_height("16px").cursor_pointer()
-        .on_click((/** @type {any} */ _e, /** @type {any} */ cx) => this.pick(row.key, cx))
-        .child(agentMark(look.programs[row.key], 16) ?? icon("bot", 16).text_color(t.muted))
-        .child(div().flex_none().child(row.name))
-        .when(Boolean(row.word) && !row.warn, (e) => e.child(div().min_w(0).truncate().text_size(12)
-          .text_color(t.muted).child(row.word ?? "")))
-        .child(div().flex_1())
-        .when(row.check, (e) => e.child(icon("check", 14).text_color(t.accent)))));
+      .children(agentRows(t, this, "agents-pick", rows, look.programs));
   }
 
   /** GRAPH on its canvas (.gcanvas): a hairline frame with a grid of dots, scrolled where the graph needs more room;

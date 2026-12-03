@@ -234,10 +234,7 @@ export default class HerdrFold extends View {
     if (part === "machines") return void (this.machinesTab = new MachinesView(() => pythonOn(null), cx));
     if (part === "chat") {                        // a chat tab: an agent's chat as a timeline (chat.js)
       const chat = (this.chat = new Chat(props(), python, pythonOn));
-      chat.init(cx);
-      return void cx.spawn(async (cx) => {
-        for (;;) chat.menus.answer(await nextCommand(), cx);                // its mode's and commands' menus
-      });
+      return void chat.init(cx);                  // its lists are panels of its own: no menu to answer
     }
     if ((this.sideHead = part === "head")) return;      // the sidebar's head: its toggle (folded: over its rail)
     if ((this.sideFoot = part === "footer")) return;    // the open sidebar's foot: Settings, Add machine

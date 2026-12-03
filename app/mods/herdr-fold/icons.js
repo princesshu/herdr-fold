@@ -270,6 +270,11 @@ export const BRANDS = {
     "logo": "mods/herdr-fold/icons/logos/figma.svg",
     "mono": false
   },
+  "gemini-cli": {
+    "name": "Gemini CLI",
+    "logo": "mods/herdr-fold/icons/logos/gemini-cli.svg",
+    "mono": false
+  },
   "github": {
     "name": "GitHub",
     "logo": "mods/herdr-fold/icons/logos/github-icon.svg",
@@ -351,8 +356,8 @@ export const NETWORKS = {
     "color": "#ffb441"
   },
   "wireguard": {
-    "logo": null,
-    "mono": false,
+    "logo": "mods/herdr-fold/icons/logos/wireguard.svg",
+    "mono": true,
     "icon": null,
     "letter": "W",
     "color": null
@@ -365,11 +370,11 @@ export const NETWORKS = {
     "color": null
   },
   "cloudflare": {
-    "logo": null,
+    "logo": "mods/herdr-fold/icons/logos/cloudflare-icon.svg",
     "mono": false,
     "icon": null,
     "letter": "C",
-    "color": null
+    "color": "#f38020"
   },
   "public": {
     "logo": null,

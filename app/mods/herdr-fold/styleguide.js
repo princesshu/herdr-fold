@@ -3,7 +3,7 @@
 // views' own code from made-up states whose clicks go nowhere. herdr-app do herdr-fold.styleguide opens it.
 import { div } from "gpui-kit";
 import { EditorState, v_flex, h_flex, InputState, ScrollHandle, TextareaState } from "gpui-base";
-import { home } from "herdr";
+import { home, knownAgents } from "herdr";
 import { BY_EXTENSION, BY_NAME, FILE, ICONS, NETWORKS } from "./icons.js";
 import { agentsSaid, commitRows, chatRows, diffRows, fieldWidth, findAll, FLOAT_GRIP, floatHeight, foldedSections,
   listHeight, menuHeight, networksSeen, paletteEntries, paletteKey, PALETTE_NAMED, panelChoices, pushOffer, RAIL,
@@ -671,6 +671,7 @@ const USED = [{ kind: "skill", id: "s1", name: "api-routes", ok: true, open: fal
  * agent's STATE, the usage LIMITS near their end, what it WAITS on ([request, choices]; its card made with CX). */
 // the app's agents (knownAgents), as a new chat's list offers them: Claude and Codex used last, Aider not installed;
 // each mark a neutral stand-in for the app's own icon
+// the agents the app knows: Lucide stand-ins until the app's own icons come (knownAgents, at the page's start)
 const KNOWN_AGENTS = [{ key: "claude", name: "Claude", icon: ICONS.sparkle, tint: true, run: ["claude"],
   installed: true }, { key: "codex", name: "Codex", icon: ICONS.bot, tint: true, run: ["codex"], installed: true },
   { key: "opencode", name: "OpenCode", icon: ICONS["square-terminal"], tint: true, run: ["opencode"], installed: true },
@@ -1126,7 +1127,7 @@ function chatOf(cx, { rows = [], context = 34, typed = "", state = "idle", limit
   // Add context's list open on MENTION, what follows the "@" typed, as the / menu
   if (mention !== null) Object.assign(chat, { open: "mention", query: mention, cursor: cursor ?? 0, inPlace: true });
   if (waits) {
-    chat.answer = new Answer(() => {}, cx);
+    chat.answer = new Answer(() => {}, () => "/work/lumen-api", cx);
     chat.answer.reset(waits[0], waits[1]);
   }
   // its prompts' checkpoints (checkpoint.js's): a prompt under the mouse, a restore's card, the row after it
@@ -1739,14 +1740,19 @@ export function guide(proto, cx) {
     ["The line copied", agentOf(null, { copied: true, agents: [MACHINE[0],
       machine("codex", "Codex", { installed: false, empty: NOT_HERE })] }, "codex").draw, 356]],
     palettes: PALETTES.map(([name, typed, high]) => [name, new Palette(null, { typed: String(typed) }), high]),
-    agents: { items: Object.assign(chatOf(cx, { fresh: true }), { machine: KNOWN_MACHINE })
-      .agentList(["claude", "codex"]),
-      find: { input: InputState.new({ placeholder: "Search agents" }), typed: "", none: "No agent matches" } },
+    agents: Object.assign(chatOf(cx, { fresh: true }), { machine: KNOWN_MACHINE, open: "agents" }),
   };
   cx.timer.after(0, (cx) => {                     // the editors after the page's start, which has its time limit
     g.editors = editorStates();
     for (const preview of [g.page, ...g.pageViews.map(([, one]) => one)]) {
       preview.editing = editingOf("docs/pagination.html", HTML);
+    }
+    cx.notify();
+  });
+  cx.spawn(async (/** @type {any} */ cx) => {     // each agent's own icon, the app's (knownAgents), as the views have
+    const own = Object.fromEntries((await knownAgents()).map((/** @type {any} */ p) => [p.key, p]));
+    for (const one of KNOWN_AGENTS) {
+      if (own[one.key]?.icon) Object.assign(one, { icon: own[one.key].icon, tint: Boolean(own[one.key].tint) });
     }
     cx.notify();
   });
@@ -2584,9 +2590,9 @@ function sections(g, t) {
       ([name, draw, h, width = PANEL], i) => specimen(t, `agent-list-${i}`, String(name), fixed(Number(h),
         /** @type {any} */ (draw)(t)), { width: Number(width), spec: i ? "" : "the chip h 26, 6 in, radius 6, ringed "
           + "in the accent while open · the list 300 (the panel less 12 where narrower), 4 under the chip, the "
-          + "panels' form: a group's head 12 semibold muted, a row 32 (✓ 12 in the accent on the one shown, icon 16, "
-          + "the name 13, cut where long; at its end the plan 12 muted, or sign in in yellow) · a rule, then Not "
-          + "installed: its rows muted, the icon at 0.6" })))]],
+          + "panels' form, every agent list's (menus.js agentRows): a group's head 12 semibold muted, a row 32 (icon "
+          + "16, the name 13, cut where long; at its end the plan 12 muted, or sign in in yellow, then ✓ 14 in the "
+          + "accent on the one shown) · a rule, then Not installed: its rows muted, the icon at 0.6" })))]],
     ["agent-states", () => [group(t, "The Agent panel: an agent with no setup to show", g.agentStates.map(
       ([name, draw, h], i) => specimen(t, `agent-states-${i}`, String(name), fixed(Number(h),
         /** @type {any} */ (draw)(t)), { spec: i ? "" : "in the setup's place, centered, 24 in, 8 apart: the "
@@ -2779,10 +2785,10 @@ function sections(g, t) {
         fixed(300, v_flex().size_full().child(g.fresh.welcome(t)).child(g.fresh.bottom(t, CODE_FONT))),
         { width: CHAT, spec: "15 semibold, 64 down · in the space · its branch, 12 dim · the chip as the mode's" }),
       specimen(t, "new-chat-agents", "Its chip's list: the installed, recent first, a terminal's, one not installed",
-        popover(t, AGENT_LIST, menuHeight(g.agents.items, undefined, true), menuPopup(t, "", g.agents.items,
-          undefined, g.agents.find)), { width: AGENT_LIST + 40,
-          spec: "upward from the chip · a filter, typed into at once · ⏎ its first · terminal: no chat draws it · "
-            + "sign in in ansi3 · not installed: under a rule, muted, it opens the Agent panel at how it installs" }),
+        div().p(20).child(g.agents.agentsPanel(t, ["claude", "codex"])), { width: AGENT_LIST + 40,
+          spec: "upward from the chip, a panel as the model's · the Agent panel's rows (menus.js agentRows) · "
+            + "terminal: no chat draws it · sign in in ansi3 · not installed: under its head, dim, it opens the Agent "
+            + "panel at how it installs" }),
     ])]]]],
     ["Patterns", [["panels", () => [group(t, "Panels", [
       specimen(t, "panel-changes", "Changes", stack("changes", g.changes.panel(t))),

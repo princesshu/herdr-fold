@@ -1,6 +1,6 @@
 // @ts-check
 // Generated from core/ by tools/build.py (change them there): each export a module's source, run with Python's -c;
-// MEDIA_*, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, THEME_NAMES core's tables, MACHINE_WORDS src/lang/en.txt's.
+// MEDIA_*, AGENT_BRANDS, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, THEME_NAMES core's tables; MACHINE_WORDS en.txt's.
 export const AGENT_LAYERS = [
   "import sys as _sys, types as _types",
   "_sys.modules['model_windows'] = _types.ModuleType('model_windows')",
@@ -166,6 +166,8 @@ export const AGENT_LAYERS = [
     "\"#8b6cf6\"},',",
   "'    \"figma\": {\"name\": \"Figma\", \"logo\": \"figma\", \"mono\": False, \"glyph\": \"\\ue7da\", " +
     "\"color\": \"#f24e1e\"},',",
+  "'    \"gemini-cli\": {\"name\": \"Gemini CLI\", \"logo\": \"gemini-cli\", \"mono\": False, \"glyph\": None, " +
+    "\"color\": \"#4796e3\"},',",
   "'    \"github\": {\"name\": \"GitHub\", \"logo\": \"github-icon\", \"mono\": True, \"glyph\": " +
     "\"\\\\uf09b\", \"color\": \"#e6e6e6\"},',",
   "'    \"google-drive\": {\"name\": \"Google Drive\", \"logo\": \"google-drive-2020\", \"mono\": False, " +
@@ -2266,6 +2268,8 @@ export const AGENT_SETUP = [
     "\"#8b6cf6\"},',",
   "'    \"figma\": {\"name\": \"Figma\", \"logo\": \"figma\", \"mono\": False, \"glyph\": \"\\ue7da\", " +
     "\"color\": \"#f24e1e\"},',",
+  "'    \"gemini-cli\": {\"name\": \"Gemini CLI\", \"logo\": \"gemini-cli\", \"mono\": False, \"glyph\": None, " +
+    "\"color\": \"#4796e3\"},',",
   "'    \"github\": {\"name\": \"GitHub\", \"logo\": \"github-icon\", \"mono\": True, \"glyph\": " +
     "\"\\\\uf09b\", \"color\": \"#e6e6e6\"},',",
   "'    \"google-drive\": {\"name\": \"Google Drive\", \"logo\": \"google-drive-2020\", \"mono\": False, " +
@@ -4094,6 +4098,8 @@ export const AGENT_STATE = [
     "\"#8b6cf6\"},',",
   "'    \"figma\": {\"name\": \"Figma\", \"logo\": \"figma\", \"mono\": False, \"glyph\": \"\\ue7da\", " +
     "\"color\": \"#f24e1e\"},',",
+  "'    \"gemini-cli\": {\"name\": \"Gemini CLI\", \"logo\": \"gemini-cli\", \"mono\": False, \"glyph\": None, " +
+    "\"color\": \"#4796e3\"},',",
   "'    \"github\": {\"name\": \"GitHub\", \"logo\": \"github-icon\", \"mono\": True, \"glyph\": " +
     "\"\\\\uf09b\", \"color\": \"#e6e6e6\"},',",
   "'    \"google-drive\": {\"name\": \"Google Drive\", \"logo\": \"google-drive-2020\", \"mono\": False, " +
@@ -5339,6 +5345,9 @@ export const AGENT_STATE = [
   "KEEP = 60                       # seconds an agent's answer is kept (the panel reads again every 30 s)",
   "KEPT = {}                       # each agent's answer by its program's path: (when, (signed in, plan))",
   "TAIL = 4 << 20                  # bytes from a Codex chat's end looked through for its plan",
+  "# an agent whose own mark the app lacks (its icon a stand-in): connectors.py's BRANDS key of the mark it " +
+    "wears",
+  "BRANDED = {\"gemini\": \"gemini-cli\"}",
   "# each of agent_setup.py's KNOWN: its program, and its own way to sign in (its command, in a terminal tab) " +
     "and install",
   "HOW = {\"claude\": {\"program\": \"claude\", \"login\": [\"claude\", \"auth\", \"login\"],",
@@ -11132,11 +11141,12 @@ export const CONNECTORS = [
   "ASKED_LARGEST = 8192            # and of the address a sign-in opens (its query carries the request)",
   "ESCAPES = re.compile(r\"\\x1b\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\)|\\x1b\\[[0-9;?]*[ -/]*[@-~]\")    # a " +
     "link's target, a color",
-  "# A known service: its maker's name, its logo (SVG Logos' name, the mod's icons/logos/ file; None where its " +
-    "licence",
-  "# gives none to take: its letter), whether that is a one-color dark mark (drawn in the text's color), and " +
-    "for the TUI",
-  "# its glyph in the font's icons (None: its letter) and its color.",
+  "# A known brand, a connector's service or an agent's maker (where the app's icon is no official mark): its " +
+    "name, its own",
+  "# mark by referential use (SVG Logos' name, the mod's icons/logos/ file; None where none can be had: its " +
+    "letter),",
+  "# whether that is one-color (in the text's color), and for the TUI its font glyph (None: its letter) and " +
+    "its color.",
   "BRANDS = {",
   "    \"bfl\": {\"name\": \"FLUX\", \"logo\": None, \"mono\": False, \"glyph\": None, \"color\": \"#e6e6e6\"},",
   "    \"box\": {\"name\": \"Box\", \"logo\": \"box\", \"mono\": False, \"glyph\": None, \"color\": " +
@@ -11151,6 +11161,8 @@ export const CONNECTORS = [
     "\"#8b6cf6\"},",
   "    \"figma\": {\"name\": \"Figma\", \"logo\": \"figma\", \"mono\": False, \"glyph\": \"\ue7da\", " +
     "\"color\": \"#f24e1e\"},",
+  "    \"gemini-cli\": {\"name\": \"Gemini CLI\", \"logo\": \"gemini-cli\", \"mono\": False, \"glyph\": None, " +
+    "\"color\": \"#4796e3\"},",
   "    \"github\": {\"name\": \"GitHub\", \"logo\": \"github-icon\", \"mono\": True, \"glyph\": \"\\uf09b\", " +
     "\"color\": \"#e6e6e6\"},",
   "    \"google-drive\": {\"name\": \"Google Drive\", \"logo\": \"google-drive-2020\", \"mono\": False, " +
@@ -15792,6 +15804,8 @@ export const GRAPH = [
     "\"#8b6cf6\"},',",
   "'    \"figma\": {\"name\": \"Figma\", \"logo\": \"figma\", \"mono\": False, \"glyph\": \"\\ue7da\", " +
     "\"color\": \"#f24e1e\"},',",
+  "'    \"gemini-cli\": {\"name\": \"Gemini CLI\", \"logo\": \"gemini-cli\", \"mono\": False, \"glyph\": None, " +
+    "\"color\": \"#4796e3\"},',",
   "'    \"github\": {\"name\": \"GitHub\", \"logo\": \"github-icon\", \"mono\": True, \"glyph\": " +
     "\"\\\\uf09b\", \"color\": \"#e6e6e6\"},',",
   "'    \"google-drive\": {\"name\": \"Google Drive\", \"logo\": \"google-drive-2020\", \"mono\": False, " +
@@ -17995,6 +18009,8 @@ export const HARNESS = [
     "\"#8b6cf6\"},',",
   "'    \"figma\": {\"name\": \"Figma\", \"logo\": \"figma\", \"mono\": False, \"glyph\": \"\\ue7da\", " +
     "\"color\": \"#f24e1e\"},',",
+  "'    \"gemini-cli\": {\"name\": \"Gemini CLI\", \"logo\": \"gemini-cli\", \"mono\": False, \"glyph\": None, " +
+    "\"color\": \"#4796e3\"},',",
   "'    \"github\": {\"name\": \"GitHub\", \"logo\": \"github-icon\", \"mono\": True, \"glyph\": " +
     "\"\\\\uf09b\", \"color\": \"#e6e6e6\"},',",
   "'    \"google-drive\": {\"name\": \"Google Drive\", \"logo\": \"google-drive-2020\", \"mono\": False, " +
@@ -20082,7 +20098,8 @@ export const MACHINE_GRAPH = [
   "'               \"terminal\": \"\\\\uea85\", \"close\": \"\\\\uea76\", \"funnel\": \"\\\\ueb83\", \"Bug\": " +
     "\"\\\\ueaaf\", \"Feature\": \"\\\\uea61\",',",
   "'               \"Task\": \"\\\\U000f0a38\", \"lan\": \"\\\\U000f0317\", \"globe\": \"\\\\ueb01\", " +
-    "\"shield\": \"\\\\ueb53\"}',",
+    "\"shield\": \"\\\\ueb53\", \"wireguard\": \"\\\\uf383\",',",
+  "'               \"cloudflare\": \"\\\\ue792\"}',",
   "'PLAIN_GLYPHS = {\"closed\": \"\u203a\", \"open\": \"\u2304\", \"new_file\": \"+\", \"new_folder\": " +
     "\"\u229e\", \"refresh\": \"\u21bb\", \"collapse\": \"\u229f\",',",
   "'                \"check\": \"\u2713\", \"more\": \"\u2304\", \"stage\": \"+\", \"unstage\": \"\u2212\", " +
@@ -20090,32 +20107,26 @@ export const MACHINE_GRAPH = [
   "'                \"search\": \"\u2315\", \"git\": \"\u2387\", \"ai\": \"\u2726\", \"issues\": \"#\", " +
     "\"agent\": \"\u00bb\", \"robot\": \"\u25c7\", \"web\": \"\u2197\",',",
   "'                \"repo\": \"\u25a3\", \"terminal\": \"$\", \"close\": \"\u00d7\", \"funnel\": \"\u25bd\", " +
-    "\"lan\": \"\u2302\", \"globe\": \"\u2295\", \"shield\": \"\u2229\"}',",
+    "\"lan\": \"\u2302\", \"globe\": \"\u2295\", \"shield\": \"\u2229\",',",
+  "'                \"wireguard\": \"W\", \"cloudflare\": \"C\"}',",
   "'NETWORKS = {',",
   "'    \"local\": {\"logo\": None, \"mono\": False, \"icon\": \"network\", \"glyph\": \"lan\", \"letter\": " +
-    "None, \"color\": None,',",
-  "'              \"neutral\": False},',",
+    "None, \"color\": None},',",
   "'    \"tailscale\": {\"logo\": \"tailscale\", \"mono\": True, \"icon\": None, \"glyph\": None, \"letter\": " +
-    "\"T\", \"color\": None,',",
-  "'                  \"neutral\": False},',",
+    "\"T\", \"color\": None},',",
   "'    \"netbird\": {\"logo\": \"netbird\", \"mono\": False, \"icon\": None, \"glyph\": None, \"letter\": " +
-    "\"N\", \"color\": \"#f68330\",',",
-  "'                \"neutral\": False},',",
+    "\"N\", \"color\": \"#f68330\"},',",
   "'    \"zerotier\": {\"logo\": \"zerotier\", \"mono\": True, \"icon\": None, \"glyph\": None, \"letter\": " +
-    "\"Z\", \"color\": \"#ffb441\",',",
-  "'                 \"neutral\": False},',",
-  "'    \"wireguard\": {\"logo\": None, \"mono\": False, \"icon\": None, \"glyph\": None, \"letter\": \"W\", " +
-    "\"color\": None,',",
-  "'                  \"neutral\": True},',",
+    "\"Z\", \"color\": \"#ffb441\"},',",
+  "'    \"wireguard\": {\"logo\": \"wireguard\", \"mono\": True, \"icon\": None, \"glyph\": \"wireguard\", " +
+    "\"letter\": \"W\", \"color\": None},',",
   "'    \"tunnel\": {\"logo\": None, \"mono\": False, \"icon\": \"shield\", \"glyph\": \"shield\", \"letter\": " +
-    "None, \"color\": None,',",
-  "'               \"neutral\": False},',",
-  "'    \"cloudflare\": {\"logo\": None, \"mono\": False, \"icon\": None, \"glyph\": None, \"letter\": \"C\", " +
-    "\"color\": None,',",
-  "'                   \"neutral\": True},',",
+    "None, \"color\": None},',",
+  "'    \"cloudflare\": {\"logo\": \"cloudflare-icon\", \"mono\": False, \"icon\": None, \"glyph\": " +
+    "\"cloudflare\", \"letter\": \"C\",',",
+  "'                   \"color\": \"#f38020\"},',",
   "'    \"public\": {\"logo\": None, \"mono\": False, \"icon\": \"globe\", \"glyph\": \"globe\", \"letter\": " +
-    "None, \"color\": None,',",
-  "'               \"neutral\": False},',",
+    "None, \"color\": None},',",
   "'}',",
   "'FILE_TYPES = ((\"\\\\ue73c\", \"python\", \"py pyi\"), (\"\\\\ue74e\", \"javascript\", \"js mjs cjs\"), " +
     "(\"\\\\ue628\", \"typescript\", \"ts\"),',",
@@ -20165,9 +20176,10 @@ export const MACHINE_GRAPH = [
   "'    mark = NETWORKS.get(kind)',",
   "'    if not mark:',",
   "'        return None',",
-  "'    if mark[\"glyph\"]:',",
+  "'    if mark[\"icon\"]:',",
   "'        return glyphs(icons)[mark[\"glyph\"]], \"muted\"',",
-  "'    return mark[\"letter\"], mark[\"color\"] or (\"muted\" if mark[\"neutral\"] else \"text\")',",
+  "'    return glyphs(icons)[mark[\"glyph\"]] if mark[\"glyph\"] else mark[\"letter\"], mark[\"color\"] or " +
+    "\"text\"',",
   "'def kind(name):',",
   "'    name = name.lower()',",
   "'    for glyph, icon_name, starts in BY_NAME:',",
@@ -31010,6 +31022,9 @@ export const MEDIA_SERVICES = {
   "luma": "video",
   "meshy": "3D",
   "runway": "video"
+};
+export const AGENT_BRANDS = {
+  "gemini": "gemini-cli"
 };
 export const OUTPUT_LINES = 400;
 export const ISSUES_STALE = 60;

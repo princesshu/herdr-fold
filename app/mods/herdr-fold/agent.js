@@ -1,7 +1,7 @@
 // @ts-check
 // The Agent panel, the dock's fifth view: what the space's agent starts with in its folder, as a design tool's layers,
 // the chosen row's properties under them. Core words it (agent_layers.py's layers()), the TUI's Agent view too.
-import { div, image, svg } from "gpui-kit";
+import { div } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Popover, ScrollHandle } from "gpui-base";
 import { agents as paneAgents, exec, focused, hc, home, knownAgents, layout, panes, setShared, shared, spaces,
   terminals, watchFolder, run as command } from "herdr";
@@ -19,9 +19,9 @@ import { actionLook, afterSave, AGENT_ASK, AGENT_CHOSEN, AGENT_OPEN, AGENT_PROBL
 import { indexed, reportArgs } from "./report.js";
 import { CHAT_LABEL, CHAT_TAB, DOCK, find, lastLine, PANEL_PX, panelPx, panelRailed, panelShown,
   said } from "./logic.js";
-import { listNote, panelRow, panelSurface, rule } from "./menus.js";
-import { actButton, ACTION, brandMark, BUTTON, codeFont, field, fold, icon, iconButton, PAD, propertyLine, scopeTag,
-  spinner, SPRING, systemForms, toggle } from "./parts.js";
+import { agentRows, listNote, panelRow, panelSurface } from "./menus.js";
+import { actButton, ACTION, agentMark, brandMark, BUTTON, codeFont, field, fold, icon, iconButton, PAD, propertyLine,
+  scopeTag, spinner, SPRING, systemForms, toggle } from "./parts.js";
 import { showPreview } from "./preview.js";
 import { format, setForms, written } from "./timeline.js";
 
@@ -38,7 +38,6 @@ const NOTE_SHRINK = 100;           // a row's note gives way this much before it
 const SIGNING = 5000;              // ms between two looks at the agents while one signs in in its terminal tab
 const SIGNING_MS = 600000;         // ms a sign-in is waited for at most
 const LIST = 300;                  // px: the agents' list, agent-picker.html's .agm
-const CHECK = 12;                  // px: its rows' first column, ✓ on the agent shown
 const MARK = 28;                   // px: the agent's icon over what its panel says instead of a setup
 const SAID = 272;                  // px: those words' column at most (connectors.html's .signin p: 270)
 const COPIED = 2000;               // ms the install line's Copy shows its check
@@ -73,11 +72,6 @@ export function programs(cx) {
   });
   return known;
 }
-
-/** PROGRAM's icon (the app's own for the agent), SIZE square, a tinted one in the text's color; null while not known.
- * @param {any} program @param {number} size */
-export const agentMark = (program, size) => (!program?.icon ? null : program.tint
-  ? svg(program.icon).size(size).flex_none() : image(program.icon).size(size).flex_none());
 
 /** The space shown, the agent its panel shows there (chosenAgent's) and the open conversation's id: the focused chat's
  * when it is that agent's, else none (core takes the folder's newest). */
@@ -1048,32 +1042,17 @@ export class AgentView {
         (/** @type {any} */ cx) => this.search(cx), { lit: this.finding }))));
   }
 
-  /** The head's list (agent-picker.html's .agm, the chat bar's panels' form) in core's words: each group's head, a
-   * rule over the second; a row ✓ on the one shown, its icon, its name, at its end its plan's word dim or sign in
-   * in yellow; one not installed dim. A press or Enter picks; ↑ ↓ step. @param {Look} look */
+  /** The head's list in core's words, every agent list's form (menus.js agentRows): a press or Enter picks, ↑ ↓
+   * step. @param {Look} look */
   listed(t, look) {
-    const rows = this.listRows(look), ground = t.popover ?? t.raised;
-    const head = (/** @type {string} */ words) => div().flex_none().px(PAD).pt(6).pb(4).text_size(12)
-      .line_height("16px").font_semibold().text_color(t.muted).child(words);
-    const drawn = rows.flatMap(({ row, act }, n) => {
-      const line = panelRow(t, this, n, true, row.check).id(`agent-pick-${this.slides}${row.key}`)
-        .line_height("16px").cursor_pointer().on_click((/** @type {any} */ _e, /** @type {any} */ cx) => act(cx))
-        .child(div().w(CHECK).flex_none().flex().justify_center()
-          .when(row.check, (e) => e.child(icon("check", CHECK).text_color(t.accent))))
-        .child(div().flex_none().when(row.dim, (e) => e.opacity(0.6))
-          .child(agentMark(look.programs[row.key], 16) ?? icon("bot", 16).text_color(t.muted)))
-        .child(div().flex_1().min_w(0).truncate().when(row.dim, (e) => e.text_color(t.muted)).child(row.name))
-        .when(Boolean(row.word), (e) => e.child(div().flex_none().text_size(12)
-          .text_color(row.warn ? toneInk(t, "warn", ground) : t.muted).child(row.word ?? "")));
-      return row.group === rows[n - 1]?.row.group ? [line] : [...(n ? [rule(t)] : []), head(row.group), line];
-    });
+    const rows = this.listRows(look);
     const none = this.agentsError ? listNote(t, `Couldn't list the agents: ${this.agentsError}`, true, PAD)
       : !this.agents ? listNote(t, "Loading agents…", false, PAD) : null;
     return panelSurface(t, `agent-list-surface-${this.slides}`, Math.min(LIST, look.px - PAD)).p(4).gap(2)
       .when(!this.still, (e) => e.track_focus(this.listFocus).on_key_down((/** @type {any} */ e,
         /** @type {any} */ cx) => this.listKey(e, cx, rows)))
       .when(Boolean(none), (e) => e.child(none))
-      .children(drawn);
+      .children(agentRows(t, this, `agent-pick-${this.slides}`, rows, look.programs));
   }
 
   /** Where AGENT stands in its setup's place (connectors.html's .signin; core's standing()'s words), centered: its

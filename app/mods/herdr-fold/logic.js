@@ -2,8 +2,8 @@
 // What the mod works out without the window: a diff's rows, the sync button's words, a long job run in the background
 // on the space's machine (exec stops a program after 30 s; an AI may take minutes), the commit message writer's answer.
 
-import { JOB, MACHINE_WORDS, MEDIA_KINDS, MEDIA_WEB } from "./helper.js";
-import { BY_EXTENSION, BY_NAME, FILE, FOLDER, LETTER, NETWORKS } from "./icons.js";
+import { AGENT_BRANDS, JOB, MACHINE_WORDS, MEDIA_KINDS, MEDIA_WEB } from "./helper.js";
+import { BRANDS, BY_EXTENSION, BY_NAME, FILE, FOLDER, LETTER, NETWORKS } from "./icons.js";
 import { format, written as timeIn } from "./timeline.js";
 
 /** @typedef {{ kind: string, number?: number, text: string }} Row */
@@ -184,17 +184,15 @@ export function fileIcon(name) {
 /** A change's letter as the TUI sidebar shows git's CODE (an untracked file U, a conflict !). @param {string} code */
 export const letter = (code) => /** @type {Record<string, string>} */ (LETTER)[code] ?? code;
 
-/** How networkMark draws NETWORK's mark (icons.js's NETWORKS): its logo as an IMAGE in its own colors or in TINT (its
- * color, else the text's: a theme's token or a color), a plain icon in muted, else its LETTER muted on a tile; null for
- * none known (one behind another: its indent says it). @param {string | null | undefined} network */
+/** How networkMark draws NETWORK's mark (icons.js's NETWORKS): its brand's logo as an IMAGE in its own colors or in
+ * TINT (its color, else the text's: a theme's token or a color), else a plain icon in muted; null for none known (one
+ * behind another: its indent says it). @param {string | null | undefined} network */
 export function networkLook(network) {
   const marks = /** @type {Record<string, any>} */ (NETWORKS);
   const mark = Object.hasOwn(marks, network ?? "") ? marks[network ?? ""] : null;
   if (!mark) return null;
-  if (mark.logo) return { path: mark.logo, image: !mark.mono, tint: mark.mono ? mark.color ?? "foreground" : null,
-    letter: null };
-  return mark.icon ? { path: mark.icon, image: false, tint: "muted", letter: null }
-    : { path: null, image: false, tint: "muted", letter: mark.letter };
+  if (mark.logo) return { path: mark.logo, image: !mark.mono, tint: mark.mono ? mark.color ?? "foreground" : null };
+  return mark.icon ? { path: mark.icon, image: false, tint: "muted" } : null;
 }
 
 const CHANGES = { M: "Modified", A: "Added", D: "Deleted", "?": "Untracked", U: "Conflict", R: "Renamed", C: "Copied",
@@ -511,6 +509,16 @@ export const floatStale = (panel, root) => (panel === "spaces" ? !railed(root) |
 export const floating = (kept) => (kept && typeof kept === "object" && typeof kept.panel === "string"
   && typeof kept.overlay === "string" ? { panel: kept.panel, overlay: kept.overlay } : null);
 
+/** PROGRAM's picture, as every view draws an agent (agentMark, the tab bar): its own mark where the app's icon is a
+ * stand-in (core's AGENT_BRANDS, a BRANDS key), else the app's own (knownAgents'); TINT a one-color one, in the text's
+ * color; null while not known. @param {any} program @returns {{ path: string, tint: boolean } | null} */
+export function agentPicture(program) {
+  const key = /** @type {Record<string, string>} */ (AGENT_BRANDS)[program?.key ?? ""] ?? "";
+  const brand = /** @type {Record<string, { logo: string | null, mono: boolean }>} */ (BRANDS)[key];
+  const [path, tint] = brand?.logo ? [brand.logo, brand.mono] : [program?.icon, program?.tint];
+  return path ? { path: String(path), tint: Boolean(tint) } : null;
+}
+
 /** SPACE's tabs as the tab bar draws them: one nobody named takes the space's name on the first, else its program's
  * (a chat tab's: CHATS), else Terminal; an agent's icon (TINT: the text's color), its state (a chat WAITING on you
  * blocked), zoomed marked Z, an editor's UNSAVED changes. @param {any} space @param {any[]} panes */
@@ -521,10 +529,10 @@ export function tabRows(space, panes, /** @type {Record<string, any>} */ chats =
       ?? panes.find((p) => p.tab === c.id)?.program;
     const given = !c.named, first = i === 0 && space.name;
     const name = !given ? c.name : first ? space.name : program?.name ?? "Terminal";
-    const agent = program?.agent ? program : null;
+    const picture = program?.agent ? agentPicture(program) : null;
     return { id: c.id, name: c.zoomed ? `${name} Z` : name, active: Boolean(c.active),
       status: waiting.has(c.id) ? "blocked" : c.status ?? chats[c.id]?.status ?? null,
-      icon: agent?.icon ?? null, tint: Boolean(agent?.tint), unsaved: unsaved.has(c.id) };
+      icon: picture?.path ?? null, tint: Boolean(picture?.tint), unsaved: unsaved.has(c.id) };
   });
 }
 

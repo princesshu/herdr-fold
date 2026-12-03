@@ -1,6 +1,6 @@
-"""Fetches the Herdr app mod's icons into app/mods/herdr-fold/icons/: Lucide's (UI, a network's plain one), Catppuccin
-Icons' for a file's type (core/icons.py), a connector's or a network's logo, from Iconify (https://iconify.design) or
-ELSEWHERE. Run it when a list changes (icons.py logos: that folder alone), then tools/build.py; the app fetches none."""
+"""Fetches the Herdr app mod's icons into app/mods/herdr-fold/icons/: Lucide's, Catppuccin Icons' for a file's type,
+a connector's, an agent's or a network's logo, from Iconify (https://iconify.design) or ELSEWHERE. Run it when a list
+changes (icons.py logos: that folder alone), then tools/build.py; the app fetches none."""
 import importlib.util
 import json
 import os
@@ -27,7 +27,8 @@ UI = ("arrow-up", "arrow-up-from-line", "at-sign", "audio-lines", "book-marked",
       "server", "settings", "share-2", "sparkle", "sparkles", "square", "square-slash", "square-terminal", "terminal",
       "undo-2", "waypoints", "wrench", "x", "zap")
 # a logo SVG Logos lacks: Simple Icons' (CC0 1.0; Iconify's prefix:name), else its maker's own file, at a release
-ELSEWHERE = {"zerotier": "simple-icons:zerotier",
+ELSEWHERE = {"zerotier": "simple-icons:zerotier", "wireguard": "simple-icons:wireguard",
+             "gemini-cli": "https://geminicli.com/brandassets/gemini-cli-icon_full-color.svg",     # its brand kit's
              "netbird": "https://raw.githubusercontent.com/netbirdio/netbird/v0.83.2/client/ui/frontend/src/assets/"
                         "logos/netbird.svg"}            # BSD-3-Clause, as all its repository but the servers' folders
 LARGEST = 1 << 20             # bytes of a maker's own file

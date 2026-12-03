@@ -161,8 +161,8 @@ def js_note():
     return ["// @ts-check",
             "// Generated from core/ by tools/build.py (change them there): each export a module's source, run with "
             "Python's -c;",
-            "// MEDIA_*, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, THEME_NAMES core's tables, MACHINE_WORDS "
-            "src/lang/en.txt's."]
+            "// MEDIA_*, AGENT_BRANDS, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, THEME_NAMES core's tables; "
+            "MACHINE_WORDS en.txt's."]
 
 
 def pieces(line):
@@ -348,6 +348,7 @@ def outputs():
         lines.append(f"export const MEDIA_KINDS = {json.dumps(module('filekinds').KINDS, indent=2)};")
         lines.append(f"export const MEDIA_WEB = {json.dumps(module('media').WEB, indent=2)};")
         lines.append(f"export const MEDIA_SERVICES = {json.dumps(module('calls').MEDIA, indent=2)};")
+        lines.append(f"export const AGENT_BRANDS = {json.dumps(module('agent_state').BRANDED, indent=2)};")
         lines.append(f"export const OUTPUT_LINES = {module('named_files').LINES};")
         lines.append(f"export const ISSUES_STALE = {module('github').STALE};")       # seconds: a list asked again
         lines.append(f"export const REVIEW_WORDS = {json.dumps(module('github').REVIEW_WORDS, indent=2)};")

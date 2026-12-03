@@ -77,17 +77,18 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-A connector's brand and a network's (`app/mods/herdr-fold/icons/logos/`: Box, Cartesia, Dropbox, ElevenLabs, fal,
-Figma, Google Drive, Higgsfield, Linear, Luma, Notion, OneDrive, Runway, Sentry and Tailscale) is from
+A connector's brand, an agent's and a network's (`app/mods/herdr-fold/icons/logos/`: Box, Cartesia, Cloudflare, Dropbox,
+ElevenLabs, fal, Figma, Google Drive, Higgsfield, Linear, Luma, Notion, OneDrive, Runway, Sentry and Tailscale) is from
 [SVG Logos](https://github.com/gilbarbara/logos), which its author, Gil Barbara, gave to the public domain (CC0 1.0
-Universal); ZeroTier's is from [Simple Icons](https://github.com/simple-icons/simple-icons), which its collaborators
-gave to the public domain the same way (CC0 1.0 Universal); NetBird's is the logomark in NetBird's own repository
-([netbirdio/netbird](https://github.com/netbirdio/netbird) v0.83.2,
-`client/ui/frontend/src/assets/logos/netbird.svg`), under its BSD 3-Clause License, below. Each mark is its owner's
-trademark, used only to name that service beside its connector, or that network beside its machines, and never
-altered. FLUX (Black Forest Labs) and Meshy are drawn by their letter: their makers give no logo to take; WireGuard
-and Cloudflare by theirs too: their trademark policies keep their logos out of an application without written
-permission. The local network's, a public address's and another tunnel's icon is Lucide's.
+Universal); ZeroTier's and WireGuard's are from [Simple Icons](https://github.com/simple-icons/simple-icons), which its
+collaborators gave to the public domain the same way (CC0 1.0 Universal); NetBird's is the logomark in NetBird's own
+repository ([netbirdio/netbird](https://github.com/netbirdio/netbird) v0.83.2,
+`client/ui/frontend/src/assets/logos/netbird.svg`), under its BSD 3-Clause License, below; Gemini CLI's is its
+full-color icon from its maker's brand kit ([geminicli.com/brand-kit](https://geminicli.com/brand-kit/)), where the
+Herdr app's own icon for it is a stand-in. Each mark is its owner's trademark, shown by referential use only to name
+that service beside its connector, that agent beside its name or that network beside its machines, never altered, and
+implying no affiliation. FLUX (Black Forest Labs) and Meshy are drawn by their letter: no copy of their logos is to be
+had. The local network's, a public address's and another tunnel's icon is Lucide's.
 
 ```text
 BSD 3-Clause License
@@ -210,11 +211,11 @@ Mac's own app icons. None of Ghostty's artwork is in it or in this repository.
 
 ## Trademarks
 
-Claude Code, Codex, VS Code, GitHub, Tailscale, herdr and Ghostty, and Box, Cartesia, Dropbox, ElevenLabs, fal,
-Figma, FLUX and Black Forest Labs, Google Drive, Higgsfield, Linear, Luma, Meshy, Notion, OneDrive, Runway and Sentry,
-and NetBird, ZeroTier, WireGuard and Cloudflare, with their logos, are trademarks of their respective owners.
-herdr-fold is an independent project, not affiliated with or endorsed by them. "WireGuard" and the "WireGuard" logo
-are registered trademarks of Jason A. Donenfeld.
+Claude Code, Codex, Gemini CLI, VS Code, GitHub, Tailscale, herdr and Ghostty, and Box, Cartesia, Dropbox, ElevenLabs,
+fal, Figma, FLUX and Black Forest Labs, Google Drive, Higgsfield, Linear, Luma, Meshy, Notion, OneDrive, Runway and
+Sentry, and NetBird, ZeroTier, WireGuard and Cloudflare, with their logos, are trademarks of their respective owners.
+herdr-fold is an independent project, not affiliated with or endorsed by them. "WireGuard" and the "WireGuard" logo are
+registered trademarks of Jason A. Donenfeld.
 
 herdr-fold's name and its logo, the sheep (`src/themes/logo.svg`, and the app icon in each theme's colors made from
 it), identify this project. The MIT license covers the code and the files, but gives no right to use the name or the

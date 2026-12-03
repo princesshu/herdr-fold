@@ -15,9 +15,9 @@ LOCAL = ("localhost", "127.0.0.1", "::1")               # the hosts plain http i
 LARGEST = 2048                  # characters of an added server's address
 ASKED_LARGEST = 8192            # and of the address a sign-in opens (its query carries the request)
 ESCAPES = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]")    # a link's target, a color
-# A known service: its maker's name, its logo (SVG Logos' name, the mod's icons/logos/ file; None where its licence
-# gives none to take: its letter), whether that is a one-color dark mark (drawn in the text's color), and for the TUI
-# its glyph in the font's icons (None: its letter) and its color.
+# A known brand, a connector's service or an agent's maker (where the app's icon is no official mark): its name, its own
+# mark by referential use (SVG Logos' name, the mod's icons/logos/ file; None where none can be had: its letter),
+# whether that is one-color (in the text's color), and for the TUI its font glyph (None: its letter) and its color.
 BRANDS = {
     "bfl": {"name": "FLUX", "logo": None, "mono": False, "glyph": None, "color": "#e6e6e6"},
     "box": {"name": "Box", "logo": "box", "mono": False, "glyph": None, "color": "#3b8fe6"},
@@ -26,6 +26,7 @@ BRANDS = {
     "elevenlabs": {"name": "ElevenLabs", "logo": "elevenlabs-icon", "mono": True, "glyph": None, "color": "#e6e6e6"},
     "fal": {"name": "fal", "logo": "fal-icon", "mono": True, "glyph": None, "color": "#8b6cf6"},
     "figma": {"name": "Figma", "logo": "figma", "mono": False, "glyph": "", "color": "#f24e1e"},
+    "gemini-cli": {"name": "Gemini CLI", "logo": "gemini-cli", "mono": False, "glyph": None, "color": "#4796e3"},
     "github": {"name": "GitHub", "logo": "github-icon", "mono": True, "glyph": "\uf09b", "color": "#e6e6e6"},
     "google-drive": {"name": "Google Drive", "logo": "google-drive-2020", "mono": False, "glyph": "\U000f02b6",
                      "color": "#1fa463"},

@@ -31,7 +31,7 @@ import { afterCommit, background, branchLabel, changeColor, changeName, commitMo
   SECTIONS, APP_SECTIONS, settingsSection, sectionStep, settingsTargets, columnToggle, restoreCommands, keyMenuBounds,
   themeChoices, layoutToast, soundsFor, noteShown, modTab, unsavedKey, unsavedTabs, editsInTab, markdownFile,
   editorLanguage, indentOf, withEnds, findAll, nextMatch, findCount, FOUND_MOST, draftName, commentAt, reviewReady,
-  primaryLit, loginColor, recentProjects, homeShort, networkLook }
+  primaryLit, loginColor, recentProjects, homeShort, networkLook, agentPicture }
   from "../mods/herdr-fold/logic.js";
 import { format } from "../mods/herdr-fold/timeline.js";
 import { NETWORKS } from "../mods/herdr-fold/icons.js";
@@ -2194,21 +2194,32 @@ test("a file named for an object's own property gets the plain file icon, never 
 test("a network's mark: its brand's own logo, a one-color one in its color or the text's, else a plain icon", () => {
   const logo = (name) => `mods/herdr-fold/icons/logos/${name}.svg`;
   const plain = (name) => `mods/herdr-fold/icons/lucide/${name}.svg`;
-  assert.deepEqual(networkLook("tailscale"), { path: logo("tailscale"), image: false, tint: "foreground",
-    letter: null });
-  assert.deepEqual(networkLook("zerotier"), { path: logo("zerotier"), image: false, tint: "#ffb441", letter: null });
-  assert.deepEqual(networkLook("netbird"), { path: logo("netbird"), image: true, tint: null, letter: null });
+  assert.deepEqual(networkLook("tailscale"), { path: logo("tailscale"), image: false, tint: "foreground" });
+  assert.deepEqual(networkLook("zerotier"), { path: logo("zerotier"), image: false, tint: "#ffb441" });
+  assert.deepEqual(networkLook("netbird"), { path: logo("netbird"), image: true, tint: null });
+  // WireGuard's and Cloudflare's own marks, by referential use: WireGuard's one color in the text's, Cloudflare's own
+  assert.deepEqual(networkLook("wireguard"), { path: logo("wireguard"), image: false, tint: "foreground" });
+  assert.deepEqual(networkLook("cloudflare"), { path: logo("cloudflare-icon"), image: true, tint: null });
   assert.deepEqual(["local", "public", "tunnel"].map((network) => networkLook(network)), ["network", "globe", "shield"]
-    .map((name) => ({ path: plain(name), image: false, tint: "muted", letter: null })));
+    .map((name) => ({ path: plain(name), image: false, tint: "muted" })));
   for (const network of Object.keys(NETWORKS)) {
     const path = networkLook(network)?.path;
     assert.ok(!path || existsSync(new URL(`../${path}`, import.meta.url)), network);
   }
 });
 
-test("WireGuard's and Cloudflare's terms keep their logos out: their letter on a tile; no mark for no network", () => {
-  assert.deepEqual(["wireguard", "cloudflare"].map((network) => networkLook(network)), ["W", "C"]
-    .map((letter) => ({ path: null, image: false, tint: "muted", letter })));
+test("an agent's picture: its own mark where the app's icon is a stand-in (Gemini CLI), else the app's own", () => {
+  assert.deepEqual(agentPicture({ key: "gemini", icon: "/app/gemini.svg", tint: true }),
+    { path: "mods/herdr-fold/icons/logos/gemini-cli.svg", tint: false });
+  assert.deepEqual(agentPicture({ key: "claude", icon: "/app/claude.svg", tint: false }),
+    { path: "/app/claude.svg", tint: false });
+  assert.deepEqual(agentPicture({ key: "copilot", icon: "/app/copilot.svg", tint: true }),
+    { path: "/app/copilot.svg", tint: true });
+  assert.equal(agentPicture({ key: "codex" }), null);                      // the app's icons not told yet
+  assert.equal(agentPicture(null), null);
+});
+
+test("no mark for no network", () => {
   assert.deepEqual(["through", "constructor", null, undefined].map((network) => networkLook(network)),
     [null, null, null, null]);                                             // one behind another: its indent says it
 });

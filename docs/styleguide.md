@@ -105,13 +105,13 @@ into `app/mods/herdr-fold/icons/` (a logo SVG Logos lacks from Simple Icons or i
 names each once, and a test fails on an icon no view draws.
 
 A network's mark (`networkMark`, 16 square unless told, from `NETWORKS` in `core/icons.py`, in the routes' order) is
-drawn as a connector's, with no tile: Tailscale's one-color mark in the text's color (its light version on a dark
-theme), NetBird's logomark in its own colors, ZeroTier's in its gold. WireGuard and Cloudflare, whose trademark
-policies keep their logos out of an application without written permission, show their letter, bold 10 in `muted` on a
-`raised` tile rounded 4; the local network, a public address and another tunnel Lucide's `network`, `globe` and
-`shield` in `muted`. A machine behind another wears none: its indent says it. In the TUI no glyph is a brand's: its
-letter in its color (Tailscale's in the text's, WireGuard's and Cloudflare's `muted`); the others Nerd Fonts' md-lan,
-cod-globe and cod-shield, or ⌂, ⊕ (the Earth's sign) and ∩ without icons, `muted` (`network_mark`). Each mark's source
+drawn as a connector's, with no tile, each brand's own mark by referential use: Tailscale's and WireGuard's one-color
+marks in the text's color (their light version on a dark theme), NetBird's and Cloudflare's in their own colors,
+ZeroTier's in its gold; the local network, a public address and another tunnel Lucide's `network`, `globe` and
+`shield` in `muted`. A machine behind another wears none: its indent says it. In the TUI a brand wears the font's glyph
+that is its mark where Nerd Fonts has one (WireGuard's, Cloudflare's in its orange), else its letter in its color
+(Tailscale's in the text's); the others Nerd Fonts' md-lan, cod-globe and cod-shield, or ⌂, ⊕ (the Earth's sign) and ∩
+without icons, `muted` (`network_mark`). Each mark's source
 and license are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 ## Components

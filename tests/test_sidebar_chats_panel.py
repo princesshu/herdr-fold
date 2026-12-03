@@ -175,10 +175,10 @@ class Panel(AppScreen, unittest.TestCase):
         self.assertGreater(read.call_args.args[2], 0)                # on from where the last read stopped
         self.assertEqual((work.view.plan[0], work.view.plan[1]["count"]), ("claude:s2", "0 of 1 done"))
         shown = []
-        app.open_file = lambda path, line=None, root=None, name=None: shown.append((name, path))
+        app.open_preview = lambda spec, cwd: shown.append((spec["title"], cwd))
         work.show_plan(work.plan_file(item))
         kept = os.path.join(self.state, "plans", "s2", "plan.md")
-        self.assertEqual(shown, [("plan · Price list", kept)])
+        self.assertEqual(shown, [("plan.md", os.path.dirname(kept))])         # in the preview tab, as the app's
         with open(kept, encoding="utf-8") as f:
             self.assertEqual(f.read(), "1. Keep the page in range\n")
         with self.assertRaises(RuntimeError):

@@ -12,8 +12,8 @@ import { BOTTOM_PX, bottomPx, bottomShown, bottomToggle, chatsToggle, chosenFor,
   keepChosen, panelChoices, PANEL_NAMES, PANEL_PX, panelPx, panelRailed, panelShown, pickCommands, repoTold, restAt,
   SETTLE, shownPanels, shownView, TAB_COUNT, TAB_GAP, TAB_H, tabFit, TAB_IN, TABS_PAD, TABS_SIDE, CHATS_BLOCK, DOCK,
   find, restoreCommands, updateNotice } from "./logic.js";
-import { badge, icon, iconButton, iconTab } from "./parts.js";
-import { agentHere, agentMark, problemsHere, programs } from "./agent.js";
+import { agentMark, badge, icon, iconButton, iconTab } from "./parts.js";
+import { agentHere, problemsHere, programs } from "./agent.js";
 import { AGENTS_ASK, AGENTS_TAB, agentsTab, askAgents, askMachines, MACHINES_ASK, MACHINES_TAB, machinesTab }
   from "./graph.js";
 import { AGENT_ASK, AGENT_CHOSEN, keepAgent, toneColor } from "./layers.js";

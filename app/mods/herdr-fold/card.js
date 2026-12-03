@@ -4,19 +4,18 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, Textarea, TextareaState, TextView } from "gpui-base";
 import { cardFor, nextScope, promptText, replyFor } from "./agents.js";
-import { diffRows } from "./logic.js";
-import { fold, icon, keyCap } from "./parts.js";
+import { diffBox, fold, icon, keyCap } from "./parts.js";
 import { CARD_HEAD, RHYTHM as R } from "./timeline.js";
 
-const LINES = 8;                      // a change's old and new text: their lines shown at most, each
-const PLAN = 240;                     // px: a plan's height at most, scrolled past it
+const PLAN = 240;                     // px: a plan's or a change's height at most, scrolled past it
 const SCOPES = { session: "this chat", project: "this project", user: "all projects" };
 
 export class Answer {
-  /** The card of what Claude waits on, if anything; SEND takes its reply.
-   * @param {(reply: any, cx: any) => void} send */
-  constructor(send, cx) {
+  /** The card of what Claude waits on, if anything; SEND takes its reply, ROOT says the chat's folder.
+   * @param {(reply: any, cx: any) => void} send @param {() => string} root */
+  constructor(send, root, cx) {
     this.send = send;
+    this.root = root;
     this.focus = cx.focus_handle();
     this.words = TextareaState.new({ placeholder: "Tell Claude what to do instead" });
     this.words.set_auto_grow(1, 4);
@@ -135,9 +134,10 @@ export class Answer {
         }).child(fold("card-fold-mark", !this.folded, 14, t.dim, ["chevron-up", "chevron-down"])));
     if (this.folded) return box.child(head);
     return box.child(head)
-      .child(v_flex().px(R.card).pb(R.pad).gap(R.gap)
+      .child(v_flex().px(R.card).pt(R.inset).pb(R.pad).gap(R.gap).border_t(1).border_color(t.border)   // as restore's
         .when(card.kind === "command", (e) => e.child(this.command(t, code, card)))
-        .when(card.kind === "change", (e) => e.child(this.change(t, code, card)))
+        .when(card.kind === "change" && Boolean(card.change), (e) => e.child(diffBox(t, code,
+          /** @type {any} */ (card.change), this.root(), PLAN)))
         .when(card.kind === "plan", (e) => e.child(div().id("plan").max_h(PLAN).overflow_y_scrollbar()
           .child(TextView.markdown("plan-text", String(card.detail)).text_size(13))))
         .when(card.kind === "question", (e) => e.child(this.questions(t))))
@@ -160,25 +160,6 @@ export class Answer {
         .font_family(code).text_size(12).child(div().text_color(t.dim).child("$")).child(card.sentence))
       .when(Boolean(card.detail), (e) => e.child(h_flex().gap(R.gap).text_size(12)
         .child(div().flex_1().min_w(0).child(String(card.detail)))));
-  }
-
-  /** A file's change as the timeline draws one: its path and counts on top, its lines numbered by the file. */
-  change(t, code, card) {
-    const lines = card.change?.lines ?? [], added = lines.filter((l) => l.startsWith("+")).length;
-    const removed = lines.filter((l) => l.startsWith("-")).length;
-    const row = ({ kind, number, text }) => kind === "gap" ? div().h(8)
-      : h_flex().w_full().gap(R.inset).px(R.gap).when(kind === "+", (e) => e.bg(t.ansi2 + "18"))
-        .when(kind === "-", (e) => e.bg(t.ansi1 + "18"))
-        .child(div().w(32).flex_none().text_right().text_color(t.dim).child(number === undefined ? "" : String(number)))
-        .child(div().w(10).flex_none().text_color(kind === "+" ? t.ansi2 : kind === "-" ? t.ansi1 : t.dim)
-          .child(kind === "+" || kind === "-" ? kind : ""))
-        .child(div().flex_1().min_w(0).truncate().child(text));
-    return v_flex().rounded(6).border(1).border_color(t.border).bg(t.chrome).overflow_hidden()
-      .child(h_flex().px(R.gap).py(R.pad).gap(R.gap).text_size(12)
-        .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(card.sentence.split("/").pop() ?? ""))
-        .child(div().text_color(t.ansi2).child(`+${added}`)).child(div().text_color(t.ansi1).child(`−${removed}`)))
-      .child(div().id("change").max_h(PLAN).overflow_y_scrollbar().py(R.pad).font_family(code).text_size(12)
-        .child(v_flex().children(diffRows(lines.slice(0, LINES * 6)).map(row))));
   }
 
   /** A question card: a tab for each question (a tick once answered), the shown one's question and its answers as
@@ -226,7 +207,7 @@ export class Answer {
    * No with esc; a kept rule's scope under its own, ← → beside. */
   options(t) {
     if (this.card?.kind === "question") return div();
-    return v_flex().px(R.gap).pb(R.gap).gap(2).children((this.card?.options ?? []).map((option, n) => h_flex()
+    const rows = (this.card?.options ?? []).map((option, n) => h_flex()
       .id(`option-${n}`).gap(R.inset).px(R.gap).py(R.gap).rounded(6).items_start().cursor_pointer()
       .when(n === this.chosen, (e) => e.bg(t.raised)).hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => this.choose(option, cx))
@@ -241,7 +222,9 @@ export class Answer {
               cx.notify();
             }))).child(keyCap(t, "←")).child(keyCap(t, "→")))))
       .when(n === this.chosen, (e) => e.child(keyCap(t, "↩")))
-      .when(option.choice === "deny" && n !== this.chosen, (e) => e.child(keyCap(t, "esc")))));
+      .when(option.choice === "deny" && n !== this.chosen, (e) => e.child(keyCap(t, "esc"))));
+    return v_flex().px(R.gap).pt(R.pad).pb(R.gap).gap(2).border_t(1).border_color(t.border)   // as the restore card's
+      .children(rows);
   }
 
   /** A No's words for Claude, in the prompt's place: Enter sends them (none is fine), Esc goes back to the answers. */

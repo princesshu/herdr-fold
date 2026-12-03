@@ -32,6 +32,8 @@ CODEX_API_KEY = b"Logged in using an API key"
 KEEP = 60                       # seconds an agent's answer is kept (the panel reads again every 30 s)
 KEPT = {}                       # each agent's answer by its program's path: (when, (signed in, plan))
 TAIL = 4 << 20                  # bytes from a Codex chat's end looked through for its plan
+# an agent whose own mark the app lacks (its icon a stand-in): connectors.py's BRANDS key of the mark it wears
+BRANDED = {"gemini": "gemini-cli"}
 # each of agent_setup.py's KNOWN: its program, and its own way to sign in (its command, in a terminal tab) and install
 HOW = {"claude": {"program": "claude", "login": ["claude", "auth", "login"],
                   "install": "npm install -g @anthropic-ai/claude-code",

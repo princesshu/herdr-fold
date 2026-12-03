@@ -12,7 +12,6 @@ import machines  # noqa: E402
 
 # the Nerd Font glyphs that are WireGuard's and Cloudflare's logos (linux-wireguard, dev-cloudflare): their terms keep
 # a logo out of an app without written permission, so neither client draws them
-FORBIDDEN = {"wireguard": "\uf383", "cloudflare": "\ue792"}
 
 
 class Glyphs(unittest.TestCase):
@@ -58,16 +57,15 @@ class Networks(unittest.TestCase):
                     self.assertTrue(color in ("text", "muted") or color.startswith("#"))
         self.assertIsNone(icons.network_mark("through", True))
 
-    def test_no_mark_the_brands_terms_forbid(self):
-        # WireGuard and Cloudflare: their letter, neutral, in both clients; no logo, no glyph that is their logo
-        for kind, logo in FORBIDDEN.items():
-            with self.subTest(kind):
-                mark = icons.NETWORKS[kind]
-                self.assertEqual((mark["logo"], mark["glyph"], mark["color"], mark["neutral"]),
-                                 (None, None, None, True))
-                self.assertNotIn(logo, icons.NERD_GLYPHS.values())
-                self.assertEqual([icons.network_mark(kind, on) for on in (True, False)],
-                                 [(kind[0].upper(), "muted")] * 2)
+    def test_wireguard_and_cloudflare_wear_their_own_marks(self):
+        # referential use: their logo in the app (WireGuard's one color in the text's, Cloudflare's own), in the TUI
+        # the font's glyph that is their logo, else their letter
+        self.assertEqual([(icons.NETWORKS[kind]["logo"], icons.NETWORKS[kind]["mono"]) for kind in ("wireguard",
+                          "cloudflare")], [("wireguard", True), ("cloudflare-icon", False)])
+        self.assertEqual([icons.network_mark(kind, True) for kind in ("wireguard", "cloudflare")],
+                         [("\uf383", "text"), ("\ue792", "#f38020")])
+        self.assertEqual([icons.network_mark(kind, False) for kind in ("wireguard", "cloudflare")],
+                         [("W", "text"), ("C", "#f38020")])
 
     def test_a_brand_is_its_letter_in_its_color_in_the_tui_the_others_a_plain_glyph(self):
         # no Nerd Font glyph is Tailscale's, NetBird's or ZeroTier's: their letter, Tailscale's in the text's color as
@@ -81,12 +79,13 @@ class Networks(unittest.TestCase):
         self.assertEqual(icons.network_mark("tailscale", False), ("T", "text"))
 
     def test_the_app_draws_a_brands_own_mark_and_a_plain_icon_for_the_others(self):
-        # Tailscale's one-color mark in the text's color (its light version on a dark theme), ZeroTier's in its gold,
-        # NetBird's in its own colors; Lucide's network, globe and shield
+        # Tailscale's and WireGuard's one-color marks in the text's color (their light version on a dark theme),
+        # ZeroTier's in its gold, NetBird's and Cloudflare's in their own colors; Lucide's network, globe and shield
         logos = {kind: (mark["logo"], mark["mono"], mark["color"]) for kind, mark in icons.NETWORKS.items()
                  if mark["logo"]}
         self.assertEqual(logos, {"tailscale": ("tailscale", True, None), "netbird": ("netbird", False, "#f68330"),
-                                 "zerotier": ("zerotier", True, "#ffb441")})
+                                 "zerotier": ("zerotier", True, "#ffb441"), "wireguard": ("wireguard", True, None),
+                                 "cloudflare": ("cloudflare-icon", False, "#f38020")})
         self.assertEqual({kind: mark["icon"] for kind, mark in icons.NETWORKS.items() if mark["icon"]},
                          {"local": "network", "tunnel": "shield", "public": "globe"})
 

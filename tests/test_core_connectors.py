@@ -14,6 +14,7 @@ from support import PACKAGE
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
 import connectors  # noqa: E402
+import icons  # noqa: E402
 
 LOGOS = os.path.join(PACKAGE, "app", "mods", "herdr-fold", "icons", "logos")
 BOX, DROPBOX = "https://mcp.box.com", "https://mcp.dropbox.com/mcp"
@@ -110,21 +111,22 @@ class Commands(unittest.TestCase):
 class Brands(unittest.TestCase):
     def test_each_brand_has_its_name_logo_glyph_and_color(self):
         self.assertEqual(sorted(connectors.BRANDS), ["bfl", "box", "cartesia", "dropbox", "elevenlabs", "fal", "figma",
-                                                     "github", "google-drive", "higgsfield", "linear", "luma", "meshy",
-                                                     "notion", "onedrive", "runway", "sentry"])
-        # SVG Logos' (CC0); FLUX's maker and Meshy give no logo to take: their letter
+                                                     "gemini-cli", "github", "google-drive", "higgsfield", "linear",
+                                                     "luma", "meshy", "notion", "onedrive", "runway", "sentry"])
+        # SVG Logos' (CC0), Gemini CLI's its brand kit's (an agent's); FLUX's maker and Meshy: their letter
         self.assertEqual({key: one["logo"] for key, one in connectors.BRANDS.items()}, {
             "bfl": None, "box": "box", "cartesia": "cartesia-icon", "dropbox": "dropbox",
             "elevenlabs": "elevenlabs-icon",
-            "fal": "fal-icon", "figma": "figma", "github": "github-icon", "google-drive": "google-drive-2020",
+            "fal": "fal-icon", "figma": "figma", "gemini-cli": "gemini-cli", "github": "github-icon",
+            "google-drive": "google-drive-2020",
             "higgsfield": "higgsfield-icon",
             "linear": "linear-icon", "luma": "luma-icon", "meshy": None, "notion": "notion-icon",
             "onedrive": "microsoft-onedrive", "runway": "runway-icon", "sentry": "sentry-icon"})
         self.assertEqual(sorted(key for key, one in connectors.BRANDS.items() if one["mono"]),
                          ["elevenlabs", "fal", "github", "linear", "luma", "runway", "sentry"])
         self.assertEqual(sorted(key for key, one in connectors.BRANDS.items() if one["glyph"] is None),
-                         ["bfl", "box", "cartesia", "elevenlabs", "fal", "higgsfield", "linear", "luma", "meshy",
-                          "runway"])
+                         ["bfl", "box", "cartesia", "elevenlabs", "fal", "gemini-cli", "higgsfield", "linear", "luma",
+                          "meshy", "runway"])
         # Nerd Fonts' brand glyphs, each one cell: Material Design's, Font Awesome's, Devicons'
         self.assertEqual({key: one["glyph"] for key, one in connectors.BRANDS.items() if one["glyph"]}, {
             "google-drive": "\U000f02b6", "dropbox": "", "notion": "", "sentry": "", "github": "\uf09b",
@@ -182,7 +184,8 @@ class Brands(unittest.TestCase):
 
     def test_every_brands_logo_is_in_the_mod(self):
         held = sorted(name[:-len(".svg")] for name in os.listdir(LOGOS))
-        self.assertEqual(held, sorted(one["logo"] for one in connectors.BRANDS.values() if one["logo"]),
+        marks = list(connectors.BRANDS.values()) + list(icons.NETWORKS.values())     # tools/icons.py logos()'s
+        self.assertEqual(held, sorted({one["logo"] for one in marks if one["logo"]}),
                          "out of date: /usr/bin/python3 tools/icons.py logos")
 
     def test_a_logo_draws_alone_with_nothing_fetched(self):

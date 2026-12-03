@@ -69,11 +69,11 @@ view, and twelve themes.
   view comes back, as with Chats again, Esc or a tab; right click: Open, Copy chat, Rename, Archive, Delete… (asked in
   its row, then its file to the Trash; never an OpenCode or Copilot chat's, kept in the agent's own store).
 - New agents: + after the tabs (Cmd + N) opens a new chat with the agent used last that a chat draws: New chat and
-  `in <space> · <branch>` in its middle, the prompt with the agent's chip; the chip's list (a filter, the recent first,
-  not installed dim, `terminal` for one no chat draws) picks another, one marked terminal opening in a terminal tab in
-  the chat's place; the first message starts the agent. A space on this Mac that holds shells alone (a new one too)
-  gets an empty chat as its first tab the first time it shows, once. Settings' Open agents in: Terminal makes every
-  way in (+, Chats, Issues' To agent, a new space) open the agent's CLI in a terminal tab instead.
+  `in <space> · <branch>` in its middle, the prompt with the agent's chip; the chip's list (the Agent panel's form, the
+  recent first, not installed dim, `terminal` for one no chat draws) picks another, one marked terminal opening in a
+  terminal tab in the chat's place; the first message starts the agent. A space on this Mac that holds shells alone (a
+  new one too) gets an empty chat as its first tab the first time it shows, once. Settings' Open agents in: Terminal
+  makes every way in (+, Chats, Issues' To agent, a new space) open the agent's CLI in a terminal tab instead.
 - The chat: Claude's chat as a timeline from its session file, a call and its result one row; what Claude waits on a
   card in the prompt's place, its answers numbered; the task list a strip over the prompt, `3 of 5 done`; a prompt's
   checkpoint, `Restore files to here…`, Claude's dry run first and one Undo after. A home space opens the Start tab

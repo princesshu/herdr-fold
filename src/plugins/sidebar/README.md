@@ -102,11 +102,11 @@ the issue it fixes and the Graph, Issues by priority](../../../assets/screenshot
   and the closed ones faint, their agent and age at the right (an OpenCode or Copilot chat is archived, never deleted
   here: OpenCode keeps its chats in its own database, Copilot in its own session store); under the chosen one its task
   list (Claude's tasks, Codex's plan: the done steps in one row, the step at work, the ones to do; `plan.py`), with Open
-  the plan where a plan mode's plan was approved, in your editor; a Claude chat's Checkpoints… (or → on its row) takes
-  its files back to how they were at one of its prompts ([Checkpoints](../../../docs/usage.md#checkpoints)). Typing
-  filters; Enter or a click goes to a running one, or reopens a closed one in a new tab of its space with the right
-  column beside it; a right click offers Open, Copy chat (the whole of it, formatted on a Mac), Rename (the name AI
-  Sessions, a running one's pane and the tab it has to itself show too) and, for a closed one, Archive (off the list,
+  the plan where a plan mode's plan was approved, in the preview tab; a Claude chat's Checkpoints… (or → on its row)
+  takes its files back to how they were at one of its prompts ([Checkpoints](../../../docs/usage.md#checkpoints)).
+  Typing filters; Enter or a click goes to a running one, or reopens a closed one in a new tab of its space with the
+  right column beside it; a right click offers Open, Copy chat (the whole of it, formatted on a Mac), Rename (the name
+  AI Sessions, a running one's pane and the tab it has to itself show too) and, for a closed one, Archive (off the list,
   its file as it was), several at once when marked (Space, Shift + ↑ ↓, or the box at a closed row's start); More (⋯)
   and a right click beside them, while any is archived, Show archived (the archived ones back in sight, a shade fainter;
   Unarchive puts one back). Delete…, last in a closed chat's menu, is the rarer one: asked first at the list's foot, by

@@ -1,7 +1,7 @@
 // @ts-check
 // The chat tab: an agent's chat drawn as a timeline from its session file (core/chat.py, read as it grows),
 // the agent itself in a core terminal with no pane, started with herdr-fold's hook and status line (agents.js).
-import { div, image, svg } from "gpui-kit";
+import { div } from "gpui-kit";
 import { v_flex, h_flex, Popover, Popup, ScrollHandle, Textarea, TextareaState, TextView } from "gpui-base";
 import { randomUUID } from "crypto";
 import { exec, focused, hc, home, knownAgents, notify, panes, playSound, readTextFile, setShared, shared, spaces,
@@ -19,20 +19,20 @@ import { ADAPTERS, agentChoices, AGENTS_OPEN, agentsOpen, atTyped, barFolds, bud
   withFiles } from "./agents.js";
 import { Answer } from "./card.js";
 import { Checkpoints } from "./checkpoint.js";
-import { groupHead, keepInView, listNote, listWords, Menus, panelList, panelRow, panelSurface, rule }
+import { agentRows, groupHead, keepInView, listNote, listWords, panelList, panelRow, panelSurface, rule }
   from "./menus.js";
-import { checkedOver, chipColors, loginRun, overdue, partColor, plusMenu, signIns, signInTab, switched, toneInk,
-  usageAgents } from "./layers.js";
+import { agentList, checkedOver, chipColors, loginRun, overdue, partColor, plusMenu, signIns, signInTab, switched,
+  toneInk, usageAgents } from "./layers.js";
 import { askChats, openAgentPanel, openAgents } from "./panel.js";
-import { brandMark, button, BUTTON, fileMark, fold, icon, iconButton, keyCap, ring, savePanel, SAVING, spinner,
-  swatch, systemForms, toggle, viewId } from "./parts.js";
+import { agentMark, brandMark, button, BUTTON, diffBox, fileMark, fold, icon, iconButton, keyCap, ring, savePanel,
+  SAVING, spinner, swatch, systemForms, toggle, viewId } from "./parts.js";
 import { showPreview } from "./preview.js";
 import { firstStart } from "./start.js";
 import { notesOn } from "./settings.js";
 import { tokens } from "./report.js";
 import { bottomLayout, callWords, CARD_HEAD, clock, connectorRow, planStrip, planWords, RHYTHM as R, setForms,
   signinRow, stepLayout, timeline, timelineMarkdown, userLayout } from "./timeline.js";
-import { CHAT_LABEL, CHAT_TAB, CHAT_WAITS, chatWait, diffRows, fileIcon, folderGroup, folderSpaces, keepWait,
+import { CHAT_LABEL, CHAT_TAB, CHAT_WAITS, chatWait, fileIcon, folderGroup, folderSpaces, keepWait,
   lastLine, said, spaceAt, waiting } from "./logic.js";
 
 const WORKING = 500, IDLE = 2000;     // ms between two reads of the session file, while the agent works and not
@@ -73,9 +73,8 @@ const CHOOSE = "function run(argv) { const app = Application.currentApplication(
   + "if (e.errorNumber === -128) return ''; throw e; } }";
 const NEXT_MODE = "herdr_fold_next_mode", CHAT_KEYS = "HerdrFoldChat";   // ⇧ + tab in a chat: its next mode
 const UPLOAD = "herdr_fold_upload";   // ⌘ U in a chat: Upload from computer…
-/** A panel of the bar's, upward from its chip or button; the / menu and Add context's list over the prompt; the empty
- * chat's agent list (a menu).
- * @typedef {"plus" | "model" | "modes" | "commands" | "context" | "mention" | "agent"} Panel */
+/** A panel of the bar's, upward from its chip or button (the empty chat's agents too); the / menu and Add context's
+ * list over the prompt. @typedef {"plus" | "model" | "modes" | "commands" | "context" | "mention" | "agents"} Panel */
 let bound = false;                    // that key bound, once a run (the app's keymap is one for every copy)
 
 /** A link's words in theme T: the accent, moved toward the text until it reads on the hover's fill (the keys' row).
@@ -220,7 +219,6 @@ export class Chat {
     this.firstEffort = null;
     /** @type {{ model?: string, effort?: string }} the model and the level picked here once it ran */
     this.picked = {};
-    this.menus = new Menus();                     // the mode's, the commands'
     /** @type {any} the status line's numbers (core/chat.py's status); what Claude waits on (Task 7's cards) */
     this.status = null;
     this.pending = null;
@@ -241,8 +239,6 @@ export class Chat {
     this.budgetAt = 0;
     /** @type {any} what this chat cost (costs.py), read as the Context panel opens; null: not told */
     this.costs = null;
-    /** @type {any} the bounds of the chip pressed, the menu's place */
-    this.pressed = null;
     /** @type {any} the prompt (init's: a host call), and whether the cursor is in it */
     this.input = null;
     this.typing = false;
@@ -280,8 +276,6 @@ export class Chat {
     this.shutAt = 0;                              // when a press beside closed it
     /** @type {Panel | null | undefined} the chip lit as while its panel is open, as the styleguide shows */
     this.litShown = undefined;
-    /** @type {string | null} the empty chat's agent list, the menu its chip opened last (lit while it is up) */
-    this.agentMenu = null;
     /** the / menu over the prompt in the page's flow, not a popup (the styleguide's: a popup there lands anywhere) */
     this.inPlace = false;
     /** @type {any} what the agent starts with in the chat's folder (agent_setup.py's rules, skills and mode): null
@@ -337,7 +331,7 @@ export class Chat {
     this.input = TextareaState.new({ placeholder: "" });                // its words drawn over it (prompt())
     this.input.set_auto_grow(1, ROWS);
     this.promptEvents();
-    this.answer = new Answer((reply, cx) => this.reply(reply, cx), cx);
+    this.answer = new Answer((reply, cx) => this.reply(reply, cx), () => this.folder() || "/", cx);
     this.checkpoints = new Checkpoints(([command, ...args]) => this.core(CHECKPOINTS, [command, this.session, ...args],
       this.folder() || "/", null), () => this.folder(), () => this.input?.focus(), cx);
     this.panelFocus = cx.focus_handle();
@@ -563,21 +557,21 @@ export class Chat {
     });
   }
 
-  /** The empty chat's agent list (its chip's, decisions.html's): the installed agents, the RECENT ones first, one no
-   * adapter draws marked terminal, one to sign in marked so, the one chosen checked; under a rule those core lists
-   * dim (not installed), in its order, each opening the Agent panel at how it installs. @param {unknown} [recent] */
-  agentList(recent = shared(RECENT_AGENTS)) {
-    const item = (/** @type {import("./agents.js").Choice} */ c) => ({ label: c.name, on: c.key === this.agentKey,
-      note: c.signIn ? "sign in" : c.terminal ? "terminal" : undefined, tone: c.signIn ? "warn" : undefined,
-      icon: c.icon ? { path: c.icon, tint: c.tint } : undefined, act: (/** @type {any} */ cx) => this.pick(c, cx) });
-    const absent = (Array.isArray(this.machine) ? this.machine : []).filter((a) => a?.listed?.dim === true)
-      .map((/** @type {any} */ a) => {
-        const program = this.known.find((p) => p.key === a.key);
-        return { label: String(a.name ?? a.key), dim: true, act: () => openAgentPanel({ look: a.key }),
-          icon: typeof program?.icon === "string" ? { path: program.icon, tint: Boolean(program.tint) } : undefined };
-      });
-    return [...agentChoices(this.known, DRAWABLE, recent, this.machine).map(item), ...(absent.length ? [null] : []),
-      ...absent];
+  /** The empty chat's agent list, upward from its chip: every agent list's form (menus.js agentRows), core's rows
+   * (agent_state.py's), the installed the RECENT first, one no adapter draws marked terminal; a pick is act()'s.
+   * @param {unknown} [recent] */
+  agentsPanel(t, recent = shared(RECENT_AGENTS)) {
+    const known = Object.fromEntries(this.known.filter((p) => typeof p?.key === "string").map((p) => [p.key, p]));
+    const choices = agentChoices(this.known, DRAWABLE, recent, this.machine), order = choices.map((c) => c.key);
+    const rank = (/** @type {{ key: string, dim: boolean }} */ row) => (row.dim ? order.length + 1
+      : order.includes(row.key) ? order.indexOf(row.key) : order.length);
+    const rows = agentList(this.machine, known, this.agentKey).map((row) => ({ ...row, word: !row.warn
+      && choices.find((c) => c.key === row.key)?.terminal ? "terminal" : row.word }))
+      .sort((a, b) => rank(a) - rank(b)).map((row) => ({ row, act: (/** @type {any} */ cx) => this.act({ kind: "pick",
+        key: row.key }, cx) }));
+    const none = Array.isArray(this.machine) ? null : listNote(t, "Loading agents…", false, R.inset);
+    return this.surface(t, LIST, rows.map(({ row }) => ({ kind: "pick", key: row.key })),
+      [...(none ? [none] : []), ...agentRows(t, this, "agent-pick", rows, known)]);
   }
 
   /** CHOICE picked in the empty chat's list: the chat's agent (its models and efforts its own), or one no adapter
@@ -601,10 +595,7 @@ export class Chat {
   /** The agent's (KEY's, the chat's by default) icon as the app draws its program's (knownAgents'), SIZE square; null
    * while not known. @param {number} size @param {string} [key] */
   agentIcon(t, size, key = this.agentKey) {
-    const program = this.known.find((p) => p.key === key);
-    if (!program?.icon) return null;
-    return program.tint ? svg(program.icon).size(size).flex_none().text_color(t.foreground)
-      : image(program.icon).size(size).flex_none();
+    return agentMark(this.known.find((p) => p.key === key), size)?.text_color(t.foreground) ?? null;
   }
 
   /** Every WORKING ms: the session file's new lines, what Claude waits on and the status line's numbers while the agent
@@ -1114,6 +1105,7 @@ export class Chat {
     if (which === "context" || which === "commands" || which === "plus") this.readSetup(cx);
     if (which === "context") this.readCosts(cx);
     if (which === "mention") this.listFiles(cx);
+    if (which === "agents" && !Array.isArray(this.machine)) this.readAgents(cx);    // which to sign in, installed
     cx.notify();
   }
 
@@ -1211,6 +1203,12 @@ export class Chat {
       this.input.set_value(picked);
       this.input.focus();
       return void cx.notify();
+    }
+    if (row.kind === "pick") {                    // the empty chat's list: an installed agent, else how it installs
+      this.showPanel(null, cx);
+      const choice = agentChoices(this.known, DRAWABLE, shared(RECENT_AGENTS), this.machine)
+        .find((c) => c.key === row.key);
+      return choice ? this.pick(choice, cx) : openAgentPanel({ look: row.key });
     }
     if (row.kind === "agent") {                   // the chat's own agent's setup, whatever the space kept
       this.showPanel(null, cx);
@@ -1850,12 +1848,6 @@ export class Chat {
   bar(t) {
     const context = this.status?.context, mode = this.modeShown(), working = this.agent?.status === "working";
     const shown = this.terminalShown();
-    const pressable = (/** @type {string} */ id, /** @type {(cx: any) => void} */ act) => h_flex().id(id).h(28)
-      .flex_none().px(R.gap).gap(R.inner).items_center().rounded(6).text_size(12).cursor_pointer()
-      .on_mouse_down("left", (e, cx) => {
-        cx.stop_propagation();
-        this.pressed = e.bounds;
-      }).on_click((_e, cx) => act(cx));
     const started = !this.fresh, agentIcon = this.agentIcon(t, 14), chip = this.modelChip(t);
     // the bar's tools: in a chat too narrow for them beside the chip, the mode and send, whole ones leave from the end
     const tools = h_flex().id("bar-tools").h(28).min_w(0).flex_wrap().overflow_hidden().gap(R.pad).items_center()
@@ -1879,11 +1871,9 @@ export class Chat {
       .child(div().id(`bar-room-${viewId(this)}`).flex_1()
         .on_size_change((size, cx) => this.fit({ spare: size.width }, cx)))
       // the empty chat's agent: a chip as the model's, its caret, its list upward from it (decisions.html's)
-      .when(!started, (e) => e.child(this.chipLook(t, "agent", pressable("agent", () => {
-        this.menus.open(this.agentList(), this.pressed, undefined,
-          { width: LIST, find: "Search agents", none: "No agent matches" });
-        this.agentMenu = this.menus.overlay;
-      }).text_color(t.foreground).when(Boolean(agentIcon), (e) => e.child(agentIcon)).child(this.adapter.name)
+      .when(!started, (e) => e.child(this.panelChip(t, "agents", h_flex().id("agent").h(28).flex_none().px(R.gap)
+        .gap(R.inner).items_center().text_size(12).text_color(t.foreground)
+        .when(Boolean(agentIcon), (e) => e.child(agentIcon)).child(this.adapter.name)
         .child(icon("chevron-down", 12).text_color(t.dim)), true)))
       .when(Boolean(chip), (e) => e.child(chip))
       .when(Boolean(mode), (e) => e.child(this.panelChip(t, "modes", h_flex().id("mode").h(28).flex_none().px(R.gap)
@@ -1930,17 +1920,15 @@ export class Chat {
   /** Whether the chip or tool opening panel WHICH is lit: while its panel is open (the styleguide's: as it shows it).
    * @param {Panel} which */
   lit(which) {
-    if (this.litShown !== undefined) return this.litShown === which;
-    return which === "agent" ? Boolean(this.agentMenu && this.menus.overlay === this.agentMenu && this.menus.up)
-      : this.open === which;
+    return this.litShown === undefined ? this.open === which : this.litShown === which;
   }
 
   /** CHIP opening panel WHICH upward (gpui-base's Popover: Esc or a press beside closes it), right-aligned on a chip,
    * left on the + and the context meter (the / menu is the prompt's: prompt()); its look chipLook's.
-   * @param {"plus" | "model" | "modes" | "context"} which @param {boolean} raised */
+   * @param {"plus" | "model" | "modes" | "context" | "agents"} which @param {boolean} raised */
   panelChip(t, which, chip, raised) {
     const open = this.open === which, panels = { model: () => this.modelPanel(t), modes: () => this.modesPanel(t),
-      context: () => this.contextPanel(t), plus: () => this.plusPanel(t) };
+      context: () => this.contextPanel(t), plus: () => this.plusPanel(t), agents: () => this.agentsPanel(t) };
     const left = which === "context" || which === "plus";
     return Popover.new(`${which}-panel`).anchor(left ? "bottom_left" : "bottom_right").open(open)
       .track_focus(this.panelFocus).on_open_change((opened, cx) => this.showPanel(opened ? which : null, cx))
@@ -2096,7 +2084,7 @@ export class Chat {
     return v_flex().gap(R.inner)
       .child(via ? head(via.label, via.tool, callWords(row.input) || null, brandMark(t, via.brand, via.label))
         : head(row.name, row.main))
-      .when(open && Boolean(row.change), (e) => e.child(this.change(t, code, row.change)))
+      .when(open && Boolean(row.change), (e) => e.child(diffBox(t, code, row.change, this.folder() || "/")))
       .when(open && !row.change && Boolean(row.output), (e) => e.child(this.output(t, code, row.output)));
   }
 
@@ -2106,24 +2094,5 @@ export class Chat {
     const shown = lines.length > OUTPUT ? [...lines.slice(0, OUTPUT), `… ${lines.length - OUTPUT} more lines`] : lines;
     return div().px(R.gap).py(R.inner).rounded(6).border(1).border_color(t.border).bg(t.chrome).font_family(code)
       .text_size(12).text_color(t.muted).child(shown.join("\n"));
-  }
-
-  /** A file's change as the preview's diff: its path and counts on top, its lines numbered by the file.
-   * @param {{ path: string, lines: string[] }} change */
-  change(t, code, change) {
-    const added = change.lines.filter((l) => l.startsWith("+")).length;
-    const removed = change.lines.filter((l) => l.startsWith("-")).length;
-    const line = ({ kind, number, text }) => kind === "gap" ? div().h(8)
-      : h_flex().w_full().gap(R.inset).px(R.gap).when(kind === "+", (e) => e.bg(t.ansi2 + "18"))
-        .when(kind === "-", (e) => e.bg(t.ansi1 + "18"))
-        .child(div().w(32).flex_none().text_right().text_color(t.dim).child(number === undefined ? "" : String(number)))
-        .child(div().w(10).flex_none().text_color(kind === "+" ? t.ansi2 : kind === "-" ? t.ansi1 : t.dim)
-          .child(kind === "+" || kind === "-" ? kind : ""))
-        .child(div().flex_1().min_w(0).truncate().child(text));
-    return v_flex().rounded(6).border(1).border_color(t.border).bg(t.chrome).overflow_hidden()
-      .child(h_flex().px(R.gap).py(R.pad).gap(R.gap).border_b(1).border_color(t.border).text_size(12)
-        .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(change.path))
-        .child(div().text_color(t.ansi2).child(`+${added}`)).child(div().text_color(t.ansi1).child(`−${removed}`)))
-      .child(v_flex().py(R.pad).font_family(code).text_size(12).children(diffRows(change.lines).map(line)));
   }
 }

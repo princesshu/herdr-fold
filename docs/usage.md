@@ -265,12 +265,12 @@ Every chat of the spaces under Spaces, running or closed, in the list the sideba
 Each space with a chat is a group, its chevron first; under it each chat with its state's mark, its name, and at the
 right its agent and how long ago, in two columns (the agent's goes in a narrow pane).
 
-The chosen chat's task list stands under its row, as its agent keeps it (Claude's tasks, Codex's plan): Plan, with
-`Open the plan` at its right once a plan mode's plan was approved (in your editor, as any text file); Codex's note,
-two rows at most; the done steps in one row, `✓ 3 done` (→ or a click lists them under it, ← folds them again); then
-the step at work (◐) and the ones to do (○), what one waits for at the right where there is room. A finished list is
-one line, `Plan All 4 done`, until the next message. The other rows have none, and the agent's own pane keeps its own
-list.
+The chosen chat's task list stands under its row, as its agent keeps it (Claude's tasks, Codex's plan): Plan, with `Open
+the plan` at its right once a plan mode's plan was approved (in the preview tab, read only, as in the Herdr app);
+Codex's note, two rows at most; the done steps in one row, `✓ 3 done` (→ or a click lists them under it, ← folds them
+again); then the step at work (◐) and the ones to do (○), what one waits for at the right where there is room. A
+finished list is one line, `Plan All 4 done`, until the next message. The other rows have none, and the agent's own pane
+keeps its own list.
 
 ![Chats open in the sidebar beside Claude: each space's chats, lumen-api's open with Claude's and Codex's four,
 the open one's mark in its state's color, the closed ones faint](../assets/screenshots/tui-chats.webp)

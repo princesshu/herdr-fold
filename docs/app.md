@@ -127,10 +127,10 @@ every way in alike (+, a closed chat reopened from Chats, Issues' To the agent, 
 - Chat, the default: a new chat tab, named New chat until its first message names it. Nothing runs yet: New chat and
   `in <space> · <branch>` stand high up in its middle, the prompt at its foot with the agent's chip, the model chip
   and the mode chip in its bar, the agent used last that the chat draws (Claude). The agent's chip opens the agents
-  upward, as a menu: a filter on top taking the
-  keys (Enter picks the first), the installed agents only, the recent ones first, then the rest by name, one the chat
-  cannot draw yet marked `terminal` (Codex, and every agent without an adapter), one signed out `sign in` in yellow;
-  under a rule, dim, the ones not installed, each showing the [Agent](#agent) panel at how it installs (the space
+  upward, a panel as the model chip's, in the Agent panel's list form (↑ ↓ and Enter, ✓ on the one in use): the
+  installed agents, the recent ones first, then the rest by name, each with its plan's word, one the chat cannot draw
+  yet marked `terminal` (Codex, and every agent without an adapter), one signed out `sign in` in yellow; under their
+  head, dim, the ones not installed, each showing the [Agent](#agent) panel at how it installs (the space
   keeps its agent). Picking a `terminal` one opens its own CLI in a terminal tab of the space, what is typed its first
   message, in the chat's place; picking one to sign in shows the Agent panel as that agent's. The first message
   starts the agent with it, the model, mode, effort and Ultracode picked meanwhile at its start (`--model`,
