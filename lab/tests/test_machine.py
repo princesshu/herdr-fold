@@ -8,8 +8,9 @@ import tempfile
 import unittest
 
 LAB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, LAB)
+sys.path[:0] = [LAB, os.path.join(os.path.dirname(LAB), "core")]
 import lab  # noqa: E402
+import machines  # noqa: E402
 
 
 class Machine(unittest.TestCase):
@@ -36,6 +37,36 @@ class Machine(unittest.TestCase):
                               stdin=subprocess.DEVNULL, timeout=120,
                               env={"HOME": home, "PATH": f"{machine.bin}:/usr/bin:/bin"})
         self.assertEqual(done.stdout.strip(), own, done.stderr)
+
+    def test_herdr_folds_own_host_reaches_a_machine_behind_another_through_it(self):
+        # a machine behind another as herdr-fold writes it (core/machines.py ssh_file, the Include's): its own Host,
+        # herdr-fold.behind, at the address the lab machine knows itself by, ProxyJump lab; its key trusted under that
+        # one name, as ./machines.sh through leaves it
+        machine = lab.Lab()
+        where = machine.ssh("echo $SSH_CONNECTION").stdout.split()
+        self.assertEqual(len(where), 4, where)
+        with open(os.path.join(machine.home, "known_hosts")) as f:
+            own = " ".join(f.read().split()[1:3])
+        home = tempfile.mkdtemp(prefix="behind-", dir=machine.home)
+        self.addCleanup(shutil.rmtree, home)
+        listed = [{"name": "lab", "target": "lab", "routes": []},
+                  {"name": "behind", "target": "herdr-fold.behind",
+                   "routes": [{"address": where[2], "port": int(where[3]), "user": "dev", "through": "lab"}]}]
+        paths = {name: os.path.join(home, name) for name in ("herdr-fold", "known_hosts", "config")}
+        with open(paths["herdr-fold"], "w") as f:
+            f.write(machines.ssh_file(listed))
+        with open(paths["known_hosts"], "w") as f:
+            f.write(f"herdr-fold.behind {own}\n")
+        with open(paths["config"], "w") as f:             # as a person's ~/.ssh/config with the Include, the lab's Host
+            f.write(f'Include "{paths["herdr-fold"]}"\nInclude "{os.path.join(machine.home, "ssh_config")}"\n'
+                    f'Host herdr-fold.behind\n  IdentityFile "{os.path.join(machine.home, "key")}"\n'
+                    f'  IdentitiesOnly yes\n  UserKnownHostsFile "{paths["known_hosts"]}"\n'
+                    "  StrictHostKeyChecking yes\n  BatchMode yes\n  ConnectTimeout 10\n")
+        done = subprocess.run(["/usr/bin/ssh", "-F", paths["config"], "herdr-fold.behind", "echo behind $USER"],
+                              capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120,
+                              env={"HOME": home, "PATH": "/usr/bin:/bin"})
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "behind dev"), done.stderr)
+        self.assertIn("ProxyJump lab", machines.ssh_file(listed))
 
 
 if __name__ == "__main__":
