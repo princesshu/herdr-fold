@@ -5,14 +5,13 @@ import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { closeOverlay, layout, openOverlay, setShared, shared, spaces, window as appWindow, run as command }
   from "herdr";
-import { avatarFill, find, FLOAT_GRIP, floatHeight, floating, floatTop, floatX, HOME_NAME, pressCloses, railed,
-  sidebarRest,
-  sidebarPx, sidebarToggle, spaceColor, spaceLabel, toggleRoom, urgent, waited } from "./logic.js";
+import { find, FLOAT_GRIP, floatHeight, floating, floatTop, floatX, pressCloses, railed, sidebarRest, sidebarPx,
+  sidebarToggle, toggleRoom, urgent } from "./logic.js";
 import { menusOpen } from "./menus.js";
-import { BUTTON, GAP, icon, iconButton, iconTab, listName, stateMark } from "./parts.js";
+import { BUTTON, GAP, icon, iconButton, iconTab, listName } from "./parts.js";
 import { newSpace } from "./chat.js";
 import { openSettings, settingsOpen } from "./settings.js";
-import { FOLDED, floatSpaces, openHome, spaceColorsKept, waitsBySpace } from "./spaces.js";
+import { FOLDED, floatFit } from "./spaces.js";
 import { NETWORKS_FOLDED } from "./logic.js";
 import { openMachines } from "./panel.js";
 
@@ -89,11 +88,11 @@ export function sidebarHead(t, open = !folded()) {
 }
 
 /** Spaces floating beside the folded rail every time, level with the right rail's floats, as Adobe's collapsed panels
- * open, one before closed first: as tall as kept, else as its SHOWN rows fit, the window's room under it at most (its
- * grip sizes it); dragged by its head, it stays where dropped until closed; marked, so its icon is lit. */
-function openFloat(/** @type {number} */ shown) {
+ * open, one before closed first: as tall as kept, else as its LIST fits (floatFit's), the window's room under it at
+ * most (its grip sizes it); dragged by its head, it stays where dropped until closed; marked, so its icon is lit. */
+function openFloat(/** @type {number} */ list) {
   const root = layout(), room = window.viewport_size(), y = floatTop(root), most = room.height - y - EDGE;
-  const fit = floatHeight(shown, most - FLOAT_GRIP) + FLOAT_GRIP;
+  const fit = floatHeight(list, most - FLOAT_GRIP) + FLOAT_GRIP;
   shutFloat(DOCK_FLOAT);
   setShared(DOCK_FLOAT, { panel: "spaces", overlay: openOverlay({ mod: "herdr-fold", kind: "window",
     props: { part: "float", panel: "spaces", fit, most }, at: { x: floatX("spaces", root, room.width, FLOAT), y },
@@ -144,9 +143,9 @@ export const addMachine = () => command("mod.open", { name: "machine-add" });
 
 /** The sidebar's foot, open (sidebarFoot) or on its rail (dock), each [id, icon, name, act]: Settings, the one
  * Settings (herdr-fold's, the app's own in it), with no dot (the status bar says an update is ready), then Add
- * machine, dim. */
+ * machine, dim, a server's icon (a + beside Spaces' New space would read as one more space). */
 const FOOT = /** @type {[string, string, string, () => void][]} */ ([["settings", "settings", "Settings…",
-  () => openSettings()], ["machine", "plus", "Add machine…", () => addMachine()]]);
+  () => openSettings()], ["machine", "server", "Add machine…", () => addMachine()]]);
 
 /** The open sidebar's foot (the layout's sidebar-footer), as the app's own footer drew it: FOOT's rows 28 high, an
  * icon 14 and its name 8 apart, on the side's level under a hairline. */
@@ -177,7 +176,7 @@ function dockButton(t, dot, lit) {
   return v_flex().id("dock-spaces").flex_none().items_center().gap(4).cursor_pointer()
     .on_mouse_down("left", (_e, cx) => {
       cx.stop_propagation();
-      lit ? shutFloat(DOCK_FLOAT) : openFloat(floatSpaces().length);
+      lit ? shutFloat(DOCK_FLOAT) : openFloat(floatFit());
     })
     .child(iconTab(t, "dock-spaces-tab", icon("layers", 15).when(lit, (e) => e.text_color(t.accent)),
       { dot, active: lit, tip: "Spaces", act: () => {} }))
@@ -198,25 +197,3 @@ export function showInSpaces(name, network) {
   if (folded()) toggleSidebar();
 }
 
-/** The Spaces float's list: each of LIST by its avatar (COLORS), name, wait (SINCE), its most urgent agent's state, the
- * shown one selected, a click showing it; a home with nothing open as the list's stand-in (spaces.js). */
-export function spacesBody(t, list = floatSpaces(), colors = spaceColorsKept(), since = waitsBySpace(),
-  now = Date.now()) {
-  return v_flex().id("float-spaces").size_full().overflow_y_scrollbar().px(8).pb(8).gap(2)
-    .children(list.map((space) => h_flex().id(`float-space-${space.id}`).h(28).flex_none().px(8).gap(8)
-      .items_center().rounded(6).cursor_pointer().when(space.active, (e) => e.bg(t.selected))
-      .hover((s) => s.bg(t.hover)).on_click(() => (space.empty ? openHome(space.machine ?? null)
-        : command("space.select", { id: space.id })))
-      .when(!space.empty, (e) => e.child(h_flex().size(18).flex_none().rounded(4)
-        .bg(avatarFill(spaceColor(space, colors), t)).items_center().justify_center()
-        .text_size(11).font_bold().text_color("#ffffff").child([...space.name][0]?.toUpperCase() ?? "?")))
-      .when(Boolean(space.empty), (e) => e.child(h_flex().size(18).flex_none().rounded(4).border(1)
-        .border_color(t.border).items_center().justify_center().text_size(11).font_bold().text_color(t.dim)
-        .child(HOME_NAME)).tooltip("Nothing open in the home folder. Click to open a terminal there."))
-      .child(div().flex_1().min_w(0).truncate()
-        .text_color(space.active ? t.foreground : space.empty ? t.dim : t.muted)
-        .when(space.active, (e) => e.font_bold()).child(spaceLabel(space.name)))
-      .when(Boolean(since[space.id]), (e) => e.child(div().flex_none().text_size(11).text_color(t.ansi3)
-        .child(waited(now - since[space.id]))))
-      .child(stateMark(t, space.status))));
-}

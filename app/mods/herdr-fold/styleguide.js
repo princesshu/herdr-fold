@@ -6,7 +6,7 @@ import { EditorState, v_flex, h_flex, InputState, ScrollHandle, TextareaState } 
 import { home, knownAgents } from "herdr";
 import { BY_EXTENSION, BY_NAME, FILE, ICONS, NETWORKS } from "./icons.js";
 import { agentsSaid, commitRows, chatRows, diffRows, fieldWidth, findAll, FLOAT_GRIP, floatHeight, foldedSections,
-  listHeight, menuHeight, networksSeen, paletteEntries, paletteKey, PALETTE_NAMED, panelChoices, pushOffer, RAIL,
+  LIST, listHeight, menuHeight, networksSeen, paletteEntries, paletteKey, PALETTE_NAMED, panelChoices, pushOffer, RAIL,
   searchRows, SETTINGS, shortCount, TABS_H, updateReady, VIEWS_APP } from "./logic.js";
 import { ISSUE_GROUPS, issueSet, PULL_GROUPS } from "./logic.js";
 import { AgentView } from "./agent.js";
@@ -30,7 +30,7 @@ import { UsageView } from "./usageview.js";
 import { RunsView } from "./runsview.js";
 import { money, whole } from "./report.js";
 import { SettingsView } from "./settings.js";
-import { dock, floatHead, floatPanel, sidebarFoot, sidebarHead, spacesBody, spacesButtons } from "./sidebar.js";
+import { dock, floatHead, floatPanel, sidebarFoot, sidebarHead, spacesButtons } from "./sidebar.js";
 import { FilesView } from "./files.js";
 import { SpacesView } from "./spaces.js";
 import { barEnd, TabsView } from "./tabs.js";
@@ -196,16 +196,17 @@ const PLACES = { "/work/lumen-api": "lumen-api", "/work/harbor-web": "harbor-web
 const SPACES = [{ id: "s1", name: "lumen-api", active: true, status: "blocked" },
   { id: "s2", name: "harbor-web", active: false, status: "idle" },
   { id: "s3", name: "notes", active: false, status: null }];
-const COLORS = { s1: "ansi6", s2: "ansi3", s3: "ansi4" };
-const WAITING = { s1: Date.now() - 12 * 60000 };
 // the Spaces list's groups: this computer, a machine with a space, one folded while a space there waits, one asleep,
 // one rebuilt
 const GROUP = { connected: true, state: "connected", rebuilt: false, error: null, busy: false, folded: false,
   wait: null, loading: false };
-const ROW = { active: false, color: "ansi6", tree: false, label: "main", ahead: 0, behind: 0, wait: null };
-const LOCAL = { ...GROUP, machine: null, rows: [{ ...ROW, id: "s1", name: "lumen-api", active: true, ahead: 2 },
-  { ...ROW, id: "s4", name: "fix-login", tree: true, label: "", wait: "waiting 12m" },
-  { ...ROW, id: "s2", name: "harbor-web", color: "ansi3", label: "spike", behind: 1, wait: "waiting 3m" },
+const ROW = { active: false, color: "ansi4", tree: false, label: "main", ahead: 0, behind: 0, wait: null,
+  status: null };
+const LOCAL = { ...GROUP, machine: null, rows: [{ ...ROW, id: "s1", name: "lumen-api", active: true, ahead: 2,
+  status: "working" }, { ...ROW, id: "s4", name: "fix-login", tree: true, label: "", wait: "waiting 12m",
+  status: "blocked" },
+  { ...ROW, id: "s2", name: "harbor-web", color: "ansi3", label: "spike", behind: 1, wait: "waiting 3m",
+    status: "blocked" },
   { ...ROW, id: "s3", name: "notes", color: "ansi4" }] };
 const MACHINES = [LOCAL,
   { ...GROUP, machine: "lab", rows: [{ ...ROW, id: "s5", name: "lumen-ci", color: "ansi5", label: "lumen-api · ci" }] },
@@ -214,8 +215,10 @@ const MACHINES = [LOCAL,
   { ...GROUP, machine: "old", connected: false, state: "unreachable", rebuilt: true, rows: [] }];
 // a machine's home, first among its spaces: one open there, and its stand-in with nothing open; a root's space, named
 // by a word, its avatar in home's color as the app's model gives it
-const HOME_ROW = { ...ROW, id: "s0", name: "~", label: "", home: true };
+const HOME_ROW = { ...ROW, id: "s0", name: "~", label: "", home: true, color: "ansi6" };     // own places' alone
 const HOME_EMPTY = { ...HOME_ROW, id: "home:", empty: true, machine: null };
+// Spaces floating beside the folded sidebar: this computer's, its home with nothing open first
+const FLOATING = [{ ...LOCAL, rows: [HOME_EMPTY, ...LOCAL.rows] }];
 const ROOT_ROW = { ...ROW, label: "", color: "ansi6" };
 const AT_HOME = [{ ...LOCAL, rows: [HOME_EMPTY, ...LOCAL.rows.slice(0, 1)] },
   { ...GROUP, machine: "lab", rows: [{ ...HOME_ROW, id: "s7" }, { ...ROOT_ROW, id: "s8", name: "/" },
@@ -270,11 +273,13 @@ const NET_EMPTY = [netGroup(null, [NET_HOME]), ...["harbor-web", "lab-pi", "lume
   .map((name) => netGroup(name, [], shut))];
 const NET_OFFERING = { ...netSeen({ ...NET_ON, offered: ["tidepool", "kelp-ci", "ci-runner"] }),
   setup: "/work/herdr-fold" };
-/** The Spaces list as its view draws GROUPS, MORE its drag, by what the networks said (SEEN) with those FOLDED; its
- * clicks go nowhere. @param {any[]} groups */
+/** The Spaces view, MORE its drag; its clicks go nowhere. */
+const spacesView = (more = {}) => Object.assign(Object.create(SpacesView.prototype), { pressed: null, over: null,
+  machines: [], mending: new Set(), ask: () => {}, ...more });
+/** The Spaces list as its view draws GROUPS, MORE its drag, by what the networks said (SEEN) with those FOLDED.
+ * @param {any[]} groups */
 const spacesList = (t, groups, more = {}, seen = /** @type {any} */ (null), folded = /** @type {string[]} */ ([])) =>
-  Object.assign(Object.create(SpacesView.prototype), { pressed: null, over: null, machines: [], mending: new Set(),
-    ask: () => {}, ...more }).draw(t, groups, seen, folded);
+  spacesView(more).draw(t, groups, seen, folded);
 // the tab bar's tabs: the first named as its space, an agent working there (its icon tinted), one waiting on you, a
 // shell, one done and zoomed
 const BAR = [{ id: "t1", name: "lumen-api", active: true, status: "working", icon: ICONS.bot, tint: true },
@@ -2701,8 +2706,8 @@ function sections(g, t) {
         fixed(260, dock(t, SPACES.map((space) => space.status), true)),
         { width: 76, spec: "the selected square, its icon and name in the accent · a press closes it" }),
       specimen(t, "spaces-float", "Spaces, floating beside it, home with nothing open",
-        floatPanel(t, "Spaces", "", floatHeight(1 + SPACES.length) + FLOAT_GRIP, spacesButtons(t), spacesBody(t,
-          [{ id: "home:", name: "~", active: false, status: null, empty: true }, ...SPACES], COLORS, WAITING),
+        floatPanel(t, "Spaces", "", floatHeight(listHeight(FLOATING) - LIST.head) + FLOAT_GRIP, spacesButtons(t),
+          spacesView().list(t, FLOATING, null, []),
         { foot: floatGrip(t, new FloatSize("spaces")) }),
         { width: 300, spec: "as tall as its rows until its grip sizes it, kept · its head drags it · ×, Esc, its icon "
           + "or a press beside it closes it" }),

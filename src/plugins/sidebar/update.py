@@ -17,6 +17,7 @@ RELEASES = "https://github.com/princesshu/herdr-fold/releases"
 HOW = "git pull in its folder, then ./install.sh"             # README's Updating, in a line
 DAY = 86400
 FAILED = "GitHub did not answer"
+NOT_HERE = "Not installed by herdr-fold's installer here"      # About's state with no install to check, both clients
 
 
 def kept():
@@ -86,7 +87,8 @@ def check(now=None, ask=ask, force=False):
     return {"version": version, "latest": latest, "newer": found, "on": on,
             "checked": data.get("checked") if version else None, "error": data.get("error") if version else None,
             "updated": version if version and data.get("seen") != version else None,
-            "releases": f"{RELEASES}/tag/v{latest}" if found else RELEASES, "how": HOW}
+            "releases": f"{RELEASES}/tag/v{latest}" if found else RELEASES, "how": HOW,
+            "said": None if version else NOT_HERE}
 
 
 def seen(version):

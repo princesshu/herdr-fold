@@ -8,11 +8,11 @@ import { agents, focused, hc, home, machines, openOverlay, panes, pickFolder, se
 import { chatWaits, newSpace } from "./chat.js";
 import { GIT } from "./helper.js";
 import { atHome, avatarFill, CENTRED, folderKey, HOME_NAME, homeFirst, homeId, homesEmpty, homesSeen, importCommand,
-  LIST, nested, NETWORKS_FOLDED, NETWORKS_SEEN, nextWaits, placeKey, placeLabel, spaceColor, spaceColors, spaceLabel,
-  spacesItems, spaceWaits, toAddWords, toggleUnread, hovering, waited, withHomes }
+  LIST, listHeight, nested, NETWORKS_FOLDED, NETWORKS_SEEN, nextWaits, placeKey, placeLabel, spaceColor, spaceColors,
+  spaceLabel, spacesItems, spaceWaits, toAddWords, toggleUnread, hovering, waited, withHomes }
   from "./logic.js";
 import { openMachines } from "./panel.js";
-import { GAP, icon, iconButton, listHead, networkMark } from "./parts.js";
+import { GAP, icon, iconButton, listHead, networkMark, stateMark } from "./parts.js";
 
 const WAITS = "herdr-fold.waits";                  // each agent waiting on you: since when, and Cmd + Shift + U's mark
 export const FOLDED = "herdr-fold.machines-folded";       // the machines whose spaces are folded away
@@ -49,6 +49,14 @@ function emptyHomes(list, isHome) {
 export function floatSpaces() {
   const list = spaces(), isHome = homeTest(list, panes());
   return withHomes(list, emptyHomes(list, isHome), isHome);
+}
+
+/** The floating list's height in px under its own head, as listHeight() reckons the open list from the spaces open now
+ * (each machine's head once another is there; seen alone, a worktree's row as a space's): the float's fit. */
+export function floatFit() {
+  const list = floatSpaces(), machines = [...new Set(list.map((s) => s.machine ?? null))];
+  return listHeight(machines.map((machine) => ({ machine, folded: false, rebuilt: false, loading: false,
+    rows: list.filter((s) => (s.machine ?? null) === machine).map(() => ({ tree: false })) }))) - LIST.head;
 }
 
 /** A terminal opened in MACHINE's home (null: this computer), its space the app's "~": a stand-in's click.
@@ -91,7 +99,8 @@ export function spaceColorsKept() {
 }
 
 /** @typedef {{ id: string, name: string, active: boolean, color: string, tree: boolean, label: string, ahead: number,
- *   behind: number, wait: string | null, home?: boolean, empty?: boolean, machine?: string | null }} Row */
+ *   behind: number, wait: string | null, status: string | null, home?: boolean, empty?: boolean,
+ *   machine?: string | null }} Row */
 /** @typedef {{ machine: string | null, connected: boolean, state: string, rebuilt: boolean, error: string | null,
  *   busy: boolean, folded: boolean, wait: string | null, since: number | null, rows: Row[],
  *   loading: boolean }} Group */
@@ -355,10 +364,10 @@ export class SpacesView {
     const folded = new Set(/** @type {any[]} */ (shared(FOLDED) ?? []));
     const row = ({ w, g, tree, home }) => ({ id: w.id, name: w.name, active: w.active, color: spaceColor(w, colors),
       tree, label: g ? placeLabel(g, tree, w.name) : "", ahead: g?.ahead ?? 0, behind: g?.behind ?? 0,
-      wait: since[w.id] ? waited(now - since[w.id]) : null, home });
+      wait: since[w.id] ? waited(now - since[w.id]) : null, status: w.status ?? null, home });
     const empty = new Set(emptyHomes(spaces(), homeTest(spaces(), panes())));
     const standIn = (m) => ({ id: homeId(m), name: HOME_NAME, active: false, color: "ansi6", tree: false, label: "",
-      ahead: 0, behind: 0, wait: null, home: true, empty: true, machine: m });
+      ahead: 0, behind: 0, wait: null, status: null, home: true, empty: true, machine: m });
     const loading = (m) => {
       const doc = machines().find((k) => k.name === m)?.layout;
       return doc === "loading" || (!doc && this.machines.some((k) => k.name === m && k.state === "connected")) ||
@@ -386,12 +395,18 @@ export class SpacesView {
    * head and its spaces, by network once they are many (spacesItems), with what the networks said (SEEN) and the
    * networks FOLDED. @param {Group[]} groups @param {any} [seen] @param {any} [folded] */
   draw(t, groups, seen = shared(NETWORKS_SEEN) ?? null, folded = shared(NETWORKS_FOLDED)) {
-    const items = spacesItems(groups, seen, Array.isArray(folded) ? folded : []);
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)               // the left sidebar's level
       .child(listHead(t, "Spaces", h_flex().gap(GAP).child(iconButton(t, "spaces-machines", "waypoints", "Machines",
         () => openMachines())).child(iconButton(t, "space-new", "plus", "New space",
         () => void newSpace().catch(() => {})))))
-      .child(v_flex().id("spaces-list").flex_1().min_h(0).px(8).pb(LIST.foot).overflow_y_scrollbar()
+      .child(this.list(t, groups, seen, folded));
+  }
+
+  /** The list under the head, the open sidebar's and the folded one's float alike (GROUPS, SEEN, FOLDED: draw()'s).
+   * @param {Group[]} [groups] @param {any} [seen] @param {any} [folded] */
+  list(t, groups = this.model(), seen = shared(NETWORKS_SEEN) ?? null, folded = shared(NETWORKS_FOLDED)) {
+    const items = spacesItems(groups, seen, Array.isArray(folded) ? folded : []);
+    return v_flex().id("spaces-list").flex_1().min_h(0).px(8).pb(LIST.foot).overflow_y_scrollbar()
         .on_mouse_up("left", (_e, cx) => {
           this.pressed = null;
           cx.notify();
@@ -401,7 +416,7 @@ export class SpacesView {
             : item.kind === "machine" ? this.head(t, item)
               : item.kind === "row" ? this.row(t, item.row, item.group.rows, item.indent)
                 : item.kind === "loading" ? this.loadingRow(t, item.group, item.indent)
-                  : this.emptyRow(t, item.group, item.indent))));
+                  : this.emptyRow(t, item.group, item.indent)));
   }
 
   /** A network's head (machines.html's .nhead), 8 under what is above it: its mark, name, state while it is not on
@@ -456,7 +471,7 @@ export class SpacesView {
     const g = item.group, m = g.machine, id = m ?? "local";
     return h_flex().id(`machine-${id}`).h(LIST.machine).flex_none().when(item.gap, (e) => e.mt(LIST.gap))
       .pl(8 + item.indent).pr(8).gap(6).items_center().rounded(6).text_size(11).text_color(t.dim).cursor_pointer()
-      .hover((s) => s.bg(t.hover)).on_hover(hovering(this, id))
+      .hover((s) => s.bg(t.hover).text_color(t.muted)).on_hover(hovering(this, id))     // dim on the hover: 2:1
       .when(Boolean(item.tip), (e) => e.tooltip(String(item.tip)))
       .on_click((_e, cx) => {
         const folded = new Set(/** @type {any[]} */ (shared(FOLDED) ?? []));
@@ -545,7 +560,8 @@ export class SpacesView {
             .when(Boolean(r.label), (e) => e.child(div().min_w(0).truncate().child(r.label)))
             .when(r.ahead > 0, (e) => e.child(div().flex_none().text_color(t.ansi2).child(`↑${r.ahead}`)))
             .when(r.behind > 0, (e) => e.child(div().flex_none().text_color(t.ansi1).child(`↓${r.behind}`)))
-            .when(Boolean(r.wait), (e) => e.child(div().flex_none().text_color(t.ansi3).child(r.wait))))));
+            .when(Boolean(r.wait), (e) => e.child(div().flex_none().text_color(t.ansi3).child(r.wait))))
+          .child(stateMark(t, r.status))));          // its most urgent agent's state, as the TUI's Spaces marks it
   }
 
   /** @param {Group} g */

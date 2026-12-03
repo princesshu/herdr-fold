@@ -22,7 +22,6 @@ const OPENS_NOTE = "+, Chats, Issues' To agent and the agent list open agents th
   + "Codex has no chat yet and always opens in a terminal.";
 const NOTES = "herdr-fold.agent-notes";           // shared: false while An agent waits on you is off
 const SOUNDS_KEPT = "herdr-fold.sounds-kept";     // shared: the app's sounds as the switch found them, given back on
-const ON_OFF = /** @type {[string, string][]} */ ([["on", "On"], ["off", "Off"]]);
 const NOTES_NOTE = "A note at the window's corner and a sound, when an agent in another tab asks or finishes. Errors "
   + "always show.";
 /** @type {Promise<any> | null} the mod's own LICENSE, read once: its holder's name and page for the version line */
@@ -210,7 +209,7 @@ export class SettingsView {
     if (e.key === "enter" || e.key === "space") this.act(this.chosen, cx);
     else if (this.chosen === "opens" && (e.key === "left" || e.key === "right")) {
       this.open(OPENS[e.key === "left" ? 0 : 1][0], cx);
-    } else if (this.chosen === "notes" && (e.key === "left" || e.key === "right")) this.note(e.key === "left", cx);
+    }
   }
 
   /** The check shown: the styleguide's, else the last one kept. */
@@ -228,7 +227,7 @@ export class SettingsView {
   /** A link of About's (the author, the notices): muted, the text's color under the pointer, ringed by Tab.
    * @param {string} id @param {string} words */
   link(t, id, words) {
-    return this.ringed(t, id, div().id(`about-${id}`).text_color(t.muted).cursor_pointer()
+    return this.ringed(t, id, div().id(`about-${id}`).text_color(t.muted).underline().cursor_pointer()     // the TUI's
       .hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => this.act(id, cx)).child(words));
   }
 
@@ -267,19 +266,22 @@ export class SettingsView {
           .children(SECTIONS.map(([id, name]) => this.row(t, id, name, id === section, (cx) => this.show(id, cx))))
           .child(div().mt(SETTINGS.apart).h(SETTINGS.row).flex_none().px(8).flex().items_center().text_size(11)
             .text_color(t.dim).opacity(0.7).child("Application"))              // a group's name: fainter than its rows
-          .children(APP_SECTIONS.map(([id, name]) => this.row(t, `app-${id}`, name, false, () => this.appSection(id)))))
+          .children(APP_SECTIONS.map(([id, name]) => this.row(t, `app-${id}`, name, false, () => this.appSection(id),
+            true))))
         .child(v_flex().flex_1().min_w(0).h_full().p(SETTINGS.pad)
           .children(section === "about" ? this.about(t, code)
             : section === "notifications" ? this.notifications(t) : this.general(t))));
   }
 
-  /** A row of the sections' list, ID's: LIT the one shown, else muted, the text's color under the pointer.
-   * @param {string} id @param {string} name @param {boolean} lit @param {(cx: any) => void} act */
-  row(t, id, name, lit, act) {
-    return div().id(`settings-${id}`).h(SETTINGS.row).flex_none().px(8).flex().items_center().rounded(6)
+  /** A row of the sections' list, ID's: LIT the one shown, else muted, the text's color under the pointer; one that
+   * goes OUT to the app's own Settings a dim external-link at its end. @param {string} id @param {string} name
+   * @param {boolean} lit @param {(cx: any) => void} act @param {boolean} [out] */
+  row(t, id, name, lit, act, out = false) {
+    return h_flex().id(`settings-${id}`).h(SETTINGS.row).flex_none().px(8).gap(6).items_center().rounded(6)
       .cursor_pointer().when(lit, (e) => e.bg(t.selected))
       .when(!lit, (e) => e.text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)))
-      .on_click((_e, cx) => act(cx)).child(name);
+      .on_click((_e, cx) => act(cx)).child(div().flex_1().min_w(0).truncate().child(name))
+      .when(out, (e) => e.child(icon("external-link", 12).text_color(t.dim)));
   }
 
   /** Whether An agent waits on you is on: the styleguide's, else as kept. */
@@ -309,12 +311,24 @@ export class SettingsView {
       OPENS_NOTE);
   }
 
-  /** Notifications: An agent waits on you, then the app's own alerts (its sounds), a quiet row 16 under it. */
+  /** A yes or no setting, every one's form (the TUI's [✓] too): its box, the accent's while ON, then its LABEL; a
+   * press is ACT's. @param {string} id @param {string} label @param {boolean} on @param {(cx: any) => void} act */
+  checkbox(t, id, label, on, act) {
+    return h_flex().id(id).gap(8).items_center().cursor_pointer().on_click((_e, cx) => act(cx))
+      .child(div().size(16).flex_none().flex().items_center().justify_center().rounded(4).border(1)
+        .border_color(on ? t.accent : t.input ?? t.border).when(on, (e) => e.bg(t.accent)
+          .child(icon("check", 12).text_color(t.accent_foreground ?? t.background))))
+      .child(label);
+  }
+
+  /** Notifications: An agent waits on you, a yes or no (checkbox's), its note under it, then the app's own alerts (its
+   * sounds), a quiet row 16 under it. */
   notifications(t) {
-    return [...this.setting(t, "notes", "An agent waits on you", ON_OFF, this.noting() ? "on" : "off",
-      (value, cx) => this.note(value === "on", cx), NOTES_NOTE),
+    return [h_flex().h(28).flex_none().items_center().child(this.ringed(t, "notes", this.checkbox(t,
+      "settings-notes", "An agent waits on you", this.noting(), (cx) => this.note(!this.noting(), cx)))),
+    div().mt(8).max_w(360).flex_none().text_size(12).line_height("16px").text_color(t.dim).child(NOTES_NOTE),
     div().mt(16).mx(-8).flex_none().child(this.ringed(t, "alerts",
-      this.row(t, "app-alerts", "Herdr app alerts", false, () => this.appSection("alerts"))))];
+      this.row(t, "app-alerts", "Herdr app alerts", false, () => this.appSection("alerts"), true)))];
   }
 
   /** About, its rows where they were: the name and the version line, the state's row, how to update while a newer
@@ -340,11 +354,7 @@ export class SettingsView {
     ...(shown.how ? [div().mt(ABOUT.howGap).h(ABOUT.how).flex_none().px(12).flex().items_center().rounded(6)
       .bg(t.background).font_family(code).text_size(12).text_color(t.muted).truncate().child(String(shown.how))] : []),
     ...(shown.box !== null ? [h_flex().mt(ABOUT.gap).h(ABOUT.box).flex_none().child(this.ringed(t, "box",
-      h_flex().id("about-box").gap(8).items_center().cursor_pointer().on_click((_e, cx) => this.act("box", cx))
-        .child(div().size(16).flex_none().flex().items_center().justify_center().rounded(4).border(1)
-          .border_color(on ? t.accent : t.input ?? t.border).when(Boolean(on), (e) => e.bg(t.accent)
-            .child(icon("check", 12).text_color(t.accent_foreground ?? t.background))))
-        .child(SWITCH)))] : []),
+      this.checkbox(t, "about-box", SWITCH, Boolean(on), (cx) => this.act("box", cx))))] : []),
     h_flex().mt(ABOUT.gap).h(ABOUT.legal).flex_none().text_size(12).line_height("16px")
       .child(this.link(t, "notices", "Third-party notices"))];
   }

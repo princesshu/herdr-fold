@@ -303,8 +303,8 @@ export class RunsView {
     return v_flex().id("runs-foot").flex_none().mt(6).px(PAD).pt(12).pb(PAD).gap(4).border_t_1()
       .border_color(t.border).text_size(12).text_color(t.muted)
       .child(h_flex().gap(8).items_start().child(div().flex_1().min_w(0).child(String(this.answer.scheduled)))
-        .child(div().id("runs-routines").flex_none().text_color(t.foreground).cursor_pointer().border_b_1()
-          .border_color(`${t.foreground}2a`).tooltip("A new chat with /schedule list")
+        .child(div().id("runs-routines").flex_none().text_color(t.foreground).cursor_pointer().underline()
+          .tooltip("A new chat with /schedule list")
           .when(!this.still && Boolean(space), (e) => e.on_click((/** @type {any} */ _e, /** @type {any} */ cx) => {
             openChat({ space: space.id, agent: "claude", prompt: "/schedule list", folder: space.folder });
             keepNote(this, { text: "Opened a chat with /schedule list", error: false }, cx);

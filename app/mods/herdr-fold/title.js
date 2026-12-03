@@ -141,9 +141,9 @@ export class Palette {
         drawn.push(panelRow(t, this, n, true).cursor_pointer().on_click(() => this.run(entry))
           .children(listWords(t, null, title, "", null))
           .when(typed, (e) => e.child(scopeTag(t, group)))             // found: its group, as a tag
-          .when(Boolean(key), (e) => e.child(h_flex().flex_none().gap(GAP)          // the keys' row's in its words'
-            .children(keyNames(String(key), mac).flat().map((cap) => keyCap(t, cap, LINE)        // color: >= 4.5
-              .text_color(this.cursor === n ? t.foreground : t.muted))))));
+          .when(Boolean(key), (e) => e.child(h_flex().flex_none().gap(R.gap)       // a stroke each, as VS Code's
+            .children(keyNames(String(key), mac).map((stroke) => h_flex().gap(GAP).children(stroke.map((cap) =>
+              keyCap(t, cap, LINE).text_color(this.cursor === n ? t.foreground : t.muted)))))))); // the words' color
       }
     }
     if (this.cursor === null || this.cursor >= this.shown.length) this.cursor = this.shown.length ? 0 : null;
@@ -211,7 +211,7 @@ export function titleRow(t, { mac, name, key, field, buttons, open = false }, ho
     }))
     .child(open ? div().w(field || BUTTON).h(FIELD_HIGH).flex_none()      // handed over to the palette's own field
       : field ? commandField(t, mark, name, key, field, holder)
-        : iconButton(t, "title-commands", mark, key ? `Commands  ${key}` : "Commands", togglePalette))
+        : iconButton(t, "title-commands", mark, key ? `Command palette  ${key}` : "Command palette", togglePalette))
     .when(Boolean(buttons), (e) => e.child(h_flex().absolute().top(0).bottom(0).right(EDGE).gap(GAP).items_center()
       .child(iconButton(t, "window-minimize", "minus", "Minimize", () => command("window.minimize"), { left: true }))
       .child(iconButton(t, "window-maximize", buttons?.maximized ? "copy" : "square",
@@ -226,12 +226,12 @@ function commandField(t, mark, name, key, width, holder) {
   const lit = holder?.hovered === "field";
   return h_flex().id("title-commands").w(width).h(FIELD_HIGH).flex_none().px(8).gap(6).items_center().rounded(6)
     .border_1().border_color(t.border).text_size(12).text_color(t.dim)
-    .cursor_pointer().tooltip("Commands")
+    .cursor_pointer().tooltip("Command palette")
     .hover((s) => s.bg(t.hover).text_color(t.foreground)).active((s) => s.bg(t.selected))
     .when(Boolean(holder), (e) => e.on_hover(hovering(/** @type {any} */ (holder), "field")))
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
     .on_click(togglePalette)
     .child(icon(mark, 14).text_color(lit ? t.foreground : t.muted))
-    .child(div().flex_1().min_w(0).truncate().child(name ?? "Commands"))
+    .child(div().flex_1().min_w(0).truncate().child(name ?? "Command palette"))
     .when(Boolean(key), (e) => e.child(div().flex_none().text_size(11).child(String(key))));
 }

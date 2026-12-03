@@ -107,13 +107,13 @@ export function statusBar(t, { machine, network = null, branch, agents: said, up
     .when(Boolean(update), (e) => e.child(updateItem(t, /** @type {any} */ (update), dot)));
 }
 
-/** The update, quiet: a green dot and its words, a press updating (herdr-core), restarting (Herdr) or opening
- * Settings at About (a newer herdr-fold), its tip saying which; while herdr-core updates, a spinner and no press.
+/** The update, quiet: an accent dot (the TUI's More dot's) and its words, a press updating herdr-core, restarting
+ * Herdr or opening Settings at About (a newer herdr-fold), its tip saying which; while herdr-core updates, a spinner.
  * @param {NonNullable<ReturnType<typeof updateReady>>} update @param {(color: string) => any} dot */
 function updateItem(t, update, dot) {
   const item = h_flex().id("status-update").h(20).flex_none().px(6).gap(6).items_center().rounded(4)
     .tooltip(update.tip)
-    .child(update.busy ? div().flex_none().text_color(t.ansi2).frames(SPINNER, 100) : dot(t.ansi2))
+    .child(update.busy ? div().flex_none().text_color(t.accent).frames(SPINNER, 100) : dot(t.accent))
     .child(update.words);
   return update.busy ? item : item.cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
     .on_click(() => (update.opens ? openSettings(update.opens) : command(String(update.command))));

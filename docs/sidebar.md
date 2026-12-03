@@ -163,13 +163,13 @@ More at the row's end (or a right click on the row) lists the views first, each 
 menu: one unchecked leaves the row in every tab, and a check or its key brings it back; one view always stays. Below
 them it closes or shows back the tab's terminal and offers Restore panels while a pane is closed. Last, on this Mac,
 Machines… opens [the Machines view](#the-machines-view), Machines graph its tree in the preview tab, and Settings…
-herdr-fold's own Settings in herdr's popup, as
-the Herdr app's: its sections in a list at the left, General,
-Notifications and About (↑ ↓ or a click), the chosen one beside it, in a window of one size. General has Icons, Nerd
-Font or Plain marks (← →, Tab or a click): the one lit is in use, within a second in every tab's sidebar; `i` in Files
-switches it too. Notifications has "An agent waits on you", on or off: herdr's own note at the bottom right, once per
-agent (`[ui.toast] delivery` in `~/.config/herdr/config.toml`, `herdr` or `off`, which herdr then reads again). About
-has herdr-fold's version and license, its author's name a link to their GitHub page, Up to date and when it looked or a
+herdr-fold's own Settings in herdr's popup, as the Herdr app's: its sections in a list at the left, General,
+Notifications and About (↑ ↓ or a click), the chosen one beside it, in a window of one size; it opens where it was last
+(at About while a newer version is out). General has Icons, Nerd Font or Plain marks (← → or a click): the one lit is in
+use, within a second in every tab's sidebar; `i` in Files switches it too. Notifications has "An agent waits on you", a
+box as every yes or no (Space, Enter or a click): herdr's own note at the bottom right, once per agent
+(`[ui.toast] delivery` in `~/.config/herdr/config.toml`, `herdr` or `off`, which herdr then reads again). About has
+herdr-fold's version and license, its author's name a link to their GitHub page, Up to date and when it looked or a
 newer version and how to get it, Check now, Check for updates automatically (Space), What's new (this version's part of
 the CHANGELOG in the preview tab) and Third-party notices (Tab and ← → choose, Enter presses). Its close button, Esc or
 a click outside closes it. While a newer version is out, More has a dot, in the accent, and Settings opens at About. The

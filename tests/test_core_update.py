@@ -83,6 +83,7 @@ class Check(unittest.TestCase):
         os.remove(os.path.join(self.state, "version"))
         found = update.check(now=1000 * DAY, ask=self.ask())
         self.assertEqual((found["version"], found["newer"], self.asked), (None, False, []))
+        self.assertEqual(found["said"], "Not installed by herdr-fold's installer here")     # About says so, both
 
     def test_check_now_asks_github_inside_the_day(self):
         update.check(now=1000 * DAY, ask=self.ask("0.3.0"))

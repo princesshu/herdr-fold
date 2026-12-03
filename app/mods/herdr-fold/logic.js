@@ -644,7 +644,7 @@ export function aboutState(found, { checking = false, now = Date.now(), license 
   const state = (/** @type {string | null} */ mark, /** @type {string} */ title, note = "", tone = "foreground",
     spin = false) => ({ mark, title, note, tone, spin });
   const shown = checking || !found ? state(null, "Checking for updates…", "", "muted", true)
-    : !version ? state(null, "Not installed by herdr-fold's installer", "", "muted")
+    : !version ? state(null, String(found.said ?? ""), "", "muted")              // core's words: no install here
       : found.error ? state(null, "Couldn't check", checked ? `Last checked ${lookedWhen(checked, now)}` : found.error,
         "ansi1")
         : found.newer ? state("up", `${latest} is out`, `Checked ${lookedWhen(checked ?? now / 1000, now)}`)
@@ -944,14 +944,11 @@ export const PANEL_PX = 368;                 // px: the right panel open, unless
 
 export const TALL = 440;          // Spaces floating beside the folded sidebar, at most
 
-const FLOAT_ROW = 30, FLOAT_FOOT = 6;        // px: Spaces' float's row and the gap after it; its foot less that gap
-
-/** Spaces floating beside the folded sidebar, as tall as its head and its SHOWN rows (a count), up to TALL and the
- * ROOM the window has under its top, a row at least (it scrolls then). @param {number} shown @param {number} [room] */
-export const floatHeight = (shown, room = Infinity) => {
-  const rows = (/** @type {number} */ n) => FLOAT_HEAD + FLOAT_ROW * n + FLOAT_FOOT;
-  return Math.min(TALL, rows(shown), Math.max(rows(1), room));
-};
+/** Spaces floating beside the folded sidebar, as tall as its head and its list (LIST px, the open list's: floatFit),
+ * up to TALL and the ROOM the window has under its top, a row at least (it scrolls then).
+ * @param {number} list @param {number} [room] */
+export const floatHeight = (list, room = Infinity) => Math.min(TALL, FLOAT_HEAD + list,
+  Math.max(FLOAT_HEAD + LIST.row + LIST.foot, room));
 
 /** The ✦'s count, as the TUI's: the chats waiting on you, this computer's (LOCAL spaces') agents whose chats core lists
  * blocked and the chat tabs waiting (CHATS: their agents), each agent once (a chat's terminal in a pane is in AGENTS).
@@ -1156,12 +1153,13 @@ const FLOAT_PARTS = {           // px: each view's own head, then 3 of its rows
   issues: [38 + 84, 3 * 48],                    // the switch (PAD, a choice), the field's row and Open and Closed
   changes: [58 + 97, 3 * 26 + 12],              // the repository and the composer; the list's rows and its pads
   agent: [44 + 37, 4 + 28 + 2 * 26],            // the head and the health line; a section's head and two rows
-  spaces: [0, FLOAT_ROW + FLOAT_FOOT],          // a space's row and the list's foot
 };
 
-/** The least a float of VIEW may be: its head, the view's own head, 3 rows, the grip. @param {string} view */
+/** The least a float of VIEW may be: its head, the view's own head, 3 rows (Spaces': a row of the open list and its
+ * foot), the grip. @param {string} view */
 export function floatMin(view) {
-  const [head, rows] = FLOAT_PARTS[/** @type {keyof typeof FLOAT_PARTS} */ (view)] ?? FLOAT_PARTS.files;
+  const [head, rows] = view === "spaces" ? [0, LIST.row + LIST.foot]
+    : FLOAT_PARTS[/** @type {keyof typeof FLOAT_PARTS} */ (view)] ?? FLOAT_PARTS.files;
   return FLOAT_HEAD + head + rows + FLOAT_GRIP;
 }
 
@@ -1340,9 +1338,9 @@ export function spaceLabel(name) {
 }
 /** Whether NAME is the app's for a machine's own place, its home or a root, not a project. @param {string} name */
 const ownPlace = (name) => name === HOME_NAME || ROOT_PATH.test(name);
-/** Space S's avatar color, COLORS the kept ones: home's for a machine's own place, else its own.
+/** Space S's avatar color, COLORS the kept ones: OWN for a machine's own place, else its own, never OWN.
  * @param {{ id: string, name: string }} s @param {Record<string, string>} colors */
-export const spaceColor = (s, colors) => (ownPlace(s.name) ? "ansi6" : colors[s.id] ?? "ansi6");
+export const spaceColor = (s, colors) => (ownPlace(s.name) ? OWN : colors[s.id] ?? PROJECTS[0]);
 /** The stand-in's id for MACHINE's home (null: this computer). @param {string | null} machine */
 export const homeId = (machine) => `home:${machine ?? ""}`;
 const folderOnly = (/** @type {string} */ path) => path.replace(/[\\/]+$/, "");
@@ -1427,18 +1425,20 @@ export function loginColor(login) {
 export const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a",
   ansi1: "#d9649a" };
 const PALETTE = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
+const OWN = "ansi6";                                    // a machine's own places (home, root, C:): theirs alone
+const PROJECTS = PALETTE.filter((color) => color !== OWN);       // a project's, from ansi3 on
 
 /** The spaces' colors as every app mod keeps them (shared "space.colors"): KEPT's for the spaces of LIST still there,
  * one without given the color fewest use, in LIST's order, home's and a root's none; null when nothing changed.
  * @param {{ id: string, name: string }[]} list @param {Record<string, string>} kept */
 export function spaceColors(list, kept) {
-  const ids = new Set(list.map((s) => s.id));
-  const colors = Object.fromEntries(Object.entries(kept).filter(([id]) => ids.has(id)));
+  const ids = new Set(list.map((s) => s.id));             // a project kept in OWN, from before: given another
+  const colors = Object.fromEntries(Object.entries(kept).filter(([id, color]) => ids.has(id) && color !== OWN));
   let changed = Object.keys(colors).length !== Object.keys(kept).length;
   for (const { id, name } of list) {
     if (colors[id] || ownPlace(name)) continue;
     const uses = (c) => Object.values(colors).filter((v) => v === c).length;
-    colors[id] = PALETTE.reduce((best, c) => (uses(c) < uses(best) ? c : best));
+    colors[id] = PROJECTS.reduce((best, c) => (uses(c) < uses(best) ? c : best));
     changed = true;
   }
   return changed ? colors : null;

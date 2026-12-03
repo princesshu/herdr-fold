@@ -25,8 +25,8 @@ import { Chat, firstChat, newAgentIn } from "./chat.js";
 import { StartView } from "./start.js";
 import { ChatsView } from "./chats.js";
 import { FilesView } from "./files.js";
-import { addMachine, forgetFloat, forgetFloats, liveDock, restSide, sidebarFoot, sidebarHead, spacesBody,
-  spacesButtons, toggleSidebar } from "./sidebar.js";
+import { addMachine, forgetFloat, forgetFloats, liveDock, restSide, sidebarFoot, sidebarHead, spacesButtons,
+  toggleSidebar } from "./sidebar.js";
 import { IssuesView, fixesChip } from "./issues.js";
 import { BranchPull, PullsView } from "./pulls.js";
 import { isHome, markUnread, pickSpace, SpacesView } from "./spaces.js";
@@ -256,7 +256,10 @@ export default class HerdrFold extends View {
       this.floatFocus = cx.focus_handle();       // the keys as it opens, so Esc closes it, not the agent's terminal
       if (panel !== "chats") cx.timer.after(0, () => this.floatFocus.focus());       // Chats: its filter takes them
       this.floatSize = new FloatSize(panel, { fit: props().fit, most: props().most });   // as dragged, kept for it
-      if (panel === "spaces") return void cx.timer.every(TICK, (cx) => cx.notify());     // its waits, a minute on
+      if (panel === "spaces") {                   // the open sidebar's list itself, its machines' heads too
+        this.spaces = new SpacesView(python, cx);
+        return void cx.timer.every(TICK, (cx) => cx.notify());                    // its waits, a minute on
+      }
       if (panel === "chats" || panel === "files") {
         const view = panel === "files" ? (this.files = new FilesView(python, cx))
           : (this.chats = new ChatsView(python, cx, { overlay }));
@@ -730,8 +733,8 @@ export default class HerdrFold extends View {
     const float = this.float;
     if (float && floatStale(float.panel, layout())) cx.timer.after(0, () => closeOverlay(float.overlay));
     const own = { focus: this.floatFocus, panel: float?.panel };       // a float's keys and its side
-    if (float?.panel === "spaces") return sizedFloat(t, this.floatSize, "Spaces", float.overlay, spacesBody(t),
-      { ...own, buttons: spacesButtons(t) });
+    if (float?.panel === "spaces" && this.spaces) return sizedFloat(t, this.floatSize, "Spaces", float.overlay,
+      this.spaces.list(t), { ...own, buttons: spacesButtons(t) });
     if (this.chats) return float ? sizedFloat(t, this.floatSize, "Chats", float.overlay, this.chats.render(t, cx), own)
       : this.chats.render(t, cx);
     if (this.spaces) return railed(layout()) ? liveDock(t) : this.spaces.render(t);

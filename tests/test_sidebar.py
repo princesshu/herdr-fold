@@ -1453,7 +1453,7 @@ class Dock(unittest.TestCase):
         waiting = Chat("claude", "c1", "Fix the page", self.tmp, 0.0, "blocked", "w1:p1")
         self.app.work["chats"].view.items = [waiting, replace(waiting, id="c2")]
         self.app.status = Status(changes=[f"f{i}.py" for i in range(1234)])
-        dots = {"chats": ("●", "deleted"), "changes": ("●", "modified")}
+        dots = {"chats": ("●", "modified"), "changes": ("●", "modified")}
         self.assertEqual(self.app.marks(), dots)
         self.app.save(icons=False)
         self.assertEqual(self.app.marks(), dots)
@@ -1472,7 +1472,7 @@ class Dock(unittest.TestCase):
         row, marks = text(self.app.canvas, ROW), glyphs(True)
         self.assertEqual(row[:49], f"     {marks['files']}         {marks['search']}          {marks['git']} ●"
                                    f"       {marks['robot']}         {marks['ai']} ●")
-        self.assertEqual([self.app.canvas.rows[ROW][x][1].fg for x in (28, 48)], ["modified", "deleted"])
+        self.assertEqual([self.app.canvas.rows[ROW][x][1].fg for x in (28, 48)], ["modified", "modified"])
         self.app.work["chats"].view.items = [replace(waiting, state="working")]
         self.app.draw()
         self.assertEqual(text(self.app.canvas, ROW), row[:48] + " " + row[49:])          # gone: nothing moves
@@ -1817,7 +1817,7 @@ class Rail(unittest.TestCase):
         self.assertEqual(self.rows()[:15], ["", "  «", "", "", f"  {marks['files']}", "", "", f"  {marks['git']} ●",
                                             "", "", f"  {marks['robot']}", "", "", f"  {marks['ai']} ●", ""])
         canvas = self.app.canvas
-        self.assertEqual([canvas.rows[7][4][1].fg, canvas.rows[13][4][1].fg], ["modified", "deleted"])
+        self.assertEqual([canvas.rows[7][4][1].fg, canvas.rows[13][4][1].fg], ["modified", "modified"])
         self.assertEqual(canvas.rows[4][2][1].fg, "subtext")
         self.app.work["chats"].view.items = [replace(waiting, state="working")]
         self.assertEqual(self.rows()[13], f"  {marks['ai']}")              # none waits: no count

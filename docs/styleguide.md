@@ -28,9 +28,9 @@ are the layout's theme, Catppuccin Mocha, as in the TUI.
 | `foreground` | body text |
 | `muted` | icons and captions |
 | `dim` | folders, line numbers, authors, the command field's space name and key |
-| `accent` | the checked-out commit, branches and tags, the commit message's ✦, a count's badge, every check mark |
+| `accent` | the checked-out commit, branches and tags, the commit message's ✦, a count's badge, every check mark, an update ready (the status bar's dot, as the TUI's More dot) |
 | `solid`, `solid_foreground` | Commit and its arrow, and their words |
-| `ansi2` | an added or untracked file, an added line, an update ready (the status bar's dot) |
+| `ansi2` | an added or untracked file, an added line |
 | `ansi3` | a modified file; waiting on you: a wait's words, a run that needs you, the waiting card's edge |
 | `blocked`, `working` | an agent's state's mark: waiting on you yellow, working in the accent (`core/theme.py`'s `STATE_ROLE`, the TUI's too) |
 | `ansi1` | a deleted file, a conflict, a removed line, an error |
@@ -162,10 +162,10 @@ left. At the window's centre the command field: 300 by 25, 5 under the row's top
 hairline round it, rounded 6; the palette's mark (⌘ on macOS, else its search, 14, muted), the shown space's name faint
 in it (`dim`, 12) as a placeholder, and the palette's key at its end as bound (`dim`, 11; `herdr-fold.palette`, the
 layout's own binding over the global one). Under the pointer it takes the hover fill and the text's color, its tip
-`Commands`; a press opens the command palette onto it. While the palette is open the field hands its place over to the
-palette's own and is drawn empty: the app keeps a popup 8 under the window's top, so a lit field would show a sliver
-above the palette. Narrower than the window leaves it between the lights' room (or the buttons') at both ends, the field
-narrows; under 160, the mark alone, an icon button whose tip says the key.
+`Command palette`; a press opens the command palette onto it. While the palette is open the field hands its place over
+to the palette's own and is drawn empty: the app keeps a popup 8 under the window's top, so a lit field would show a
+sliver above the palette. Narrower than the window leaves it between the lights' room (or the buttons') at both ends,
+the field narrows; under 160, the mark alone, an icon button whose tip says the key.
 
 ### Command palette
 
@@ -667,8 +667,9 @@ in its head over the dock](../assets/styleguide/sidebar-folded.webp)
 
 Folded, the sidebar is a dock, as Adobe's panels collapse to icons: Spaces on a square (`iconTab`: 30 square, radius 6),
 its name under it, its most urgent state's dot at the corner, 16 under its head, level with the right rail's first icon;
-a press floats it beside the dock every time, 8 right of its divider and level with the right rail's floats, as tall as
-its rows until the grip at its foot (the views' `floatGrip`) sizes it, kept, a window its head drags (`floatPanel`),
+a press floats it beside the dock every time, 8 right of its divider and level with the right rail's floats, the open
+sidebar's list itself (`SpacesView.list`: its machines' heads, each row's branch, wait and state), as tall as it until
+the grip at its foot (the views' `floatGrip`) sizes it, kept, a window its head drags (`floatPanel`),
 Spaces lit meanwhile as the right rail's icons, the keys in it: its icon again, Esc, its × or a press beside it closes
 it, and so do the dock's own buttons as they act. The sidebar's foot, Settings and Add machine…, sits centered at its
 foot, its icons alone; its head holds its toggle alone, centred over the dock as the right's « over its rail (`Expand
@@ -693,8 +694,9 @@ General: a setting is a row 28 high, its name at the start and its control at th
 few, `choices`, Chat or Terminal), what it steers under it, 8 down, 12 on a 16 line in the dim color, 360 wide at
 most.
 
-Notifications: An agent waits on you, a setting as General's (On or Off), then Herdr app alerts, 16 under it, a row of
-the sections' list's kind (muted, the hover's fill) that opens the app's Settings at Alerts.
+Notifications: An agent waits on you, a checkbox as About's (every yes or no's: 16, rounded 4, the accent while on),
+its note under it, then Herdr app alerts, 16 under it, a row of the sections' list's kind (muted, the hover's fill, a
+dim external-link at its end, as each row that opens the app's own Settings) that opens the app's Settings at Alerts.
 
 About: the name (20, bold) and the version line (muted); the state's row, 36 high whatever it says (a mark, ✓ in the
 done color or ↑ in the accent, else none; its words, when it looked under them, 12 and dim; its buttons, the app's

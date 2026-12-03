@@ -112,7 +112,7 @@ class General(Popup):
         self.assertEqual((rows[1][AT][1], rows[4][AT][1]), (settings.Style(fg="text"), settings.Style(fg="muted")))
         self.assertEqual(rows[5][AT + len("Nerd Font icons; ")], ("i", settings.Style(fg="text")))
 
-    def test_the_arrows_and_tab_switch_the_icons_at_once(self):
+    def test_the_arrows_switch_the_icons_at_once_and_tab_never_flips_them(self):
         # no OK: the option chosen is the one in use, written to the sidebar's settings.json beside what it holds;
         # nothing moves, the close button wears the new set at once
         os.makedirs(self.state)
@@ -128,12 +128,11 @@ class General(Popup):
                          [None, None, "button", "button", None])
         self.assertEqual(app.canvas.rows[2][AT + 1][1], settings.Style(fg="muted"))
         app.handle(Key("left"))
-        self.assertIs(self.kept()["icons"], True)
-        app.handle(Key("tab"))
-        self.assertIs(self.kept()["icons"], False)
-        app.handle(Key("backtab"))
         app.draw()
         self.assertEqual((self.kept()["icons"], self.rows(app)[0][-1]), (True, CLOSE))
+        for name in ("tab", "backtab"):                  # as the app's: Tab steps, it never changes a setting
+            app.handle(Key(name))
+            self.assertIs(self.kept()["icons"], True)
 
     def test_a_click_on_an_option_chooses_it(self):
         app = self.open(section=None)
@@ -182,29 +181,28 @@ class Notifications(Popup):
         with open(path, encoding="utf-8") as f:
             return f.read()
 
-    def test_it_draws_between_general_and_about_as_the_mockup_on_by_default(self):
+    def test_it_draws_between_general_and_about_a_box_on_by_default(self):
+        # a yes or no setting as every one is, About's and the app's: [✓] in the accent, then its words
         app = self.open(section="notifications")
         self.assertEqual(self.rows(app), [
             " " * LIST + "│" + " " * (WIDE - LIST - 3) + CLOSE,
-            line("An agent waits on you", " General"),
-            line(" on   off", " Notifications"),
-            line(left=" About"),
-            line("herdr's note at the bottom right,"),
-            line("once per agent")] + [line()] * 7)
-        lit, plain = app.canvas.rows[2][AT + 1][1], app.canvas.rows[2][AT + 6][1]
-        self.assertEqual((lit.bg, lit.bold, plain.fg), ("button", True, "muted"))
+            line("[✓] An agent waits on you", " General"),
+            line(left=" Notifications"),
+            line("herdr's note at the bottom right,", " About"),
+            line("once per agent")] + [line()] * 8)
+        self.assertEqual(app.canvas.rows[1][AT + 1][1].fg, "accent")
         self.assertEqual(self.herdr.calls, [])                                  # nothing written or asked to look
 
     def test_off_writes_herdrs_own_setting_and_reloads_it_and_on_puts_herdr_back(self):
         self.config('[ui]\ncopy_on_select = false\n\n[ui.toast]\ndelivery = "herdr"\n')
         app = self.open(section="notifications")
-        app.handle(Key("right"))
+        app.handle(Key("char", " "))
         self.settle(app)
         self.assertEqual(self.config(), '[ui]\ncopy_on_select = false\n\n[ui.toast]\ndelivery = "off"\n')
         self.assertEqual(self.herdr.calls, [("server", "reload-config")])
-        self.assertEqual(app.canvas.rows[2][AT + 6][1].bg, "button")
+        self.assertEqual(self.rows(app)[1], line("[ ] An agent waits on you", " General"))
         self.assertFalse(self.open(section="notifications").waits)             # read from the file when it opens
-        app.handle(Mouse("press", AT + 1, 2, 0))
+        app.handle(Mouse("press", AT + 1, 1, 0))
         self.settle(app)
         self.assertIn('delivery = "herdr"', self.config())
         self.assertEqual(len(self.herdr.calls), 2)
@@ -212,23 +210,21 @@ class Notifications(Popup):
     def test_another_delivery_of_theirs_shows_on_and_stays_until_they_switch(self):
         self.config('[ui.toast]\ndelivery = "terminal"\n')
         app = self.open(section="notifications")
-        self.assertTrue(app.waits)
-        app.handle(Mouse("press", AT + 1, 2, 0))                                # on, as it is: nothing written
-        self.settle(app)
+        self.assertTrue(app.waits)                                              # on, as it is: nothing written
         self.assertEqual((self.config(), self.herdr.calls), ('[ui.toast]\ndelivery = "terminal"\n', []))
-        app.handle(Key("tab"))
+        app.handle(Key("enter"))
         self.settle(app)
         self.assertIn('delivery = "off"', self.config())
 
     def test_a_file_it_cannot_read_for_sure_or_a_reload_that_fails_leaves_the_popup_standing(self):
         self.config('a = """\n')
         app = self.open(section="notifications")
-        app.handle(Key("right"))
+        app.handle(Key("char", " "))
         self.settle(app)
         self.assertEqual((app.waits, self.config(), self.herdr.calls), (True, 'a = """\n', []))
         self.config('[ui.toast]\ndelivery = "herdr"\n')
         self.herdr.call = mock.Mock(side_effect=RuntimeError("no server"))
-        app.handle(Key("right"))
+        app.handle(Key("char", " "))
         self.settle(app)
         self.assertEqual((app.waits, app.error), (False, None))                 # written: herdr reads it when it starts
 
@@ -331,6 +327,14 @@ class Sections(Popup):
             f.write(version + "\n")
         settings.update.keep(latest=latest)
 
+    def test_it_opens_where_it_was_last_and_at_about_while_a_newer_version_is_out(self):
+        # as the app's Settings: the section last looked at, kept in the sidebar's settings.json; General the first
+        self.assertEqual(self.open(section=None).section, "general")
+        self.open(section="notifications")
+        self.assertEqual(self.open(section=None).section, "notifications")
+        with mock.patch.object(settings, "newer_out", return_value=True):
+            self.assertEqual(self.open(section=None).section, "about")
+
     def test_up_and_down_choose_the_section(self):
         app = self.open(section=None)
         for key, section in (("up", "general"), ("down", "notifications"), ("down", "about"), ("down", "about"),
@@ -427,17 +431,19 @@ class About(Popup):
         lit = app.canvas.rows[11][AT + 2][1]
         self.assertEqual((lit.fg, lit.bg, lit.bold), ("button_text", "button", True))
         self.assertEqual(app.canvas.rows[11][AT + len(" Release notes ↗   C")][1].bg, "input")
-        self.assertEqual(self.open().canvas.rows[4][AT][1].fg, "added")
+        self.assertEqual(self.open().canvas.rows[4][AT][1].fg, "accent")             # every check's one colour
 
     def test_without_an_install_here_it_says_so(self):
         # a remote machine's sidebar: no version to compare, nothing to check; the license and the notices stay
-        rows = self.rows(self.open({**FOUND, "version": None, "latest": None, "checked": None}))
+        rows = self.rows(self.open({**FOUND, "version": None, "latest": None, "checked": None,
+                                    "said": settings.update.NOT_HERE}))
         self.assertEqual(rows[1:5], [line("herdr-fold", " General"),
                                      line("© 2026 princesshu · MIT License", " Notifications"),
-                                     line(left=" About"), line("Updated with the Mac that installed it")])
+                                     line(left=" About"), line("Not installed by herdr-fold's installer here")])
         self.assertEqual((rows[7], rows[9], rows[11]), (line(), line("Third-party notices"), line()))
         with mock.patch.object(settings.preview, "open_preview") as opened:        # the one thing Tab reaches
-            app = self.open({**FOUND, "version": None, "latest": None, "checked": None})
+            app = self.open({**FOUND, "version": None, "latest": None, "checked": None,
+                             "said": settings.update.NOT_HERE})
             app.handle(Key("tab"))                                     # the author's name, then the notices
             app.handle(Key("tab"))
             app.handle(Key("enter"))

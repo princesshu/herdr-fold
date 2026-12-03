@@ -84,8 +84,9 @@ as the open sidebar's foot has them, Settings opening [Settings](#settings). Dra
 again as wide as it was, as the right dock's rail does. Its toggle is in its head, on the tab bar's line: at its end
 while it is open, centred over the dock while folded, as the right dock's « over its rail; both say Collapse to icons
 and Expand panels, and Cmd + B does what it does. The sidebar is open or a dock, never hidden: hidden by anything else,
-it shows again at once. A press floats Spaces beside the dock, every time there, as tall as its list and the window's
-room under it until the grip at its foot sizes it, which it keeps; its icon lit meanwhile and the keys in it: dragged by
+it shows again at once. A press floats Spaces beside the dock, every time there, the open sidebar's list itself (its
+machines' heads, each space's branch, wait and state), as tall as that list and the window's room under it until the
+grip at its foot sizes it, which it keeps; its icon lit meanwhile and the keys in it: dragged by
 its head, it stays where it is dropped until its icon again, Esc, its ×, a press beside it or the dock's Settings and
 Add machine (which go on to their own) close it, or the sidebar opens.
 
@@ -437,12 +438,12 @@ click beside closes the window.
 General has one setting, Open agents in: Chat (the default) or Terminal, for every way in alike
 ([New chats](#new-chats)); with Tab on it, ← and → choose too.
 
-Notifications has An agent waits on you, On (the default) or Off: off, no note at the window's corner and no sound when
-an agent asks or finishes; errors always show. herdr-fold's layout then names herdr-fold as its toast, which closes
-every note at once (herdr-fold's own too, as an update's) but an error or a warning, which it draws as the app's own
-toast (its icon or its level's dot, the title, the body's first line; a click runs its action and closes it), the app's
-sounds are turned off (your own setting kept and given back when it is on again), and a chat's own wait is quiet. Under
-it, Herdr app alerts opens the app's own Settings at Alerts, where its sounds are chosen.
+Notifications has An agent waits on you, a checkbox as every yes or no is (on by default): off, no note at the window's
+corner and no sound when an agent asks or finishes; errors always show. herdr-fold's layout then names herdr-fold as its
+toast, which closes every note at once (herdr-fold's own too, as an update's) but an error or a warning, which it draws
+as the app's own toast (its icon or its level's dot, the title, the body's first line; a click runs its action and
+closes it), the app's sounds are turned off (your own setting kept and given back when it is on again), and a chat's own
+wait is quiet. Under it, Herdr app alerts opens the app's own Settings at Alerts, where its sounds are chosen.
 
 About is as the TUI sidebar's About in herdr's popup and in the same words: herdr-fold's version and license (the
 author's name a link to their GitHub page, from the mod's LICENSE); the update check's state, Up to date and when it
@@ -585,17 +586,17 @@ label the edges, and a machine that does not answer says so. Its result stays un
 
 The window's foot is herdr-fold's own status bar, where the app's was, as the mockups draw it: on the side's level under
 a hairline, the shown space's machine (This computer, else its name with its network's mark; a press shows it in the
-[Machines](#machines) tab) and branch, then its
-agents, a dot and their words: those waiting on you first (`1 of 3 agents waiting for you`, the dot yellow), else those
-working (`2 agents working`, the dot in the accent), else how many (`1 agent`, `2 agents`); while a run works in the
-background, `1 run working` after them, a press opening the Agents tab on [Runs](harness.md#the-runs-view). While Herdr
-has an update ready, a quiet item stands at its right end: a green dot and `Update ready: herdr-core 0.1.21`, a press
-updating herdr-core while the terminals keep running (a spinner and `Updating herdr-core to 0.1.21…` meanwhile), or
-`Update ready: Herdr 0.1.16`, a press restarting into it, herdr-core with it when it waits too; its tip says which. A
-herdr-core a package manager owns shows none (it updates there). With neither ready, a newer herdr-fold stands there the
-same way, `herdr-fold 0.4.0 is out`: a press updates nothing, it opens [Settings](#settings) at About, which says how.
-One item shows at a time, in that order. This is the one place herdr-fold says it: the sidebar's Settings has no dot.
-The app's own notice in the window's corner is Herdr's: a layout cannot turn it off, and its × closes it.
+[Machines](#machines) tab) and branch, then its agents, a dot and their words: those waiting on you first
+(`1 of 3 agents waiting for you`, the dot yellow), else those working (`2 agents working`, the dot in the accent), else
+how many (`1 agent`, `2 agents`); while a run works in the background, `1 run working` after them, a press opening the
+Agents tab on [Runs](harness.md#the-runs-view). While Herdr has an update ready, a quiet item stands at its right end: a
+dot in the accent and `Update ready: herdr-core 0.1.21`, a press updating herdr-core while the terminals keep running (a
+spinner and `Updating herdr-core to 0.1.21…` meanwhile), or `Update ready: Herdr 0.1.16`, a press restarting into it,
+herdr-core with it when it waits too; its tip says which. A herdr-core a package manager owns shows none (it updates
+there). With neither ready, a newer herdr-fold stands there the same way, `herdr-fold 0.4.0 is out`: a press updates
+nothing, it opens [Settings](#settings) at About, which says how. One item shows at a time, in that order. This is the
+one place herdr-fold says it: the sidebar's Settings has no dot. The app's own notice in the window's corner is Herdr's:
+a layout cannot turn it off, and its × closes it.
 
 ## Keys
 

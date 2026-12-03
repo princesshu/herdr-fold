@@ -32,8 +32,7 @@ LIST, ROOM = 17, 45           # the list's cells, its lit row a cell in from eac
 INSET = LIST + 2              # the section's first column
 ICONS = {True: "Nerd Font", False: "Plain marks"}       # General's one setting: the option in use is the lit one
 ICONS_NOTE = ("Plain marks where the terminal's font has no", "Nerd Font icons; ", "i", " in Files switches it too.")
-WAITS = "An agent waits on you"         # Notifications' one setting: herdr's [ui.toast] delivery, "herdr" or "off"
-WAITS_ON = {True: "on", False: "off"}
+WAITS = "An agent waits on you"         # Notifications' one setting, a box: herdr's [ui.toast], "herdr" or "off"
 WAITS_NOTE = ("herdr's note at the bottom right,", "once per agent")
 TOAST = ("ui.toast", "delivery")
 CLOSE, NAME, LEGAL, STATE, HOW, BOX, LINK, BUTTONS = 0, 1, 2, 4, 5, 7, 9, 11    # each one's row, in every state
@@ -81,7 +80,7 @@ class Settings(Loop):
         self.checking = None              # when the last look started, while it runs: the spinner's first frame
         self.on = None                    # the switch as last pressed, until the look after it answers
         self.legal = legal()
-        self.section = "about" if newer_out() else "general"
+        self.section = "about" if newer_out() else self.kept_section()        # the app's: the last one looked at
         self.icons = icons_on(state_dir)  # the sidebar's icons, as its settings.json has them
         self.waits = self.toast() != "off"     # herdr's toast for an agent that waits: on unless its file says off
         self.chosen = "first"             # About's control Tab is on
@@ -139,10 +138,13 @@ class Settings(Loop):
         elif key.name in ("up", "down"):                  # the list's ends hold: two keys, two ways
             names = list(SECTIONS)
             at = names.index(self.section) + (1 if key.name == "down" else -1)
-            self.section = names[max(0, min(len(names) - 1, at))]
-        elif self.section in ("general", "notifications"):
-            if key.name in ("tab", "right", "backtab", "left"):       # two options: a step is the other one
-                self.set_icons(not self.icons) if self.section == "general" else self.set_waits(not self.waits)
+            self.show(names[max(0, min(len(names) - 1, at))])
+        elif self.section == "general":
+            if key.name in ("right", "left"):           # two options, as the app's choice: a step is the other one
+                self.set_icons(not self.icons)
+        elif self.section == "notifications":
+            if key.name == "enter" or key.name == "char" and key.char == " ":       # a box, as About's and the app's
+                self.set_waits(not self.waits)
         elif key.name == "char" and key.char == " ":
             self.press("box")
         elif key.name in ("tab", "right", "backtab", "left"):
@@ -151,6 +153,24 @@ class Settings(Loop):
             self.chosen = shown[(shown.index(self.chosen) + step) % len(shown) if self.chosen in shown else 0]
         elif key.name == "enter":
             self.press(self.chosen)
+
+    def kept_section(self):
+        """The section last looked at, as the sidebar's settings.json keeps it (the app keeps its own); else General."""
+        try:
+            with open(os.path.join(self.state_dir, "settings.json"), encoding="utf-8") as f:
+                kept = json.load(f).get("settings_section")
+        except (OSError, ValueError, AttributeError):
+            kept = None
+        return kept if kept in SECTIONS else "general"
+
+    def show(self, section):
+        """SECTION shown, and kept for the next time Settings opens; shown alone when it cannot be kept."""
+        self.section = section
+        try:
+            statefile.update(os.path.join(self.state_dir, "settings.json"),
+                             lambda kept: {**kept, "settings_section": section}, indent=2)
+        except OSError:
+            pass
 
     def set_icons(self, on):
         """The sidebar's icons ON or plain marks, in its settings.json beside what it holds (every tab's sidebar takes
@@ -212,13 +232,12 @@ class Settings(Loop):
         if target == "close":
             self.quit = True
         elif isinstance(target, tuple) and target[0] == "section":
-            self.section = target[1]
+            self.show(target[1])
         elif isinstance(target, tuple) and target[0] == "icons":
             if target[1] != self.icons:
                 self.set_icons(target[1])
-        elif isinstance(target, tuple) and target[0] == "waits":
-            if target[1] != self.waits:
-                self.set_waits(target[1])
+        elif target == "waits":
+            self.set_waits(not self.waits)
         elif target == "author" and self.legal and self.legal[2]:
             media.open_in_browser(self.legal[2])
             self.quit = True
@@ -278,8 +297,8 @@ class Settings(Loop):
             self.draw_options(canvas, "Icons", "icons", ICONS, self.icons)
             self.draw_icons_note(canvas)
         elif self.section == "notifications":
-            self.draw_options(canvas, WAITS, "waits", WAITS_ON, self.waits)
-            for y, words in zip((STATE, HOW), WAITS_NOTE):
+            self.draw_box(canvas, NAME, WAITS, self.waits, "waits")
+            for y, words in zip((LEGAL + 1, LEGAL + 2), WAITS_NOTE):
                 canvas.put(y, INSET, words, Style(fg="muted"))
         else:
             self.draw_about(canvas, self.found or {})
@@ -303,6 +322,14 @@ class Settings(Loop):
             canvas.region(y, 0, LIST, target)
         for y in range(canvas.height):
             canvas.put(y, LIST, "│", Style(fg="guide"))
+
+    def draw_box(self, canvas, y, words, on, target):
+        """A yes or no setting at row Y, every one's form (the app's checkbox): [✓] in the accent while ON, then its
+        WORDS; a press is TARGET."""
+        x = canvas.put(y, INSET, "[")
+        x = canvas.put(y, x, "✓" if on else " ", Style(fg="accent"))
+        canvas.put(y, x, f"] {words}")
+        canvas.region(y, INSET, INSET + 4 + len(words), target)
 
     def draw_options(self, canvas, name, key, options, held):
         """A setting of two: its NAME, its OPTIONS side by side, a cell of air round each and one between them, the
@@ -335,10 +362,7 @@ class Settings(Loop):
         self.draw_legal(canvas, room)
         self.draw_state(canvas, found)
         if version:
-            x = canvas.put(BOX, INSET, "[")
-            x = canvas.put(BOX, x, "✓" if self.switched() else " ", Style(fg="accent"))
-            canvas.put(BOX, x, f"] {SWITCH}")
-            canvas.region(BOX, INSET, INSET + 4 + len(SWITCH), "box")
+            self.draw_box(canvas, BOX, SWITCH, self.switched(), "box")
         lit = self.chosen == "notices"
         end = canvas.put(LINK, INSET, NOTICES, Style(fg="accent" if lit or self.pointed == "notices" else "subtext",
                                                       underline=True))
@@ -370,8 +394,8 @@ class Settings(Loop):
         """The check's state on its row (a newer one's how under it): looking, Couldn't check, a newer one out, up to
         date, checked by hand only, or no install here to check."""
         room, latest, checked = ROOM, found.get("latest"), found.get("checked")
-        if not found.get("version") and self.checking is None:
-            parts = [("Updated with the Mac that installed it", "subtext")]
+        if found.get("said") and self.checking is None:          # core's words: no install here to check
+            parts = [(found["said"], "subtext")]
         elif self.checking is not None or not found:
             frame = SPINNER[int(self.clock() / SPIN) % len(SPINNER)]
             parts = [(f"{frame} Checking for updates…", "muted")]
@@ -385,7 +409,7 @@ class Settings(Loop):
             parts = [("↑", "accent"), (f" {latest} is out", "text"), (f" · checked {when(checked)}", "muted")]
             canvas.put(HOW, INSET + 2, truncate(found["how"], room - 2), Style(fg="subtext"))
         elif checked:
-            parts = [("✓", "added"), (" Up to date", "text"), (f" · checked {when(checked)}", "muted")]
+            parts = [("✓", "accent"), (" Up to date", "text"), (f" · checked {when(checked)}", "muted")]
         else:
             parts = [("Checked by hand only", "subtext")]
         x = INSET

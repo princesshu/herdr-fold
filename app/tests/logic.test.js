@@ -160,8 +160,9 @@ test("About says a failed look in the error's color with the last good one, a lo
   const looking = aboutState(FOUND, { now, checking: true });
   assert.deepEqual([looking.state.title, looking.state.spin, looking.state.note], ["Checking for updates…", true, ""]);
   assert.equal(aboutState(null, { now }).state.spin, true);                   // not looked yet: looking
-  const none = aboutState({ ...FOUND, version: null }, { now });              // never installed by the installer here
+  const none = aboutState({ ...FOUND, version: null, said: "Not installed by herdr-fold's installer here" }, { now });
   assert.deepEqual([none.credits, none.buttons, none.box], [[], [], null]);
+  assert.equal(none.state.title, "Not installed by herdr-fold's installer here");          // core's words, the TUI's
 });
 
 test("About's author is the mod's LICENSE's holder, a link to their page; the keys step its links and buttons", () => {
@@ -253,7 +254,7 @@ test("one Settings: the sidebar's Settings, open or on its rail, and ⌘, open h
   assert.doesNotMatch(JSON.stringify(root), /workspace-chrome/);                // the app's footer ran app.settings
   assert.doesNotMatch(sidebar, /app\.settings/);
   assert.match(sidebar, /\["settings", "settings", "Settings…",\s*\(\) => openSettings\(\)\]/);
-  assert.match(sidebar, /\["machine", "plus", "Add machine…", \(\) => addMachine\(\)\]/);    // it opens a window
+  assert.match(sidebar, /\["machine", "server", "Add machine…", \(\) => addMachine\(\)\]/);    // it opens a window
   assert.equal(sidebar.match(/FOOT\.map\(/g)?.length, 2);                        // open, and on its rail
   assert.match(settings, /\.child\("Settings"\)/);                                // its title, the one Settings
   assert.match(settings, /command\("app\.settings", \{ section \}\)/);           // Look … Privacy: the app's, there
@@ -1629,7 +1630,7 @@ test("Esc in a float goes to its view first (a field, a name, a list), the keys 
   });
 
 test("a float's height dragged is kept for its panel, Spaces' too; it opens beside its rail at that height", () => {
-  assert.equal(floatMin("spaces"), 36 + 30 + 6 + 12);       // its head, a row and the list's foot, the grip
+  assert.equal(floatMin("spaces"), 36 + 32 + 16 + 12);      // its head, the open list's row and foot, the grip
   assert.equal(fitFloatPx("spaces", { spaces: 300 }, 200, 400), 300);
   assert.equal(fitFloatPx("spaces", { spaces: 900 }, 200, 400), 400);
   assert.equal(fitFloatPx("spaces", {}, 200, 400), 200);    // as tall as its rows until dragged
@@ -1642,7 +1643,8 @@ test("a float's height dragged is kept for its panel, Spaces' too; it opens besi
   assert.match(open, /props: \{ part: "float", panel: "spaces", fit, most \}/);
   assert.doesNotMatch(open.slice(open.indexOf("openOverlay(")), /height/);    // as tall as its content: its grip
   assert.match(main, /this\.floatSize = new FloatSize\(panel, \{ fit: props\(\)\.fit, most: props\(\)\.most \}\);/);
-  assert.match(main, /sizedFloat\(t, this\.floatSize, "Spaces", float\.overlay, spacesBody\(t\)/);
+  // the open sidebar's own list, its machines' heads too: one form for both
+  assert.match(main, /sizedFloat\(t, this\.floatSize, "Spaces", float\.overlay,\s*this\.spaces\.list\(t\)/);
 });
 
 test("Cmd+B in herdr-fold's layout folds and opens the left dock, as its toggle; never the app's hide", () => {
@@ -1673,16 +1675,13 @@ test("a float stands beside its rail on the centre card's edges, under the tab b
     assert.match(sidebar, /at: \{ x: floatX\("spaces", root, room\.width, FLOAT\), y \}/);
   });
 
-test("Spaces floating beside the folded sidebar is as tall as its rows, no scroll, inside the window", () => {
-  // its head 36, a row 28 and 2 after it, the list's foot 8 less the last gap
-  assert.equal(floatHeight(1), 36 + 28 + 8);
-  assert.equal(floatHeight(5), 36 + 5 * 28 + 4 * 2 + 8);
-  assert.equal(floatHeight(40), TALL);
-  assert.equal(floatHeight(5, 150), 150);                  // the window's room under its top: then it scrolls
-  assert.equal(floatHeight(5, 20), floatHeight(1));        // a row at least
-  const sidebar = readFileSync(new URL("../mods/herdr-fold/sidebar.js", import.meta.url), "utf8");
-  assert.match(sidebar, /\.px\(8\)\.pb\(8\)\.gap\(2\)/);
-  assert.match(sidebar, /h_flex\(\)\.id\(`float-space-\$\{space\.id\}`\)\.h\(28\)/);
+test("Spaces floating beside the folded sidebar is as tall as its list, no scroll, inside the window", () => {
+  // its head 36 over the open list's own height (listHeight less its head): rows 32, a worktree's 28, the foot 16
+  const one = [{ machine: null, folded: false, rebuilt: false, loading: false, rows: [{ tree: false }] }];
+  assert.equal(floatHeight(listHeight(one) - 32), 36 + 32 + 16);
+  assert.equal(floatHeight(2000), TALL);
+  assert.equal(floatHeight(300, 150), 150);                // the window's room under its top: then it scrolls
+  assert.equal(floatHeight(300, 20), 36 + 32 + 16);        // a row at least
 });
 
 test("a rail's icon floats its panel, lit while it floats; the lit icon again, Esc or its × closes it, both sides",
@@ -2120,8 +2119,10 @@ test("a space whose folder is no repository is looked up with its active pane's 
 test("a space without a color gets the one fewest use, as every app mod gives it; home's and a root's none", () => {
   const list = [{ id: "a", name: "x" }, { id: "b", name: "y" }, { id: "c", name: "~" }, { id: "d", name: "/" },
     { id: "e", name: "C:\\" }];
-  assert.deepEqual(spaceColors(list, { a: "ansi6", gone: "ansi3" }), { a: "ansi6", b: "ansi3" });
-  assert.equal(spaceColors(list.slice(0, 1), { a: "ansi6" }), null);    // nothing to write
+  assert.deepEqual(spaceColors(list, { a: "ansi4", gone: "ansi3" }), { a: "ansi4", b: "ansi3" });
+  assert.equal(spaceColors(list.slice(0, 1), { a: "ansi4" }), null);    // nothing to write
+  // home's color (ansi6) is a machine's own places' alone: a project kept in it from before gets one of its own
+  assert.deepEqual(spaceColors(list.slice(0, 1), { a: "ansi6" }), { a: "ansi3" });
 });
 
 test("a root's space is named by a word, as the TUI names it: root, a drive's letter; home for ~", () => {
@@ -2133,7 +2134,7 @@ test("a root's space is named by a word, as the TUI names it: root, a drive's le
 test("home's and a root's avatar is a glyph tile in home's color, whatever color is kept for it", () => {
   const colors = { a: "ansi3", c: "ansi4", d: "ansi5" };
   assert.deepEqual([{ id: "a", name: "lab" }, { id: "b", name: "x" }, { id: "c", name: "/" }, { id: "d", name: "C:\\" },
-    { id: "e", name: "~" }].map((s) => spaceColor(s, colors)), ["ansi3", "ansi6", "ansi6", "ansi6", "ansi6"]);
+    { id: "e", name: "~" }].map((s) => spaceColor(s, colors)), ["ansi3", "ansi3", "ansi6", "ansi6", "ansi6"]);
 });
 
 test("an avatar's fill: the app's strong color for a theme color's name, a picked one as it is", () => {

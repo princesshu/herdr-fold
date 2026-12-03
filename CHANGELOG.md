@@ -239,6 +239,14 @@ and `herdr-fold.spaces 0.4.0` (in Tab Layout's place), with herdr-fold's mod for
   the app's was a stand-in; FLUX its maker's symbol.
 - One sign for each agent state in both clients and the Herdr app's own marks: working in the accent, waiting on you
   yellow (a chat's mark, a tab's dot, the folded sidebar's Spaces button), never an error's red, which an error keeps.
+- Settings alike in both clients: An agent waits on you a checkbox, as Check for updates automatically; it opens where
+  it was last (at About while a newer version is out); Tab never flips a setting in the TUI; one sentence where no
+  install is here to check. The app's rows that open its own Settings wear an external-link, its links are underlined,
+  and its status bar's update dot is the accent, as the TUI's More dot.
+- The Herdr app's Spaces: each row wears its agents' state, as the TUI's; folded, the floating list is the open one
+  itself, its machines' heads too; a hovered machine's head reads; Add machine… wears a server's icon; a project's
+  color is never home's. The command palette shows a two-stroke key as two, and the title field's tip says Command
+  palette.
 - One agent list in the Herdr app: the Agent panel's head, the Agents tab's and a new chat's agent chip draw the same
   rows, the agent's own icon, its plan's word or sign in, ✓ on the one in use; a new chat's chip opens a panel as the
   model chip does. A change Claude asks for and one in the timeline are drawn alike, the file's folder beside its
