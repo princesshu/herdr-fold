@@ -705,7 +705,7 @@ class Status(unittest.TestCase):
             "== studio (Local network, macos)\n      also Tailscale: studio.tail0000.ts.net\n"
             "  [!] The machine at studio.local shows another key than studio's: not used.\n"
             "      On Tailscale it answers.\n"
-            "== tidepool (NetBird, linux)\n  [!] NetBird is not running on this Mac.\n      Start it: netbird up\n"
+            "== tidepool (NetBird, linux)\n  [!] NetBird is not running on this computer.\n      Start it: netbird up\n"
             "== lab-pi (Local network, linux)\n  [!] lab-pi is not on this local network.\n"
             "== vps-edge (Public, linux)\n  [✓] connected to herdr\n" + TOOLS), done.stderr)
         with open(path) as f:

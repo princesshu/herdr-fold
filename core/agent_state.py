@@ -12,6 +12,7 @@ import time
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import agent_setup as setup     # noqa: E402
 from jsonl import newest_first, obj, open_regular, parse  # noqa: E402
+from words import THIS_COMPUTER  # noqa: E402
 
 CHECK_TIMEOUT = 25              # seconds `claude mcp get` may take: the app's exec stops a program after 30
 # `claude mcp get`'s Status words (after its mark) and the state each says, the first that starts it; else failed
@@ -47,7 +48,7 @@ HOW = {"claude": {"program": "claude", "login": ["claude", "auth", "login"],
        "gemini": {"program": "gemini", "login": ["gemini"], "install": "npm install -g @google/gemini-cli",
                   "page": "https://github.com/google-gemini/gemini-cli"}}
 # the head's list in both clients' words: its two groups' heads (beside one signed out: agent_setup.py's sign in)
-HERE, ABSENT = "Agents on this Mac", "Not installed"
+HERE, ABSENT = f"Agents on {THIS_COMPUTER.lower()}", "Not installed"
 SIGNS_IN = ("It signs in its own way: Sign in opens it in a terminal tab, and you finish there, or in the browser if "
             "it asks.")
 INSTALLS = "It installs its own way: run its command in a terminal, then choose it in the list."

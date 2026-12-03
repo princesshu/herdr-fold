@@ -133,7 +133,7 @@ export function button(t, id, label, enabled, solid, onClick) {
  * after the check in ansi2 (12, centred on the words' line). @param {Note} note */
 export const footNote = (t, note) => note.done && !note.error
   ? h_flex().flex_none().px(PAD).pt(PAD / 2).pb(PAD).gap(6).items_center().text_size(11).text_color(t.foreground)
-    .child(icon("check", 12).text_color(t.ansi2)).child(div().min_w(0).child(note.text))
+    .child(icon("check", 12).text_color(t.accent)).child(div().min_w(0).child(note.text))
   : div().flex_none().px(PAD).pt(PAD / 2).pb(PAD).text_size(11).text_color(note.error ? t.ansi1 : t.muted)
     .child(note.text);
 

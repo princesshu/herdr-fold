@@ -218,7 +218,7 @@ class View(unittest.TestCase):
             self.line((4, "Address"), (14, "198.51.100.30")),
             self.line((4, "User"), (14, "root")),
             self.line((4, "Network"), (14, "through lumen-api")),
-            self.line((4, "Path"), (14, "This Mac › Tailscale › lumen-api › build-01")),
+            self.line((4, "Path"), (14, "This computer › Tailscale › lumen-api › build-01")),
             self.line((4, "Key"), (14, "SHA256:Qm9vZ0x1…a7Fk")),
             self.line((4, "Runs"), (14, "1 space, Codex waiting")),
             self.line((4, " Status   Set up again   Remove…   ⋯ "))])
@@ -262,7 +262,7 @@ class View(unittest.TestCase):
         got = self.properties(app)
         self.assertEqual(got[:8], [
             self.line((1, "tidepool"), right="unreachable"),
-            self.line((4, "NetBird is not running on this Mac.")),
+            self.line((4, "NetBird is not running on this computer.")),
             self.line((4, "Start it: netbird up")),
             "",
             self.line((4, "Address"), (14, "tidepool.netbird.cloud")),
@@ -326,7 +326,7 @@ class View(unittest.TestCase):
         self.assertEqual(self.rows(app)[1:4], [self.line((1, "No machine on the list yet.")),
                                                self.line((1, "Ctrl+B, Shift+M adds one")), ""])
 
-    # --- the actions: ./machines.sh in a terminal tab on this Mac
+    # --- the actions: ./machines.sh in a terminal tab on this computer
 
     def ran(self):
         """The tab the last action opened: its label and the argv its pane ran."""
@@ -394,12 +394,12 @@ class View(unittest.TestCase):
         return app, args, written, [pager.plain(line) for line in written]
 
     def test_g_shows_how_they_connect_as_a_tree_in_the_preview_tab(self):
-        # This Mac, the networks in the routes' order, each one's machines by name, one behind another under its jump
-        # host, its system, the way its network tells, what runs there; studio's other route dim under Tailscale
+        # This computer, the networks in the routes' order, each one's machines by name, one behind another under its
+        # jump host, its system, the way its network tells, what runs there; studio's other route dim under Tailscale
         app, args, written, shown = self.tree()
         line = self.line
         self.assertEqual(shown, [
-            "This Mac  5 networks, 9 machines",
+            "This computer  5 networks, 9 machines",
             line((0, "├ " + LAN), (5, "Local network")),
             line((0, "│ ├ lab-pi"), (16, "linux"), (38, "1 space")),
             line((0, "│ └ studio"), (16, "macos"), (38, "1 space")),
@@ -417,9 +417,9 @@ class View(unittest.TestCase):
             line((0, "  └ vps-edge"), (16, "linux"), (38, "1 space")),
             "",
             "Checked today 11:06"])
-        # the colors: the tree's lines dim, This Mac and a network bold, NetBird's letter its orange, a glyph muted; an
-        # away machine red, an agent waiting yellow, a standby route dim throughout
-        self.assertTrue(written[0].startswith("\x1b[1mThis Mac\x1b[0m"))
+        # the colors: the tree's lines dim, This computer and a network bold, NetBird's letter its orange, a glyph
+        # muted; an away machine red, an agent waiting yellow, a standby route dim throughout
+        self.assertTrue(written[0].startswith("\x1b[1mThis computer\x1b[0m"))
         self.assertTrue(written[2].startswith("\x1b[90m│ ├ \x1b[0m"))
         self.assertIn(f"\x1b[90m{LAN}\x1b[0m", written[1])
         self.assertIn("\x1b[1mTailscale\x1b[0m", written[4])
@@ -441,7 +441,7 @@ class View(unittest.TestCase):
         line = self.line
         self.assertEqual(shown[10:15], [                                        # under its name, as the view breaks it
             line((0, "├ N"), (5, "NetBird  off")),
-            line((0, "│"), (5, "NetBird is not running on this Mac.")),
+            line((0, "│"), (5, "NetBird is not running on this computer.")),
             line((0, "│"), (5, "Start it: netbird up")),
             line((0, "│ ├ kelp-ci"), (16, "linux"), (23, "unreachable")),
             line((0, "│ └ tidepool"), (16, "linux"), (23, "unreachable"))])
@@ -449,7 +449,7 @@ class View(unittest.TestCase):
                                         (32, "2 spaces, Claude working")))
         self.assertIn("\x1b[1;90mNetBird\x1b[0m", written[10])                 # its name dimmed, off muted: the list's
         self.assertIn("\x1b[90moff\x1b[0m", written[10])
-        self.assertIn("\x1b[33mNetBird is not running on this Mac.\x1b[0m", written[11])
+        self.assertIn("\x1b[33mNetBird is not running on this computer.\x1b[0m", written[11])
         self.assertTrue(written[12].endswith("\x1b[90mStart it: \x1b[0mnetbird up"))
         self.assertIn("\x1b[90mkelp-ci\x1b[0m", written[13])
         self.assertIn("\x1b[90munreachable\x1b[0m", written[13])
@@ -618,7 +618,7 @@ class InTheSidebar(unittest.TestCase):
         spec, cwd = opened.call_args.args
         self.assertEqual((spec["title"], cwd), ("machines", self.app.root))
         shown = [pager.plain(line) for line in spec["views"][0]["lines"]]
-        self.assertEqual(shown[:2], ["This Mac  5 networks, 9 machines", "├ " + LAN + "  Local network"])
+        self.assertEqual(shown[:2], ["This computer  5 networks, 9 machines", "├ " + LAN + "  Local network"])
         self.assertIn("│ │ └ db-02     linux  unreachable", shown)
 
 

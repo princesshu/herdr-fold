@@ -36,7 +36,6 @@ PROMPT_ROWS = 3               # rows of the form's prompt
 # the form's stops in order, Tab's: each a choice (← → change it) but the prompt and Start
 STOPS = ("agent", "prompt", "where", "env", "when", "start")
 LABELS = {"agent": "Agent", "prompt": "Prompt", "where": "Where", "env": "Env", "when": "When"}
-WHERE = (("here", "This Mac"), ("cloud", "Cloud"))
 WHEN = (("now", "Now"), ("schedule", "On a schedule"))
 MARKS = {"failed": ("✕", "deleted"), "blocked": ("●", "modified")}
 
@@ -277,7 +276,7 @@ class RunsView(Loop):
         if stop == "agent":
             return [(key, name, True) for key, name in runs.NAMES.items()]
         if stop == "where":
-            return [(key, name, key == "here" or bool(envs)) for key, name in WHERE]
+            return [(key, name, key == "here" or bool(envs)) for key, name in runs.WHERE]
         if stop == "env":
             return [(one["id"], one["label"], True) for one in envs]
         return [(key, name, key == "now" or form["agent"] == "claude") for key, name in WHEN]

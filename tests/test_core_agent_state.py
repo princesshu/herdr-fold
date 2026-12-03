@@ -304,7 +304,7 @@ class AgentState(unittest.TestCase):
                                    "page": "https://docs.github.com/copilot/how-tos/copilot-cli"})
         self.assertEqual(self.calls(log), [])
         self.assertIsNone(agent_state.standing(copilot))                      # its setup shows, never "sign in"
-        self.assertEqual(agent_state.listed(copilot), {"group": "Agents on this Mac", "dim": False, "word": None,
+        self.assertEqual(agent_state.listed(copilot), {"group": "Agents on this computer", "dim": False, "word": None,
                                                        "tone": None})
 
     def test_gemini_has_no_state(self):
@@ -346,11 +346,11 @@ class AgentState(unittest.TestCase):
         self.assertEqual([(a["key"], (a["empty"] or {}).get("kind")) for a in agents],
                          [("claude", "sign-in"), ("codex", "install"), ("opencode", "install"), ("copilot", "install"),
                           ("gemini", "install")])
-        self.assertEqual([a["listed"]["group"] for a in agents], ["Agents on this Mac"] + ["Not installed"] * 4)
+        self.assertEqual([a["listed"]["group"] for a in agents], ["Agents on this computer"] + ["Not installed"] * 4)
 
     def test_an_agents_row_in_the_heads_list(self):
         agent = {"key": "codex", "name": "Codex", "installed": True, "signed_in": True, "plan": "Plus"}
-        here = {"group": "Agents on this Mac", "dim": False}
+        here = {"group": "Agents on this computer", "dim": False}
         self.assertEqual(agent_state.listed(agent), {**here, "word": "Plus", "tone": None})
         # signed out: sign in, never a plan beside it; not told (Gemini CLI's): no word at all
         self.assertEqual(agent_state.listed({**agent, "signed_in": False}), {**here, "word": "sign in", "tone": "warn"})

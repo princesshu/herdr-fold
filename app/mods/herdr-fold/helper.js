@@ -1,6 +1,6 @@
 // @ts-check
-// Generated from core/ by tools/build.py (change them there): each export a module's source, run with Python's -c;
-// MEDIA_*, AGENT_BRANDS, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, THEME_NAMES core's tables; MACHINE_WORDS en.txt's.
+// Generated from core/ by tools/build.py (change them there): each module's source, run with Python's -c; its tables
+// (MEDIA_*, AGENT_BRANDS, RUN_WHERE, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, THEME_NAMES); MACHINE_WORDS en.txt's.
 export const AGENT_LAYERS = [
   "import sys as _sys, types as _types",
   "_sys.modules['model_windows'] = _types.ModuleType('model_windows')",
@@ -77,6 +77,7 @@ export const AGENT_LAYERS = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -152,7 +153,7 @@ export const AGENT_LAYERS = [
   "'ESCAPES = re.compile(r\"\\\\x1b\\\\][^\\\\x07\\\\x1b]*(?:\\\\x07|\\\\x1b\\\\\\\\)|\\\\x1b\\\\[[0-9;?]*[ " +
     "-/]*[@-~]\")',",
   "'BRANDS = {',",
-  "'    \"bfl\": {\"name\": \"FLUX\", \"logo\": None, \"mono\": False, \"glyph\": None, \"color\": " +
+  "'    \"bfl\": {\"name\": \"FLUX\", \"logo\": \"bfl\", \"mono\": True, \"glyph\": None, \"color\": " +
     "\"#e6e6e6\"},',",
   "'    \"box\": {\"name\": \"Box\", \"logo\": \"box\", \"mono\": False, \"glyph\": None, \"color\": " +
     "\"#3b8fe6\"},',",
@@ -2179,6 +2180,7 @@ export const AGENT_SETUP = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -2254,7 +2256,7 @@ export const AGENT_SETUP = [
   "'ESCAPES = re.compile(r\"\\\\x1b\\\\][^\\\\x07\\\\x1b]*(?:\\\\x07|\\\\x1b\\\\\\\\)|\\\\x1b\\\\[[0-9;?]*[ " +
     "-/]*[@-~]\")',",
   "'BRANDS = {',",
-  "'    \"bfl\": {\"name\": \"FLUX\", \"logo\": None, \"mono\": False, \"glyph\": None, \"color\": " +
+  "'    \"bfl\": {\"name\": \"FLUX\", \"logo\": \"bfl\", \"mono\": True, \"glyph\": None, \"color\": " +
     "\"#e6e6e6\"},',",
   "'    \"box\": {\"name\": \"Box\", \"logo\": \"box\", \"mono\": False, \"glyph\": None, \"color\": " +
     "\"#3b8fe6\"},',",
@@ -4009,6 +4011,7 @@ export const AGENT_STATE = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -4084,7 +4087,7 @@ export const AGENT_STATE = [
   "'ESCAPES = re.compile(r\"\\\\x1b\\\\][^\\\\x07\\\\x1b]*(?:\\\\x07|\\\\x1b\\\\\\\\)|\\\\x1b\\\\[[0-9;?]*[ " +
     "-/]*[@-~]\")',",
   "'BRANDS = {',",
-  "'    \"bfl\": {\"name\": \"FLUX\", \"logo\": None, \"mono\": False, \"glyph\": None, \"color\": " +
+  "'    \"bfl\": {\"name\": \"FLUX\", \"logo\": \"bfl\", \"mono\": True, \"glyph\": None, \"color\": " +
     "\"#e6e6e6\"},',",
   "'    \"box\": {\"name\": \"Box\", \"logo\": \"box\", \"mono\": False, \"glyph\": None, \"color\": " +
     "\"#3b8fe6\"},',",
@@ -5319,6 +5322,7 @@ export const AGENT_STATE = [
   "sys.dont_write_bytecode = True  # no __pycache__ beside the installed files",
   "import agent_setup as setup     # noqa: E402",
   "from jsonl import newest_first, obj, open_regular, parse  # noqa: E402",
+  "from words import THIS_COMPUTER  # noqa: E402",
   "",
   "CHECK_TIMEOUT = 25              # seconds `claude mcp get` may take: the app's exec stops a program after 30",
   "# `claude mcp get`'s Status words (after its mark) and the state each says, the first that starts it; else " +
@@ -5366,7 +5370,7 @@ export const AGENT_STATE = [
   "                  \"page\": \"https://github.com/google-gemini/gemini-cli\"}}",
   "# the head's list in both clients' words: its two groups' heads (beside one signed out: agent_setup.py's " +
     "sign in)",
-  "HERE, ABSENT = \"Agents on this Mac\", \"Not installed\"",
+  "HERE, ABSENT = f\"Agents on {THIS_COMPUTER.lower()}\", \"Not installed\"",
   "SIGNS_IN = (\"It signs in its own way: Sign in opens it in a terminal tab, and you finish there, or in the " +
     "browser if \"",
   "            \"it asks.\")",
@@ -5998,6 +6002,7 @@ export const CHAT = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -7611,6 +7616,7 @@ export const CHAT_HOOK = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -9548,6 +9554,7 @@ export const CHECKPOINTS = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -11148,7 +11155,8 @@ export const CONNECTORS = [
   "# whether that is one-color (in the text's color), and for the TUI its font glyph (None: its letter) and " +
     "its color.",
   "BRANDS = {",
-  "    \"bfl\": {\"name\": \"FLUX\", \"logo\": None, \"mono\": False, \"glyph\": None, \"color\": \"#e6e6e6\"},",
+  "    \"bfl\": {\"name\": \"FLUX\", \"logo\": \"bfl\", \"mono\": True, \"glyph\": None, \"color\": " +
+    "\"#e6e6e6\"},",
   "    \"box\": {\"name\": \"Box\", \"logo\": \"box\", \"mono\": False, \"glyph\": None, \"color\": " +
     "\"#3b8fe6\"},",
   "    \"cartesia\": {\"name\": \"Cartesia\", \"logo\": \"cartesia-icon\", \"mono\": False, \"glyph\": None, " +
@@ -11622,6 +11630,7 @@ export const COSTS = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -12728,6 +12737,7 @@ export const CHATS = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -14521,6 +14531,7 @@ export const GITHUB = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -15715,6 +15726,7 @@ export const GRAPH = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -15790,7 +15802,7 @@ export const GRAPH = [
   "'ESCAPES = re.compile(r\"\\\\x1b\\\\][^\\\\x07\\\\x1b]*(?:\\\\x07|\\\\x1b\\\\\\\\)|\\\\x1b\\\\[[0-9;?]*[ " +
     "-/]*[@-~]\")',",
   "'BRANDS = {',",
-  "'    \"bfl\": {\"name\": \"FLUX\", \"logo\": None, \"mono\": False, \"glyph\": None, \"color\": " +
+  "'    \"bfl\": {\"name\": \"FLUX\", \"logo\": \"bfl\", \"mono\": True, \"glyph\": None, \"color\": " +
     "\"#e6e6e6\"},',",
   "'    \"box\": {\"name\": \"Box\", \"logo\": \"box\", \"mono\": False, \"glyph\": None, \"color\": " +
     "\"#3b8fe6\"},',",
@@ -17523,9 +17535,9 @@ export const GRAPH = [
     "setup.BEHAVIORS',",
   "'             if found[behavior] and base not in (behavior, \"deny\")]',",
   "'    asks = base == \"ask\" or found[\"ask\"] and base != \"deny\"',",
-  "'    return made + [{\"text\": \"hook\" if one[\"matcher\"] in ALL else f\"hook {one[\\'name\\']}\", " +
-    "\"tone\": \"hook\"}',",
-  "'                   for one in hooks if asks or one[\"event\"] != \"PermissionRequest\"], lines',",
+  "'    return made + [{\"text\": f\"hook {one[\\'name\\']}\", \"tone\": \"hook\"} for one in hooks',",
+  "'                   if one[\"matcher\"] not in ALL and (asks or one[\"event\"] != \"PermissionRequest\")], " +
+    "lines',",
   "'def deciding(hooks, names, server=None):',",
   "'    tools = [f\"mcp__{server}__tool\"] if server else names',",
   "'    def matches(matcher):',",
@@ -17920,6 +17932,7 @@ export const HARNESS = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -17995,7 +18008,7 @@ export const HARNESS = [
   "'ESCAPES = re.compile(r\"\\\\x1b\\\\][^\\\\x07\\\\x1b]*(?:\\\\x07|\\\\x1b\\\\\\\\)|\\\\x1b\\\\[[0-9;?]*[ " +
     "-/]*[@-~]\")',",
   "'BRANDS = {',",
-  "'    \"bfl\": {\"name\": \"FLUX\", \"logo\": None, \"mono\": False, \"glyph\": None, \"color\": " +
+  "'    \"bfl\": {\"name\": \"FLUX\", \"logo\": \"bfl\", \"mono\": True, \"glyph\": None, \"color\": " +
     "\"#e6e6e6\"},',",
   "'    \"box\": {\"name\": \"Box\", \"logo\": \"box\", \"mono\": False, \"glyph\": None, \"color\": " +
     "\"#3b8fe6\"},',",
@@ -20269,6 +20282,7 @@ export const MACHINE_GRAPH = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -20340,7 +20354,7 @@ export const MACHINE_GRAPH = [
   "",
   "sys.dont_write_bytecode = True  # no __pycache__ beside the installed files",
   "from icons import NETWORKS  # noqa: E402",
-  "from words import counted  # noqa: E402",
+  "from words import THIS_COMPUTER, counted  # noqa: E402",
   "",
   "MOST = 256                    # the machines, and a network's names to add, one look gives at most",
   "ROUTES = 8                    # a machine's routes, at most",
@@ -20372,7 +20386,7 @@ export const MACHINE_GRAPH = [
   "OFFLINE = (\"machines.why_offline\", \"machines.why_offline_unseen\")         # sentences that say when it " +
     "was seen",
   "",
-  "THIS_MAC, OTHER, BETWEEN = \"This Mac\", \"Other\", \" \u203a \"",
+  "OTHER, BETWEEN = \"Other\", \" \u203a \"",
   "BY_ADDRESS = \"none yet: add one by its address\"          # ZeroTier and WireGuard name no machine to offer",
   "CONNECTED, NOT_CONNECTED, AWAY, WAITING = \"connected\", \"not connected\", \"unreachable\", \"waiting\"",
   "IN_USE, STANDBY = \"in use\", \"standby\"",
@@ -20381,7 +20395,7 @@ export const MACHINE_GRAPH = [
   "           \"check\": \"Check again\", \"copy\": \"Copy command\"}",
   "MAC = \"mac\"                   # this Mac's node",
   "COLUMNS = [\"mac\", \"networks\", \"machines\", \"through\"]",
-  "WORDS = {\"columns\": {\"mac\": THIS_MAC, \"networks\": \"Networks\", \"machines\": \"Machines\", " +
+  "WORDS = {\"columns\": {\"mac\": THIS_COMPUTER, \"networks\": \"Networks\", \"machines\": \"Machines\", " +
     "\"through\": \"Through\"},",
   "         \"legend\": [[\"always\", \"direct\"], [\"demand\", \"relayed\"], [\"standby\", \"standby " +
     "route\"], [\"failed\", \"away\"]]}",
@@ -20657,15 +20671,14 @@ export const MACHINE_GRAPH = [
   "",
   "",
   "def path_words(one, machines, t):",
-  "    \"\"\"The way to a machine behind another: This Mac \u203a Tailscale \u203a lumen-api \u203a " +
+  "    \"\"\"The way to a machine behind another: This computer \u203a Tailscale \u203a lumen-api \u203a " +
     "build-01.\"\"\"",
   "    chain, up = [one[\"name\"]], one",
   "    while up[\"network\"] == \"through\" and up[\"through\"] in machines and up[\"through\"] not in chain:",
   "        up = machines[up[\"through\"]]",
   "        chain.insert(0, up[\"name\"])",
-  "    return BETWEEN.join([THIS_MAC] + ([t(f\"machines.network_{up['network']}\")] if up[\"network\"] in " +
-    "NETWORKS else [])",
-  "                        + chain)",
+  "    network = [t(f\"machines.network_{up['network']}\")] if up[\"network\"] in NETWORKS else []",
+  "    return BETWEEN.join([THIS_COMPUTER] + network + chain)",
   "",
   "",
   "def short_key(key):",
@@ -20821,8 +20834,8 @@ export const MACHINE_GRAPH = [
   "    said = f\"{counted(len([kind for kind in kinds if kind]), 'network')}, {counted(len(machines), " +
     "'machine')}\" \\",
   "        if machines else t(\"machines.empty\")             # none listed: said so, never a count of 0",
-  "    nodes, edges, failing = [node(MAC, \"mac\", \"mac\", THIS_MAC, [[said, \"text\"]], icon=\"monitor\")], " +
-    "[], set()",
+  "    nodes, edges, failing = [node(MAC, \"mac\", \"mac\", THIS_COMPUTER, [[said, \"text\"]], " +
+    "icon=\"monitor\")], [], set()",
   "    for kind in kinds:",
   "        group = by_kind.get(kind) or {\"net\": found[\"networks\"].get(kind) or {}, \"offered\": [], " +
     "\"machines\": []}",
@@ -24181,6 +24194,7 @@ export const PRICES = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -24762,6 +24776,7 @@ export const REPORT = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -26574,6 +26589,7 @@ export const RUNS = [
   "'from model_windows import WINDOWS',",
   "'DATED = re.compile(r\"-(\\\\d{8}|\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)$\")',",
   "'ONE_M = \"[1m]\"',",
+  "'THIS_COMPUTER = \"This computer\"',",
   "'MAKERS = (\"anthropic\", \"openai\")',",
   "'FAMILIES = (\"opus\", \"sonnet\", \"haiku\")',",
   "'def counted(n, one):',",
@@ -27845,7 +27861,7 @@ export const RUNS = [
   "import tokens  # noqa: E402",
   "from filekinds import MEDIA, kind_of  # noqa: E402",
   "from jsonl import claude_project_dir, obj, open_regular, parse  # noqa: E402",
-  "from words import model_name  # noqa: E402",
+  "from words import THIS_COMPUTER, model_name  # noqa: E402",
   "",
   "NAMES = {\"claude\": \"Claude\", \"codex\": \"Codex\"}",
   "RAN_AS = {\"background\": \"Background session\", \"exec\": \"codex exec\", \"cloud\": \"Codex cloud\"}",
@@ -27867,6 +27883,8 @@ export const RUNS = [
     "\"failed\", \"stopped\": \"stopped\"}",
   "CLOUD_STATES = {\"pending\": \"running\", \"ready\": \"ready\", \"applied\": \"applied\", \"error\": " +
     "\"failed\"}",
+  "WHERE = ((\"here\", THIS_COMPUTER), (\"cloud\", \"Cloud\"))      # where New run starts one, both clients' " +
+    "words",
   "SCHEDULED = (\"Scheduled cloud runs are not listed: Claude keeps its routines at claude.ai, Codex its " +
     "scheduled tasks \"",
   "             \"in its app.\")",
@@ -31026,6 +31044,7 @@ export const MEDIA_SERVICES = {
 export const AGENT_BRANDS = {
   "gemini": "gemini-cli"
 };
+export const RUN_WHERE = [["here", "This computer"], ["cloud", "Cloud"]];
 export const OUTPUT_LINES = 400;
 export const ISSUES_STALE = 60;
 export const REVIEW_WORDS = {
@@ -31055,28 +31074,28 @@ export const MACHINE_WORDS = {
   "machines.to_add_one": "Add %s machine\u2026",
   "machines.to_add": "Add %s machines\u2026",
   "machines.empty": "No machine on the list yet.",
-  "machines.why_missing": "%s is not installed on this Mac.",
-  "machines.why_tailscale_off": "Tailscale is off on this Mac.",
-  "machines.why_netbird_off": "NetBird is not running on this Mac.",
-  "machines.why_zerotier_off": "ZeroTier is not running on this Mac.",
-  "machines.why_tailscale_signed_out": "Tailscale is signed out on this Mac.",
-  "machines.why_tailscale_expired": "This Mac's Tailscale key has expired.",
-  "machines.why_tailscale_approval": "This Mac waits for approval on its tailnet.",
-  "machines.why_netbird_signed_out": "NetBird is signed out on this Mac.",
-  "machines.why_netbird_expired": "NetBird's session on this Mac has expired.",
+  "machines.why_missing": "%s is not installed on this computer.",
+  "machines.why_tailscale_off": "Tailscale is off on this computer.",
+  "machines.why_netbird_off": "NetBird is not running on this computer.",
+  "machines.why_zerotier_off": "ZeroTier is not running on this computer.",
+  "machines.why_tailscale_signed_out": "Tailscale is signed out on this computer.",
+  "machines.why_tailscale_expired": "This computer's Tailscale key has expired.",
+  "machines.why_tailscale_approval": "This computer waits for approval on its tailnet.",
+  "machines.why_netbird_signed_out": "NetBird is signed out on this computer.",
+  "machines.why_netbird_expired": "NetBird's session on this computer has expired.",
   "machines.why_netbird_management": "NetBird cannot reach its management server.",
   "machines.why_offline": "%s is offline on %s, last seen %s ago.",
   "machines.why_offline_unseen": "%s is offline on %s.",
   "machines.why_peer_expired": "%s's %s key has expired.",
-  "machines.why_not_in": "%s is not in this Mac's %s network.",
+  "machines.why_not_in": "%s is not in this computer's %s network.",
   "machines.why_not_here": "%s is not on this local network.",
   "machines.why_unknown_name":
     "%s: no machine of that name here \u2014 check the name, and that the Mac reaches its network.",
   "machines.why_no_answer": "%s does not answer: is it on and awake?",
   "machines.why_no_ssh": "%s answers, but no SSH server runs on it.",
-  "machines.why_host_key": "%s shows another host key than the one this Mac trusts.",
+  "machines.why_host_key": "%s shows another host key than the one this computer trusts.",
   "machines.why_route_key": "The machine at %s shows another key than %s's: not used.",
-  "machines.why_login": "%s does not take this Mac's key.",
+  "machines.why_login": "%s does not take this computer's key.",
   "machines.why_tailscale_check": "Tailscale SSH on %s asks for a sign-in in the browser.",
   "machines.why_through": "%s is reached through %s, which does not answer.",
   "machines.why_no_forwarding":

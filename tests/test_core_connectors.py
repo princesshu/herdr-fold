@@ -113,9 +113,9 @@ class Brands(unittest.TestCase):
         self.assertEqual(sorted(connectors.BRANDS), ["bfl", "box", "cartesia", "dropbox", "elevenlabs", "fal", "figma",
                                                      "gemini-cli", "github", "google-drive", "higgsfield", "linear",
                                                      "luma", "meshy", "notion", "onedrive", "runway", "sentry"])
-        # SVG Logos' (CC0), Gemini CLI's its brand kit's (an agent's); FLUX's maker and Meshy: their letter
+        # SVG Logos' (CC0), Gemini CLI's and FLUX's their makers' brand pages'; Meshy gives none to take: its letter
         self.assertEqual({key: one["logo"] for key, one in connectors.BRANDS.items()}, {
-            "bfl": None, "box": "box", "cartesia": "cartesia-icon", "dropbox": "dropbox",
+            "bfl": "bfl", "box": "box", "cartesia": "cartesia-icon", "dropbox": "dropbox",
             "elevenlabs": "elevenlabs-icon",
             "fal": "fal-icon", "figma": "figma", "gemini-cli": "gemini-cli", "github": "github-icon",
             "google-drive": "google-drive-2020",
@@ -123,7 +123,7 @@ class Brands(unittest.TestCase):
             "linear": "linear-icon", "luma": "luma-icon", "meshy": None, "notion": "notion-icon",
             "onedrive": "microsoft-onedrive", "runway": "runway-icon", "sentry": "sentry-icon"})
         self.assertEqual(sorted(key for key, one in connectors.BRANDS.items() if one["mono"]),
-                         ["elevenlabs", "fal", "github", "linear", "luma", "runway", "sentry"])
+                         ["bfl", "elevenlabs", "fal", "github", "linear", "luma", "runway", "sentry"])
         self.assertEqual(sorted(key for key, one in connectors.BRANDS.items() if one["glyph"] is None),
                          ["bfl", "box", "cartesia", "elevenlabs", "fal", "gemini-cli", "higgsfield", "linear", "luma",
                           "meshy", "runway"])

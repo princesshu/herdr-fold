@@ -239,7 +239,8 @@ def pull_field(test):
 
 def pull_form(test):                           # what wrote it, then ✦ again
     form = PullForm("fix/x", ["main"], icons=True)
-    form.fill({"title": "Title", "body": "Body", "backend": "claude", "commits": 3})
+    form.fill({"title": "Title", "body": "Body", "backend": "claude", "commits": 3,
+               "note": "Claude wrote it from 3 commits"})
     form.note = ("Claude wrote it from 3 commits and from the branch's name", "muted")
     canvas = Canvas(40, 20)
     form.draw(canvas, 0, False)

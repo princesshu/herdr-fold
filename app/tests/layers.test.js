@@ -329,11 +329,11 @@ test("the properties' words, a pressed chip's and the chosen row's state read 4.
 const MACHINE = [
   { key: "claude", name: "Claude", installed: true, signed_in: true, plan: "Max", login: ["claude", "auth", "login"],
     install: "npm install -g @anthropic-ai/claude-code", page: "https://lumen.example/claude", empty: null,
-    listed: { group: "Agents on this Mac", dim: false, word: "Max", tone: null } },
+    listed: { group: "Agents on this computer", dim: false, word: "Max", tone: null } },
   { key: "codex", name: "Codex", installed: true, signed_in: false, plan: null, login: ["codex", "login"],
     install: "npm install -g @openai/codex", page: "https://lumen.example/codex",
     empty: { kind: "sign-in", title: "Codex is not signed in" },
-    listed: { group: "Agents on this Mac", dim: false, word: "sign in", tone: "warn" } },
+    listed: { group: "Agents on this computer", dim: false, word: "sign in", tone: "warn" } },
   { key: "gemini", name: "Gemini CLI", installed: false, signed_in: null, plan: null, login: ["gemini"],
     install: "npm install -g @google/gemini-cli", page: "https://lumen.example/gemini",
     empty: { kind: "install", title: "Gemini CLI is not installed" },
@@ -342,7 +342,7 @@ const APP = { claude: { key: "claude", icon: "icons/claude.svg", tint: false },
   codex: { key: "codex", icon: "icons/codex.svg", tint: true } };
 
 test("the agents' list in core's words: the installed first, then the others dim under their head, one checked", () => {
-  const here = { group: "Agents on this Mac", dim: false }, mark = { icon: null, tint: false };
+  const here = { group: "Agents on this computer", dim: false }, mark = { icon: null, tint: false };
   assert.deepEqual(agentList([MACHINE[2], ...MACHINE.slice(0, 2)], APP, "claude"), [
     { key: "claude", name: "Claude", icon: "icons/claude.svg", tint: false, ...here, word: "Max", warn: false,
       check: true },

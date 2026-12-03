@@ -1006,9 +1006,12 @@ class Popup:
         """The menu as escapes: a box over the pane (a background of its own, over a picture), the chosen row lit."""
         rows = [f"{FRAME}┌{'─' * (self.wide - 2)}┐"]
         for n, (label, on) in enumerate(self.choices):
+            ground = CHOSEN if n == self.index else MENU
             mark = ("✓ " if on else "  ") if self.checks else ""
             text = f" {mark}{label}".ljust(self.wide - 2)
-            rows.append(f"{FRAME}│{CHOSEN if n == self.index else MENU}{text}{FRAME}│")
+            if on and self.checks and n != self.index:                  # its ✓ in the accent, every check's colour
+                text = f" {ACCENT}✓{ground} {text[3:]}"
+            rows.append(f"{FRAME}│{ground}{text}{FRAME}│")
         rows.append(f"{FRAME}└{'─' * (self.wide - 2)}┘")
         return "".join(f"\x1b[{self.top + n + 1};{self.left + 1}H{row}\x1b[0m" for n, row in enumerate(rows))
 

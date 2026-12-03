@@ -2727,10 +2727,10 @@ test("what networks.py said is checked before it shows: known shapes kept, anyth
 
 test("why a machine or a network is away, in the catalog's words: its sentence, then what to do, as machines.sh says",
   () => {
-    assert.equal(whyWords(OFF), "NetBird is not running on this Mac.\nStart it: netbird up");
+    assert.equal(whyWords(OFF), "NetBird is not running on this computer.\nStart it: netbird up");
     assert.equal(whyWords(why("machines.why_through", ["build-01", "lumen-api"], null, why(
       "machines.why_tailscale_off", [], todo("machines.why_do_turn_on", [], "tailscale up")))),
-    "build-01 is reached through lumen-api, which does not answer.\nTailscale is off on this Mac.\n"
+    "build-01 is reached through lumen-api, which does not answer.\nTailscale is off on this computer.\n"
       + "Turn it on: tailscale up");
     assert.equal(whyWords(why("machines.why_offline", ["harbor-web", "Tailscale", "3 h"])),
       "harbor-web is offline on Tailscale, last seen 3 h ago.");
@@ -2775,7 +2775,7 @@ test("a network off says so on its head, its tip the ladder's sentence; one with
     const off = byNetwork(NAMES, networksSeen(answered({ netbird: { installed: true, state: "off", why: OFF,
       offered: [] } }))).groups.find((g) => g.network === "netbird");
     assert.deepEqual([off.state, off.count, whyWords(off.why)], ["off", 2,
-      "NetBird is not running on this Mac.\nStart it: netbird up"]);
+      "NetBird is not running on this computer.\nStart it: netbird up"]);
     assert.deepEqual(networkState("netbird", off), { word: "off", tone: "dim" });
     assert.deepEqual(networkState("tailscale", { state: "signed_out", installed: true }),
       { word: "signed out", tone: "ansi3" });

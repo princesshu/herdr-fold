@@ -171,8 +171,8 @@ def gates(table, names, base, hooks=(), server=None, lone=True):
     made += [{"text": f"{behavior} {object_of(behavior)}", "tone": behavior} for behavior in setup.BEHAVIORS
              if found[behavior] and base not in (behavior, "deny")]
     asks = base == "ask" or found["ask"] and base != "deny"
-    return made + [{"text": "hook" if one["matcher"] in ALL else f"hook {one['name']}", "tone": "hook"}
-                   for one in hooks if asks or one["event"] != "PermissionRequest"], lines
+    return made + [{"text": f"hook {one['name']}", "tone": "hook"} for one in hooks       # one on every call: its chip
+                   if one["matcher"] not in ALL and (asks or one["event"] != "PermissionRequest")], lines
 
 
 def deciding(hooks, names, server=None):

@@ -1276,7 +1276,7 @@ export class Chat {
   choice(t, name, line, on) {
     return [v_flex().flex_1().min_w(0).child(div().font_medium().line_height(`${R.text}px`).child(name))
       .child(div().text_size(12).line_height("16px").text_color(t.dim).child(line)),
-    div().w(16).flex_none().self_center().text_color(t.foreground).when(on, (e) => e.child(icon("check", 14)))];
+    div().w(16).flex_none().self_center().text_color(t.accent).when(on, (e) => e.child(icon("check", 14)))];
   }
 
   /** The model chip's panel, upward from it (VS Code's Claude's picker, the Modes panel's rows): the adapter's models,
@@ -1724,8 +1724,8 @@ export class Chat {
     const open = this.planOpen && !this.carded(), strip = planStrip(this.plan, open, this.doneOpen);
     if (!strip) return div();
     const mark = (/** @type {string | null} */ state) => div().w(14).flex_none().flex().justify_center()
-      .child(state === "now" ? spinner(t) : state === "done" || state === "fold" ? icon("check", 12).text_color(t.done)
-        : div().size(10).rounded_full().border(1).border_color(t.dim));
+      .child(state === "now" ? spinner(t) : state === "done" || state === "fold"
+        ? icon("check", 12).text_color(t.accent) : div().size(10).rounded_full().border(1).border_color(t.dim));
     const head = h_flex().id("plan-head").h(32).pl(R.inset).pr(R.gap).gap(R.gap).items_center().cursor_pointer()
       .on_click((_e, cx) => {
         this.planOpen = !open;
@@ -2075,7 +2075,7 @@ export class Chat {
       .gap(R.gap).child(icon(mark).text_color(t.muted)).child(div().flex_none().font_semibold().child(name))
       .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(words));
     if (row.kind === "tasks") return named("list", "Tasks", `${row.added} added`);
-    if (row.kind === "task") return line().gap(R.gap).child(icon("check").text_color(t.done))
+    if (row.kind === "task") return line().gap(R.gap).child(icon("check").text_color(t.accent))
       .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(row.text));
     if (typeof row.plan === "number") {     // the Plan mode's icon
       return named("notebook", "Plan", planWords(row.plan)).child(this.planLink(t, `row-${index}-plan`));

@@ -172,7 +172,7 @@ export class Answer {
       .when(all.length > 1, (e) => e.child(h_flex().gap(16).children(all.map((q, n) => h_flex().id(`question-${n}`)
         .gap(6).pb(4).cursor_pointer().text_color(n === this.question ? t.foreground : t.muted)
         .when(n === this.question, (e) => e.border_b(2).border_color(t.accent))
-        .when(Boolean(this.answers[q.question]?.length), (e) => e.child(icon("check", 12).text_color(t.done)))
+        .when(Boolean(this.answers[q.question]?.length), (e) => e.child(icon("check", 12).text_color(t.accent)))
         .child(String(q.header ?? n + 1)).on_click((_e, cx) => {
           this.question = n;
           cx.notify();

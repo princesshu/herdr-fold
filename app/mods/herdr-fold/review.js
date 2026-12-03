@@ -263,8 +263,8 @@ export class Review {
     };
     if (thread.resolved && !open) return card.child(h_flex().id(`${thread.id}-resolved`).h(32).px(12).gap(6)
       .items_center().text_color(t.muted).cursor_pointer().on_click((_e, cx) => fold(cx))
-      .child(icon("check", 12)).child(`Resolved · ${first.author}${replies.length ? ` and ${replies.length} more`
-        : ""}`));
+      .child(icon("check", 12).text_color(t.accent))
+      .child(`Resolved · ${first.author}${replies.length ? ` and ${replies.length} more` : ""}`));
     const id = thread.id, enabled = !this.busy;
     const buttons = [small(t, `${id}-reply`, "Reply", "Reply in this thread", enabled, (cx) => {
       this.replying = id;
@@ -283,7 +283,7 @@ export class Review {
         : div().id(`${id}-more`).px(12).pb(8).text_color(t.muted).cursor_pointer().on_click((_e, cx) => fold(cx))
           .child(replies.length === 1 ? "1 reply" : `${replies.length} replies`)))
       .when(Boolean(this.sent[id]), (e) => e.child(h_flex().px(12).pb(8).gap(6).items_center().text_color(t.muted)
-        .child(icon("check", 12)).child(this.sent[id])))
+        .child(icon("check", 12).text_color(t.accent)).child(this.sent[id])))
       .when(this.replying === id, (e) => e.child(this.writer(t, this.reply, "Reply", (cx) => this.answer(thread, cx),
         (cx) => {
           this.replying = null;
@@ -333,7 +333,8 @@ export class Review {
       .when(Boolean(this.note || this.busy), (e) => e.child(div().px(PAD).pt(8).text_size(11)
         .text_color(this.busy ? t.muted : t.ansi1).child(this.busy ?? this.note ?? "")))
       .when(Boolean(this.done && !this.busy && !this.note), (e) => e.child(h_flex().px(PAD).pt(8).gap(6).items_center()
-        .text_size(11).text_color(t.muted).child(icon("check", 12)).child(this.done ?? "")))   // sent: the bar says so
+        .text_size(11).text_color(t.muted).child(icon("check", 12).text_color(t.accent))
+        .child(this.done ?? "")))   // sent: the bar says so
       .child(v_flex().px(PAD).py(8).gap(8).child(field(t, "review-summary", this.summary))
         .child(h_flex().flex_wrap().justify_end().gap(8).items_center()      // narrow: Submit wraps, still right
           .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.muted)

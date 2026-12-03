@@ -19,7 +19,7 @@ ESCAPES = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-
 # mark by referential use (SVG Logos' name, the mod's icons/logos/ file; None where none can be had: its letter),
 # whether that is one-color (in the text's color), and for the TUI its font glyph (None: its letter) and its color.
 BRANDS = {
-    "bfl": {"name": "FLUX", "logo": None, "mono": False, "glyph": None, "color": "#e6e6e6"},
+    "bfl": {"name": "FLUX", "logo": "bfl", "mono": True, "glyph": None, "color": "#e6e6e6"},
     "box": {"name": "Box", "logo": "box", "mono": False, "glyph": None, "color": "#3b8fe6"},
     "cartesia": {"name": "Cartesia", "logo": "cartesia-icon", "mono": False, "glyph": None, "color": "#309d4b"},
     "dropbox": {"name": "Dropbox", "logo": "dropbox", "mono": False, "glyph": "", "color": "#3d8bff"},

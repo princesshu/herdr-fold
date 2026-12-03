@@ -1038,7 +1038,7 @@ const machine = (key, name, over = {}) => {
   const one = { key, name, installed: true, signed_in: true, plan: null, login: [key, "login"],
     install: `npm install -g ${key}`, page: "https://example.com/agent", empty: null, ...over };
   const out = one.signed_in === false;
-  return { ...one, listed: one.installed ? { group: "Agents on this Mac", dim: false, word: out ? "sign in"
+  return { ...one, listed: one.installed ? { group: "Agents on this computer", dim: false, word: out ? "sign in"
     : one.plan, tone: out ? "warn" : null } : { group: "Not installed", dim: true, word: null, tone: null } };
 };
 const SIGN_IN = { kind: "sign-in", title: "Gemini CLI is not signed in", words: "It signs in its own way: Sign in "
@@ -1811,7 +1811,7 @@ const GRAPH = { agent: "claude", name: "Claude", folder: LUMEN, words: WORDS, co
 edges: [[`rule:/home/dev/.claude/CLAUDE.md`, "agent", "always"], [`rule:${LUMEN}/CLAUDE.md`, "agent", "always"],
   [`rule:${LUMEN}/.claude/rules/api.md`, "agent", "demand"],
   [`skill:${LUMEN}/.claude/skills/routes/SKILL.md`, "agent", "demand"], [MORE_SKILLS, "agent", "demand"],
-  ["agent", SUB_NODE, "demand"], ["agent", "tool:files", "always", ["ask", "hook"]],
+  ["agent", SUB_NODE, "demand"], ["agent", "tool:files", "always", ["ask"]],
   ["agent", "tool:Bash", "always", ["allow pytest, git status +1", "deny rm -rf"]],
   ["agent", "connector:github", "always", ["allow"]], ["agent", "connector:figma", "waiting"],
   ["agent", SENTRY.id, "failed"], [SUB_NODE, "connector:github", "always"]].map(([from, to, style, gates = []]) =>
@@ -2055,7 +2055,7 @@ const UP_ACTS = [["status", "Status"], ["again", "Set up again"], ["remove", "Re
   ["through", "Look around from here…"]];
 const AWAY_ACTS = [["check", "Check again"], ["copy", "Copy command"]];
 const LINKED = { text: "connected", tone: "ok" }, UNREACHABLE = { text: "unreachable", tone: "muted" };
-const NETBIRD_OFF = [[["NetBird is not running on this Mac.", "warn"]], [["Start it: ", "muted"],
+const NETBIRD_OFF = [[["NetBird is not running on this computer.", "warn"]], [["Start it: ", "muted"],
   ["netbird up", "text"]]];
 /** A machine's node: NAME under PARENT (a jump host: Through), its properties' LINES, its line's PARTS.
  * @param {string} name @param {string} parent @param {any[]} lines @param {string[][]} [parts] */
@@ -2081,10 +2081,10 @@ function machineWorld({ logged = true, netbird = "on" } = {}) {
   const away = (/** @type {string} */ name, /** @type {any[]} */ lines, why = NETBIRD_OFF) => ({ parts: [["unreachable",
     "bad"]], sub: "unreachable", state: "bad", properties: machineProps(name, UNREACHABLE, lines,
     why === NETBIRD_OFF ? AWAY_ACTS : AWAY_ACTS.slice(0, 1), why, why === NETBIRD_OFF ? "netbird up" : null) });
-  const behind = (/** @type {string} */ name) => [mline("Path", `This Mac › Tailscale › lumen-api › ${name}`)];
-  const nodes = [{ id: "mac", column: "mac", kind: "mac", title: "This Mac", icon: "monitor", brand: null, tag: null,
-    sub: "5 networks, 9 machines", parts: [["5 networks, 9 machines", "text"]], state: null, dim: false, chips: [],
-    parent: null, network: null, properties: machineProps("This Mac", null), run: null },
+  const behind = (/** @type {string} */ name) => [mline("Path", `This computer › Tailscale › lumen-api › ${name}`)];
+  const nodes = [{ id: "mac", column: "mac", kind: "mac", title: "This computer", icon: "monitor", brand: null,
+    tag: null, sub: "5 networks, 9 machines", parts: [["5 networks, 9 machines", "text"]], state: null, dim: false,
+    chips: [], parent: null, network: null, properties: machineProps("This computer", null), run: null },
   mnetwork("local", "Local network", "2 machines", "lab-pi, studio"),
   mnetwork("tailscale", "Tailscale", "4 machines", "harbor-web, lumen-api, build-01, db-02"),
   mnetwork("netbird", "NetBird", "2 machines", "kelp-ci, tidepool", off ? { tag: "off", dim: true,
@@ -2130,11 +2130,11 @@ function machineWorld({ logged = true, netbird = "on" } = {}) {
   medge("network:public", "machine:vps-edge", "always", label("vps-edge", "", 41)),
   medge("network:tailscale", "machine:studio", "standby")];
   return { columns: ["mac", "networks", "machines", "through"], checked: 1795683240, nodes, edges,
-    words: { columns: { mac: "This Mac", networks: "Networks", machines: "Machines", through: "Through" },
+    words: { columns: { mac: "This computer", networks: "Networks", machines: "Machines", through: "Through" },
       legend: [["always", "direct"], ["demand", "relayed"], ["standby", "standby route"], ["failed", "away"]] } };
 }
-/** No machine on the list yet (the owner's empty state): This Mac says so, Tailscale offers its four, ZeroTier names
- * none; no count of 0 anywhere. */
+/** No machine on the list yet (the owner's empty state): This computer says so, Tailscale offers its four, ZeroTier
+ * names none; no count of 0 anywhere. */
 function machineEmpty() {
   const world = machineWorld(), offer = "Add 4 machines…", empty = "No machine on the list yet.";
   const nodes = world.nodes.filter((one) => ["mac", "network:tailscale", "network:zerotier"].includes(one.id))
@@ -2183,7 +2183,7 @@ function machineGraphs() {
     machinesOf(machineWorld(), { chosen: "machine:studio" }), 680, 1100],
   ["The minute's look before Refresh: the networks' own words on the edges, no login made",
     machinesOf(machineWorld({ logged: false }), { logged: false }), 680, 1100],
-  ["No machine on the list yet: This Mac says so, Tailscale offers its own (Add 4 machines…)",
+  ["No machine on the list yet: This computer says so, Tailscale offers its own (Add 4 machines…)",
     machinesOf(machineEmpty()), 300, 1100],
   ["Refresh pressed: Checking… while it logs in to each machine", toolsOf({ logged: false, busy: true,
     checking: true }), 50, 540],
@@ -2214,7 +2214,7 @@ function machineInspectors() {
     { removing: "build-01" }), 290],
   ["Without the package's machines.sh: its actions faint, their tip says why",
     inspectorOf(world, "machine:build-01", { folder: null }), 290],
-  ["This Mac: what it reaches", inspectorOf(world, "mac"), 96]];
+  ["This computer: what it reaches", inspectorOf(world, "mac"), 96]];
 }
 
 function agentsOf(found, fields = {}, agent = "claude") {
@@ -2523,12 +2523,12 @@ function sections(g, t) {
       width: Number(width), spec: i ? "" : "the canvas the tab's whole card, on surface, dots 20 apart · Refresh 26 "
         + "high, raised, 12 in at the top left · the legend the Agents tab's, 12 in at the top right, a standby "
         + "route's sample dots 2, 4 apart, at 55% · the columns' names 11 muted, 48 down, each over its column's left "
-        + "edge · a node the Agents tab's: 8 and 12 in, radius 10, 190 wide at least (This Mac 170, on the accent's "
-        + "6%, its edge the accent at 60%), its mark 14, its title 12 semibold, its tag 11 muted at its top right, "
-        + "its line 11 muted (waiting ansi3, unreachable ansi1, its edge too), half strength while its network is "
-        + "not on · columns 96 to 180 apart, as far as the widest label between them needs to stand clear · an edge "
-        + "1.5: direct solid, relayed and away dashed 5 and 5, away in ansi1, standby dotted 2 and 4 at 55% · a "
-        + "label at its edge's middle: h 18, 6 in, radius 4, a hairline, on canvas, 11 muted" })))]],
+        + "edge · a node the Agents tab's: 8 and 12 in, radius 10, 190 wide at least (This computer 170, on the "
+        + "accent's 6%, its edge the accent at 60%), its mark 14, its title 12 semibold, its tag 11 muted at its top "
+        + "right, its line 11 muted (waiting ansi3, unreachable ansi1, its edge too), half strength while its network "
+        + "is not on · columns 96 to 180 apart, as far as the widest label between them needs to stand clear · an edge "
+        + "1.5: direct solid, relayed and away dashed 5 and 5, away in ansi1, standby dotted 2 and 4 at 55% · a label "
+        + "at its edge's middle: h 18, 6 in, radius 4, a hairline, on canvas, 11 muted" })))]],
     ["machines-inspector", () => [group(t, "The Machines tab: the chosen node's properties",
       g.machinesInspector.map(([name, view, h], i) => specimen(t, `machines-inspector-${i}`, String(name),
         fixed(Number(h), /** @type {any} */ (view).draw(t)), { width: 324, spec: i ? "" : "at the canvas's lower "
@@ -2678,7 +2678,7 @@ function sections(g, t) {
           + "under what is above it · one no network tells keeps the server icon" }),
         list("spaces-networks-off", "NetBird off on this Mac: its head says so, its machines unreachable", NET_DOWN,
           netSeen(NET_OFF), { spec: "off 11 dim, the name dim (signed out, expired: ansi3, the name muted) · the "
-            + "head's tip the ladder's sentence: “NetBird is not running on this Mac. / Start it: netbird up”" }),
+            + "head's tip the ladder's sentence: “NetBird is not running on this computer. / Start it: netbird up”" }),
         list("spaces-networks-empty", "NetBird on, none of its machines added: 3 to add", NET_EMPTY, NET_OFFERING,
           { spec: "its count 0 · the row 28, 8 in, + 12 and 12 dim, the hover's fill · its tip “Offered by NetBird: "
             + "tidepool, kelp-ci, ci-runner / A click asks about each, in a terminal tab” · grouped only, while its "

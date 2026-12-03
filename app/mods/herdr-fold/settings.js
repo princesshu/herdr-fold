@@ -330,8 +330,7 @@ export class SettingsView {
       .child(h_flex().h(20).gap(4).items_center().children(credits)),
     h_flex().id("about-state").mt(ABOUT.gap).h(ABOUT.state).flex_none().gap(8).items_center()
       .when(spin, (e) => e.child(div().w(16).flex_none().text_color(t.muted).child(div().frames(SPINNER, 100))))
-      .when(Boolean(mark), (e) => e.child(icon(mark === "ok" ? "check" : "arrow-up", 16)
-        .text_color(mark === "ok" ? t.done : t.accent)))
+      .when(Boolean(mark), (e) => e.child(icon(mark === "ok" ? "check" : "arrow-up", 16).text_color(t.accent)))
       .child(v_flex().flex_1().min_w(0)
         .child(div().line_height("20px").truncate().text_color(t[tone] ?? t.foreground).child(title))
         .when(Boolean(note), (e) => e.child(div().text_size(12).line_height("16px").truncate().text_color(t.dim)

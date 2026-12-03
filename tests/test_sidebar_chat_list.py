@@ -558,7 +558,8 @@ class ChosenPlan(unittest.TestCase):
             "Plan Open the plan", f"✓ 2 done {glyphs(True)['closed']}", "◐ Add the tests past the end",
             "○ Run the whole sui… after Add the…"])
         self.assertTrue(all(row.startswith(" " * 6) for row in rows))        # under the chat's name
-        self.assertEqual((self.style("◐").fg, self.style("✓").fg, self.style("after").fg), ("accent", "done", "muted"))
+        self.assertEqual((self.style("◐").fg, self.style("✓").fg, self.style("after").fg),
+                         ("accent", "accent", "muted"))
         self.assertTrue(rows[3].endswith("after Add the…"))                  # what it waits for at the right edge
 
     def test_another_chat_chosen_shows_none_and_a_group_neither(self):

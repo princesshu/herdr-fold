@@ -17,7 +17,7 @@ COUNT = 4           # a count's cells at most (short_count()), as a tip or a vie
 SPINNER, SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏", 0.1     # something running: a frame every SPIN seconds (✦ writing, gh asked)
 
 ELLIPSIS = "…"
-DONE = "✓"          # a note's mark of something done (Set #42 to High), in the added role: the one check of done
+DONE = "✓"          # a note's mark of something done (Set #42 to High), in the accent: every check's one colour
 
 # git's change codes' color roles (the letters shown for them are core/icons.py's)
 GIT_ROLE = {"M": "modified", "A": "added", "R": "added", "?": "added", "D": "deleted", "U": "conflict"}

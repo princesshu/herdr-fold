@@ -62,7 +62,7 @@ class Copies(unittest.TestCase):
         self.assertEqual(brands["linear"], {"name": "Linear", "logo": "mods/herdr-fold/icons/logos/linear-icon.svg",
                                             "mono": True})
         self.assertEqual(brands["google-drive"]["mono"], False)
-        self.assertEqual([key for key, one in brands.items() if not one["logo"]], ["bfl", "meshy"])     # their letter
+        self.assertEqual([key for key, one in brands.items() if not one["logo"]], ["meshy"])     # its letter
         for key, one in brands.items():
             with self.subTest(key):
                 self.assertTrue(not one["logo"] or os.path.isfile(os.path.join(PACKAGE, "app", one["logo"])))
@@ -77,8 +77,8 @@ class Copies(unittest.TestCase):
         self.assertEqual(networks["tailscale"], {"logo": "mods/herdr-fold/icons/logos/tailscale.svg", "mono": True,
                                                  "icon": None, "letter": "T", "color": None})
         self.assertEqual(networks["local"]["icon"], "mods/herdr-fold/icons/lucide/network.svg")
-        self.assertEqual(networks["wireguard"], {"logo": None, "mono": False, "icon": None, "letter": "W",
-                                                 "color": None})
+        self.assertEqual(networks["wireguard"], {"logo": "mods/herdr-fold/icons/logos/wireguard.svg", "mono": True,
+                                                 "icon": None, "letter": "W", "color": None})
         for key, one in networks.items():
             with self.subTest(key):
                 for path in (one["logo"], one["icon"]):
@@ -113,7 +113,7 @@ class Copies(unittest.TestCase):
         words = build.machine_words()
         self.assertEqual(words, {key: text for key, text in catalog.items() if key.startswith((
             "machines.why_", "machines.network_", "machines.state_", "machines.to_add", "machines.empty"))})
-        self.assertEqual(words["machines.why_netbird_off"], "NetBird is not running on this Mac.")
+        self.assertEqual(words["machines.why_netbird_off"], "NetBird is not running on this computer.")
         self.assertEqual((words["machines.state_signed_out"], words["machines.to_add"], words["machines.empty"]),
                          ("signed out", "Add %s machines…", "No machine on the list yet."))   # both clients'
         made = built()[helper]
@@ -189,7 +189,8 @@ class Runnable(unittest.TestCase):
         made = json.loads(done.stdout)
         self.assertEqual([one["id"] for one in made["nodes"]], ["mac", "network:public", "machine:vps-edge"])
         self.assertEqual(made["nodes"][1]["title"], "Public")
-        self.assertEqual(build.imports("machine_graph.py"), ["icons"])     # no networks.py: the look is given
+        # no networks.py: the look is given; words.py for counted and this computer's name (its windows' table, small)
+        self.assertEqual(build.imports("machine_graph.py"), ["icons", "model_windows", "words"])
 
     def test_what_an_imported_module_imports_is_made_first_too(self):
         # chat.py imports plan.py, which imports chats.py, which imports fileops.py, statefile.py, jsonl.py and

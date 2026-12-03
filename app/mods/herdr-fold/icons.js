@@ -237,8 +237,8 @@ export const LETTER = {
 export const BRANDS = {
   "bfl": {
     "name": "FLUX",
-    "logo": null,
-    "mono": false
+    "logo": "mods/herdr-fold/icons/logos/bfl.svg",
+    "mono": true
   },
   "box": {
     "name": "Box",

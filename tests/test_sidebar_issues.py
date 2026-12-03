@@ -786,7 +786,8 @@ class PullRequests(unittest.TestCase):
 
     def test_a_row_its_checks_number_title_and_review(self):
         self.pulls()
-        for pull, glyph, word in ((SHELVES, "✓", "your review"), (PAGE, "●", "Draft"), (ERRORS, "✕", "changes")):
+        for pull, glyph, word in ((SHELVES, "✓", "your review"), (PAGE, "●", "Draft"),
+                                  (ERRORS, "✕", "changes requested")):
             with self.subTest(pull.number):
                 y = self.row_of(f"#{pull.number} ")
                 self.assertEqual(self.lines()[y][1], glyph)

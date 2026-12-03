@@ -1105,7 +1105,7 @@ class App(Loop):
             canvas.put(rows - 1, INSET, truncate(line, cells - 2 * INSET),
                        Style(fg="deleted" if self.error else "muted"))
             if not self.error and line.startswith(DONE + " ") and cells - 2 * INSET > 2:
-                canvas.put(rows - 1, INSET, DONE, Style(fg="added"))           # done: its mark in the added role
+                canvas.put(rows - 1, INSET, DONE, Style(fg="accent"))          # done: its mark, the one check's colour
 
     def draw_row(self, canvas):
         """The row (stack.button_row()): the ✦, the views' buttons and More, each icon over its name, a blank row above

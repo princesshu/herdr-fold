@@ -6,7 +6,7 @@ import { h_flex, v_flex, ScrollHandle, Textarea, TextareaState } from "gpui-base
 import { home, run as command, spaces } from "herdr";
 import { openChat } from "./chat.js";
 import { showChat } from "./chats.js";
-import { MEDIA, RUNS } from "./helper.js";
+import { MEDIA, RUN_WHERE, RUNS } from "./helper.js";
 import { chosenFill, toneInk, usageAgents } from "./layers.js";
 import { primaryLit, said } from "./logic.js";
 import { actButton, button, footNote, icon, keepNote, PAD, segmented, small, spinner } from "./parts.js";
@@ -25,7 +25,6 @@ const LEAST = 80;                  // px the run's name keeps at least: past it 
 const LABEL = 64;                  // px: a property's label (.ikv)
 const THUMB = 112;                 // px: a picture a run made, 16:9 (.th)
 const AGENTS = /** @type {[string, string][]} */ ([["all", "All agents"], ["claude", "Claude"], ["codex", "Codex"]]);
-const WHERE = /** @type {[string, string][]} */ ([["here", "This Mac"], ["cloud", "Cloud"]]);
 const WHEN = /** @type {[string, string][]} */ ([["now", "Now"], ["schedule", "On a schedule"]]);
 
 /** RUN's mark (runs.html's .mk): a spinner while it works, the waiting dot while it needs you, a red ✕ for one that
@@ -394,8 +393,8 @@ export class RunsView {
       .child(this.property(t, "Folder", div().truncate().tooltip(String(space?.folder ?? "")).child(into)))
       .child(this.property(t, "Prompt", div().min_h(64).rounded(6).border_1().border_color(t.border)
         .bg(t.background).child(Textarea.new(this.prompt).px(8).py(6).text_size(12))))
-      .when(form.agent === "codex", (e) => e.child(this.property(t, "Where", choice("where", WHERE,
-        envs.length ? [] : ["cloud"]))))
+      .when(form.agent === "codex", (e) => e.child(this.property(t, "Where", choice("where",
+        /** @type {[string, string][]} */ (RUN_WHERE), envs.length ? [] : ["cloud"]))))
       .when(form.agent === "codex" && form.where === "cloud", (e) => e.child(this.property(t, "Env",
         choice("env", envs.map((one) => [one.id, one.label])))))
       .child(this.property(t, "When", choice("when", WHEN, form.agent === "codex" ? ["schedule"] : [])))

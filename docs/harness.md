@@ -27,10 +27,10 @@ space on another machine says `On <machine>: with a later version` in the app.
 ### The head
 
 - The first row names the agent and the folder, `Claude in lumen-api ⌄`. A press on it (the TUI: Enter too) opens
-  `Agents on this Mac`: the installed agents, ✓ on the one shown, each with its plan's word (`Max`, `Plus`, `API key`;
-  never an e-mail) where the agent tells one, or `sign in` in yellow where it says it is signed out. A pick makes the
-  whole panel that agent's. Under a rule, dim, `Not installed`: the agents herdr-fold knows that are not on this
-  machine; a pick shows how that one is installed, and the space keeps its agent. Narrow, a plan's word goes before
+  `Agents on this computer`: the installed agents, ✓ on the one shown, each with its plan's word (`Max`, `Plus`,
+  `API key`; never an e-mail) where the agent tells one, or `sign in` in yellow where it says it is signed out. A pick
+  makes the whole panel that agent's. Under a rule, dim, `Not installed`: the agents herdr-fold knows that are not on
+  this machine; a pick shows how that one is installed, and the space keeps its agent. Narrow, a plan's word goes before
   a name is cut. The list's words are core's (`agent_state.py`'s `listed()`).
 - Under it, muted, the model, the effort and what the agent starts with of its window: `Opus 5.5 · High · starts at
   34.2k of 1M`, measured from the first turn of the folder's newest chat, `starts at ~21.9k` estimated where the

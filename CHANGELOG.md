@@ -236,7 +236,7 @@ and `herdr-fold.spaces 0.4.0` (in Tab Layout's place), with herdr-fold's mod for
   chosen section stands a cell in from the popup's side and its rule.
 - Each brand wears its own mark, unaltered and only to name it: WireGuard's and Cloudflare's logos on their networks
   (in the TUI the font's glyph for each), where their letter stood; Gemini CLI its own icon from its brand kit, where
-  the app's was a stand-in.
+  the app's was a stand-in; FLUX its maker's symbol.
 - One agent list in the Herdr app: the Agent panel's head, the Agents tab's and a new chat's agent chip draw the same
   rows, the agent's own icon, its plan's word or sign in, ✓ on the one in use; a new chat's chip opens a panel as the
   model chip does. A change Claude asks for and one in the timeline are drawn alike, the file's folder beside its

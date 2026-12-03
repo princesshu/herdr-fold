@@ -19,7 +19,7 @@ import statefile  # noqa: E402
 import tokens  # noqa: E402
 from filekinds import MEDIA, kind_of  # noqa: E402
 from jsonl import claude_project_dir, obj, open_regular, parse  # noqa: E402
-from words import model_name  # noqa: E402
+from words import THIS_COMPUTER, model_name  # noqa: E402
 
 NAMES = {"claude": "Claude", "codex": "Codex"}
 RAN_AS = {"background": "Background session", "exec": "codex exec", "cloud": "Codex cloud"}
@@ -34,6 +34,7 @@ STALE = 15 * 60                 # seconds without a line after which a Codex run
 PROMPT = 600                    # characters of a run's prompt its properties keep
 CLAUDE_STATES = {"working": "running", "blocked": "blocked", "done": "done", "failed": "failed", "stopped": "stopped"}
 CLOUD_STATES = {"pending": "running", "ready": "ready", "applied": "applied", "error": "failed"}
+WHERE = (("here", THIS_COMPUTER), ("cloud", "Cloud"))      # where New run starts one, both clients' words
 SCHEDULED = ("Scheduled cloud runs are not listed: Claude keeps its routines at claude.ai, Codex its scheduled tasks "
              "in its app.")
 LIVE = ("running", "blocked")   # the states of a run that works now: Running's group, the status bar's count

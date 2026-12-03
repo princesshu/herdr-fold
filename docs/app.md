@@ -69,7 +69,7 @@ an agent in a space waits on you, as the TUI's Space rows do:
 | Home | each machine's home folder is always a row, `~`, first among its machine's spaces: this computer's, and each connected machine's. The app ends a space with its last tab (it asks first), so with no space there the row stays as a stand-in with nothing open: its avatar an outline, its name dim, no branch. A click opens a terminal there, the space the app calls `~`; the stand-in has no menu, and it is never dragged, nor anything dropped above it. Any other space closed is gone, as the app has it. Folded to its dock, the floating list shows the same rows |
 | A root | a space on a machine's root, which the app names by its path (`/`, `C:\`), is named by a word, as in the TUI: `root`, or the drive, `C:`. Its avatar is home's kind: a glyph tile in home's color, `/` or the drive's letter |
 | A machine | once another machine is known, a head for each: this computer first, then the others by name, each 8 under the one above it and wearing its network's mark ([Remote machines](remote-machines.md#networks)) while they stand under no network's head (below), how each is (asleep, unreachable…), + for a new space there on its hover, its dot green while connected; a click folds its spaces away, and folded, it says their longest wait. A machine rebuilt or replaced says so, and Connect adds it again the way it was added. One behind another stands under it, a step further in, its tip the way to it (`Through lumen-api (198.51.100.30)`); one on several routes is one head under the route in use, its tip naming the others |
-| A network | once five remote machines or more are on two networks or more, they stand under their network's head (its mark, its name, its machines' count, none while it has none of its own), in the routes' order: the local network, Tailscale, NetBird, ZeroTier, WireGuard, another tunnel, Cloudflare, public; those no network tells last, as before. While its client on this Mac is not on, its head says so (`off`, `signed out`…) and its tip says why and what to do, in `./machines.sh`'s words (`NetBird is not running on this Mac.`, `Start it: netbird up`). A click folds its machines away, and folded, it says their longest wait. A network on with none of its machines added yet shows its head all the same, with `Add 3 machines…` (its tip names them): a click asks about each in a terminal tab on this Mac (`./machines.sh new netbird`, from the package's folder the installer kept), then sets up the ones you took |
+| A network | once five remote machines or more are on two networks or more, they stand under their network's head (its mark, its name, its machines' count, none while it has none of its own), in the routes' order: the local network, Tailscale, NetBird, ZeroTier, WireGuard, another tunnel, Cloudflare, public; those no network tells last, as before. While its client on this Mac is not on, its head says so (`off`, `signed out`…) and its tip says why and what to do, in `./machines.sh`'s words (`NetBird is not running on this computer.`, `Start it: netbird up`). A click folds its machines away, and folded, it says their longest wait. A network on with none of its machines added yet shows its head all the same, with `Add 3 machines…` (its tip names them): a click asks about each in a terminal tab on this Mac (`./machines.sh new netbird`, from the package's folder the installer kept), then sets up the ones you took |
 | + | a new space, its agent started as + after the last tab starts one ([New chats](#new-chats)) |
 | The waypoints button | beside +, the [Machines](#machines) tab, how this Mac reaches each machine |
 | The foot | Settings…, which opens [Settings](#settings), and Add machine…, as the app's own foot has them |
@@ -552,28 +552,29 @@ per day by model, December against Codex's $150 budget, and by project](../asset
 ## Machines
 
 A tab of the main area, one a window, under Lucide's waypoints icon: how this Mac reaches each machine on herdr-fold's
-list ([Remote machines](remote-machines.md)), as a graph in four columns: This Mac, the networks (each with its mark,
-its state while it is not on, its machines' count), the machines on them with what runs there (`2 spaces, Claude
-working`, `Codex waiting` in yellow), and the machines behind another, beside their jump host. Each edge goes the way a
-machine is reached: solid where the network says direct, dashed where it relays, dotted and faint for a machine's other
-route (`standby route`), red and dashed where it is away; its label says the way and the time a login took. The Spaces
-head's waypoints button opens it, and the status bar's machine opens it on that machine; opened again, the same tab is
-shown, in whichever space it is.
+list ([Remote machines](remote-machines.md)), as a graph in four columns: This computer, the networks (each with its
+mark, its state while it is not on, its machines' count), the machines on them with what runs there
+(`2 spaces, Claude working`, `Codex waiting` in yellow), and the machines behind another, beside their jump host. Each
+edge goes the way a machine is reached: solid where the network says direct, dashed where it relays, dotted and faint
+for a machine's other route (`standby route`), red and dashed where it is away; its label says the way and the time a
+login took. The Spaces head's waypoints button opens it, and the status bar's machine opens it on that machine; opened
+again, the same tab is shown, in whichever space it is.
 
 A press on a node chooses it: its properties stand at the canvas's lower left, as on the Agents tab (dragged by their
 head anywhere on the canvas, where they stay; a double click on it puts them back), the same rows the TUI's Machines
 view lists ([The Machines view](sidebar.md#the-machines-view)): a machine's name with `connected`, `not connected` or
-`unreachable`, its address or routes (the one in use first), its user, network, the way to it behind another (`This Mac
-› Tailscale › lumen-api › build-01`), its key, when it was seen and what runs there, then Status, Set up again, Remove…
-(asked first: `Take build-01 off the list, and herdr-fold off it?`) and ⋯ with Show in Spaces (its head unfolded there)
-and, on a Linux or macOS machine, Look around from here…, in one row as the TUI view has them. Each of those but Show in
-Spaces runs `./machines.sh` in a terminal tab on this Mac, from the package's folder the installer kept, so its
-questions and fingerprints stay there (with that folder gone, they stay faint, their tip saying why). A machine or a
-network that is away says why in `./machines.sh`'s words (`NetBird is not running on this Mac.`) with the command to run
-in a box (`Start it: netbird up`, Copy), and Check again in place of the other buttons; a network with none of its
-machines added yet offers them (`Add 3 machines…`, as in Spaces), and with no machine on the list at all This Mac says
-so (`No machine on the list yet.`). Opened from Spaces, no node is chosen. Nodes drag and stay where they are let go, a
-double click beside them lays them out again, the arrows step from node to node, and Esc puts the properties away.
+`unreachable`, its address or routes (the one in use first), its user, network, the way to it behind another
+(`This computer › Tailscale › lumen-api › build-01`), its key, when it was seen and what runs there, then Status, Set up
+again, Remove… (asked first: `Take build-01 off the list, and herdr-fold off it?`) and ⋯ with Show in Spaces (its head
+unfolded there) and, on a Linux or macOS machine, Look around from here…, in one row as the TUI view has them. Each of
+those but Show in Spaces runs `./machines.sh` in a terminal tab on this Mac, from the package's folder the installer
+kept, so its questions and fingerprints stay there (with that folder gone, they stay faint, their tip saying why). A
+machine or a network that is away says why in `./machines.sh`'s words (`NetBird is not running on this computer.`) with
+the command to run in a box (`Start it: netbird up`, Copy), and Check again in place of the other buttons; a network
+with none of its machines added yet offers them (`Add 3 machines…`, as in Spaces), and with no machine on the list at
+all This computer says so (`No machine on the list yet.`). Opened from Spaces, no node is chosen. Nodes drag and stay
+where they are let go, a double click beside them lays them out again, the arrows step from node to node, and Esc puts
+the properties away.
 
 The tab looks at the networks as it opens and every minute while it shows, as the status bar does: the networks' own
 status, the list and the app's own machines, never a login. Refresh is the status check: a login to each machine whose

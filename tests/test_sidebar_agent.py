@@ -184,10 +184,10 @@ class AgentsList(unittest.TestCase):
         self.assertIsNone(self.press("enter"))
         canvas = self.draw()
         rule = "─" * (len(text(canvas, 2).split("│")[1]) - 2)
-        self.assertEqual(self.listed(canvas, 10), ["", "Agents on this Mac", "✓ Claude Max", "Codex Plus",
+        self.assertEqual(self.listed(canvas, 10), ["", "Agents on this computer", "✓ Claude Max", "Codex Plus",
                                                    "Gemini CLI sign in", rule, "Not installed", "Aider", ""])
-        self.assertEqual({self.style(canvas, words).fg for words in ("Agents on this Mac", "Not installed", "Aider")},
-                         {"muted"})
+        self.assertEqual({self.style(canvas, words).fg for words in ("Agents on this computer", "Not installed",
+                                                                     "Aider")}, {"muted"})
         y = next(y for y in range(canvas.height) if "Not installed" in text(canvas, y)) - 1
         self.assertEqual(canvas.rows[y][text(canvas, y).index(rule)][1].fg, "muted")    # a quiet rule, not the frame's
         self.assertEqual((self.style(canvas, "Plus").fg, self.style(canvas, "sign in").fg), ("muted", "modified"))
@@ -198,7 +198,7 @@ class AgentsList(unittest.TestCase):
         self.view.set({**lumen(), "agents": MACHINE[:3]})
         self.press("home")
         self.press("enter")
-        self.assertEqual(self.listed(self.draw(), 7), ["", "Agents on this Mac", "✓ Claude Max", "Codex Plus",
+        self.assertEqual(self.listed(self.draw(), 7), ["", "Agents on this computer", "✓ Claude Max", "Codex Plus",
                                                        "Gemini CLI sign in", ""])
 
     def test_a_narrow_list_drops_a_plans_word_before_it_cuts_a_name_and_keeps_sign_in(self):
@@ -249,7 +249,7 @@ class AgentsList(unittest.TestCase):
         self.press("home")
         self.press("enter")
         self.assertEqual(self.listed(self.draw(), 10)[2:8], ["Claude Max", "Codex Plus", "Gemini CLI sign in",
-                                                             "─" * 21, "Not installed", "✓ Aider"])
+                                                             "─" * 23, "Not installed", "✓ Aider"])
         self.assertEqual(self.press("enter"), None)                             # the keys start on it: looked at still
         self.assertEqual(self.lines(self.draw())[0], "  Aider in lumen-api  ⌄")
 
@@ -284,9 +284,9 @@ class AgentsList(unittest.TestCase):
         found = layers.agent_choices([gone, *MACHINE[:3]], "codex")
         self.assertEqual([(one["kind"], one["key"], one["check"], one["group"], one["right"], one["role"])
                           for one in found], [
-            ("agent", "claude", False, "Agents on this Mac", "Max", "muted"),
-            ("agent", "codex", True, "Agents on this Mac", "Plus", "muted"),
-            ("agent", "gemini", False, "Agents on this Mac", "sign in", "modified"),
+            ("agent", "claude", False, "Agents on this computer", "Max", "muted"),
+            ("agent", "codex", True, "Agents on this computer", "Plus", "muted"),
+            ("agent", "gemini", False, "Agents on this computer", "sign in", "modified"),
             ("install", "aider", False, "Not installed", "", "muted")])
         self.assertEqual(layers.agent_choices(None, "claude"), [])
 

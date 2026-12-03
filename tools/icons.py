@@ -29,6 +29,7 @@ UI = ("arrow-up", "arrow-up-from-line", "at-sign", "audio-lines", "book-marked",
 # a logo SVG Logos lacks: Simple Icons' (CC0 1.0; Iconify's prefix:name), else its maker's own file, at a release
 ELSEWHERE = {"zerotier": "simple-icons:zerotier", "wireguard": "simple-icons:wireguard",
              "gemini-cli": "https://geminicli.com/brandassets/gemini-cli-icon_full-color.svg",     # its brand kit's
+             "bfl": "https://bfl.ai/brand/symbol-white.svg",          # Black Forest Labs' brand page: the symbol alone
              "netbird": "https://raw.githubusercontent.com/netbirdio/netbird/v0.83.2/client/ui/frontend/src/assets/"
                         "logos/netbird.svg"}            # BSD-3-Clause, as all its repository but the servers' folders
 LARGEST = 1 << 20             # bytes of a maker's own file

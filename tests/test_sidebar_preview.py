@@ -652,7 +652,7 @@ class MachinesTree(unittest.TestCase):
         shown = pager.viewer(self.spec())
         wide = [pager.plain(row).rstrip() for row in shown.rows(100, 23)]
         self.assertEqual(wide[:10], [
-            "This Mac  5 networks, 9 machines",
+            "This computer  5 networks, 9 machines",
             "├ ⌂ Local network",
             at((0, "│ ├ lab-pi"), (16, "linux"), (38, "1 space")),
             at((0, "│ └ studio"), (16, "macos"), (38, "1 space")),
@@ -677,7 +677,7 @@ class MachinesTree(unittest.TestCase):
                 rows = [pager.plain(row).rstrip() for row in shown.rows(cells, 23)]
                 self.assertEqual(rows[10:15], [
                     "├ N NetBird  off",
-                    "│   NetBird is not running on this Mac.",
+                    "│   NetBird is not running on this computer.",
                     "│   Start it: netbird up",
                     at((0, "│ ├ kelp-ci"), (16, "linux"), (23, "unreachable")),
                     at((0, "│ └ tidepool"), (16, "linux"), (23, "unreachable"))])

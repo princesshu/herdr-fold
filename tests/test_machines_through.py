@@ -50,7 +50,7 @@ OFFERED = [
 INCLUDE_ASK = ("Add one line at the top of ~/.ssh/config to include them (Include ~/.config/herdr-fold/ssh_config)? "
                "[Y/n]")
 TRUST = "Trust this ED25519 key of {}, read through lumen-api (compare it with the machine's own)? [y/N]"
-COPY = "Put this Mac's public key on {}, through lumen-api's own login? [y/N]"
+COPY = "Put this computer's public key on {}, through lumen-api's own login? [y/N]"
 # ssh as lumen-api and those behind it answer, each call logged in $HOME/ssh-calls: what it sees ($HOME/look.json); a
 # key read through it (the none method) from $HOME/keys, where it is asked to be written; a login refused by a machine
 # in $HOME/refusing until lumen-api's own login put this Mac's key there
@@ -171,7 +171,7 @@ class Through(Home):
         self.assertEqual(prompts, [OFFERED[0], INCLUDE_ASK, "user [root]:", TRUST.format("build-01")] + OFFERED[1:])
         self.assertIn("== lumen-api (Tailscale, linux)\n      " + catalog_text("machines.through_line", "lumen-api")
                       + "\n", self.shown)
-        self.assertIn("[✓] lumen-api sees 5 machines this Mac does not reach itself\n", self.shown)
+        self.assertIn("[✓] lumen-api sees 5 machines this computer does not reach itself\n", self.shown)
         self.assertIn(f"      256 {BUILD} 198.51.100.30 (ED25519)\n", self.shown)
         self.assertIn("  [✓] build-01 added (linux), through lumen-api\n", self.shown)
         self.assertTrue(self.shown.endswith("  [-] 1 left out: its name is not a host name\n"), self.shown[-300:])
@@ -214,7 +214,7 @@ class Through(Home):
                                    OFFERED[2], "user [root]:", TRUST.format("db-02"), COPY.format("db-02"),
                                    OFFERED[3], OFFERED[4]])
         for name in ("build-01", "vault", "db-02"):
-            self.assertIn(f"  [!] {name} does not take this Mac's key (it may accept lumen-api's own key only).\n",
+            self.assertIn(f"  [!] {name} does not take this computer's key (it may accept lumen-api's own key only).\n",
                           self.shown)
         self.assertIn("      " + catalog_text("machines.copy_key_cert", "lumen-api", "vault") + "\n", self.shown)
         self.assertEqual([row[0] for row in self.listed()], ["lumen-api", "vps-edge", "build-01"])

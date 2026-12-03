@@ -179,9 +179,9 @@ class Lumen(Folder):
             ("agents", "sub", "code-reviewer", "Opus · 3 tools", "pr-review-toolkit", None),
             ("uses", "tool", "Read · Edit · Write", None, None, None),
             ("uses", "tool", "Bash", None, None, None),
-            ("uses", "connector", "github", "32 tools · 6.8k", "Global", None),
-            ("uses", "connector", "figma", "sign in", "figma", "warn"),
-            ("uses", "connector", "sentry", "failed · npx not found", "Project", "bad")])
+            ("uses", "connector", "GitHub", "32 tools · 6.8k", "Global", None),
+            ("uses", "connector", "Figma", "sign in", "figma", "warn"),
+            ("uses", "connector", "Sentry", "failed · npx not found", "Project", "bad")])
         self.assertEqual(node(found, "Claude")["chips"], ["PermissionRequest → herdr-fold"])
         self.assertEqual(node(found, "code-reviewer")["parent"], node(found, "Claude")["id"])
         self.assertEqual(found["words"], {
@@ -198,18 +198,19 @@ class Lumen(Folder):
             ("~/.claude/CLAUDE.md", "Claude", "always"), ("CLAUDE.md", "Claude", "always"),
             ("api.md", "Claude", "demand"), ("api-routes", "Claude", "demand"), ("15 more skills", "Claude", "demand"),
             ("Claude", "code-reviewer", "demand"), ("Claude", "Read · Edit · Write", "always"),
-            ("Claude", "Bash", "always"), ("Claude", "github", "always"), ("Claude", "figma", "waiting"),
-            ("Claude", "sentry", "failed"), ("code-reviewer", "github", "always")])
+            ("Claude", "Bash", "always"), ("Claude", "GitHub", "always"), ("Claude", "Figma", "waiting"),
+            ("Claude", "Sentry", "failed"), ("code-reviewer", "GitHub", "always")])
 
     def test_a_gate_says_the_permission_with_its_exceptions_and_the_hook_where_it_asks(self):
         found = self.wired()
-        ask, hook = {"text": "ask", "tone": "ask"}, {"text": "hook", "tone": "hook"}
-        self.assertEqual(edge(found, "Claude", "Read · Edit · Write")["gates"], [ask, hook])
+        # herdr-fold's PermissionRequest hook asks on every call: its chip on the agent, never a pill on each edge
+        ask = {"text": "ask", "tone": "ask"}
+        self.assertEqual(edge(found, "Claude", "Read · Edit · Write")["gates"], [ask])
         # each gate a verb and its object
         self.assertEqual(edge(found, "Claude", "Bash")["gates"], [
-            ask, {"text": "allow pytest", "tone": "allow"}, {"text": "deny git push", "tone": "deny"}, hook])
-        self.assertEqual(edge(found, "Claude", "github")["gates"], [{"text": "allow", "tone": "allow"}])
-        self.assertEqual([edge(found, "Claude", name)["gates"] for name in ("figma", "sentry", "code-reviewer")],
+            ask, {"text": "allow pytest", "tone": "allow"}, {"text": "deny git push", "tone": "deny"}])
+        self.assertEqual(edge(found, "Claude", "GitHub")["gates"], [{"text": "allow", "tone": "allow"}])
+        self.assertEqual([edge(found, "Claude", name)["gates"] for name in ("Figma", "Sentry", "code-reviewer")],
                          [[], [], []])
         self.assertEqual(edge(found, "CLAUDE.md", "Claude")["gates"], [])
 
@@ -225,10 +226,11 @@ class Lumen(Folder):
         self.assertEqual((context["column"], context["kind"], context["sub"], context["tag"]),
                          ("in", "hook", "context.sh · adds context", "Project"))
         self.assertEqual(edge(found, "SessionStart hook", "Claude")["style"], "always")
-        # a gate on the edges its matcher meets, a verb and its object; one for every tool and a watcher on the agent
+        # a gate on the edges its matcher meets, a verb and its object; one for every tool and a watcher: chips on the
+        # agent
         self.assertEqual([one["text"] for one in edge(found, "Claude", "Bash")["gates"]],
-                         ["ask", "allow pytest", "deny git push", "hook guard.sh", "hook"])
-        self.assertEqual([one["text"] for one in edge(found, "Claude", "github")["gates"]], ["allow", "hook gh-guard"])
+                         ["ask", "allow pytest", "deny git push", "hook guard.sh"])
+        self.assertEqual([one["text"] for one in edge(found, "Claude", "GitHub")["gates"]], ["allow", "hook gh-guard"])
         self.assertEqual(node(found, "Claude")["chips"], ["PermissionRequest → herdr-fold", "Stop → notify.sh"])
         self.assertEqual(node(found, "Bash")["sub"], "sandboxed, 2 hosts")
         # This chat: a hook that adds context ran at start
@@ -251,7 +253,7 @@ class Lumen(Folder):
         # the ask a deny hides is not said; past two exceptions of a kind, their count
         self.assertEqual([one["text"] for one in edge(found, "Claude", "Bash")["gates"]],
                          ["allow", "ask rm, curl +1", "deny git push"])
-        self.assertEqual([one["text"] for one in edge(found, "Claude", "github")["gates"]], ["ask", "allow 2 tools"])
+        self.assertEqual([one["text"] for one in edge(found, "Claude", "GitHub")["gates"]], ["ask", "allow 2 tools"])
         self.session(*self.told, self.line(type="permission-mode", permissionMode="bypassPermissions"))
         found = self.graph(os.path.join(os.path.dirname(self.status), "..", "..", "none.jsonl"))
         self.assertEqual(found["session"], None)
@@ -299,7 +301,7 @@ class Lumen(Folder):
         self.assertEqual(shows(found)[graph.AGENT], [{"id": "agent", "label": "Show in Agent", "path": None,
                                                       "server": None, "primary": True, "row": None}])
         self.assertEqual([shows(found)[key] for key in ("tool:Bash", "tool:files", "skills:more")], [[], [], []])
-        self.assertEqual([one["id"] for one in node(found, "sentry")["properties"]["actions"]][-1], "agent")
+        self.assertEqual([one["id"] for one in node(found, "Sentry")["properties"]["actions"]][-1], "agent")
         # in This conversation too: beside Open in Usage on the agent, after Open on a subagent that ran
         ran = self.run_graph()
         self.assertEqual([one["id"] for one in node(ran, "Claude")["run"]["properties"]["actions"]],
@@ -341,17 +343,17 @@ class Lumen(Folder):
         self.assertEqual((node(found, "Claude")["sub"], node(found, "Claude")["tag"]), ("Plan", None))
         self.assertTrue(all(one["run"] is None for one in found["nodes"] + found["edges"]))
         # no session told the servers' state: none checked, their edges on demand
-        self.assertEqual(node(found, "github")["sub"], "not checked")
-        self.assertEqual(edge(found, "Claude", "github")["style"], "demand")
+        self.assertEqual(node(found, "GitHub")["sub"], "not checked")
+        self.assertEqual(edge(found, "Claude", "GitHub")["style"], "demand")
 
     def test_a_server_turned_off_here_is_dim_with_no_edge(self):
         self.put(os.path.join(self.home, ".claude.json"), json.dumps({
             "mcpServers": {"github": {"command": "github-mcp"}},
             "projects": {self.folder: {"disabledMcpServers": ["github"]}}}))
         found = self.wired()
-        self.assertEqual((node(found, "github")["sub"], node(found, "github")["dim"]), ("off here", True))
-        self.assertFalse([one for one in found["edges"] if one["to"] == node(found, "github")["id"]])
-        self.assertEqual(found["nodes"][-1]["title"], "github")           # after the ones that can run
+        self.assertEqual((node(found, "GitHub")["sub"], node(found, "GitHub")["dim"]), ("off here", True))
+        self.assertFalse([one for one in found["edges"] if one["to"] == node(found, "GitHub")["id"]])
+        self.assertEqual(found["nodes"][-1]["title"], "GitHub")           # after the ones that can run
 
     def conversation(self, *more):
         """usage.html's conversation: a skill, two file calls, three commands, then the reviewer reading github."""
@@ -367,12 +369,12 @@ class Lumen(Folder):
         self.assertTrue(found["run"])
         ids = {one["id"]: one["title"] for one in found["nodes"]}
         self.assertEqual([ids[one] for one in found["path"]],
-                         ["api-routes", "Read · Edit · Write", "Bash", "code-reviewer", "github"])
+                         ["api-routes", "Read · Edit · Write", "Bash", "code-reviewer", "GitHub"])
         self.assertEqual([(one["title"], one["run"]["order"]) for one in found["nodes"] if one["run"]["ran"]], [
             ("~/.claude/CLAUDE.md", None), ("CLAUDE.md", None), ("api-routes", 1), ("Claude", None),
-            ("code-reviewer", 4), ("Read · Edit · Write", 2), ("Bash", 3), ("github", 5)])
+            ("code-reviewer", 4), ("Read · Edit · Write", 2), ("Bash", 3), ("GitHub", 5)])
         self.assertEqual([one["title"] for one in found["nodes"] if not one["run"]["ran"]],
-                         ["api.md", "15 more skills", "figma", "sentry"])
+                         ["api.md", "15 more skills", "Figma", "Sentry"])
 
     def test_this_conversations_words_are_usage_htmls(self):
         found = self.run_graph()
@@ -381,11 +383,11 @@ class Lumen(Folder):
             ("api.md", "read with src/lumen/** · 700"), ("api-routes", "used once · 7"),
             ("15 more skills", "listed always · 3.7k"), ("Claude", "Opus 5.5 · 38 turns · 1.0M tokens"),
             ("code-reviewer", "Haiku 5.5 · 210k tokens"), ("Read · Edit · Write", None), ("Bash", None),
-            ("github", "6.8k tokens in context"), ("figma", "not used"), ("sentry", "not used")])
+            ("GitHub", "6.8k tokens in context"), ("Figma", "not used"), ("Sentry", "not used")])
         self.assertEqual(found["cost"], "~$4.12")                           # the chat's whole, for the head
         self.assertEqual([(one["title"], one["run"]["calls"]) for one in found["nodes"] if one["run"]["calls"]],
-                         [("Read · Edit · Write", "2 calls"), ("Bash", "3 calls"), ("github", "2 calls")])
-        self.assertEqual([node(found, name)["run"]["tag"] for name in ("figma", "sentry", "github")],
+                         [("Read · Edit · Write", "2 calls"), ("Bash", "3 calls"), ("GitHub", "2 calls")])
+        self.assertEqual([node(found, name)["run"]["tag"] for name in ("Figma", "Sentry", "GitHub")],
                          [{"text": "sign in", "tone": "warn"}, {"text": "failed", "tone": "bad"}, None])
 
     def test_an_agents_cost_model_and_share_are_laid_in_from_costs(self):
@@ -430,9 +432,9 @@ class Lumen(Folder):
                           and line["run"]["ran"]],
                          [("~/.claude/CLAUDE.md", "Claude"), ("CLAUDE.md", "Claude"), ("api-routes", "Claude"),
                           ("Claude", "code-reviewer"), ("Claude", "Read · Edit · Write"), ("Claude", "Bash"),
-                          ("code-reviewer", "github")])
+                          ("code-reviewer", "GitHub")])
         self.assertFalse([one for one in found["edges"] if one["run"]["running"]])
-        self.assertEqual(edge(found, "Claude", "github")["run"], {"ran": False, "running": False, "calls": 0})
+        self.assertEqual(edge(found, "Claude", "GitHub")["run"], {"ran": False, "running": False, "calls": 0})
         self.assertEqual(edge(found, "Claude", "Bash")["run"], {"ran": True, "running": False, "calls": 3})
         # a call with no result yet runs; one left open before later messages was given up
         found = self.run_graph(self.call("Grep", "20", 40), *self.done("Read", "21", 41), self.call("Bash", "22", 42))
@@ -555,11 +557,11 @@ class Codex(Folder):
             ("in", "rule", "AGENTS.md", "always · 500", "Project"),
             ("in", "skill", "release-notes", "Writes a release's notes", "Global"),
             ("agents", "agent", "Codex", None, None), ("uses", "tool", "Shell", None, None),
-            ("uses", "connector", "sentry", "on", "Global")])
+            ("uses", "connector", "Sentry", "on", "Global")])
         self.assertEqual((found["name"], node(found, "Codex")["chips"], found["run"]), ("Codex", [], False))
         self.assertEqual(edge(found, "Codex", "Shell")["gates"], [
             {"text": "allow git status", "tone": "allow"}, {"text": "deny git push", "tone": "deny"}])
-        self.assertEqual(edge(found, "Codex", "sentry")["gates"], [])
+        self.assertEqual(edge(found, "Codex", "Sentry")["gates"], [])
         self.assertNotIn("invented", json.dumps(found))
         self.assertNotIn("PermissionRequest", json.dumps(found))
 

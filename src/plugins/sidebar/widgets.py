@@ -466,6 +466,8 @@ class Menu:
                 after = choice.key if isinstance(choice, Keyed) else choice.note if isinstance(choice, Heading) else ""
                 text = truncate(choice, max(0, cells - 4))
                 canvas.put(y + i, x + 2, text, faded if isinstance(choice, Heading) else style)
+                if text.startswith("✓ ") and not chosen and not isinstance(choice, Heading):    # a line on: its ✓
+                    canvas.put(y + i, x + 2, "✓", replace(style, fg="accent"))
                 if after and width(text) + 2 + width(after) <= cells - 4:
                     canvas.put(y + i, x + cells - 2 - width(after), after, style if chosen else faded)
             canvas.put(y + i, x + cells - 1, "│", frame)
@@ -480,7 +482,7 @@ class Menu:
         tone = (lambda role: style) if chosen else (lambda role: replace(style, fg="dim" if row.faint else role))
         count = "" if row.count is None else str(row.count)
         if check and row.on:
-            canvas.put(y, x, "✓", tone("text"))
+            canvas.put(y, x, "✓", tone("accent"))
         if slot and row.mark:
             canvas.put(y, x + check, row.mark[0], tone(row.mark[1]))
         start = x + check + (0 if row.wide else slot)

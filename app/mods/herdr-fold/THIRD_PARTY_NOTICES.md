@@ -85,10 +85,11 @@ collaborators gave to the public domain the same way (CC0 1.0 Universal); NetBir
 repository ([netbirdio/netbird](https://github.com/netbirdio/netbird) v0.83.2,
 `client/ui/frontend/src/assets/logos/netbird.svg`), under its BSD 3-Clause License, below; Gemini CLI's is its
 full-color icon from its maker's brand kit ([geminicli.com/brand-kit](https://geminicli.com/brand-kit/)), where the
-Herdr app's own icon for it is a stand-in. Each mark is its owner's trademark, shown by referential use only to name
-that service beside its connector, that agent beside its name or that network beside its machines, never altered, and
-implying no affiliation. FLUX (Black Forest Labs) and Meshy are drawn by their letter: no copy of their logos is to be
-had. The local network's, a public address's and another tunnel's icon is Lucide's.
+Herdr app's own icon for it is a stand-in; FLUX's is Black Forest Labs' symbol from its brand page
+([bfl.ai/brand](https://bfl.ai/brand)), the symbol alone as its brand allows at a small size. Each mark is its owner's
+trademark, shown by referential use only to name that service beside its connector, that agent beside its name or that
+network beside its machines, never altered, and implying no affiliation. Meshy is drawn by its letter: no copy of its
+logo is to be had. The local network's, a public address's and another tunnel's icon is Lucide's.
 
 ```text
 BSD 3-Clause License

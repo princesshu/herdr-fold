@@ -91,7 +91,8 @@ class Shape(unittest.TestCase):
         # rulings for Tasks 10 and 11); a machine behind another in Through, under its jump host
         graph = drawn()
         self.assertEqual(graph["columns"], ["mac", "networks", "machines", "through"])
-        self.assertEqual(graph["words"]["columns"], {"mac": "This Mac", "networks": "Networks", "machines": "Machines",
+        self.assertEqual(graph["words"]["columns"], {"mac": "This computer", "networks": "Networks",
+                                                     "machines": "Machines",
                                                      "through": "Through"})
         self.assertEqual(graph["words"]["legend"], [["always", "direct"], ["demand", "relayed"],
                                                     ["standby", "standby route"], ["failed", "away"]])
@@ -111,7 +112,7 @@ class Shape(unittest.TestCase):
                                       "chips", "parent", "properties", "run"}, set(one))
         shown = nodes(drawn())
         self.assertEqual([shown["mac"][key] for key in ("kind", "title", "icon", "sub", "parent")],
-                         ["mac", "This Mac", "monitor", "5 networks, 9 machines", None])
+                         ["mac", "This computer", "monitor", "5 networks, 9 machines", None])
         self.assertEqual({key: [shown[f"network:{key}"][field] for field in ("title", "network", "sub", "tag")]
                           for key in ("local", "tailscale", "netbird", "zerotier", "public")}, {
             "local": ["Local network", "local", "2 machines", None],
@@ -165,7 +166,7 @@ class Edges(unittest.TestCase):
 
 
 class NetworkOff(unittest.TestCase):
-    """graph.html's Hálózat le: NetBird off on this Mac, its edge and its machines' failed, its node saying why."""
+    """graph.html's Hálózat le: NetBird off on this computer, its edge and its machines' failed, its node saying why."""
 
     def setUp(self):
         set_env(self, TZ="UTC")
@@ -187,7 +188,7 @@ class NetworkOff(unittest.TestCase):
     def test_its_properties_say_why_and_what_to_do(self):
         props = nodes(self.graph)["network:netbird"]["properties"]
         self.assertEqual((props["title"], props["state"]), ("NetBird", {"text": "off", "tone": "muted"}))
-        self.assertEqual(props["why"], [[["NetBird is not running on this Mac.", "warn"]],
+        self.assertEqual(props["why"], [[["NetBird is not running on this computer.", "warn"]],
                                         [["Start it: ", "muted"], ["netbird up", "text"]]])
         self.assertEqual(props["command"], "netbird up")
         self.assertEqual(props["lines"], [["Machines", [["kelp-ci, tidepool", "text"]], [], None],
@@ -198,7 +199,7 @@ class NetworkOff(unittest.TestCase):
     def test_a_machine_away_says_its_sentence_and_offers_to_look_again(self):
         props = nodes(self.graph)["machine:tidepool"]["properties"]
         self.assertEqual(props["state"], {"text": "unreachable", "tone": "muted"})
-        self.assertEqual(props["why"][0], [["NetBird is not running on this Mac.", "warn"]])
+        self.assertEqual(props["why"][0], [["NetBird is not running on this computer.", "warn"]])
         self.assertEqual([one["id"] for one in props["actions"]], ["check", "copy"])
 
 
@@ -213,7 +214,7 @@ class Properties(unittest.TestCase):
             ["Address", [["198.51.100.30", "text"]], [], None],
             ["User", [["root", "text"]], [], None],
             ["Network", [["through lumen-api", "text"]], [], None],
-            ["Path", [["This Mac › Tailscale › lumen-api › build-01", "text"]], [], None],
+            ["Path", [["This computer › Tailscale › lumen-api › build-01", "text"]], [], None],
             ["Key", [["SHA256:Qm9vZ0x1…a7Fk", "text"]], [], None],
             ["Runs", [["1 space", "text"], [", ", "text"], ["Codex waiting", "warn"]], [], None]])
         self.assertEqual([(one["id"], one["label"], one["primary"]) for one in props["actions"]], [
@@ -305,8 +306,8 @@ class NetworkStates(unittest.TestCase):
 
 
 class Command(unittest.TestCase):
-    """The app runs it on this Mac (helper.js's MACHINE_GRAPH): the look's JSON, the catalog's words (MACHINE_WORDS),
-    what runs on each machine and the machines herdr keeps, everything checked first."""
+    """The app runs it on this computer (helper.js's MACHINE_GRAPH): the look's JSON, the catalog's words
+    (MACHINE_WORDS), what runs on each machine and the machines herdr keeps, everything checked first."""
 
     def run_it(self, *args):
         out = io.StringIO()

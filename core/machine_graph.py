@@ -8,7 +8,7 @@ import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 from icons import NETWORKS  # noqa: E402
-from words import counted  # noqa: E402
+from words import THIS_COMPUTER, counted  # noqa: E402
 
 MOST = 256                    # the machines, and a network's names to add, one look gives at most
 ROUTES = 8                    # a machine's routes, at most
@@ -30,7 +30,7 @@ AGENTS = {"claude": "Claude", "codex": "Codex", "opencode": "OpenCode", "copilot
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 OFFLINE = ("machines.why_offline", "machines.why_offline_unseen")         # sentences that say when it was seen
 
-THIS_MAC, OTHER, BETWEEN = "This Mac", "Other", " › "
+OTHER, BETWEEN = "Other", " › "
 BY_ADDRESS = "none yet: add one by its address"          # ZeroTier and WireGuard name no machine to offer
 CONNECTED, NOT_CONNECTED, AWAY, WAITING = "connected", "not connected", "unreachable", "waiting"
 IN_USE, STANDBY = "in use", "standby"
@@ -38,7 +38,7 @@ ACTIONS = {"status": "Status", "again": "Set up again", "remove": "Remove…", "
            "check": "Check again", "copy": "Copy command"}
 MAC = "mac"                   # this Mac's node
 COLUMNS = ["mac", "networks", "machines", "through"]
-WORDS = {"columns": {"mac": THIS_MAC, "networks": "Networks", "machines": "Machines", "through": "Through"},
+WORDS = {"columns": {"mac": THIS_COMPUTER, "networks": "Networks", "machines": "Machines", "through": "Through"},
          "legend": [["always", "direct"], ["demand", "relayed"], ["standby", "standby route"], ["failed", "away"]]}
 USAGE = "usage: machine_graph.py LOOK WORDS [--runs=JSON] [--kept=JSON] (LOOK -: read from its input)"
 LOOK_MOST = 1 << 22           # bytes of a look read from its input: 256 machines' take some hundred KB
@@ -273,13 +273,13 @@ def runs_parts(runs):
 
 
 def path_words(one, machines, t):
-    """The way to a machine behind another: This Mac › Tailscale › lumen-api › build-01."""
+    """The way to a machine behind another: This computer › Tailscale › lumen-api › build-01."""
     chain, up = [one["name"]], one
     while up["network"] == "through" and up["through"] in machines and up["through"] not in chain:
         up = machines[up["through"]]
         chain.insert(0, up["name"])
-    return BETWEEN.join([THIS_MAC] + ([t(f"machines.network_{up['network']}")] if up["network"] in NETWORKS else [])
-                        + chain)
+    network = [t(f"machines.network_{up['network']}")] if up["network"] in NETWORKS else []
+    return BETWEEN.join([THIS_COMPUTER] + network + chain)
 
 
 def short_key(key):
@@ -412,7 +412,7 @@ def graph(found, t, runs=None, kept=None, now=None):
     kinds = [kind for kind in NETWORKS if kind in by_kind or kind in standby] + [None] * (None in by_kind)
     said = f"{counted(len([kind for kind in kinds if kind]), 'network')}, {counted(len(machines), 'machine')}" \
         if machines else t("machines.empty")             # none listed: said so, never a count of 0
-    nodes, edges, failing = [node(MAC, "mac", "mac", THIS_MAC, [[said, "text"]], icon="monitor")], [], set()
+    nodes, edges, failing = [node(MAC, "mac", "mac", THIS_COMPUTER, [[said, "text"]], icon="monitor")], [], set()
     for kind in kinds:
         group = by_kind.get(kind) or {"net": found["networks"].get(kind) or {}, "offered": [], "machines": []}
         state, names = state_words(kind, group["net"], t), [one["name"] for one, _ in group["machines"]]

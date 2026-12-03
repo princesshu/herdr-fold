@@ -150,9 +150,9 @@ are: "These are the machines announcing SSH on the network this Mac is on now (a
 name, so each one's key is asked about." Nothing is scanned: the Mac's `dns-sd` is listened to for 3 seconds, then each
 machine heard is looked up for 2 seconds, all at once. Each is offered, and kept, by its `.local` name (`lab-pi.local`),
 never by the address it has today; the name it announces of itself (`Dev's MacBook Pro`) shows in its question where it
-says more than that, and is never kept. This Mac is left out, and a machine announcing another port than 22 is named
-with how to add it (a Host with that `Port` in `~/.ssh/config`). After a yes, the user offered is this Mac's own, then
-the machine's fingerprint is shown and asked about, as for one added by hand, Enter alone a no.
+says more than that, and is never kept. This computer is left out, and a machine announcing another port than 22 is
+named with how to add it (a Host with that `Port` in `~/.ssh/config`). After a yes, the user offered is this Mac's own,
+then the machine's fingerprint is shown and asked about, as for one added by hand, Enter alone a no.
 
 | Network | What it is | How a machine is added |
 |---|---|---|
@@ -198,7 +198,7 @@ offered on a question of its own, default no:
       256 SHA256:Qm9vZ0x1bW5hcGlzYWZlMTIzNDU2Nzg5MGFiY2RlZmc 198.51.100.30 (ED25519)
   Trust this ED25519 key of build-01, read through lumen-api (compare it with the machine's own)? [y/N] y
   [!] build-01 does not take this Mac's key (it may accept lumen-api's own key only).
-  Put this Mac's public key on build-01, through lumen-api's own login? [y/N] y
+  Put this computer's public key on build-01, through lumen-api's own login? [y/N] y
   [✓] build-01 added (linux), through lumen-api
 ```
 
@@ -208,12 +208,12 @@ compare it with the machine's own. Only that key is trusted, under the machine's
 where `~/.ssh/known_hosts` trusts another key under that name already, the machine is not added. One that shows the key
 of a machine on the list is that machine, never a second one.
 
-This Mac then logs in with its own key, through lumen-api: lumen-api never gets this Mac's key or its agent. A machine
-that takes lumen-api's own key alone says so, and on a yes, asked for each machine (default no), lumen-api logs in with
-its own key and adds this Mac's public key, one line, to the machine's `~/.ssh/authorized_keys`, checking first that the
-machine shows the key you trusted; never this Mac's private key, and never where lumen-api's Host for it logs in with a
-certificate or a security key (ask its admin then). A no leaves the machine off the list: put the key there yourself,
-then ask again.
+This computer then logs in with its own key, through lumen-api: lumen-api never gets this Mac's key or its agent. A
+machine that takes lumen-api's own key alone says so, and on a yes, asked for each machine (default no), lumen-api logs
+in with its own key and adds this Mac's public key, one line, to the machine's `~/.ssh/authorized_keys`, checking first
+that the machine shows the key you trusted; never this Mac's private key, and never where lumen-api's Host for it logs
+in with a certificate or a security key (ask its admin then). A no leaves the machine off the list: put the key there
+yourself, then ask again.
 
 A machine said yes to goes on the list reached by its own Host in herdr-fold's ssh file, `herdr-fold.build-01`, whose
 `ProxyJump` is lumen-api's address (`build-01 | herdr-fold.build-01 | linux | SHA256:… | through:lumen-api
@@ -251,14 +251,14 @@ of the checks below that fails, and under it what to do:
 
 | Check | What it says | What to do |
 |---|---|---|
-| The network's client on this Mac | `NetBird is not installed on this Mac.` | its download page |
-| Its client on | `Tailscale is off on this Mac.`, `NetBird is not running on this Mac.`, `ZeroTier is not running on this Mac.` | `tailscale up`, `netbird up` |
-| Its client signed in | `Tailscale is signed out on this Mac.`, `This Mac's Tailscale key has expired.`, `This Mac waits for approval on its tailnet.`, `NetBird is signed out on this Mac.`, `NetBird's session on this Mac has expired.`, `NetBird cannot reach its management server.` | `tailscale login`, the admin console (its link on a `.ts.net` tailnet; on Headscale or another control server, ask its admin), `netbird up` |
-| The machine on that network | `harbor-web is offline on Tailscale, last seen 3 h ago.`, `kelp-ci's Tailscale key has expired.`, `tidepool is not in this Mac's NetBird network.` | for an expired key, the admin console |
+| The network's client on this Mac | `NetBird is not installed on this computer.` | its download page |
+| Its client on | `Tailscale is off on this computer.`, `NetBird is not running on this computer.`, `ZeroTier is not running on this computer.` | `tailscale up`, `netbird up` |
+| Its client signed in | `Tailscale is signed out on this computer.`, `This computer's Tailscale key has expired.`, `This computer waits for approval on its tailnet.`, `NetBird is signed out on this computer.`, `NetBird's session on this computer has expired.`, `NetBird cannot reach its management server.` | `tailscale login`, the admin console (its link on a `.ts.net` tailnet; on Headscale or another control server, ask its admin), `netbird up` |
+| The machine on that network | `harbor-web is offline on Tailscale, last seen 3 h ago.`, `kelp-ci's Tailscale key has expired.`, `tidepool is not in this computer's NetBird network.` | for an expired key, the admin console |
 | This local network | `lab-pi is not on this local network.` (its `.local` name gives no answer) | another route of it, where one shows its key: `On Tailscale it answers.` |
 | Its SSH | `db-02 does not answer: is it on and awake?`, `lumen-api answers, but no SSH server runs on it.`, `alpha: no machine of that name here — check the name, and that the Mac reaches its network.` | how to turn SSH on |
-| Its key | `lumen-api shows another host key than the one this Mac trusts.`; on a route of a machine with several: `The machine at studio.local shows another key than studio's: not used.` | `ssh-keygen -R`, after checking the new key on it; another route that answers |
-| Its login | `lumen-api does not take this Mac's key.`, `Tailscale SSH on lumen-api asks for a sign-in in the browser.`; anything else `Cannot log in to lumen-api:` and ssh's own last line | `ssh` to it by hand, once in a terminal |
+| Its key | `lumen-api shows another host key than the one this computer trusts.`; on a route of a machine with several: `The machine at studio.local shows another key than studio's: not used.` | `ssh-keygen -R`, after checking the new key on it; another route that answers |
+| Its login | `lumen-api does not take this computer's key.`, `Tailscale SSH on lumen-api asks for a sign-in in the browser.`; anything else `Cannot log in to lumen-api:` and ssh's own last line | `ssh` to it by hand, once in a terminal |
 | The machine in front of it | `build-01 is reached through lumen-api, which does not answer.` with lumen-api's own sentence under it, `lumen-api does not let connections through to other machines (AllowTcpForwarding no in its sshd_config).` | lumen-api's |
 
 A network is told from what this Mac knows, the list first: the network a route keeps there, else a name or address
