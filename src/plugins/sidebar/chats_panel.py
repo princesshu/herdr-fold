@@ -235,7 +235,7 @@ class Chats(Family):
             self.host.note = "Moved to the Trash"
 
     def do_no_delete(self, item):
-        self.host.note = "A running chat is not deleted" if item.state else f"{chats.KEPT[item.agent]}: delete it there"
+        self.host.note = chats.NOT_DELETED["running" if item.state else item.agent]     # the app's tip
 
     def do_rename(self, item, name):
         """ITEM named NAME by hand, as herdr's Rename pane names one: AI Sessions keeps it and shows it too, a

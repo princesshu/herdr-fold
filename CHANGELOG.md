@@ -253,6 +253,23 @@ and `herdr-fold.spaces 0.4.0` (in Tab Layout's place), with herdr-fold's mod for
   file. After a save the foot says where and when it applies ("Saved in Project, from the next session"); the model's
   form opens with the model and effort in use where no file names them; a removal names its file in the app; the TUI's
   Enter does Connect or Retry first, else goes into the form, and its chosen choice is no longer a second accent.
+- The dock alike in both clients: the head of the changes' section whose rows show stays at the list's top while it
+  scrolls; no change says "No uncommitted changes" in the sections' place; the TUI's row counts the changes beside
+  their icon in the accent, as the app's tab does; the TUI's Issues field has the app's +; the branch's pull request
+  says "no review yet" in both, from core; the TUI's review folds a resolved thread to one line and o opens it on
+  GitHub to finish it; every TUI question offers Cancel first; a running chat's Delete… is there but faint in the
+  TUI, choosing it says why in core's words, as the app's tip; the TUI's Files menu ends with New space and its head
+  has the hidden files' eye; the app's Files head names the folder as written; the rail's lit Terminal says "shown"
+  in its tip; Priority… and Type… head with the issue's number and title in both.
+- Machines alike in both clients: the TUI's view has the app's Refresh (`r`, a login to each machine); a machine
+  behind another names the machine in front once, in Path; the app's empty Machines tab offers Add machine…; Remove
+  asks with Cancel first; a long note in machines.sh and the installer breaks between words at the terminal's width.
+- Analysis alike in both clients: the TUI's graph tree stays within its 80 cells (the agent's chips on their own row, a
+  gate list broken after a comma); the app's SessionStart hook node no longer touches the first skill; This chat's head
+  says the effort in both; the TUI's Usage says value or spent after a chat's and a model's cost; the app's By project
+  says core's note beside its title and its summary's unit wraps whole; Runs: a Folder column in the TUI, its words
+  left and figures right, "Start run" and Env in both, New run's sentence from core, no "so far" in the app's row; a
+  cut word ends with "…" right after its last letter in the TUI.
 - One agent list in the Herdr app: the Agent panel's head, the Agents tab's and a new chat's agent chip draw the same
   rows, the agent's own icon, its plan's word or sign in, ✓ on the one in use; a new chat's chip opens a panel as the
   model chip does. A change Claude asks for and one in the timeline are drawn alike, the file's folder beside its

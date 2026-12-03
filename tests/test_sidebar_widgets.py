@@ -395,6 +395,7 @@ class Confirmations(unittest.TestCase):
         confirm.draw(canvas, 0, 0, 30)
         targets = {target for _, _, _, target in canvas.regions}
         self.assertEqual(targets, {"confirm:yes", "confirm:no"})
+        self.assertEqual(text(canvas, 2).split(), ["Cancel", "Discard"])        # Cancel first, as the app asks
 
 
 if __name__ == "__main__":

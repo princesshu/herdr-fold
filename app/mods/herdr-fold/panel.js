@@ -370,7 +370,7 @@ export function rail(t, { github, changed }, terminal, shown = /** @type {any} *
     .children(RAILED.filter(([panel]) => on(panel)).map(([panel, name, word]) => {
       const off = panel === "terminal" && !terminal, lit = panel === "terminal" ? !off && bottom : panel === floating;
       const dot = panel === "agent" && problems ? toneColor(t, problems.tone) : null;
-      const label = dot ? `${word}: ${problems?.said}` : word;
+      const label = dot ? `${word} · ${problems?.said}` : panel === "terminal" && lit ? `${word} · shown` : word;
       return v_flex().id(`rail-${panel}`).flex_none().items_center().gap(4)
         .when(!off, (e) => e.on_mouse_down("left", (e, cx) => {
           cx.stop_propagation();

@@ -213,7 +213,6 @@ class Properties(unittest.TestCase):
         self.assertEqual(props["lines"], [
             ["Address", [["198.51.100.30", "text"]], [], None],
             ["User", [["root", "text"]], [], None],
-            ["Network", [["through lumen-api", "text"]], [], None],
             ["Path", [["This computer › Tailscale › lumen-api › build-01", "text"]], [], None],
             ["Key", [["SHA256:Qm9vZ0x1…a7Fk", "text"]], [], None],
             ["Runs", [["1 space", "text"], [", ", "text"], ["Codex waiting", "warn"]], [], None]])

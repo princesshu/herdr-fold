@@ -37,7 +37,16 @@ warn()    { _line "  $MARK_WARN " "$@"; _count "$*"; }
 fail()    { _line "  $MARK_FAIL " "$@"; _count "$*"; }
 skip()    { _line "  $MARK_SKIP " "$@"; }
 saved()   { _line "  $MARK_SAVED " "$@"; }
-note()    { _line "      " "$@"; }                                     # under the text of the line above
+note() {                                                               # under the text of the line above, broken
+  local text width                                                     # between words at a terminal's width
+  text=$(_shown "$@") width=$(stty size 2>/dev/null) width=${width##* }
+  if [ -t 1 ] && [ "${width:-0}" -gt 26 ] && [ "${#text}" -gt $((width - 6)) ]; then
+    progress_clear
+    printf '%s\n' "$text" | fold -s -w $((width - 6)) | sed 's/ *$//; s/^/      /'
+  else
+    _line "      " "$@"
+  fi
+}
 
 # Steps that go through many small items show them on one line that keeps changing (progress), then sum up in a single
 # line; anything that needs attention still gets a line of its own. HERDR_FOLD_VERBOSE=1: every item on its own line.

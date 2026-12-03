@@ -14,6 +14,7 @@ import { toneInk } from "./layers.js";
 import { appMachines, graphPipe, importCommand, lastLine, machineCommand, machineRuns, machinesKept, NOTE_MS, said,
   setupFolder } from "./logic.js";
 import { panelSurface } from "./menus.js";
+import { addMachine } from "./sidebar.js";
 import { actButton, BUTTON, codeFont, icon, networkMark, PAD, viewId } from "./parts.js";
 import { showInSpaces } from "./sidebar.js";
 
@@ -333,7 +334,7 @@ export class MachinesView {
     const props = node.properties ?? {}, ground = t.popover ?? t.raised, state = props.state ?? null;
     const lines = /** @type {any[]} */ (props.lines ?? []), why = /** @type {any[]} */ (props.why ?? []);
     const buttons = this.buttons(t, node, props, graph), mark = this.mark(t, node);
-    const bare = !lines.length && !why.length && !buttons && Boolean(node.sub);
+    const bare = !lines.length && !why.length && (!buttons || node.kind === "mac") && Boolean(node.sub);  // its words
     const placed = this.still ? null : this.floated();
     return v_flex().id(`machines-inspector-${viewId(this)}`).absolute()
       .when(Boolean(placed), (e) => e.left(placed?.x).top(placed?.y)).when(!placed, (e) => e.left(PAD).bottom(PAD))
@@ -421,14 +422,18 @@ export class MachinesView {
     if (machine && this.removing === name) {
       return v_flex().flex_none().pt(2).gap(6).child(div().text_color(toneInk(t, "bad", t.popover ?? t.raised))
         .child(removeAsk(name)))
-        .child(h_flex().gap(6).child(actButton(t, "machines-remove-yes", "Remove", "raised", true,
-          (/** @type {any} */ cx) => this.act("remove-yes", node, graph, cx)))
-          .child(actButton(t, "machines-remove-no", "Cancel", "plain", true, (/** @type {any} */ cx) =>
-            this.ask(null, cx))));
+        .child(h_flex().gap(6).child(actButton(t, "machines-remove-no", "Cancel", "plain", true,
+          (/** @type {any} */ cx) => this.ask(null, cx)))                   // Cancel first, as every question
+          .child(actButton(t, "machines-remove-yes", "Remove", "raised", true, (/** @type {any} */ cx) =>
+            this.act("remove-yes", node, graph, cx))));
     }
     const shown = actions.filter((one) => one.id !== "through"), around = actions.find((one) => one.id === "through");
     const needs = (/** @type {string} */ id) => id !== "check";
     const buttons = shown.map((one) => [one.id, one.label, one.primary ? "raised" : "plain"]);
+    if (node.kind === "mac" && !graph.nodes.some((/** @type {Node} */ one) => one.kind === "machine")) {
+      return h_flex().flex_none().pt(2).child(actButton(t, "machines-add", "Add machine…", "raised", true,
+        () => addMachine()));                   // none listed: the next step, the sidebar foot's (the TUI says its key)
+    }
     if (!buttons.length && !machine) return null;
     return h_flex().flex_none().pt(2).gap(6)
       .children(buttons.map(([id, label, look]) => {

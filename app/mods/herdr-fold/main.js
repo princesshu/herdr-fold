@@ -2,14 +2,14 @@
 // herdr-fold for the Herdr app, the TUI sidebar's views; a diff, a commit or an issue opens in the space's preview tab
 // (preview.js), a text file in an editor tab (editor.js). It runs on the space's machine, with core's code (helper.js).
 import { View, div } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list } from "gpui-base";
+import { v_flex, h_flex, InputState, Input, ScrollHandle, Scrollbar, v_virtual_list } from "gpui-base";
 import { spaces, panes, focused, exec, hc, home, nextCommand, theme, layout, props, closeOverlay,
   shared, setShared, readTextFile, run as command } from "herdr";
 import { COMMIT_MESSAGE, FILEOPS, GIT, SEARCH } from "./helper.js";
 import { activeTerminal, afterCommit, background, branchLabel, changeColor, changeName, commitMode, excerpt, fileIcon,
   floatStale, foldedSections, hovering, lastLine, launcher, letter, marked, MODES, PANEL_NAMES, panelPx,
   panelsFollow, pushOffer, pythonCommand, railed, railFollow, rowActions, said, searchRows, searchSummary,
-  secretQuestion, shortCount, sidebarFollow, sidebarPx, swapDraft, syncLabel, written, noteShown }
+  secretQuestion, shortCount, sidebarFollow, sidebarPx, stuckSection, swapDraft, syncLabel, written, noteShown }
   from "./logic.js";
 import { button, chip, codeFont, END, field, fileMark, fold, footNote, GAP, icon, iconButton, INDENT, noteToast, PAD,
   segmented, small, SPINNER, SPRING } from "./parts.js";
@@ -311,6 +311,7 @@ export default class HerdrFold extends View {
     /** @type {string | null} Cmd + Shift + C's question with nothing to commit: a push of the commits ahead */
     this.offer = null;
     this.folded = foldedSections(shared(FOLDED));
+    this.changesScroll = ScrollHandle.new();   // the changes' list: the section whose rows show under its top sticks
     /** @type {string | null} the row or section the pointer is on (hovering's): its buttons shown */
     this.hovered = null;
     /** @type {string | null} while ✦ writes: who writes the message (core/commit_message.py writing) */
@@ -887,28 +888,33 @@ export default class HerdrFold extends View {
       .child(Scrollbar.vertical("lines").viewport_from_layout().absolute().inset_0());
   }
 
-  /** The changes in two sections, as the TUI sidebar lists them: Staged changes, then Changes. */
+  /** The changes in two sections, as the TUI sidebar lists them: Staged changes, then Changes; scrolled, the head of
+   * the section whose rows show under the top stays there (stuckSection()), as the TUI's. */
   list(t) {
     const empty = this.loading ? "Loading changes…" : this.root ? "No uncommitted changes" : this.note || "No folder";
-    const staged = this.status?.staged ?? [], changes = this.status?.changes ?? [];
-    const shownRows = (kind, files) => (files.length ? 1 + (this.folded.has(kind) ? 0 : files.length) : 0);
-    const rows = shownRows("staged", staged) + shownRows("changes", changes);
-    const part = (kind, title, files) => (e) => e.child(this.section(t, kind, title, files))
-      .child(v_flex().id(`${kind}-files`).flex_none().overflow_hidden().h(this.folded.has(kind) ? 0 : files.length * 26)
-        .spring("height", SPRING).children(files.map((f) => this.file(t, kind, f))));
+    const parts = [["staged", "Staged changes", this.status?.staged ?? []],
+      ["changes", "Changes", this.status?.changes ?? []]].filter(([, , files]) => files.length > 0);
+    const shownRows = (kind, files) => 1 + (this.folded.has(kind) ? 0 : files.length);
+    const rows = parts.reduce((sum, [kind, , files]) => sum + shownRows(kind, files), 0);
+    const stuck = stuckSection(parts.map(([kind, , files]) => shownRows(kind, files) * 26), PAD / 2,
+      -this.changesScroll.offset().y, 26);
     // as tall as its rows, less when the panel is short: the open Graph below keeps a third
-    return v_flex().id("changed").flex_grow(0).flex_shrink(1).h(Math.max(44, rows * 26 + PAD))
-      .spring("height", SPRING).min_h(44).overflow_y_scrollbar().p(PAD / 2)
-      .when(staged.length > 0, part("staged", "Staged changes", staged))
-      .when(changes.length > 0, part("changes", "Changes", changes))
-      .when(!rows, (e) => e.child(div().px(PAD / 2).py(8).text_color(t.dim).child(empty)));
+    return div().flex_grow(0).flex_shrink(1).h(Math.max(44, rows * 26 + PAD)).spring("height", SPRING).min_h(44)
+      .relative().child(v_flex().id("changed").size_full().overflow_y_scrollbar().track_scroll(this.changesScroll)
+        .on_scroll_wheel((/** @type {any} */ _e, /** @type {any} */ cx) => cx.notify()).p(PAD / 2)
+        .children(parts.flatMap(([kind, title, files]) => [this.section(t, kind, title, files),
+          v_flex().id(`${kind}-files`).flex_none().overflow_hidden().h(this.folded.has(kind) ? 0 : files.length * 26)
+            .spring("height", SPRING).children(files.map((f) => this.file(t, kind, f)))]))
+        .when(!rows, (e) => e.child(div().px(PAD / 2).py(8).text_color(t.dim).child(empty))))
+      .when(stuck !== null, (e) => e.child(div().absolute().top(0).left(0).right(PAD / 2).pl(PAD / 2).pt(PAD / 2)
+        .bg(t.surface).child(this.section(t, ...parts[stuck ?? 0], "-stuck"))));
   }
 
   /** A section's heading, as the TUI sidebar's: its chevron folds it, its count on a chip; with the mouse on it, what
-   * it does to all its FILES. @param {string} kind @param {string} title
-   * @param {{ path: string, code: string }[]} files */
-  section(t, kind, title, files) {
-    const key = `section-${kind}`, asking = this.confirm === key;
+   * it does to all its FILES; STUCK: the copy held at the list's top (its own id). @param {string} kind
+   * @param {string} title @param {{ path: string, code: string }[]} files @param {string} [stuck] */
+  section(t, kind, title, files, stuck = "") {
+    const key = `section-${kind}${stuck}`, asking = this.confirm === key;
     const actions = { staged: ["unstage"], changes: ["discard", "stage"] }[kind] ?? [];
     return h_flex().id(key).h(26).flex_none().px(PAD / 2).gap(6).items_center().rounded(6).cursor_pointer()
       .hover((s) => s.bg(t.hover)).on_hover(hovering(this, key))

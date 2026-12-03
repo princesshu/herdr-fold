@@ -424,7 +424,7 @@ class Views(Pager):
     def __init__(self, spec):
         self.views = [view for view in spec["views"] if isinstance(view, dict) and isinstance(view.get("lines"), list)]
         self.view = next((view for view in self.views if view.get("key") == spec.get("view")), self.views[0])
-        super().__init__([str(line) for line in self.view["lines"]], spec.get("title") or "")
+        super().__init__([str(line) for line in self.view["lines"]], spec.get("title") or "", opens=spec.get("opens"))
         self.wrap = bool(self.view.get("wrap"))      # a review's: its comments read whole in a narrow pane
         self.row, self.spans = None, []              # the status row and its controls' cells, as last drawn
 

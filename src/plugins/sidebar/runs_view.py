@@ -30,8 +30,8 @@ NONE = "No runs yet: n starts one in the background"
 KEYS = "n New run · o opens a file · Esc closes"
 FORM_KEYS = "Esc cancels · Tab the next"
 LABEL = 8                     # cells of a property's label (Ran as, Folder, Prompt…)
-AGENT, TIME, MADE, COST = 6, 5, 10, 6         # cells of a row's columns after its name
-LEAST = 12                    # cells a run's name keeps: past it the agent's and the time's columns go
+AGENT, FOLDER, TIME, MADE, COST = 6, 10, 5, 10, 6     # cells of a row's columns after its name, the app's order
+LEAST = 20                    # cells a run's name keeps: past it the folder's, the agent's, the time's columns go
 PROMPT_ROWS = 3               # rows of the form's prompt
 # the form's stops in order, Tab's: each a choice (← → change it) but the prompt and Start
 STOPS = ("agent", "prompt", "where", "env", "when", "start")
@@ -41,16 +41,8 @@ MARKS = {"failed": ("✕", "deleted"), "blocked": ("●", "modified")}
 
 
 def form_note(form, into):
-    """The words under New run's choices: what starts where (the app's runs.js formNote)."""
-    if form["agent"] == "claude" and form["when"] == "schedule":
-        return "Claude keeps schedules in the cloud. A new chat opens with /schedule and your words; Claude asks the " \
-               "rest there. Its runs are not listed here."
-    if form["agent"] == "codex" and form["when"] == "schedule":
-        return "Codex schedules only in its own app."
-    if form["agent"] == "claude":
-        return "Runs on this Mac in the background; Attach shows it as it works, Stop ends it."
-    return f"Codex makes a diff in the cloud; Apply brings it into {into}" if form["where"] == "cloud" else \
-        "Runs on this Mac with codex exec, on its own; it shows here as it works."
+    """The words under New run's choices: core's (runs.form_note(), the app's too)."""
+    return runs.form_note(form["agent"], form["when"], form["where"], into)
 
 
 def actions(run, into):
@@ -454,13 +446,19 @@ class RunsView(Loop):
         mark, role = MARKS.get(run["state"], (SPINNER[int(self.clock() / SPIN) % len(SPINNER)], "accent")
                                 if run["state"] == "running" else (" ", "muted"))
         row.put(CONTENT, mark, Style(fg=faint if role == "muted" else role, bg=bg))
-        columns = [(run["name"], AGENT), (run["time"], TIME), (run["made"] or "–", MADE), (run["cost"], COST)]
-        while len(columns) > 2 and end - sum(size + 1 for _, size in columns) - CONTENT - 2 < LEAST:
-            columns.pop(0)
+        columns = [(run["name"], AGENT, False), (run["place"], FOLDER, False), (run["time"], TIME, True),
+                   (run["made"] or "–", MADE, True), (run["cost"], COST, True)]     # words left, figures right
+        for gone in (1, 0, 0):                          # narrow: the folder goes first, then the agent, the time
+            if end - sum(size + 1 for _, size, _ in columns) - CONTENT - 2 >= LEAST:
+                break
+            columns.pop(gone)
         x = end
-        for words, size in reversed(columns):
-            failed = words == "failed"
-            row.right(x, truncate(words, size), Style(fg="deleted" if failed else faint, bg=bg))
+        for words, size, figure in reversed(columns):
+            look, words = Style(fg="deleted" if words == "failed" else faint, bg=bg), truncate(words, size)
+            if figure:
+                row.right(x, words, look)
+            else:
+                row.put(x - size, words, look)
             x -= size + 1
         row.put(CONTENT + 2, truncate(run["title"], max(1, x - CONTENT - 2)), Style(fg="text", bg=bg))
         row.regions.append((0, end + CONTENT, ("row", run["key"])))
@@ -544,7 +542,7 @@ class RunsView(Loop):
                 lines.append(Row())
                 lines[-1].put(x + LABEL, words[start:stop].rstrip(), Style(fg=role))
         words = "Starting…" if form["busy"] else "Open in a chat" if form["agent"] == "claude" \
-            and form["when"] == "schedule" else "Start"
+            and form["when"] == "schedule" else "Start run"
         lines.append(Row())
         lines[-1].put(x, f" {words} ", MAIN_BUTTON if self.ready() or form["busy"]
                       else Style(fg="muted", bg="input"))

@@ -14,14 +14,14 @@ NERD_GLYPHS = {"closed": "\ueab6", "open": "\ueab4", "folder": "\uea83", "folder
                "issues": "\ueb0c", "agent": "\uec0f", "robot": "\uec20", "web": "\ueb14", "repo": "\uea62",
                "terminal": "\uea85", "close": "\uea76", "funnel": "\ueb83", "Bug": "\ueaaf", "Feature": "\uea61",
                "Task": "\U000f0a38", "lan": "\U000f0317", "globe": "\ueb01", "shield": "\ueb53", "wireguard": "\uf383",
-               "cloudflare": "\ue792"}
+               "cloudflare": "\ue792", "eye": "\uea70", "eye_closed": "\ueae7"}
 # an issue type has no plain mark: without icons its word says it; a public address's ⊕ is the Earth's sign; a brand
 # its letter
 PLAIN_GLYPHS = {"closed": "›", "open": "⌄", "new_file": "+", "new_folder": "⊞", "refresh": "↻", "collapse": "⊟",
                 "check": "✓", "more": "⌄", "stage": "+", "unstage": "−", "discard": "↺", "diff": "⇄", "files": "▤",
                 "search": "⌕", "git": "⎇", "ai": "✦", "issues": "#", "agent": "»", "robot": "◇", "web": "↗",
                 "repo": "▣", "terminal": "$", "close": "×", "funnel": "▽", "lan": "⌂", "globe": "⊕", "shield": "∩",
-                "wireguard": "W", "cloudflare": "C"}
+                "wireguard": "W", "cloudflare": "C", "eye": "◉", "eye_closed": "○"}
 # each network's mark, core/machines.py's networks in order (one behind another: its indent): a brand's own mark by
 # referential use, its logo (icons/logos/) MONO in COLOR or the text's, in the TUI its glyph where the font has one,
 # else its LETTER; the others' plain icon, Lucide's in the app, GLYPHS' key in the TUI

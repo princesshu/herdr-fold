@@ -503,8 +503,8 @@ class Popup:
 
 
 class Confirm:
-    """A question with a yes button and Cancel; Enter presses the chosen one, which is Cancel until Tab or ← →
-    chooses the other."""
+    """A question with Cancel, then its yes button, as the app asks; Enter presses the chosen one, which is Cancel
+    until Tab or ← → chooses the other."""
 
     def __init__(self, question, yes):
         self.question, self.yes, self.choice = question, yes, "no"
@@ -532,7 +532,7 @@ class Confirm:
         canvas.put(y + row, x + 1, truncate(line, cells - 2), PLAIN)
         row += 2
         col = x + 1
-        for name, label in (("yes", self.yes), ("no", "Cancel")):
+        for name, label in (("no", "Cancel"), ("yes", self.yes)):
             chosen = self.choice == name
             style = MAIN_BUTTON if chosen else Style(bg="input")
             text = f" {label} "

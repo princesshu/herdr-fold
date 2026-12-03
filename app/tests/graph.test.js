@@ -11,7 +11,8 @@ import { AGENT, AGENTS_TAB, agentsAsked, agentsTab, APART, askAgents, boxes, dra
   placed, portOf, sizeOf, stepNode, TIGHT, UNDER, USES_ROOM, GATES_MOST, wireColor, badgeAt, DISC, faded,
   FAINT, legendOf, measured, nodeShown, propertiesOf, running, seen, shareWidth, shownInAgent, unzoomed, VIEWS,
   viewWords, wireLook, askMachines, dashOf, labelAt, labelWidth, LABEL_HIGH, MACHINE_ROOM, MACHINE_ROOM_MOST,
-  MACHINES, MACHINES_TAB, machinesAsked, machinesLayout, machinesPlaced, machinesTab, networkUnder, litEdges }
+  MACHINES, MACHINES_TAB, machinesAsked, machinesLayout, machinesPlaced, machinesTab, networkUnder, litEdges,
+  stack }
   from "../mods/herdr-fold/graph.js";
 
 /** A node as core words it. @param {string} id @param {string} column @param {string} kind @param {string} title
@@ -115,6 +116,15 @@ test("three columns: In from the left, the agent in the middle with its subagent
     assert.equal(uses[2].y - uses[1].y, uses[1].h + GROUP);
     assert.equal(uses[1].y - uses[0].y, uses[0].h + APART);
   });
+
+test("a kind in no group, as a SessionStart hook in In, is a group of its own: GROUP from rules and skills", () => {
+  const sizes = { r: { w: 100, h: 40 }, h: { w: 100, h: 40 }, s: { w: 100, h: 40 }, t: { w: 100, h: 40 } };
+  const one = (/** @type {string} */ id, /** @type {string} */ kind) => /** @type {any} */ ({ id, kind });
+  const { tops } = stack([one("r", "rule"), one("h", "hook"), one("s", "skill"), one("t", "skill")],
+    [["rule"], ["skill", "skills"]], sizes, FIRST);
+  assert.deepEqual([tops.r, tops.h, tops.s, tops.t], [FIRST, FIRST + 40 + GROUP, FIRST + 80 + 2 * GROUP,
+    FIRST + 120 + 2 * GROUP + APART]);                  // the skill a group's air below the hook, never touching it
+});
 
 test("a node is as large as it was measured; a narrow canvas keeps the columns apart and grows", () => {
   const sizes = { "tool:files": { w: 240, h: 54 }, [AGENT]: { w: 300, h: 80 } };

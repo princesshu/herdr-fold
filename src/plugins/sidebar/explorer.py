@@ -16,6 +16,7 @@ from widgets import Action, Confirm, ListView, Menu, Popup, TextInput
 
 LIST = 1                      # the tree's first row: right under the header
 MENU = ("New File", "New Folder", "Rename", "Copy Path", "Move to Trash")
+HEAD = ("new_file", "new_folder", "refresh", "collapse", "hidden")     # the header's buttons, the app's order
 # the foot while an agent's settings file is chosen: no check here, the Agent panel's forms are its checked way
 UNCHECKED, SHOW = "Changes here are not checked; the Agent panel's forms are, with Undo", "Show in Agent"
 
@@ -125,13 +126,15 @@ class Explorer:
         canvas.region(y, width - len(SHOW) - 1, width - 1, "show_agent")
 
     def header(self, canvas, y):
+        """The folder's name bold, as the app's, then New File, New Folder, Refresh, Collapse Folders and the hidden
+        files shown or not (an eye open while they show), as VS Code's Explorer has them."""
         marks = glyphs(self.icons)
-        buttons = ("new_file", "new_folder", "refresh", "collapse")
-        x = canvas.width - 3 * len(buttons) + 1               # each icon with two columns of room after it
+        x = canvas.width - 3 * len(HEAD) + 1                  # each icon with two columns of room after it
         name = os.path.basename(self.tree.root.rstrip(os.sep)) or self.tree.root
         canvas.put(y, 1, truncate(name, x - 1 - AIR), Style(fg="text", bold=True))     # AIR before the buttons
-        for target in buttons:
-            canvas.put(y, x, marks[target], Style(fg="text" if target == self.pointed else "muted"))
+        for target in HEAD:
+            glyph = marks[("eye" if self.tree.show_hidden else "eye_closed") if target == "hidden" else target]
+            canvas.put(y, x, glyph, Style(fg="text" if target == self.pointed else "muted"))
             canvas.region(y, x, x + 2, target)
             x += 3
 
@@ -169,9 +172,12 @@ class Explorer:
             canvas.put(y, end - 1, mark, Style(fg=GIT_ROLE[code], bg=bg))
 
     def tip(self, target):
-        """A name cut short in its row, whole (its path in the folder), for the mouse resting on it."""
+        """For the mouse resting on it: a name cut short in its row, whole (its path in the folder); the eye's, what a
+        press does (the other buttons': the sidebar's TIPS)."""
         if isinstance(target, tuple) and target[0] == "row" and target[1] in self.cut:
             return os.path.relpath(self.list.items[target[1]].path, self.tree.root)
+        if target == "hidden":
+            return "Hide Hidden Files" if self.tree.show_hidden else "Show Hidden Files"
         return None
 
     def draw_menu(self, canvas):
@@ -295,6 +301,9 @@ class Explorer:
         elif target == "collapse":
             self.tree.collapse_all()
             self.sync()
+        elif target == "hidden":                       # as .
+            self.tree.set_hidden(not self.tree.show_hidden)
+            return Action("show_hidden", (self.tree.show_hidden,))
         return None
 
     # --- what the keys and the mouse do
@@ -380,7 +389,7 @@ class Explorer:
         if node is None or node.path is None:
             choices = MENU[:2]
         else:
-            choices = (("New space",) if node.is_dir and self.opens_workspace else ()) + MENU
+            choices = MENU + (("New space",) if node.is_dir and self.opens_workspace else ())    # last, as the app's
         if self.preview and os.path.exists(self.preview):
             choices = ("Close Preview",) + choices
         if node is not None and node.path is not None and not node.is_dir and filekinds.kind_of(node.path) \

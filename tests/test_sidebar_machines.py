@@ -114,8 +114,8 @@ class View(unittest.TestCase):
         set_attrs(self, machines_view, BESIDE=self.beside)
         set_attrs(self, sys.modules["theme"], STATE=os.path.join(SRC, "no-theme"))    # the tree: no theme set
         self.said, self.looked = here(), []
-        patch = mock.patch.object(machines_view, "look", lambda folder, listed: (
-            self.looked.append((folder, listed)), self.said)[1])
+        patch = mock.patch.object(machines_view, "look", lambda folder, listed, login=False: (
+            self.looked.append((folder, listed) + (("login",) if login else ())), self.said)[1])
         patch.start()
         self.addCleanup(patch.stop)
         self.addCleanup(end_jobs)
@@ -213,11 +213,10 @@ class View(unittest.TestCase):
         app = self.open()
         self.keys(app, "down", "down", "down", "down")          # lab-pi, studio, harbor-web, lumen-api, build-01
         got = self.properties(app)
-        self.assertEqual(got[:8], [
+        self.assertEqual(got[:7], [                            # Path names lumen-api: no Network repeating it
             self.line((1, "build-01"), right="connected"),
             self.line((4, "Address"), (14, "198.51.100.30")),
             self.line((4, "User"), (14, "root")),
-            self.line((4, "Network"), (14, "through lumen-api")),
             self.line((4, "Path"), (14, "This computer › Tailscale › lumen-api › build-01")),
             self.line((4, "Key"), (14, "SHA256:Qm9vZ0x1…a7Fk")),
             self.line((4, "Runs"), (14, "1 space, Codex waiting")),
@@ -462,15 +461,15 @@ class View(unittest.TestCase):
             with self.subTest(cells=cells):
                 app = self.open(cells=cells)
                 y = app.canvas.height - 1
-                self.assertEqual(self.rows(app)[y], self.line((1, "g Graph   s Status   Esc"), cells=cells))
+                self.assertEqual(self.rows(app)[y], self.line((1, "g Graph   r Refresh   s Status   Esc"),
+                                                              cells=cells))
                 row = app.canvas.rows[y]
-                self.assertEqual([(row[x][1].fg, row[x][1].bold) for x in (1, 3, 11, 13, 22)],
-                                 [("text", True), ("subtext", False), ("text", True), ("subtext", False),
-                                  ("text", True)])
+                self.assertEqual([(row[x][1].fg, row[x][1].bold) for x in (1, 3, 11, 13, 23, 25, 34)],
+                                 [("text", True), ("subtext", False)] * 3 + [("text", True)])
         app.handle(Mouse("move", 4, y, 0))                      # the word under the mouse lit
         app.draw()
         self.assertEqual(app.canvas.rows[y][3][1].fg, "text")
-        app.handle(Mouse("press", 12, y, 0))                    # s Status: the chosen machine's, in a tab
+        app.handle(Mouse("press", 24, y, 0))                    # s Status: the chosen machine's, in a tab
         self.settle(app)
         self.assertEqual(self.ran(), ("Status lab-pi", ["/bin/bash", SCRIPT, "status", "lab-pi"]))
         with mock.patch.object(machines_view.preview, "open_preview") as opened:
@@ -479,8 +478,20 @@ class View(unittest.TestCase):
         self.assertEqual(opened.call_args.args[3]["title"], "machines")
         self.assertTrue(app.quit)
         app = self.open(cells=60)
-        app.handle(Mouse("press", 23, app.canvas.height - 1, 0))       # Esc: closed
+        app.handle(Mouse("press", 35, app.canvas.height - 1, 0))       # Esc: closed
         self.assertTrue(app.quit)
+
+    def test_r_refreshes_as_the_apps_refresh_a_login_to_each_and_no_poll_over_it(self):
+        app = self.open()
+        y = app.canvas.height - 1
+        app.handle(Mouse("press", 12, y, 0))                    # r Refresh
+        self.assertEqual(self.rows(app)[y].split()[2:4], ["r", "Refresh"])    # its job runs till settled
+        self.settle(app)
+        self.assertEqual(self.looked[-1][-1], "login")
+        self.assertTrue(app.logged)
+        looks, app.read_at = len(self.looked), app.read_at - machines_view.POLL
+        app.tick()
+        self.assertEqual(len(self.looked), looks)               # its logins' look stays till asked again
 
     # --- what reaches a command, and the screen
 
@@ -507,22 +518,24 @@ class View(unittest.TestCase):
         def run(argv, **kwargs):
             asked.append((argv, kwargs.get("env", {}).get("PATH", "")))
             return mock.Mock(returncode=0, stdout=json.dumps(here()), stderr="")
-        found = machines_view.read_look(PACKAGE, "/tmp/list.txt", run)
+        found = machines_view.read_look(PACKAGE, "/tmp/list.txt", run=run)
         self.assertEqual(found["checked"], NOW)
         argv, path = asked[0]
         self.assertEqual(argv, [sys.executable, os.path.join(PACKAGE, "core", "networks.py"), "here", "/tmp/list.txt"])
         self.assertIn("/usr/sbin", path.split(os.pathsep))       # route and ifconfig, as a shell would find them
+        machines_view.read_look(PACKAGE, "/tmp/list.txt", login=True, run=run)
+        self.assertEqual(asked[1][0][-2:], ["/tmp/list.txt", "--login"])          # Refresh's: a login to each
         with self.assertRaisesRegex(RuntimeError, "no such list"):
-            machines_view.read_look(PACKAGE, "x", lambda argv, **kwargs: mock.Mock(returncode=2, stdout="",
-                                                                                  stderr="no such list\n"))
+            machines_view.read_look(PACKAGE, "x", run=lambda argv, **kwargs: mock.Mock(returncode=2, stdout="",
+                                                                                      stderr="no such list\n"))
 
     def test_without_the_package_it_says_where_to_get_it(self):
         os.remove(os.path.join(self.beside, "setup-folder"))
         app = self.open()
         self.assertIn("herdr-fold's installer", "\n".join(self.rows(app)))
         self.assertEqual(self.looked, [])
-        y = app.canvas.height - 1                               # nothing to graph, none chosen: g and s muted
-        self.assertEqual([app.canvas.rows[y][x][1].fg for x in (1, 3, 11, 22)], ["muted", "muted", "muted", "text"])
+        y = app.canvas.height - 1                               # nothing to graph, check, choose: g, r and s muted
+        self.assertEqual([app.canvas.rows[y][x][1].fg for x in (1, 3, 11, 23, 34)], ["muted"] * 4 + ["text"])
         with mock.patch.object(machines_view.preview, "open_preview") as opened:
             self.keys(app, "g")
             app.handle(Mouse("press", 4, y, 0))
@@ -609,7 +622,7 @@ class InTheSidebar(unittest.TestCase):
         self.app.open_menu(0, 0)
         menu = self.app.menu[0]
         menu.index = menu.choices.index("Machines graph")
-        with mock.patch.object(machines_view, "look", lambda folder, listed: here()), \
+        with mock.patch.object(machines_view, "look", lambda folder, listed, login=False: here()), \
                 mock.patch.object(self.app, "open_preview") as opened:
             self.app.answer_menu(Key("enter"))
             self.assertEqual(self.app.note, "Loading machines…")

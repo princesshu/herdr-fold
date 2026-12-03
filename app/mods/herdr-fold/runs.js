@@ -1,6 +1,7 @@
 // @ts-check
 // The Agents tab's Runs' rules (runsview.js draws them): which runs a scope shows, the buttons a run's properties
 // offer, the sentence under New run's choices, the status bar's words. The runs themselves are core's (runs.py).
+import { RUN_NOTES } from "./helper.js";
 
 export const LIVE = ["running", "blocked"];         // the states of a run that works now (runs.py's)
 
@@ -34,18 +35,10 @@ export function runActions(run, into) {
     ...(run.kind === "background" && !live ? [["remove", "Remove", "plain"]] : [])]);
 }
 
-/** The sentence under New run's choices: what starts where, as the agent does it. @param {Form} form
- * @param {string} into */
-export function formNote(form, into) {
-  if (form.agent === "claude" && form.when === "schedule") {
-    return "Claude keeps schedules in the cloud (routines). A new chat opens with /schedule and your words; Claude "
-      + "asks when and where there. Their runs are not listed here.";
-  }
-  if (form.agent === "codex" && form.when === "schedule") return "Codex schedules only in its own app.";
-  if (form.agent === "claude") return "Runs on this Mac in the background; Attach shows it as it works, Stop ends it.";
-  return form.where === "cloud" ? `Codex makes a diff in the cloud; Apply brings it into ${into}.`
-    : "Runs on this Mac with codex exec, on its own; it shows here as it works.";
-}
+/** The sentence under New run's choices: what starts where, as the agent does it, in core's words (runs.py
+ * form_note(), RUN_NOTES by "agent when where"), INTO the space's folder. @param {Form} form @param {string} into */
+export const formNote = (form, into) => String(RUN_NOTES[/** @type {keyof typeof RUN_NOTES} */
+  (`${form.agent} ${form.when} ${form.where}`)] ?? "").replace("{into}", into);
 
 /** The status bar's words for N runs working: 1 run working, 2 runs working. @param {number} n */
 export const runsWorking = (n) => `${n} run${n === 1 ? "" : "s"} working`;

@@ -182,16 +182,16 @@ class View(unittest.TestCase):
         self.assertEqual(rows[27:33], [
             "",
             " Chats by cost                                         Cost",
-            " Fix the page past the last one                      $31.40",
-            " Login redirect fix                                  $24.10",
-            " Document the error format                           $12.30",
+            " Fix the page past the last one                $31.40 value",     # what it is, as the app's
+            " Login redirect fix                            $24.10 value",
+            " Document the error format                     $12.30 value",
             " Plan the tide table                               no price"])
         self.assertEqual(rows[33:42], [
             "",
-            " Models           Cache write  Cache read  Output      Cost",
-            " ■ Opus 5.5              3.4M       30.1M    410k   $118.20",
-            " ■ Haiku 5.5                –        1.1M   12.0k     $4.10",
-            " ■ Tide 1                   –           –     700  no price",
+            " Models                   Cache read  Output           Cost",     # Cache write gives way
+            " ■ Opus 5.5                    30.1M    410k  $118.20 value",
+            " ■ Haiku 5.5                    1.1M   12.0k    $4.10 value",
+            " ■ Tide 1                          –     700       no price",
             "",
             " ~ estimated from token counts at Anthropic's and OpenAI's",
             " list prices (Nov 9, 2026); on a plan, what the same use",
@@ -204,16 +204,16 @@ class View(unittest.TestCase):
         self.assertTrue(rows[0].startswith("  Today   7 days   30 days   November     All agents   Claude   Codex"))
         y = self.at(self.open(100), " Chats")[0]
         self.assertEqual(rows[y:y + 5], [
-            " Chats by cost".ljust(57) + "Space       Turns  Tokens  Cache      Cost",
-            " Fix the page past the last one".ljust(57) + "lumen-api      38    1.2M    82%    $31.40",
-            " Login redirect fix".ljust(57) + "harbor-web     38    1.2M    82%    $24.10",
-            " Document the error format".ljust(57) + "lumen-api      38    1.2M    82%    $12.30",
-            " Plan the tide table".ljust(57) + "tidepool       38    1.2M      –  no price"])
+            " Chats by cost".ljust(53) + "Space       Turns  Tokens  Cache          Cost",
+            " Fix the page past the last one".ljust(53) + "lumen-api      38    1.2M    82%  $31.40 value",
+            " Login redirect fix".ljust(53) + "harbor-web     38    1.2M    82%  $24.10 value",
+            " Document the error format".ljust(53) + "lumen-api      38    1.2M    82%  $12.30 value",
+            " Plan the tide table".ljust(53) + "tidepool       38    1.2M      –      no price"])
         self.assertEqual(rows[y + 6:y + 10], [
-            " Models                        Agent               Input  Cache write  Cache read  Output      Cost",
-            " ■ Opus 5.5                    Claude               1.2M         3.4M       30.1M    410k   $118.20",
-            " ■ Haiku 5.5                   Claude · subagents  90.0k            –        1.1M   12.0k     $4.10",
-            " ■ Tide 1                      Codex                5.0k            –           –     700  no price"])
+            " Models                   Agent               Input  Cache write  Cache read  Output           Cost",
+            " ■ Opus 5.5               Claude               1.2M         3.4M       30.1M    410k  $118.20 value",
+            " ■ Haiku 5.5              Claude · subagents  90.0k            –        1.1M   12.0k    $4.10 value",
+            " ■ Tide 1                 Codex                5.0k            –           –     700       no price"])
         self.assertIn(" ■ Opus 5.5 83%  ■ Sonnet 5.5 11%  ■ Haiku 5.5 5%  ■ GPT-5 Codex 6%", rows)    # one line there
         self.assertIn(" lumen-api   ▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰  $84.20", rows)               # no wider than at 60
         self.assertEqual(rows[y + 11:y + 13], [" ~ estimated from token counts at Anthropic's and OpenAI's list "

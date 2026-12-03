@@ -107,15 +107,16 @@ export const unzoomed = (px, zoom = 1) => (Number.isFinite(zoom) && zoom > 0 ? p
 export const measured = (size, zoom = 1) => ({ w: Math.round(unzoomed(size.width, zoom)),
   h: Math.round(unzoomed(size.height, zoom)) });
 
-/** NODES in a column from Y down, a new group (GROUPS: each one's kinds) GROUP apart: each one's y, and the foot.
- * @param {Node[]} nodes @param {string[][]} groups @param {Record<string, Size>} sizes @param {number} y */
-function stack(nodes, groups, sizes, y) {
+/** NODES in a column from Y down, a new group (GROUPS: each one's kinds; a kind in none, as a hook, its own) GROUP
+ * apart: each one's y, and the foot. @param {Node[]} nodes @param {string[][]} groups
+ * @param {Record<string, Size>} sizes @param {number} y */
+export function stack(nodes, groups, sizes, y) {
   /** @type {Record<string, number>} */
   const tops = {};
-  let foot = y, last = -1;
+  let foot = y, last = /** @type {number | null} */ (null);
   for (const one of nodes) {
     const group = groups.findIndex((kinds) => kinds.includes(one.kind));
-    tops[one.id] = foot + (last < 0 ? 0 : group === last ? APART : GROUP);
+    tops[one.id] = foot + (last === null ? 0 : group === last ? APART : GROUP);
     foot = tops[one.id] + sizeOf(one, sizes).h;
     last = group;
   }

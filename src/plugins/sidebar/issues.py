@@ -22,6 +22,7 @@ TEXT = 3                      # an issue's number: its priority's bar, a cell of
 SLOT = 2                      # a type's icon and a cell of air before the number, where any issue listed has one
 BOARDS = {"issues": "Issues", "pulls": "Pull requests"}      # its two lists, the switch's; p switches them
 SETS = {"priority": ("Priority", "No priority"), "type": ("Type", "No type")}     # the right click's chained menus
+SET_HEAD = 28                 # cells their head takes at most, as the app's 236 px: the number, the title cut, the name
 
 
 def look(group, value, icons):
@@ -153,16 +154,18 @@ class Issues(Filtered):
         return self.pulls.ask() if board == "pulls" and self.pulls.listing is None and not self.pulls.asked else None
 
     def draw_issues(self, canvas, top, height, roomy):
-        """The issues from row TOP, HEIGHT rows: the filter field with its funnel (tall in a ROOMY pane), what is on as
-        chips under it, Open and Closed and the refresh button, then the issues, or on the first one's row what is
-        asked or found."""
+        """The issues from row TOP, HEIGHT rows: the filter field with its funnel and + (a new issue, as `c`; tall in a
+        ROOMY pane), what is on as chips under it, Open and Closed and the refresh button, then the issues, or on the
+        first one's row what is asked or found."""
         self.top, self.height, cells = top, height, canvas.width
         row, taken = canvas.control(top, 1, cells - 2, 1, "input", roomy)
         for y in range(top, top + taken):
-            canvas.region(y, 1, cells - 1, "input")
+            canvas.region(y, 1, cells - 4, "input")
         self.drop = (top + taken, cells - 1)            # the filters menu: under the field, its right edge with it
-        funnel = cells - 3                              # a cell of air after it, as the field's words have two before
+        funnel = cells - 5                              # its cell of air, then + and its own, as Pull requests'
         self.filters.funnel(canvas, row, funnel, self.icons, self.pointed == "filters" or self.kind == "filters")
+        canvas.put(row, cells - 3, "+", Style(fg="text" if self.pointed == "new" else "muted", bg="input"))
+        canvas.region(row, cells - 4, cells - 1, "new")
         self.field.draw(canvas, row, 3, max(1, funnel - AIR - 3), 1, Style(bg="input"), focused=self.searching)
         y = top + taken
         if self.filters.on():                           # in a low pane its first row where the blank one stood
@@ -220,7 +223,7 @@ class Issues(Filtered):
         """The refresh button's tip while gh runs; None: the sidebar's own."""
         if self.board == "pulls":
             return self.pulls.tip(target)
-        return "Loading issues…" if target == "refresh" and self.asked else None
+        return "Loading issues…" if target == "refresh" and self.asked else "New issue" if target == "new" else None
 
     def line(self):
         """What the list's first row says while there is no issue to show, and its color role: asking, a failure, or
@@ -407,7 +410,8 @@ class Issues(Filtered):
 
     def set_menu(self, what, issue, popup):
         """The right click's Priority… or Type… (WHAT): a second menu in the first one's place, its head the issue's
-        number with what it sets, then none of them and the options, a check on the one it has."""
+        number and title (cut to SET_HEAD) with what it sets at the right, as the app's, then none of them and the
+        options, a check on the one it has."""
         y, x, _ = popup.menu.at(popup.y, popup.x, self.canvas.width, self.top, self.top + self.height, PAD)
         settable, (name, none) = self.listing.settable, SETS[what]
         current = issue.priority if what == "priority" else issue.issue_type
@@ -415,7 +419,9 @@ class Issues(Filtered):
         level = lambda words: rank(words) if what == "priority" else None          # noqa: E731
         nothing = Row(none, on=not current, mark=("●", NO_PRIORITY)) if what == "priority" else \
             Row(none, on=not current, wide=True)                      # no priority: the bar's own grey dot
-        choices = [Heading(f"#{issue.number} · {name}", head=True), None, nothing]
+        number = f"#{issue.number} "
+        title = truncate(issue.title, max(1, SET_HEAD - width(number) - 2 - width(name)))
+        choices = [Heading(number + title, note=name, head=True), None, nothing]
         choices += [Row(words, on=current == words, mark=("●", PRIORITY_ROLE[level(words)])
                         if level(words) is not None else None) for _, words in options]
         actions = [None, None, (None, none.lower())] + [(key, words) for key, words in options]
@@ -471,7 +477,7 @@ class Issues(Filtered):
         target = self.canvas.hit(event.x, event.y) if self.canvas else None
         if event.kind == "move":
             self.hover = target[1] if isinstance(target, tuple) and target[0] in ("issue", *HOVER) else None
-            self.pointed = target if target in ("filters", "refresh", "clear") or isinstance(target, tuple) and \
+            self.pointed = target if target in ("filters", "new", "refresh", "clear") or isinstance(target, tuple) and \
                 target[0] in ("state", "chip") else None
             if self.menu:
                 self.menu.menu.point(target)
@@ -492,6 +498,8 @@ class Issues(Filtered):
             self.close_menu()
             return None
         self.searching = target == "input" and event.button == 0
+        if target == "new" and event.button == 0:
+            return Action("new_issue", ())
         if target == "filters" and event.button == 0:
             self.open_filters()
         elif target == "clear" and event.button == 0:

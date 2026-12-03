@@ -249,13 +249,13 @@ export class FilesView {
         .child(this.note ?? "")));
   }
 
-  /** The folder's name, and as VS Code's Explorer has them: New File, New Folder, Refresh, Collapse; hidden files. */
+  /** The folder's name as it is written, semibold, as the TUI's and every head's; then, as VS Code's Explorer has
+   * them: New File, New Folder, Refresh, Collapse; hidden files. */
   toolbar(t) {
     const name = this.root?.split(/[\\/]/).pop() ?? "";
     // its buttons' pads halfway in from the card's side and the head, their icons PAD in, as every first row's
     return h_flex().h(PAD + BUTTON).flex_none().pl(PAD).pr(PAD / 2).gap(GAP).items_center()
-      .child(div().flex_1().min_w(0).truncate().text_size(11).font_semibold().text_color(t.muted)
-        .child(name.toUpperCase()))
+      .child(div().flex_1().min_w(0).truncate().font_semibold().child(name))
       .child(iconButton(t, "files-new-file", "file-plus", "New File", (cx) => this.name("new-file", "", cx)))
       .child(iconButton(t, "files-new-folder", "folder-plus", "New Folder", (cx) => this.name("new-folder", "", cx)))
       .child(iconButton(t, "files-refresh", "refresh-cw", "Refresh", (cx) => this.look(cx)))

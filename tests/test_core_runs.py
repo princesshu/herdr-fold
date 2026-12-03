@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import time
+import unittest
 
 from support import PACKAGE, set_attrs, set_env, stubs
 
@@ -74,6 +75,17 @@ def asked_codex(text, minute=0):
 def patch(call, *paths, minute=2):
     body = "*** Begin Patch\n" + "".join(f"*** Update File: {one}\n@@\n-a\n+b\n" for one in paths) + "*** End Patch"
     return codex_said({"type": "custom_tool_call", "name": "apply_patch", "call_id": call, "input": body}, minute)
+
+
+class FormNote(unittest.TestCase):
+    def test_new_runs_sentence_is_one_rule_for_both_clients_every_choice_in_the_apps_table(self):
+        self.assertEqual(runs.form_note("codex", "now", "cloud", "lumen-api"),
+                         "Codex makes a diff in the cloud; Apply brings it into lumen-api.")
+        self.assertEqual(runs.form_note("claude", "now", "here"),
+                         "Runs on this computer in the background; Attach shows it as it works, Stop ends it.")
+        self.assertEqual(len(runs.NOTES), 8)                                    # agent, when, where
+        self.assertEqual(runs.NOTES["codex now cloud"], runs.form_note("codex", "now", "cloud"))   # {into} to fill
+        self.assertIn("{into}", runs.NOTES["codex now cloud"])
 
 
 class Runs(made.Home):

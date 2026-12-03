@@ -1,6 +1,6 @@
 // @ts-check
 // Generated from core/ by tools/build.py (change them there): each module's source, run with Python's -c; its tables
-// (MEDIA_*, AGENT_*, RUN_WHERE, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, THEME_NAMES); MACHINE_WORDS en.txt's.
+// tables: MEDIA_*, AGENT_*, CHATS_*, RUN_*, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, THEME_NAMES, MACHINE_WORDS.
 export const AGENT_LAYERS = [
   "import sys as _sys, types as _types",
   "_sys.modules['model_windows'] = _types.ModuleType('model_windows')",
@@ -6097,6 +6097,8 @@ export const CHAT = [
   "'KEPT = {\"opencode\": \"OpenCode keeps its chats in its own database\", \"copilot\": \"Copilot keeps its " +
     "chats in its own \"',",
   "'        \"session store\"}',",
+  "'NOT_DELETED = {\"running\": \"A running chat is not deleted: close it first\",',",
+  "'               **{agent: f\"{why}: delete it there\" for agent, why in KEPT.items()}}',",
   "'WORKSPACE = 64 << 10',",
   "'OPENCODE_CHATS = (\"select id, title, directory, time_updated, (select data from session_message where " +
     "session_id = \"',",
@@ -7711,6 +7713,8 @@ export const CHAT_HOOK = [
   "'KEPT = {\"opencode\": \"OpenCode keeps its chats in its own database\", \"copilot\": \"Copilot keeps its " +
     "chats in its own \"',",
   "'        \"session store\"}',",
+  "'NOT_DELETED = {\"running\": \"A running chat is not deleted: close it first\",',",
+  "'               **{agent: f\"{why}: delete it there\" for agent, why in KEPT.items()}}',",
   "'WORKSPACE = 64 << 10',",
   "'OPENCODE_CHATS = (\"select id, title, directory, time_updated, (select data from session_message where " +
     "session_id = \"',",
@@ -9649,6 +9653,8 @@ export const CHECKPOINTS = [
   "'KEPT = {\"opencode\": \"OpenCode keeps its chats in its own database\", \"copilot\": \"Copilot keeps its " +
     "chats in its own \"',",
   "'        \"session store\"}',",
+  "'NOT_DELETED = {\"running\": \"A running chat is not deleted: close it first\",',",
+  "'               **{agent: f\"{why}: delete it there\" for agent, why in KEPT.items()}}',",
   "'WORKSPACE = 64 << 10',",
   "'OPENCODE_CHATS = (\"select id, title, directory, time_updated, (select data from session_message where " +
     "session_id = \"',",
@@ -12851,6 +12857,10 @@ export const CHATS = [
   "KEPT = {\"opencode\": \"OpenCode keeps its chats in its own database\", \"copilot\": \"Copilot keeps its " +
     "chats in its own \"",
   "        \"session store\"}",
+  "# why a chat's Delete\u2026 is off, both clients' (the app's tip, the TUI's note): a running one's, else " +
+    "its agent's",
+  "NOT_DELETED = {\"running\": \"A running chat is not deleted: close it first\",",
+  "               **{agent: f\"{why}: delete it there\" for agent, why in KEPT.items()}}",
   "WORKSPACE = 64 << 10                  # bytes of a Copilot chat's workspace.yaml read (some 400 in use)",
   "# OpenCode's chats in its database (its V2 tables), each with its first prompt: its subagents' and those it " +
     "archived",
@@ -14621,6 +14631,8 @@ export const GITHUB = [
   "REVIEW_WORDS = {\"draft\": \"Draft\", \"yours\": \"your review\", \"changes\": \"changes requested\", " +
     "\"approved\": \"approved\",",
   "                \"merged\": \"merged\", \"closed\": \"closed\"}",
+  "NO_REVIEW = \"no review yet\"   # an open pull request none of those says: under the branch row's checks, " +
+    "both clients",
   "FIELDS = \"number,title,labels,assignees,updatedAt,state,url,id,issueType,author\"",
   "VIEW = \"number,title,body,state,url,createdAt,author,labels,assignees,comments,issueType\"     # an " +
     "issue's preview",
@@ -15385,14 +15397,24 @@ export const GITHUB = [
   "    return {\"CHANGES_REQUESTED\": \"changes\", \"APPROVED\": \"approved\"}.get(pull.decision, \"\")",
   "",
   "",
+  "def pending(pull):",
+  "    \"\"\"What an open PULL with no other review state waits on, as both clients' branch row says it: no " +
+    "review yet.\"\"\"",
+  "    return NO_REVIEW if not review_state(pull) else \"\"",
+  "",
+  "",
   "def pull_listed(pull, me=\"\"):",
   "    \"\"\"PULL as both clients list it: its fields, its checks' mark (passed, running, failed, or none) and " +
     "words, its",
-  "    review's state, its author (you: ME's), what a search finds it by, and how long ago it changed.\"\"\"",
+  "    review's state and what it waits on (pending()), its author (you: ME's), what a search finds it by, how " +
+    "long ago",
+  "    it changed.\"\"\"",
   "    said_by = \" \".join((f\"#{pull.number}\", pull.title, pull.branch, \"@\" + pull.author)).lower()",
   "    return {**asdict(pull), \"author\": \"you\" if me and pull.author == me else pull.author,",
   "            \"mark\": checks_mark(pull.checks),",
-  "            \"checks_said\": checks_said(pull.checks), \"review\": review_state(pull), \"said\": said_by,",
+  "            \"checks_said\": checks_said(pull.checks), \"review\": review_state(pull), \"pending\": " +
+    "pending(pull),",
+  "            \"said\": said_by,",
   "            \"ago\": ago(pull.updated)}",
   "",
   "",
@@ -17808,6 +17830,9 @@ export const GRAPH = [
     "cost.get(\"title\") else None}',",
   "'        elif kind == \"agent\" and cost:',",
   "'            ran[\"sub\"] = cost.get(\"sub\") or ran[\"sub\"]',",
+  "'            model_said = (cost.get(\"model\") or {}).get(\"name\") or \"\"',",
+  "'            if effort and model_said and ran[\"sub\"].startswith(model_said):',",
+  "'                ran[\"sub\"] = f\"{model_said} \u00b7 {effort}{ran[\\'sub\\'][len(model_said):]}\"',",
   "'            told = [[line[0], f\"{line[1]} \u00b7 {effort}\", line[2]] if line[0] == \"Model\" and effort " +
     "else line',",
   "'                    for line in cost.get(\"lines\") or []]',",
@@ -20121,7 +20146,7 @@ export const MACHINE_GRAPH = [
     "\"\\\\ueaaf\", \"Feature\": \"\\\\uea61\",',",
   "'               \"Task\": \"\\\\U000f0a38\", \"lan\": \"\\\\U000f0317\", \"globe\": \"\\\\ueb01\", " +
     "\"shield\": \"\\\\ueb53\", \"wireguard\": \"\\\\uf383\",',",
-  "'               \"cloudflare\": \"\\\\ue792\"}',",
+  "'               \"cloudflare\": \"\\\\ue792\", \"eye\": \"\\\\uea70\", \"eye_closed\": \"\\\\ueae7\"}',",
   "'PLAIN_GLYPHS = {\"closed\": \"\u203a\", \"open\": \"\u2304\", \"new_file\": \"+\", \"new_folder\": " +
     "\"\u229e\", \"refresh\": \"\u21bb\", \"collapse\": \"\u229f\",',",
   "'                \"check\": \"\u2713\", \"more\": \"\u2304\", \"stage\": \"+\", \"unstage\": \"\u2212\", " +
@@ -20130,7 +20155,8 @@ export const MACHINE_GRAPH = [
     "\"agent\": \"\u00bb\", \"robot\": \"\u25c7\", \"web\": \"\u2197\",',",
   "'                \"repo\": \"\u25a3\", \"terminal\": \"$\", \"close\": \"\u00d7\", \"funnel\": \"\u25bd\", " +
     "\"lan\": \"\u2302\", \"globe\": \"\u2295\", \"shield\": \"\u2229\",',",
-  "'                \"wireguard\": \"W\", \"cloudflare\": \"C\"}',",
+  "'                \"wireguard\": \"W\", \"cloudflare\": \"C\", \"eye\": \"\u25c9\", \"eye_closed\": " +
+    "\"\u25cb\"}',",
   "'NETWORKS = {',",
   "'    \"local\": {\"logo\": None, \"mono\": False, \"icon\": \"network\", \"glyph\": \"lan\", \"letter\": " +
     "None, \"color\": None},',",
@@ -20768,12 +20794,11 @@ export const MACHINE_GRAPH = [
   "        line(\"Address\", first[\"address\"])",
   "    if first.get(\"user\"):",
   "        line(\"User\", first[\"user\"])",
-  "    if len(routes) <= 1 and (one[\"network\"] in NETWORKS or one[\"through\"]):",
-  "        line(\"Network\", t(\"machines.network_through\", one[\"through\"]) if one[\"network\"] == " +
-    "\"through\"",
-  "             else t(f\"machines.network_{one['network']}\"))",
-  "    if one[\"network\"] == \"through\" and one[\"through\"]:",
+  "    if one[\"network\"] == \"through\" and one[\"through\"]:     # Path names the machine in front: no " +
+    "Network saying it",
   "        line(\"Path\", path_words(one, machines, t))",
+  "    elif len(routes) <= 1 and one[\"network\"] in NETWORKS:",
+  "        line(\"Network\", t(f\"machines.network_{one['network']}\"))",
   "    if one[\"key\"]:",
   "        line(\"Key\", short_key(one[\"key\"]))",
   "    if one[\"figures\"][\"seen\"] and (why or {}).get(\"key\") not in OFFLINE:",
@@ -21845,8 +21870,10 @@ export const MEDIA = [
   "",
   "def opener(path, platform=sys.platform):",
   "    \"\"\"Where o and Open in \u2026 open PATH: audio and video in the player (on a Mac QuickTime Player), " +
-    "the browser, or on",
-  "    a Mac Preview for a picture no browser shows.\"\"\"",
+    "the browser (a web",
+  "    address too), or on a Mac Preview for a picture no browser shows.\"\"\"",
+  "    if path.startswith((\"https://\", \"http://\")):",
+  "        return \"Browser\"",
   "    if kind_of(path) in (\"audio\", \"video\"):",
   "        return \"Player\"",
   "    return \"Preview\" if platform == \"darwin\" and os.path.splitext(path)[1].lower() not in WEB else " +
@@ -26692,6 +26719,8 @@ export const RUNS = [
   "'KEPT = {\"opencode\": \"OpenCode keeps its chats in its own database\", \"copilot\": \"Copilot keeps its " +
     "chats in its own \"',",
   "'        \"session store\"}',",
+  "'NOT_DELETED = {\"running\": \"A running chat is not deleted: close it first\",',",
+  "'               **{agent: f\"{why}: delete it there\" for agent, why in KEPT.items()}}',",
   "'WORKSPACE = 64 << 10',",
   "'OPENCODE_CHATS = (\"select id, title, directory, time_updated, (select data from session_message where " +
     "session_id = \"',",
@@ -27899,6 +27928,28 @@ export const RUNS = [
   "             \"in its app.\")",
   "LIVE = (\"running\", \"blocked\")   # the states of a run that works now: Running's group, the status bar's " +
     "count",
+  "",
+  "",
+  "def form_note(agent, when, where, into=\"{into}\"):",
+  "    \"\"\"The sentence under New run's choices, both clients': what starts where as AGENT does it, WHEN now " +
+    "or on a",
+  "    schedule, WHERE here or in the cloud (a cloud diff applied INTO the space's folder).\"\"\"",
+  "    if when == \"schedule\":",
+  "        return \"Claude keeps schedules in the cloud (routines). A new chat opens with /schedule and your " +
+    "words; \" \\",
+  "               \"Claude asks when and where there. Their runs are not listed here.\" if agent == \"claude\" " +
+    "else \\",
+  "            \"Codex schedules only in its own app.\"",
+  "    if agent == \"claude\":",
+  "        return \"Runs on this computer in the background; Attach shows it as it works, Stop ends it.\"",
+  "    return f\"Codex makes a diff in the cloud; Apply brings it into {into}.\" if where == \"cloud\" else \\",
+  "        \"Runs on this computer with codex exec, on its own; it shows here as it works.\"",
+  "",
+  "",
+  "# every form_note() by \"agent when where\", the app's table (helper.js RUN_NOTES), its {into} to fill",
+  "NOTES = {f\"{agent} {when} {where}\": form_note(agent, when, where) for agent in NAMES for when in " +
+    "(\"now\", \"schedule\")",
+  "         for where in (\"here\", \"cloud\")}",
   "WRITES = {\"Write\": \"file_path\", \"Edit\": \"file_path\", \"MultiEdit\": \"file_path\", " +
     "\"NotebookEdit\": \"notebook_path\"}",
   "MAIN = (\"file_path\", \"notebook_path\", \"command\", \"pattern\", \"url\", \"query\", \"description\")    " +
@@ -31057,7 +31108,26 @@ export const AGENT_BRANDS = {
   "gemini": "gemini-cli"
 };
 export const AGENT_FOLDED = ["subagents", "rules", "skills", "permissions"];
+export const CHATS_NOT_DELETED = {
+  "running": "A running chat is not deleted: close it first",
+  "opencode": "OpenCode keeps its chats in its own database: delete it there",
+  "copilot": "Copilot keeps its chats in its own session store: delete it there"
+};
 export const RUN_WHERE = [["here", "This computer"], ["cloud", "Cloud"]];
+export const RUN_NOTES = {
+  "claude now here": "Runs on this computer in the background; Attach shows it as it works, Stop ends it.",
+  "claude now cloud": "Runs on this computer in the background; Attach shows it as it works, Stop ends it.",
+  "claude schedule here":
+    "Claude keeps schedules in the cloud (routines). A new chat opens with /schedule and your words; Claude asks " +
+    "when and where there. Their runs are not listed here.",
+  "claude schedule cloud":
+    "Claude keeps schedules in the cloud (routines). A new chat opens with /schedule and your words; Claude asks " +
+    "when and where there. Their runs are not listed here.",
+  "codex now here": "Runs on this computer with codex exec, on its own; it shows here as it works.",
+  "codex now cloud": "Codex makes a diff in the cloud; Apply brings it into {into}.",
+  "codex schedule here": "Codex schedules only in its own app.",
+  "codex schedule cloud": "Codex schedules only in its own app.",
+};
 export const OUTPUT_LINES = 400;
 export const ISSUES_STALE = 60;
 export const REVIEW_WORDS = {

@@ -284,10 +284,9 @@ export class RunsView {
    * @param {Run} run */
   row(t, run) {
     const muted = (/** @type {string} */ words) => div().min_w(0).truncate().text_color(t.muted).child(words);
-    const made = run.made && LIVE.includes(run.state) ? `${run.made} so far` : run.made;
     return this.line(t, [runMark(t, run), div().truncate().child(run.title), muted(run.name), muted(run.place),
       muted(run.time), div().min_w(0).truncate().text_color(run.state === "failed" ? toneInk(t, "bad") : t.muted)
-        .child(made || "–"), div().w_full().text_right().text_color(t.muted).child(run.cost)])
+        .child(run.made || "–"), div().w_full().text_right().text_color(t.muted).child(run.cost)])
       .id(`runs-row-${run.key}`).h(30).tooltip(`${run.title}\n${run.place} · ${run.made || run.said}`)
       .when(run.key === this.chosen, (e) => e.bg(chosenFill(t)))
       .when(!this.still, (e) => e.cursor_pointer().hover((/** @type {any} */ s) => s.bg(run.key === this.chosen
@@ -340,7 +339,7 @@ export class RunsView {
       : run.files.length ? v_flex().gap(2).children(run.files.slice(0, 6).map((path) => code(short(path))
         .tooltip(path))).when(run.files.length > 6, (e) => e.child(div().text_color(t.muted)
         .child(`${run.files.length - 6} more`))) : div().text_color(t.muted).child(run.made || "Nothing yet");
-    const where = run.kind === "cloud" ? ["Environment", `${run.place} · ${run.day} ${run.time}`]
+    const where = run.kind === "cloud" ? ["Env", `${run.place} · ${run.day} ${run.time}`]
       : ["Folder", [run.place, `${run.day} ${run.time}`, ...run.took ? [run.took] : []].join(" · ")];
     const actions = runActions(run, into);
     return v_flex().id("runs-properties").flex_none().max_h("60%").overflow_y_scroll().px(PAD).pt(12).pb(PAD)

@@ -17,7 +17,7 @@ import github  # noqa: E402
 import issue_work  # noqa: E402
 import pager  # noqa: E402
 from github import Issue, Listing, Pull, Pulls, Query  # noqa: E402
-from issues import NO_PRIORITY, TEXT, Issues  # noqa: E402
+from issues import NO_PRIORITY, SET_HEAD, TEXT, Issues  # noqa: E402
 from icons import glyphs  # noqa: E402
 from screen import PAD, SPINNER, Canvas  # noqa: E402
 from vt import Key, Mouse  # noqa: E402
@@ -128,11 +128,14 @@ class View(unittest.TestCase):
         self.assertTrue(details[3 + len("#71 "):].startswith("Urgent  ui"), details)        # two cells apart
         self.assertEqual(self.canvas.rows[y + 1][details.index("Urgent")][1].fg, "deleted")
 
-    def test_the_filter_field_and_its_funnel_then_open_and_closed(self):
+    def test_the_filter_field_its_funnel_and_its_plus_then_open_and_closed(self):
         self.draw()
         field = self.row_of("Filter issues")
         row = text(self.canvas, field)
-        self.assertEqual((row.index(FUNNEL), self.canvas.rows[field][row.index(FUNNEL)][1].fg), (45 - 3, "muted"))
+        self.assertEqual((row.index(FUNNEL), self.canvas.rows[field][row.index(FUNNEL)][1].fg), (45 - 5, "muted"))
+        self.assertEqual(row.rindex("+"), 45 - 3)                         # as Pull requests' field, and the app's
+        self.assertEqual(self.click("+", field), Action("new_issue", ()))   # as c
+        self.assertEqual(self.view.tip("new"), "New issue")
         states = text(self.canvas, self.row_of("Open"))
         self.assertGreater(self.row_of("Open"), field)
         self.assertLess(states.index("Open"), states.index("Closed"))
@@ -559,7 +562,7 @@ class Filtering(unittest.TestCase):
         self.assertTrue(text(self.canvas, first + 1).rstrip().endswith("Clear"))
         self.assertEqual(text(self.canvas, first + 2).split()[:2], ["Open", "Closed"])
         field = self.row_of("Filter issues")
-        self.assertEqual(self.canvas.rows[field][44 - 3][1].fg, "accent")         # the funnel: a filter is on
+        self.assertEqual(self.canvas.rows[field][44 - 5][1].fg, "accent")         # the funnel: a filter is on
         y = self.row_of("Created by me ×")
         self.click("×", y)                                                       # the first chip's ×
         self.assertEqual(self.view.filters.chosen["authored"], ())
@@ -673,8 +676,12 @@ class Setting(unittest.TestCase):
         self.assertEqual((next(y for y in range(30) if "┌" in text(self.canvas, y)),
                           text(self.canvas, first).index("┌")), (first, corner))
         choices = self.view.menu.menu.choices
-        self.assertEqual([str(c) for c in choices if c is not None], ["#42 · Priority", "No priority", "Urgent", "High",
-                                                                       "Medium", "Low"])
+        self.assertEqual([str(c) for c in choices if c is not None][1:], ["No priority", "Urgent", "High", "Medium",
+                                                                           "Low"])
+        head = choices[0]                                  # the number and title, the field's name at the right
+        self.assertEqual((head[:4], head.note, head.head), ("#42 ", "Priority", True))
+        self.assertLessEqual(len(head) + 2 + len(head.note), SET_HEAD)
+        self.assertIn("#42 Pag", next(line for line in self.lines() if "Priority" in line and "│" in line))
         self.assertEqual([c.on for c in choices if isinstance(c, Row)], [False, True, False, False, False])
         inside = [line[line.index("│"):] for line in self.lines() if "│" in line]       # the menu's rows alone
         none = next(line for line in inside if "No priority" in line)
@@ -865,22 +872,28 @@ class PullRequests(unittest.TestCase):
         self.assertEqual(plain[4:], ["      @@ -30 +30 @@", "   30 - a = 1", "   30 + a = 2", "      ┃ tomas[2J · 1h",
                                      "      ┃ Page it]0;x too"])
 
-    def test_a_review_wraps_in_a_narrow_pane_its_comments_read_whole_a_resolved_thread_said_once(self):
+    def test_a_review_wraps_in_a_narrow_pane_its_comments_read_whole_a_resolved_thread_one_line(self):
         said = "end can pass len(books); the slice is fine, but say so, or clamp it."
-        thread = {"id": "t1", "resolved": True, "path": "src/a.py", "line": 12, "side": "RIGHT", "comments": [
+        thread = {"id": "t1", "resolved": False, "path": "src/a.py", "line": 12, "side": "RIGHT", "comments": [
             {"id": 1, "author": "lena", "ago": "20m", "body": said}, {"id": 2, "author": "noa", "ago": "5m",
                                                                      "body": "Clamped."}]}
-        review = {**github.pull_listed(SHELVES, "dev"), "base": "main", "head": "3f2c1a9", "mine": True,
+        review = {**github.pull_listed(SHELVES, "dev"), "url": "https://github.com/acme/app/pull/57", "base": "main",
+                  "head": "3f2c1a9", "mine": True,
                   "files": [{"path": "src/a.py", "added": 1, "removed": 0, "cut": 0, "loose": [], "rows": [
                       {"kind": "+", "old": None, "new": 12, "text": "end = start + PAGE  # " + "x" * 40,
                        "threads": [thread]}]}]}
         shown = pager.viewer(issue_work.pull_spec(review))
         rows = [pager.plain(row) for row in shown.rows(40, 30)]
         self.assertEqual(rows[5:8], ["   12 + end = start + PAGE  #", "        " + "x" * 32, "        " + "x" * 8])
-        self.assertEqual(rows[8:14], ["      ┃ lena · 20m · resolved", "      ┃ end can pass len(books); the",
+        self.assertEqual(rows[8:14], ["      ┃ lena · 20m", "      ┃ end can pass len(books); the",
                                       "      ┃ slice is fine, but say so, or", "      ┃ clamp it.", "      ┃ noa · 5m",
-                                      "      ┃ Clamped."])                    # at a space, under the text, said once
+                                      "      ┃ Clamped."])                    # at a space, under the text
         self.assertTrue(all(len(row) <= 40 for row in rows))
+        self.assertTrue(shown.status().endswith("o: open in browser"))          # to comment and finish it there
+        self.assertIn(("Open in Browser", None), shown.choices())
+        thread["resolved"] = True                                              # one line, as the app folds it
+        rows = [pager.plain(row) for row in pager.viewer(issue_work.pull_spec(review)).rows(40, 30)]
+        self.assertEqual(rows[8:10], ["      ┃ ✓ Resolved · lena and 1 more", ""])
 
 
 if __name__ == "__main__":

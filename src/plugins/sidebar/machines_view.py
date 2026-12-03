@@ -37,6 +37,7 @@ from widgets import Confirm, Menu, wrap  # noqa: E402
 BESIDE = os.path.normpath(os.path.join(HERE, "..", ".."))
 POLL = 60.0                   # seconds between two looks while it is open, as the app's; none in the background
 LOOK_SECONDS = 90             # core's look at most: each network's client 5 s, a route 2 s a machine
+CHECK_SECONDS = 120           # Refresh's at most, as the app's: a login to each machine, ssh's 10 s to connect
 AT_ONCE = 8                   # machines herdr is asked about at once (what runs there)
 TOP = 1                       # the list's first row: the close button's row above it
 LABEL = 10                    # cells of a property's label (Last seen)
@@ -48,7 +49,9 @@ MACHINES_GRAPH = "Machines graph"     # the ⋯ line under it: the tree in the p
 LOADING, FAILED = "Loading machines…", "Couldn't read the machines"
 NO_PACKAGE = "herdr-fold's package is not found here: the Machines view comes with herdr-fold's installer"
 ADD_ONE = "Ctrl+B, Shift+M adds one"  # under the list's empty state where no network offers a machine
-HINTS = ((GRAPH_KEY, "Graph"), ("s", "Status"), ("Esc", ""))    # its foot: each key and its word, a click does it
+# its foot: each key and its word, a click does it; r the app's Refresh (a login to each), s the chosen one's Status
+HINTS = ((GRAPH_KEY, "Graph"), ("r", "Refresh"), ("s", "Status"), ("Esc", ""))
+CHECKING = "Checking…"        # r's word while its logins run
 LOOK_AROUND, MORE = ACTIONS["through"], "⋯"              # Look around from here, under ⋯ on its own row
 OPENED, COPIED = "Opened in a new tab", "Copied"
 NO_TAB = "It opens in a herdr tab: open Machines in herdr"
@@ -85,14 +88,16 @@ def last_line(text):
     return clean(lines[-1]) if lines else ""
 
 
-def read_look(folder, listed, run=subprocess.run):
-    """On a job's thread: core/networks.py's here over the machine list LISTED, its JSON (its arguments alone, no
-    shell; PATH as a shell has it, for route and ifconfig); RuntimeError with what it said last."""
+def read_look(folder, listed, login=False, run=subprocess.run):
+    """On a job's thread: core/networks.py's here over the machine list LISTED (LOGIN: a login to each, as the app's
+    Refresh), its JSON (its arguments alone, no shell; PATH as a shell has it, for route and ifconfig); RuntimeError
+    with what it said last."""
     path = os.pathsep.join([os.environ.get("PATH", ""), "/usr/bin", "/bin", "/usr/sbin", "/sbin", "/opt/homebrew/bin",
                             "/usr/local/bin"])
     try:
-        done = run([sys.executable, os.path.join(folder, "core", "networks.py"), "here", listed],
-                   capture_output=True, text=True, timeout=LOOK_SECONDS, env=dict(os.environ, PATH=path))
+        done = run([sys.executable, os.path.join(folder, "core", "networks.py"), "here", listed,
+                    *(["--login"] if login else [])], capture_output=True, text=True,
+                   timeout=CHECK_SECONDS if login else LOOK_SECONDS, env=dict(os.environ, PATH=path))
     except (OSError, subprocess.TimeoutExpired) as err:
         raise RuntimeError(str(err)) from err
     if done.returncode != 0:
@@ -103,14 +108,15 @@ def read_look(folder, listed, run=subprocess.run):
         raise RuntimeError("its answer is no JSON") from err
 
 
-def look(folder, listed):
-    return read_look(folder, listed)
+def look(folder, listed, login=False):
+    return read_look(folder, listed, login)
 
 
-def read_machines(folder, beside, herdr):
-    """On a job's thread: core's look over the machine list BESIDE the plugin, checked, and the machines herdr keeps."""
-    return {"found": seen(look(folder, os.path.join(beside, "machines.txt"))),
-            "kept": kept(herdr.text("machine", "list", "--json"))}
+def read_machines(folder, beside, herdr, login=False):
+    """On a job's thread: core's look over the machine list BESIDE the plugin (LOGIN: logged in to each), checked, and
+    the machines herdr keeps."""
+    return {"found": seen(look(folder, os.path.join(beside, "machines.txt"), login)),
+            "kept": kept(herdr.text("machine", "list", "--json")), "login": login}
 
 
 def kept(text):
@@ -194,6 +200,7 @@ class MachinesView(Loop):
         self.found = self.herdr_kept = None    # core's look, checked; the machines herdr keeps (None: not told)
         self.runs = {}                         # what runs on each machine herdr keeps, as its list tells
         self.failed = None                     # why the last look gave nothing
+        self.checking = self.logged = False    # Refresh's logins running; the look shown logged in (no polling then)
         self.read_at = clock()
         self.at = None                         # the stop the keys are on: ("machine", name) or ("add", network)
         self.button = 0                        # the chosen machine's button the keys are on
@@ -206,21 +213,23 @@ class MachinesView(Loop):
 
     # --- reading
 
-    def ask(self):
-        """The networks looked at on a job's thread, with the machines herdr keeps; once more when asked while that
-        runs."""
+    def ask(self, login=False):
+        """The networks looked at on a job's thread, with the machines herdr keeps (LOGIN: Refresh's, a login to each);
+        once more when asked while that runs."""
         self.read_at = self.clock()
         if not self.folder:
             return
         if "look" in self.running:
             self.again.add("look")
             return
-        folder, beside, herdr = self.folder, self.beside, self.herdr
-        self.job("look", lambda: read_machines(folder, beside, herdr), self.got)
+        folder, beside, herdr, self.checking = self.folder, self.beside, self.herdr, login
+        self.job("look", lambda: read_machines(folder, beside, herdr, login), self.got)
 
     def got(self, answer):
+        self.checking = False
         if answer:
             self.found, self.herdr_kept, self.failed, self.reveal = answer["found"], answer["kept"], None, True
+            self.logged = answer["login"]
             self.ask_runs()
         if "look" in self.again:
             self.again.discard("look")
@@ -306,7 +315,7 @@ class MachinesView(Loop):
             self.act(actions(one)[min(self.button, len(actions(one)) - 1)][0], one)
         elif name == "enter" and at and at[0] == "add":
             self.add(at[1])
-        elif name in ("s", GRAPH_KEY):
+        elif name in ("s", "r", GRAPH_KEY):
             self.hint(name)
         elif name in ("pageup", "pagedown"):
             self.scroll(self.height if name == "pagedown" else -self.height)
@@ -343,11 +352,13 @@ class MachinesView(Loop):
             self.act(value, self.chosen())
 
     def hint(self, key):
-        """What KEY does, from the keys or its hint at the foot: g the tree once there is a look, s the chosen
-        machine's Status, Esc closes."""
+        """What KEY does, from the keys or its hint at the foot: g the tree once there is a look, r Refresh (a login to
+        each), s the chosen machine's Status, Esc closes."""
         one = self.chosen()
         if key == GRAPH_KEY and self.found is not None:
             self.show_tree()
+        elif key == "r" and not self.checking:
+            self.ask(login=True)
         elif key == "s" and one:
             self.launch("status", one)
         elif key == "Esc":
@@ -425,8 +436,9 @@ class MachinesView(Loop):
     # --- the loop's
 
     def tick(self):
-        """The networks looked at again when due; the spinner's next frame while the first look runs."""
-        if self.folder and self.clock() >= self.read_at + POLL and not self.confirm:
+        """The networks looked at again when due (not over a Refresh's logins, as the app's); the spinner's next frame
+        while the first look runs."""
+        if self.folder and self.clock() >= self.read_at + POLL and not self.confirm and not self.logged:
             self.ask()
         return bool(self.folder) and self.found is None and not self.failed
 
@@ -472,10 +484,12 @@ class MachinesView(Loop):
 
     def foot(self, canvas, y):
         """Its keys at its foot, each the key bold and its word, a click doing it (hint()): g Graph once there is a
-        look, s Status while a machine is chosen, Esc; one it cannot do now muted."""
+        look, r Refresh (Checking… while it runs), s Status while a machine is chosen, Esc; one it cannot do muted."""
         x = INSET
         for key, words in HINTS:
-            able = {GRAPH_KEY: self.found is not None, "s": self.chosen() is not None}.get(key, True)
+            able = {GRAPH_KEY: self.found is not None, "s": self.chosen() is not None,
+                    "r": bool(self.folder) and not self.checking}.get(key, True)
+            words = CHECKING if key == "r" and self.checking else words
             lit, start = able and self.pointed == ("hint", key), x
             x = canvas.put(y, x, key, Style(fg="text" if able else "muted", bold=able))
             if words:

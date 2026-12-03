@@ -306,6 +306,20 @@ class Progress(unittest.TestCase):
         self.assertIn("  […] .config/x", re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", out))
 
 
+class Notes(unittest.TestCase):
+    SAID = "Any network works: a machine is added by its address or name. Its words never break inside a word."
+
+    def test_a_long_note_breaks_between_words_at_the_terminals_width_under_the_line_above(self):
+        out = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", in_terminal(f"stty cols 60; note '{self.SAID}'"))
+        lines = [line for line in out.split("\n") if line.strip()]
+        self.assertEqual(lines, ["      Any network works: a machine is added by its address",     # 60 at most
+                                 "      or name. Its words never break inside a word."])
+
+    def test_with_no_width_known_or_into_a_file_it_stays_one_line(self):
+        self.assertEqual(sh(f"note '{self.SAID}'"), f"      {self.SAID}\n")
+        self.assertIn(f"      {self.SAID}", in_terminal(f"note '{self.SAID}'"))
+
+
 class AskInAnotherLanguage(unittest.TestCase):
     """The letters and the answers that mean yes come from the language file — here a made-up one: [J/n], j / ja."""
 

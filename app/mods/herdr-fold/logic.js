@@ -2,7 +2,7 @@
 // What the mod works out without the window: a diff's rows, the sync button's words, a long job run in the background
 // on the space's machine (exec stops a program after 30 s; an AI may take minutes), the commit message writer's answer.
 
-import { AGENT_BRANDS, JOB, MACHINE_WORDS, MEDIA_KINDS, MEDIA_WEB } from "./helper.js";
+import { AGENT_BRANDS, CHATS_NOT_DELETED, JOB, MACHINE_WORDS, MEDIA_KINDS, MEDIA_WEB } from "./helper.js";
 import { BRANDS, BY_EXTENSION, BY_NAME, FILE, FOLDER, LETTER, NETWORKS } from "./icons.js";
 import { format, written as timeIn } from "./timeline.js";
 
@@ -329,14 +329,10 @@ export function chatChoices(item, archived, showArchived) {
   return [...CHOICES, ...tidy, "Delete…"];
 }
 
-/** Why the agents whose chat is no file of its own keep it (core's KEPT): their own command deletes one. */
-const KEPT = /** @type {Record<string, string>} */ ({ opencode: "OpenCode keeps its chats in its own database",
-  copilot: "Copilot keeps its chats in its own session store" });
-
-/** Why ITEM's Delete… is off, its tip: a running chat's file is its agent's, an OpenCode or Copilot chat is no file of
- * its own (KEPT); null for a closed one. @param {Chat} item */
-export const deleteOff = (item) => (item.state ? "A running chat is not deleted: close it first"
-  : Object.hasOwn(KEPT, item.agent) ? `${KEPT[item.agent]}: delete it there` : null);
+/** Why ITEM's Delete… is off, its tip, in core's words (chats.py NOT_DELETED, the TUI's note): a running chat's file
+ * is its agent's, an OpenCode or Copilot chat is no file of its own; null for a closed one. @param {Chat} item */
+export const deleteOff = (item) => (item.state ? CHATS_NOT_DELETED.running
+  : Object.hasOwn(CHATS_NOT_DELETED, item.agent) ? CHATS_NOT_DELETED[item.agent] : null);
 
 /** ITEMS without the chats on their way to the Trash (LEAVING: archiveKey's): a deleted one's row leaves at once.
  * @template {Chat} T @param {T[]} items @param {Set<string>} leaving */
@@ -1215,6 +1211,18 @@ export const BADGE = 14;          // px: a count's badge, as VS Code's activity 
 /** Where a count's badge goes on an icon whose top-right corner is at X, Y: a one-digit badge's centre on that corner,
  * over it a little; a longer count grows to the right. @param {number} x @param {number} y */
 export const badgeSpot = (x, y) => ({ left: x - BADGE / 2, top: y - BADGE / 2 });
+
+/** The section whose HEAD px head sticks at the top, scrolled SCROLLED px: its rows under the top, its head gone (the
+ * TUI's stuck_head()); null where none. @param {number[]} heights each section's, head and open rows
+ * @param {number} top px above the first @param {number} scrolled @param {number} head @returns {number | null} */
+export function stuckSection(heights, top, scrolled, head) {
+  let at = top;
+  for (const [n, height] of heights.entries()) {
+    if (scrolled > at && scrolled < at + height - head) return n;
+    at += height;
+  }
+  return null;
+}
 
 /** COUNT short when large, 4 characters at most, as the TUI's: as it is to 999; under ten of a unit one decimal,
  * floored, none for .0 (1.2k, 1k); from ten whole (18k, 111k); 999m at most. @param {number} count */

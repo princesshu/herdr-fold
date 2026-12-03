@@ -544,7 +544,11 @@ class UsageView(Loop):
         return lines
 
     def cost(self, one):
-        return self.report["words"]["no_price"] if one["cost"] is None else money(one["cost"])
+        """ONE's cost with what it is where the row says (a chat's, a model's: value or spent, as the app's); no price
+        where none is known."""
+        if one["cost"] is None:
+            return self.report["words"]["no_price"]
+        return f"{money(one['cost'])} {one['kind']}" if one.get("kind") else money(one["cost"])
 
     @staticmethod
     def table(end, head, rows, least, note=""):
@@ -600,8 +604,8 @@ class UsageView(Loop):
         for one in found["models"]:
             cells_ = {"Agent": (truncate(one["agent"], AGENT), "subtext"), "Input": count(one["input"]),
                       "Cache write": count(one["write"]), "Cache read": count(one["read"]),
-                      "Output": count(one["output"]), "Cost": (one["text"], "text" if one["cost"] is not None
-                                                                else "muted")}
+                      "Output": count(one["output"]), "Cost": (self.cost(one), "text" if one["cost"] is not None
+                                                                   else "muted")}
             rows.append(([(SWATCH, Style(fg=one["color"])), (one["name"], Style(fg="text"))],
                          [cells_[name] for name in head if wide or name != "Agent"]))
         return self.table(end, (found["words"]["models"], head if wide else head[1:]), rows, 12)

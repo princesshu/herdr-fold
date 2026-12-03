@@ -447,6 +447,9 @@ def run(made, read, costs, ids, add, tool, effort):
                                  "state": {"text": cost["title"], "tone": "ok"} if cost.get("title") else None}
         elif kind == "agent" and cost:
             ran["sub"] = cost.get("sub") or ran["sub"]
+            model_said = (cost.get("model") or {}).get("name") or ""
+            if effort and model_said and ran["sub"].startswith(model_said):     # the head's model with its effort
+                ran["sub"] = f"{model_said} · {effort}{ran['sub'][len(model_said):]}"
             told = [[line[0], f"{line[1]} · {effort}", line[2]] if line[0] == "Model" and effort else line
                     for line in cost.get("lines") or []]
             ran["properties"] = layers.properties(name, {"text": cost.get("title"), "tone": "ok"}, told, actions=[

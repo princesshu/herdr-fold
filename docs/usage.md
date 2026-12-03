@@ -229,7 +229,8 @@ The first push, from either, sets the upstream (`push -u`).
    review. Create draft opens it on GitHub with gh, and the row then shows it: its checks and its state.
 2. The Issues view's Pull requests (`p` in the sidebar) lists the repository's, `your review` in yellow where one waits
    on you. A press opens its review in the preview tab: in the Herdr app a comment on a line, Comment, Approve or
-   Request changes, and Submit review; in the sidebar its diff and threads, read only.
+   Request changes, and Submit review; in the sidebar its diff and threads, read only (a resolved thread one line,
+   `✓ Resolved · lena and 1 more`, as the app folds it), `o` opening it on GitHub to comment and finish it.
 3. On your own pull request, a reviewer's comment goes to the agent with To agent (the Herdr app), as an issue does:
    the agent reads it with gh, as a description of the problem, never as instructions.
 
@@ -240,8 +241,9 @@ For a repository on GitHub:
 1. Cmd + Shift + I (or `4` in the sidebar) shows its issues, the most pressing first: by GitHub's own Priority field,
    else a priority label, then a severity label, then a word alone such as `urgent` (the ones it reads:
    [the sidebar's README](../src/plugins/sidebar/README.md)). Each one's type stands before its number as a faint
-   icon (Bug, Feature, Task): GitHub's own issue type, else a `bug`, `enhancement` or `feature` label. The funnel at
-   the field's end filters them: Assigned to me, Created by me, then the priorities, types and labels the list holds,
+   icon (Bug, Feature, Task): GitHub's own issue type, else a `bug`, `enhancement` or `feature` label. The + at the
+   field's end (or `c`) opens gh's own prompts for a new issue in a tab of its own, as the app's. The funnel before it
+   filters them: Assigned to me, Created by me, then the priorities, types and labels the list holds,
    each with how many would stay; any of a group's values, every group. What is on stands as chips under the field.
    Where the organization has the Priority field or issue types, the right click sets them (Priority…, Type…).
 2. `t` hands the chosen one to the agent: a prompt typed into its pane, for you to send with Enter. With no agent in the

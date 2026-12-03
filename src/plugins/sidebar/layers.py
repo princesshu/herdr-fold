@@ -228,17 +228,18 @@ def gates_said(edge):
 
 
 def tree_rows(graph, run=False, twelve=False, cells=TREE, icons=True, now=None):
-    """Core's GRAPH as a tree's rows, each [(words, role)]: the agent with its line and chips, what goes in, what it
-    uses (each edge's gates in brackets, under it where there is no room) and its subagents, in columns; RUN: what the
-    chat ran instead (ran_rows()). TWELVE: hours with AM and PM. The machines' graph: machine_rows()."""
+    """Core's GRAPH as a tree's rows CELLS wide, each [(words, role)]: the agent, its line and chips (their own row
+    where they do not fit), what goes in, what it uses (its gates in brackets, under it, broken after a comma) and its
+    subagents, in columns; RUN: what the chat ran (ran_rows()); TWELVE: AM and PM. The machines': machine_rows()."""
     if graph.get("columns") == MACHINE_COLUMNS:
         return machine_rows(graph, icons, now)
     if run:
         return ran_rows(graph, twelve, cells)
     agent = next(node for node in graph["nodes"] if node["id"] == ROOT)
     edges = {(one["from"], one["to"]): one for one in graph["edges"]}
-    rows = [[(agent["title"], "bold")] + [(f"  {agent['sub']}", "dim")] * bool(agent["sub"])
-            + [(f"  [{chip}]", "dim") for chip in agent["chips"]]]
+    head = [(agent["title"], "bold")] + [(f"  {agent['sub']}", "dim")] * bool(agent["sub"])
+    chips = [(f"  [{chip}]", "dim") for chip in agent["chips"]]
+    rows = [head + chips] if sum(width(words) for words, _ in head + chips) <= cells else [head] + [chips] * bool(chips)
     branches = [(name, nodes) for name, nodes in ((name, [node for node in graph["nodes"] if mine(node)])
                                                   for name, mine in BRANCHES) if nodes]
     shown = [node for _, nodes in branches for node in nodes]
@@ -259,8 +260,22 @@ def tree_rows(graph, run=False, twelve=False, cells=TREE, icons=True, now=None):
                 row = [(" " * lead, None)]
             elif gate and node["sub"]:
                 row.append((" ", None))
-            rows.append(row + gate)
+            rows += gate_lines(row, gate, lead, cells)
     return rows
+
+
+def gate_lines(row, gate, lead, cells):
+    """ROW and the GATE list after it (gates_said()'s, its [ at LEAD where it breaks) in rows CELLS wide: broken
+    after a comma, the rest under its first gate."""
+    lines, x = [list(row)], sum(width(words) for words, _ in row)
+    for n, (words, role) in enumerate(gate):
+        if n and gate[n - 1][0] == ", " and x + width(words) + 1 > cells:
+            lines[-1][-1] = (",", "dim")
+            lines.append([(" " * (lead + 1), None)])
+            x = lead + 1
+        lines[-1].append((words, role))
+        x += width(words)
+    return lines
 
 
 def standby_words(nodes, node):

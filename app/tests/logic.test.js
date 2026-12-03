@@ -20,8 +20,8 @@ import { afterCommit, background, branchLabel, changeColor, changeName, commitMo
   mediaKind, clipTime, aboutState, stacks, swapDraft,
   browsable, opener, changeSides, fileIcon, stillResumed, CHAT_TAB, orphanChats, menuPlace, menuHeight, VIEWS_APP,
   CHATS_BLOCK, BADGE, badgeSpot, DOCK, TAB_COUNT, TAB_GAP, TAB_H, TAB_IN, TABS_H, TABS_IN, TABS_PAD, TABS_SIDE,
-  shownPanels, panelsFollow, pickCommands, panelChoices, hideCommands, PAD, waitingChats, shortCount, chosenFor,
-  keepChosen, chatsToggle, tabFit, repoTold, issuesParts, NOTE_MS, CENTER, BOTTOM_PX, TERMINALS_WEIGHT,
+  shownPanels, panelsFollow, pickCommands, panelChoices, hideCommands, PAD, waitingChats, shortCount, stuckSection,
+  chosenFor, keepChosen, chatsToggle, tabFit, repoTold, issuesParts, NOTE_MS, CENTER, BOTTOM_PX, TERMINALS_WEIGHT,
   floatMin, floatMax, railFloatPx, keepFloat, dragPx, FLOAT_GRIP, restWidth, UNFOLD, SETTLE, dockRest, sidebarRest,
   sidebarRail, SIDEBAR_PX, sidebarFollow, sidebarToggle, floatStale, floating, floatX, floatTop, FLOAT_GAP, restAt,
   pressCloses, foldCommands, fitFloatPx,
@@ -1807,6 +1807,16 @@ test("a count short when large, as the TUI's: as it is to 999, then k and m, a d
     [111000, "111k"], [999999, "999k"], [1000000, "1m"], [1300000, "1.3m"], [12000000, "12m"]];
   assert.deepEqual(cases.map(([n]) => shortCount(Number(n))), cases.map(([, said]) => said));
   assert.equal(shortCount(5e9), "999m");                                   // never past 4 characters
+});
+
+test("a section's head sticks at the list's top while its rows show under it, as the TUI's", () => {
+  const heights = [3 * 26, 201 * 26];                     // Staged: its head and 2 rows; Changes: its head and 200
+  assert.equal(stuckSection(heights, 6, 0, 26), null);    // at the top: every head in its place
+  assert.equal(stuckSection(heights, 6, 6, 26), null);    // Staged's head just at the top
+  assert.equal(stuckSection(heights, 6, 30, 26), 0);      // its rows under the top
+  assert.equal(stuckSection(heights, 6, 6 + 2 * 26, 26), null);           // its last row: Changes' head comes up
+  assert.equal(stuckSection(heights, 6, 6 + 3 * 26 + 1, 26), 1);
+  assert.equal(stuckSection([26], 6, 10, 26), null);     // a folded one has no rows to stick over
 });
 
 test("the ✦'s count is the chats waiting on you: this Mac's Claude and Codex blocked, as the TUI's", () => {

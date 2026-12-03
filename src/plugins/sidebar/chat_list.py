@@ -11,7 +11,7 @@ from checkpoint_list import CheckpointList
 from screen import AIR, CONTENT, PAD, PLAIN, Canvas, Style, truncate, width
 from theme import STATE_ROLE
 from vt import Key, Mouse
-from widgets import Action, Confirm, ListView, Menu, Popup, TextInput, wrap
+from widgets import Action, Confirm, ListView, Menu, Popup, Row, TextInput, wrap
 from words import since
 
 # herdr's states as theme.py's STATE_ROLE colors them; a closed chat, which herdr has no state for, "·" faint
@@ -501,14 +501,14 @@ class ChatList:
 
     def choices(self, item):
         """The right click's menu for ITEM: Checkpoints… for a Claude chat, Archive for a closed one, Unarchive for an
-        archived one, Delete… for either whose file is its own (a running one has neither); for None (elsewhere in the
-        list) More's lines."""
+        archived one, Delete… (faint where it cannot be: a running chat's, one whose file is not its own, as the app's);
+        for None (elsewhere in the list) More's lines."""
         if item is None:
             return tuple(self.menu_lines())
         bulk = self.bulk() if self.archive_key(item) in self.marked else {}
         if bulk:
             return tuple(bulk) + ("Unmark all",)
-        delete = () if item.state or item.agent not in TRASHED else (DELETE,)
+        delete = (Row(DELETE, faint=True),) if item.state or item.agent not in TRASHED else (DELETE,)
         mine = MENU + ((CHECKPOINTS,) if item.agent == "claude" else ())
         if self.archive_key(item) in self.archived:
             return mine + ("Unarchive",) + delete
@@ -534,6 +534,8 @@ class ChatList:
         if choice == "Unmark all":
             self.marked.clear()
             return None
+        if choice == DELETE and (item.state or item.agent not in TRASHED):     # why not, on the dock's last row
+            return Action("no_delete", (item,))
         if choice == DELETE:
             self.ask_delete(item)
             return None

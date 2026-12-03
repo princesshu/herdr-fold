@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import widgets
 from commit_message import secret_looking
 from git import Change, Commit, taken
-from github import checks_said
+from github import checks_said, pending
 from icons import GIT_LETTER, glyphs, icon
 from screen import AIR, BAND, CONTENT, GIT_ROLE, MAIN_BUTTON, PAD, PLAIN, Canvas, Style, after, centered, short_count, \
     truncate, width
@@ -20,6 +20,7 @@ REMOTE = {"Pull": "pull", "Push": "push"}       # the repository row's ⋯, with
 MESSAGE_ROWS = 7              # the message field grows with its text up to this many rows (odd: see draw())
 SIDE = 5                      # the cells of the AI's button beside the message, and of the mode's under it
 BRANCH_LEAST = 4              # the cells the repository row's branch needs at least: ⎇, a letter and …
+NONE = "No uncommitted changes"   # in the sections' place where neither has a file, as the app says it
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,15 @@ class Gap:
 
 
 GAP = Gap()
+
+
+def stuck_head(rows):
+    """The head of the section whose rows the list ROWS shows under its top, drawn in the top row's place, as the
+    app's sticks; None where the top row is a head, a gap, or nothing is hidden above it."""
+    first = rows.at(0)
+    if not first or isinstance(rows.items[first], (Section, Gap)):
+        return None
+    return next((n for n in range(first - 1, -1, -1) if isinstance(rows.items[n], Section)), None)
 
 
 class Scm:
@@ -93,11 +103,10 @@ class Scm:
             return
         self.shown = (status, graph, folded)
         items = []
-        if status.staged:
-            items.append(Section("staged", "Staged changes", len(status.staged)))
-            items += [] if "staged" in self.folded else [Entry(change, True) for change in status.staged]
-        items.append(Section("changes", "Changes", len(status.changes)))
-        items += [] if "changes" in self.folded else [Entry(change, False) for change in status.changes]
+        for kind, title, files in (("staged", "Staged changes", status.staged), ("changes", "Changes", status.changes)):
+            if files:                                   # none: no section (NONE says so where none has any)
+                items.append(Section(kind, title, len(files)))
+                items += [] if kind in self.folded else [Entry(change, kind == "staged") for change in files]
         items = [row for i, item in enumerate(items)
                  for row in ((GAP, item) if i and isinstance(item, Section) else (item,))]
         refill(self.list, items)
@@ -146,17 +155,23 @@ class Scm:
         # the changes take what they need, the Graph the rest at the bottom, a third of the room at least
         room, history = top + height - first, self.graph_list.items
         least = len(history) if len(history) <= 1 else min(len(history), max(3, room // 3))
-        above = min(len(self.list.items), max(1, room - least - 1))
+        above = min(len(self.list.items), max(1, room - least - 1)) or 1      # none: NONE's row
+        if not self.list.items:
+            canvas.put(first, CONTENT, truncate(NONE, cells - 2 * CONTENT), Style(fg="muted"))
         graphed = max(0, min(len(history), room - above - 1))
         parts = ((self.list, first, above, False), (self.graph_list, top + height - graphed, graphed, True))
         for rows, y0, shown, graph in parts:
             if shown and rows.height != shown:
                 rows.resize(shown)
+            stuck = stuck_head(rows) if shown > 1 else None
+            if stuck is not None and rows.index == rows.top:     # the chosen row never hidden under it
+                rows.top -= 1
+                stuck = stuck_head(rows)
             for row in range(shown):
                 index = rows.at(row)
                 if index is None:
                     break
-                self.row(canvas, y0 + row, index, graph)
+                self.row(canvas, y0 + row, stuck if not row and stuck is not None else index, graph)
         if self.menu:
             wide = max(1, min(cells - 2 * PAD, self.menu.width()))               # its right edge the content's
             self.menu.draw(canvas, under if self.menu_at is None else self.menu_at, max(PAD, cells - PAD - wide), wide)
@@ -195,8 +210,7 @@ class Scm:
         if word:
             canvas.put(at, end, word[0], Style(fg=word[1], bg=bg))
         canvas.put(at, 4, truncate(f"#{pull.number} {pull.title}", max(1, end - 5)), Style(fg="text", bg=bg))
-        waiting = "no review yet" if pull.decision in ("", "REVIEW_REQUIRED") else ""
-        under = " · ".join(part for part in (checks_said(pull.checks), waiting) if part)
+        under = " · ".join(part for part in (checks_said(pull.checks), pending(pull)) if part)
         canvas.put(at + 1, 4, truncate(under, cells - CONTENT - 4), Style(fg="muted", bg=bg))
         return at + 1 + (1 if roomy else 2)
 
@@ -415,6 +429,8 @@ class Scm:
             elif not self.field.handle(event) and event.name == "down":
                 self.focus = "button"
             return None
+        if self.focus == "list" and not self.list.items:  # no change left: the button has the keys
+            self.focus = "button"
         return self.button_key(event) if self.focus == "button" else self.list_key(event)
 
     def off_the_gap(self, step):
@@ -426,8 +442,8 @@ class Scm:
         name = event.name
         if name == "enter":
             return self.commit()
-        if name == "down" and self.list.items:
-            self.focus = "list"
+        if name == "down" and (self.list.items or self.graph_list.items):
+            self.focus = "list" if self.list.items else "graph"
         elif name == "up":
             self.focus = "message"
         elif name == "right":
@@ -442,6 +458,8 @@ class Scm:
         rows = self.graph_list if graph else self.list
         item = rows.selected()
         if name == "esc" or (name == "up" and rows.index == 0 and not graph):
+            self.focus = "button"
+        elif name == "up" and rows.index == 0 and not self.list.items:      # no changes: back to the button
             self.focus = "button"
         elif name == "up" and rows.index == 0:
             self.focus, self.list.index = "list", len(self.list.items) - 1

@@ -23,6 +23,7 @@ STALE = 60                    # seconds: a list shown (or held) asked for again,
 # capital first letter
 REVIEW_WORDS = {"draft": "Draft", "yours": "your review", "changes": "changes requested", "approved": "approved",
                 "merged": "merged", "closed": "closed"}
+NO_REVIEW = "no review yet"   # an open pull request none of those says: under the branch row's checks, both clients
 FIELDS = "number,title,labels,assignees,updatedAt,state,url,id,issueType,author"
 VIEW = "number,title,body,state,url,createdAt,author,labels,assignees,comments,issueType"     # an issue's preview
 TIMEOUT = 30
@@ -662,13 +663,20 @@ def review_state(pull):
     return {"CHANGES_REQUESTED": "changes", "APPROVED": "approved"}.get(pull.decision, "")
 
 
+def pending(pull):
+    """What an open PULL with no other review state waits on, as both clients' branch row says it: no review yet."""
+    return NO_REVIEW if not review_state(pull) else ""
+
+
 def pull_listed(pull, me=""):
     """PULL as both clients list it: its fields, its checks' mark (passed, running, failed, or none) and words, its
-    review's state, its author (you: ME's), what a search finds it by, and how long ago it changed."""
+    review's state and what it waits on (pending()), its author (you: ME's), what a search finds it by, how long ago
+    it changed."""
     said_by = " ".join((f"#{pull.number}", pull.title, pull.branch, "@" + pull.author)).lower()
     return {**asdict(pull), "author": "you" if me and pull.author == me else pull.author,
             "mark": checks_mark(pull.checks),
-            "checks_said": checks_said(pull.checks), "review": review_state(pull), "said": said_by,
+            "checks_said": checks_said(pull.checks), "review": review_state(pull), "pending": pending(pull),
+            "said": said_by,
             "ago": ago(pull.updated)}
 
 

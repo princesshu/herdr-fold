@@ -210,7 +210,9 @@ class List(unittest.TestCase):
         self.draw()
         self.assertEqual(self.press("enter"), Action("open", (PRICES,)))   # the menu takes the keys meanwhile
         _, shown = self.menu_of("Login redirect fix")                     # running: no Archive; Claude's: Checkpoints…
-        self.assertEqual(shown, ["Open", "Copy chat", "Rename", "Checkpoints…"])
+        self.assertEqual(shown, ["Open", "Copy chat", "Rename", "Checkpoints…", "Delete…"])
+        self.assertTrue(self.view.menu.menu.choices[-1].faint)            # running: faint, as the app's
+        self.assertEqual(self.view.pick("Delete…"), Action("no_delete", (LOGIN,)))     # why: on the last row
 
     def test_its_menu_closes_when_the_pane_loses_the_keys(self):
         y, _ = self.menu_of("Price list")
@@ -403,7 +405,7 @@ class List(unittest.TestCase):
         rows = self.ask()
         asked = "\n".join(rows)
         self.assertIn("Move the chat “Price list” to the Trash?", asked)
-        self.assertEqual(rows[-1].split(), ["Move", "Cancel"])              # the dock's own question, at its foot
+        self.assertEqual(rows[-1].split(), ["Cancel", "Move"])              # at its foot, Cancel first as the app
         self.assertEqual(self.style("Cancel").bg, "button")
         self.assertIsNone(self.press("enter"))                              # Cancel: nothing done
         rows = "\n".join(self.draw())
@@ -454,7 +456,7 @@ class List(unittest.TestCase):
         self.draw()
         self.assertTrue(text(self.canvas, self.row_of("Readiness probe")).rstrip().endswith("OpenCode  1h"))
         _, shown = self.menu_of("Readiness probe")
-        self.assertEqual(shown, ["Open", "Copy chat", "Rename", "Archive"])
+        self.assertEqual(shown, ["Open", "Copy chat", "Rename", "Archive", "Delete…"])     # faint
         self.press("esc")
         self.draw()
         self.view.list.index = self.row_of("Readiness probe") - HEADER
@@ -467,7 +469,7 @@ class List(unittest.TestCase):
         self.draw()
         self.assertTrue(text(self.canvas, self.row_of("Tile cache")).rstrip().endswith("Copilot  1h"))
         _, shown = self.menu_of("Tile cache")
-        self.assertEqual(shown, ["Open", "Copy chat", "Rename", "Archive"])
+        self.assertEqual(shown, ["Open", "Copy chat", "Rename", "Archive", "Delete…"])     # faint
         self.press("esc")
         self.draw()
         self.view.list.index = self.row_of("Tile cache") - HEADER
@@ -604,7 +606,7 @@ class ChosenPlan(unittest.TestCase):
 
     def test_a_narrow_pane_cuts_the_words_and_leaves_out_what_a_step_waits_for(self):
         rows = self.plan_rows(cells=30)
-        self.assertEqual([" ".join(row.split()) for row in rows][2:], ["◐ Add the tests past …",
+        self.assertEqual([" ".join(row.split()) for row in rows][2:], ["◐ Add the tests past…",
                                                                        "○ Run the whole suite"])
         self.assertTrue(all(len(row) <= 28 for row in rows))                # a cell inside a highlight's end
 

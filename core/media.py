@@ -390,8 +390,10 @@ def browser():
 
 
 def opener(path, platform=sys.platform):
-    """Where o and Open in … open PATH: audio and video in the player (on a Mac QuickTime Player), the browser, or on
-    a Mac Preview for a picture no browser shows."""
+    """Where o and Open in … open PATH: audio and video in the player (on a Mac QuickTime Player), the browser (a web
+    address too), or on a Mac Preview for a picture no browser shows."""
+    if path.startswith(("https://", "http://")):
+        return "Browser"
     if kind_of(path) in ("audio", "video"):
         return "Player"
     return "Preview" if platform == "darwin" and os.path.splitext(path)[1].lower() not in WEB else "Browser"

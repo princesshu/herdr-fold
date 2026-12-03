@@ -385,9 +385,9 @@ export class UsageView {
         .flex_grow(cell.grow).min_w(0).overflow_hidden().px(16).py(PAD).gap(2)
         .when(n > 0, (e) => e.border_l_1().border_color(t.border))
         .child(div().truncate().text_size(12).text_color(t.muted).child(cell.key))
-        .child(h_flex().gap(6).items_baseline().child(div().flex_none().text_size(20).line_height("28px")
-          .font_semibold().child(cell.text))
-          .when(Boolean(cell.unit), (e) => e.child(div().min_w(0).truncate().text_size(12).text_color(t.muted)
+        .child(h_flex().flex_wrap().gap_x(6).items_baseline().child(div().flex_none().text_size(20)
+          .line_height("28px").font_semibold().child(cell.text))     // a narrow tab: its unit whole, under it
+          .when(Boolean(cell.unit), (e) => e.child(div().whitespace_nowrap().text_size(12).text_color(t.muted)
             .child(cell.unit))))
         .child(div().min_h(16).min_w(0).truncate().text_size(12).line_height("16px").text_color(t.muted)
           .child(cell.line))));
@@ -506,19 +506,18 @@ export class UsageView {
         .child(words(drawn.last, t.muted).right_0().top(high + 4)))));
   }
 
-  /** By project (usage.html's #projects): a row a project, the most first, its name in NAMES px, its bar 16 high in
-   * muted as long as its share of the largest, its value at the bar's tip; under them core's note.
-   * @param {any} report */
+  /** By project (usage.html's #projects): core's note beside its title, as the TUI's (the period is the chips'); a
+   * row a project, the most first, its name in NAMES px, its bar 16 high in muted as long as its share of the
+   * largest, its value at the bar's tip. @param {any} report */
   projects(t, report) {
     return this.card(t, "usage-projects").px(16).py(PAD).gap(PAD)
-      .child(this.title(t, report.words.projects, div().child(report.period.label)))
+      .child(this.title(t, report.words.projects, div().child(report.words.projects_note)))
       .child(v_flex().flex_none().children(projectBars(report.projects).map((row) => h_flex().h(32).flex_none()
         .gap(PAD).items_center().child(div().w(NAMES).flex_none().truncate().child(row.name))
         .child(h_flex().flex_1().min_w(0).gap(8).items_center()
           .when(row.share > 0, (e) => e.child(div().h(16).min_w(2).w(`${(row.share * BAR * 100).toFixed(2)}%`)
             .rounded_r(4).bg(t.muted)))
-          .child(div().flex_none().whitespace_nowrap().child(row.text))))))
-      .child(div().flex_none().text_size(12).text_color(t.muted).child(report.words.projects_note));
+          .child(div().flex_none().whitespace_nowrap().child(row.text))))));
   }
 
   /** A table: TITLE, core's NOTE (none: ""), HEADS (WIDTHS after the first, numbers RIGHT), ROWS; scrolled sideways

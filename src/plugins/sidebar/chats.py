@@ -40,6 +40,9 @@ TRASHED = ("claude", "codex")         # those whose chat is a file of its own, w
 # why the others' are not: each keeps its chats its own way, its own command deletes one
 KEPT = {"opencode": "OpenCode keeps its chats in its own database", "copilot": "Copilot keeps its chats in its own "
         "session store"}
+# why a chat's Delete… is off, both clients' (the app's tip, the TUI's note): a running one's, else its agent's
+NOT_DELETED = {"running": "A running chat is not deleted: close it first",
+               **{agent: f"{why}: delete it there" for agent, why in KEPT.items()}}
 WORKSPACE = 64 << 10                  # bytes of a Copilot chat's workspace.yaml read (some 400 in use)
 # OpenCode's chats in its database (its V2 tables), each with its first prompt: its subagents' and those it archived
 # left out (a scripted `opencode run --archived` too)

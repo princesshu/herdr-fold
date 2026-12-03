@@ -32,7 +32,7 @@ from machines_view import LOADING as MACHINES_LOADING, MACHINES, MACHINES_GRAPH,
 from machines_view import package as machines_package  # noqa: E402
 from dock import GROUPS, PANELS  # noqa: E402
 from layers import FOLDED, STATE_ROLE as LAYER_ROLE  # noqa: E402
-from screen import (CHOSEN_ROW, DONE, GIT_ROLE, INSET, MARGIN, ROOMY, Canvas, Style, short_count,  # noqa: E402
+from screen import (CHOSEN_ROW, DONE, INSET, MARGIN, ROOMY, Canvas, Style, short_count,  # noqa: E402
                     truncate, width)
 from tree import git_marks  # noqa: E402
 from vt import Focus, Key, Mouse, Resize  # noqa: E402
@@ -47,7 +47,7 @@ FIND = "f7"
 DOCK_KEY = "f6"               # the dock folded or opened again, in every tab (herdr's action: Cmd + Option + B)
 CHATS = "chats"       # the ✦'s: its list opens over the sidebar (on the rail, the dock opened), no view of the row
 AGENT = "agent"       # the Agent view: a dot by its icon while its setup has a problem
-DOT = STATE_MARK["blocked"]   # a count by an icon in the row and on the rail: there is something; its number in the tip
+DOT = STATE_MARK["blocked"]   # a mark by an icon in the row and on the rail: there is something; its number in the tip
 VIEWS = tuple(panel for panel in PANELS if panel != CHATS)
 START = "files"               # the view a folder starts on
 # linked: the issue each repository's next commit fixes, {repository: [number, title]}
@@ -70,8 +70,8 @@ TIP_DELAY = 0.5               # seconds the mouse rests on a control shown by an
 # what each such control does, by its target (a row's buttons by their kind)
 TIPS = {"suggest": "Write message", "mode": "Commit mode", "sync": "Sync",
         "to_rail": "Collapse to icons", "to_dock": "Expand panels", "unlink": "Unlink issue",
-        "new_file": "New file", "new_folder": "New folder", "refresh": "Refresh",
-        "collapse": "Collapse all", "case": "Match case", "word": "Whole word", "regex": "Regular expression",
+        "new_file": "New File", "new_folder": "New Folder", "refresh": "Refresh",
+        "collapse": "Collapse Folders", "case": "Match case", "word": "Whole word", "regex": "Regular expression",
         "clear": "Clear", "stage": "Stage", "unstage": "Unstage", "discard": "Discard changes", "diff": "Show diff",
         "agent": "To agent", "web": "Open in browser", "remote": "More actions", "terminal": "Terminal"}
 
@@ -467,6 +467,8 @@ class App(Loop):
             tip = f"{stack.MORE} · herdr-fold {self.update['latest']} is out"
         if target == "terminal" and not (self.terminal and self.terminal[1]):
             tip = "No terminal in this tab"
+        elif target == "terminal" and self.terminal_up():             # lit: the tab's terminal shown, the app's word
+            tip = f"{tip} · shown"
         if tip and (kind == "button" or target in ("to_rail", "panels")):                  # the row's
             y = (stack.NAMES if self.named else stack.ROW) + 1
         elif tip and self.on_rail(target):              # under its block's ▀ row, on its icon's column
@@ -966,12 +968,14 @@ class App(Loop):
         """{panel: its count}: the ✦'s, the chats waiting for an answer; Changes', the changes."""
         return {CHATS: self.work[CHATS].waiting(), "changes": self.count()}
 
-    def marks(self):
-        """The dots by the icons, in the row and on the rail (the count or the words in the tip): the chats waiting and
-        the changes in their colors; Agent's while its setup has a problem, the worst one's (red over yellow); More's,
-        in the accent, while a newer herdr-fold is out (Settings' About says how to get it)."""
-        roles = {CHATS: STATE_ROLE["blocked"], "changes": GIT_ROLE["M"]}
-        marks = {panel: (DOT, roles[panel]) for panel, count in self.counts().items() if count}
+    def marks(self, rail=False):
+        """The marks by the icons, in the row and on the RAIL (the count or the words in the tip): the chats waiting a
+        dot in their color; Changes' count in the accent, as the app's (a dot in the rail's one cell); Agent's while its
+        setup has a problem, the worst one's (red over yellow); More's in the accent while a newer herdr-fold is out."""
+        counts = self.counts()
+        marks = {CHATS: (DOT, STATE_ROLE["blocked"])} if counts[CHATS] else {}
+        if counts["changes"]:
+            marks["changes"] = (DOT if rail else short_count(counts["changes"]), "accent")
         tone = self.work[AGENT].tone()
         marks.update({AGENT: (DOT, LAYER_ROLE[tone])} if tone else {})
         return {**marks, "panels": (DOT, "accent")} if (self.update or {}).get("newer") else marks
@@ -1077,8 +1081,8 @@ class App(Loop):
         else:                                           # « on the row's icons' line as », the icons under it
             self.dock_head(canvas, stack.ROW, True)
             # across the whole pane: herdr keeps a tenth of the tab at least
-            stack.rail(canvas, stack.ROW + 2, rows - stack.ROW - 2, self.groups(), self.marks(), self.settings["icons"],
-                       self.pointed, terminal=self.terminal_up())
+            stack.rail(canvas, stack.ROW + 2, rows - stack.ROW - 2, self.groups(), self.marks(rail=True),
+                       self.settings["icons"], self.pointed, terminal=self.terminal_up())
         if self.menu:
             menu, y, x = self.menu[:3]
             menu.draw(canvas, *menu.at(y, x, cells, 0, rows, INSET))

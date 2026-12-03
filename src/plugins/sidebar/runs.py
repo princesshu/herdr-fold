@@ -39,6 +39,24 @@ WHERE = (("here", THIS_COMPUTER), ("cloud", "Cloud"))      # where New run start
 SCHEDULED = ("Scheduled cloud runs are not listed: Claude keeps its routines at claude.ai, Codex its scheduled tasks "
              "in its app.")
 LIVE = ("running", "blocked")   # the states of a run that works now: Running's group, the status bar's count
+
+
+def form_note(agent, when, where, into="{into}"):
+    """The sentence under New run's choices, both clients': what starts where as AGENT does it, WHEN now or on a
+    schedule, WHERE here or in the cloud (a cloud diff applied INTO the space's folder)."""
+    if when == "schedule":
+        return "Claude keeps schedules in the cloud (routines). A new chat opens with /schedule and your words; " \
+               "Claude asks when and where there. Their runs are not listed here." if agent == "claude" else \
+            "Codex schedules only in its own app."
+    if agent == "claude":
+        return "Runs on this computer in the background; Attach shows it as it works, Stop ends it."
+    return f"Codex makes a diff in the cloud; Apply brings it into {into}." if where == "cloud" else \
+        "Runs on this computer with codex exec, on its own; it shows here as it works."
+
+
+# every form_note() by "agent when where", the app's table (helper.js RUN_NOTES), its {into} to fill
+NOTES = {f"{agent} {when} {where}": form_note(agent, when, where) for agent in NAMES for when in ("now", "schedule")
+         for where in ("here", "cloud")}
 WRITES = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
 MAIN = ("file_path", "notebook_path", "command", "pattern", "url", "query", "description")    # a step's words
 PR = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/(\d+)")       # as `gh pr create` prints the one it opened

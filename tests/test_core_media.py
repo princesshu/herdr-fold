@@ -212,6 +212,8 @@ class Browser(unittest.TestCase):
         self.assertEqual([media.opener(name, "darwin") for name in ("a.exr", "b.PNG", "c.svg", "d.pdf")],
                          ["Preview", "Browser", "Browser", "Browser"])
         self.assertEqual(media.opener("a.exr", "linux"), "Browser")              # the desktop's own opener there
+        url = "https://github.com/lumenworks/lumen-api/pull/58"                # a page, whatever its path ends with
+        self.assertEqual(media.open_argv(url, "darwin"), ["open", "-b", "com.apple.Safari", url])
 
     def test_audio_and_video_open_in_the_player_named_never_what_the_files_type_says(self):
         """QuickTime Player on a Mac, given the clip's real file; a file named like a clip that is none (a script, a

@@ -385,8 +385,8 @@ export class BranchPull {
       status.branch !== answer.base && (answer.pull || status.upstream));
   }
 
-  /** The row: the pull request's checks' mark, number and title, its state and checks; a press opens its review. Else
-   * no pull request, and the way to open one. */
+  /** The row: the pull request's checks' mark, number and title, its state, its checks and what it waits on (no
+   * review yet); a press opens its review. Else no pull request, and the way to open one. */
   row(t) {
     const pull = this.answer?.pull;
     const frame = h_flex().id("branch-pull").h(32).flex_none().mx(PAD / 2).mt(2).mb(4).px(12).gap(8).items_center()
@@ -404,7 +404,8 @@ export class BranchPull {
       .child(checksMark(t, pull.mark))
       .child(div().flex_1().min_w(0).truncate().child(`#${pull.number} ${pull.title}`))
       .child(reviewWord(t, pull.review))
-      .when(Boolean(pull.checks_said), (e) => e.child(div().flex_none().text_color(t.muted).child(pull.checks_said)));
+      .when(Boolean(pull.checks_said || pull.pending), (e) => e.child(div().flex_none().text_color(t.muted)
+        .child([pull.checks_said, pull.pending].filter(Boolean).join(" · "))));     // core's words, as the TUI's
   }
 
   /** The form opened in the composer's place, Draft chosen, Into the repository's default branch; ✦ writes. A branch

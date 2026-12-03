@@ -357,7 +357,7 @@ class View(unittest.TestCase):
         canvas = self.draw()
         head, line = text(canvas, 0), text(canvas, 1)
         self.assertTrue(head.startswith("  Claude in lumen-api "), head)        # a cell inside its highlight
-        self.assertTrue(line.startswith("  Opus 5.5 · High · starts at 34.2k …  "), line)     # it gives way first
+        self.assertTrue(line.startswith("  Opus 5.5 · High · starts at 34.2k…   "), line)     # it gives way first
         self.assertTrue(line.endswith("1 failed  1 sign in  "), line)           # at its end, as the app's chips
         self.assertTrue(text(self.draw(WIDE + 4), 1).startswith("  Opus 5.5 · High · starts at 34.2k of 1M  "))
         self.assertEqual([self.look(canvas, words) for words in ("Claude", "in lumen-api", "1 failed", "1 sign in")],
@@ -456,7 +456,7 @@ class View(unittest.TestCase):
         self.assertTrue(own.endswith("Opus · 4 tools  pr-review"), own)
         self.assertEqual(own.index("Opus") + len("Opus · 4 tools"), WIDE - 2 - len("1.8k") - 2 - len("claude.ai") - 2)
         self.assertEqual(self.look(canvas, "Opus · 4 tools").fg, "muted")
-        self.assertTrue(built_in.startswith("       Explore, general-purpose, Plan 2 …"), built_in)  # its note cut
+        self.assertTrue(built_in.startswith("       Explore, general-purpose, Plan 2…"), built_in)  # its note cut
         self.assertTrue(built_in.endswith("Built-in"), built_in)
         canvas = self.draw(WIDE + 4)
         built_in = text(canvas, self.at(canvas, "Explore")[0])
@@ -1043,7 +1043,8 @@ class Tree(unittest.TestCase):
 
     def test_wiring_is_the_agent_then_what_goes_in_what_it_uses_and_its_sub_agents(self):
         self.assertEqual(layers.tree(wired()), [
-            "Claude  Opus 5.5 · High · Manual  [PermissionRequest → herdr-fold]  [Stop → notify.sh]",
+            "Claude  Opus 5.5 · High · Manual",                          # its chips on their own row: 80 cells at most
+            "  [PermissionRequest → herdr-fold]  [Stop → notify.sh]",
             "in",
             "  ~/.claude/CLAUDE.md  Global     always · 2.4k",
             "  CLAUDE.md            Project    always · 1.8k",
@@ -1054,7 +1055,8 @@ class Tree(unittest.TestCase):
             "uses",
             "  Read · Edit · Write             [ask, hook]",
             "  Bash                            sandboxed, 2 hosts",
-            "                                  [ask, allow pytest, deny git push, hook guard.sh]",
+            "                                  [ask, allow pytest, deny git push,",       # 80 cells at most
+            "                                   hook guard.sh]",
             "  github               Global     32 tools · 6.8k [allow]",
             "  figma                figma      sign in",
             "  sentry               Project    failed · npx not found",
@@ -1067,16 +1069,24 @@ class Tree(unittest.TestCase):
         self.assertEqual([rows[name][-1] for name in ("sentry", "figma", "Notion")],
                          [("failed · npx not found", "bad"), ("sign in", "warn"), ("off here", "dim")])
         self.assertEqual((rows["Notion"][0][1], rows["github"][1][1]), ("dim", "dim"))
-        gates = layers.tree_rows(wired())[11][1:]
+        gates = layers.tree_rows(wired())[12][1:] + layers.tree_rows(wired())[13][1:]
         self.assertEqual(gates, [("[", "dim"), ("ask", "warn"), (", ", "dim"), ("allow pytest", "ok"), (", ", "dim"),
-                                 ("deny git push", "bad"), (", ", "dim"), ("hook guard.sh", "dim"), ("]", "dim")])
-        first = layers.tree_rows(wired())[0]
-        self.assertEqual((first[0], first[1][1], first[2][1]), (("Claude", "bold"), "dim", "dim"))
+                                 ("deny git push", "bad"), (",", "dim"), ("hook guard.sh", "dim"), ("]", "dim")])
+        first, chips = layers.tree_rows(wired())[:2]
+        self.assertEqual((first[0], first[1][1], chips[0][1]), (("Claude", "bold"), "dim", "dim"))
+
+    def test_a_gate_list_too_long_for_the_tree_breaks_after_a_comma_under_its_first_gate(self):
+        self.assertEqual(layers.tree(wired(), cells=60)[12:15], [
+            "                                  [ask, allow pytest,",
+            "                                   deny git push,",
+            "                                   hook guard.sh]"])         # each part whole, after a comma
+        self.assertEqual(layers.tree(wired(), cells=120)[0],
+                         "Claude  Opus 5.5 · High · Manual  [PermissionRequest → herdr-fold]  [Stop → notify.sh]")
 
     def test_a_graph_with_nothing_going_in_and_no_sub_agent_ends_on_uses(self):
         made = wired()
         made["nodes"] = [one for one in made["nodes"] if one["column"] == "uses" or one["id"] == "agent"]
-        self.assertEqual(layers.tree(made)[1:3], ["uses", "  Read · Edit · Write             [ask, hook]"])
+        self.assertEqual(layers.tree(made)[2:4], ["uses", "  Read · Edit · Write             [ask, hook]"])
 
     def test_this_chat_is_the_numbered_path_then_each_agents_costs_its_model_in_its_head_alone(self):
         self.assertEqual(layers.tree(wired(True), True, twelve=True), [

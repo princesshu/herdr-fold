@@ -381,7 +381,7 @@ class Lumen(Folder):
         self.assertEqual([(one["title"], one["run"]["sub"]) for one in found["nodes"]], [
             ("~/.claude/CLAUDE.md", "always · 2.4k tokens"), ("CLAUDE.md", "always · 1.8k tokens"),
             ("api.md", "read with src/lumen/** · 700"), ("api-routes", "used once · 7"),
-            ("15 more skills", "listed always · 3.7k"), ("Claude", "Opus 5.5 · 38 turns · 1.0M tokens"),
+            ("15 more skills", "listed always · 3.7k"), ("Claude", "Opus 5.5 · High · 38 turns · 1.0M tokens"),
             ("code-reviewer", "Haiku 5.5 · 210k tokens"), ("Read · Edit · Write", None), ("Bash", None),
             ("GitHub", "6.8k tokens in context"), ("Figma", "not used"), ("Sentry", "not used")])
         self.assertEqual(found["cost"], "~$4.12")                           # the chat's whole, for the head

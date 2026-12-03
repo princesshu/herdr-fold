@@ -6,6 +6,7 @@ import os
 import sys
 import time
 import unittest
+from dataclasses import replace
 
 from support import SRC, inset_band, set_attrs, text
 
@@ -296,6 +297,37 @@ class View(unittest.TestCase):
         self.status = Status(branch="main", changes=[Change(f"f{i}.js", "?") for i in range(18432)])
         self.draw()
         self.assertTrue(text(self.canvas, self.row_of(f"{OPEN} Changes")).rstrip().endswith(" 18k"), self.shown())
+
+    def test_no_change_says_so_in_the_sections_place_and_a_section_with_none_has_no_head(self):
+        self.status = Status(branch="main")
+        self.draw()
+        y = self.row_of("No uncommitted changes")                           # as the app says it
+        self.assertEqual((text(self.canvas, y).index("No"), self.canvas.rows[y][2][1].fg), (2, "muted"))
+        self.assertNotIn(f"{OPEN} Changes", self.shown())
+        self.view.focus = "button"
+        self.press("down")                                                  # past the note, to the Graph
+        self.assertEqual(self.view.focus, "graph")
+        self.press("up")
+        self.assertEqual(self.view.focus, "button")
+        self.status = Status(branch="main", staged=[Change("a.txt", "A")])
+        self.draw()
+        self.assertIn(f"{OPEN} Staged changes", self.shown())
+        self.assertNotIn(f"{OPEN} Changes", self.shown())
+
+    def test_a_sections_head_sticks_to_the_lists_top_while_its_rows_show(self):
+        self.status = Status(branch="main", changes=[Change(f"f{i}.txt", "M") for i in range(200)])
+        self.draw(height=24)
+        self.view.list.scroll(30)                                           # the wheel: f29 at the top
+        self.draw(height=24)
+        y = self.row_of(f"{OPEN} Changes")
+        self.assertIn("f30.txt", text(self.canvas, y + 1))                  # the head in f29's place
+        self.assertNotIn("f29.txt", self.shown())
+        self.click("f30.txt")
+        self.press("up")                                                    # onto the row under the head
+        self.draw(height=24)
+        self.assertIn("f29.txt", text(self.canvas, self.row_of(f"{OPEN} Changes") + 1))   # moved into view
+        self.click(f"{OPEN} Changes")
+        self.assertIn("changes", self.view.folded)                          # the head works where it sticks
 
     def test_the_name_is_plain_and_the_letter_colored(self):
         canvas = self.draw()
@@ -660,8 +692,11 @@ class PullRequestRow(unittest.TestCase):
         y = self.row_of("#58 Keep a page")
         self.assertTrue(self.rows()[y].rstrip().endswith("Draft"))
         self.assertEqual(self.rows()[y][2], "●")
-        self.assertIn("checks 2 of 3 · no review yet", self.rows()[y + 1])
+        self.assertEqual(self.rows()[y + 1].strip(), "checks 2 of 3")              # Draft says what it waits on
         self.assertEqual(self.click("#58 Keep a page"), Action("pull_row", ()))
+        self.view.pull = (replace(self.view.pull[0], draft=False), "main")
+        self.draw(width=60)
+        self.assertIn("checks 2 of 3 · no review yet", self.rows()[y + 1])      # core's words, the app's too
 
     def test_its_row_under_the_mouse_stands_a_cell_in_from_each_side(self):
         # as the message and Commit under it: the way to open one, or the pull request's two rows, a cell inside

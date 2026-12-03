@@ -161,8 +161,8 @@ def js_note():
     return ["// @ts-check",
             "// Generated from core/ by tools/build.py (change them there): each module's source, run with "
             "Python's -c; its tables",
-            "// (MEDIA_*, AGENT_*, RUN_WHERE, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, THEME_NAMES); "
-            "MACHINE_WORDS en.txt's."]
+            "// tables: MEDIA_*, AGENT_*, CHATS_*, RUN_*, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, THEME_NAMES, "
+            "MACHINE_WORDS."]
 
 
 def pieces(line):
@@ -353,7 +353,9 @@ def outputs():
         lines.append(f"export const MEDIA_SERVICES = {json.dumps(module('calls').MEDIA, indent=2)};")
         lines.append(f"export const AGENT_BRANDS = {json.dumps(module('agent_state').BRANDED, indent=2)};")
         lines.append(f"export const AGENT_FOLDED = {json.dumps(module('agent_layers').FOLDED)};")
+        lines.append(f"export const CHATS_NOT_DELETED = {json.dumps(module('chats').NOT_DELETED, indent=2)};")
         lines.append(f"export const RUN_WHERE = {json.dumps(module('runs').WHERE)};")
+        lines.append(f"export const RUN_NOTES = {words_js(module('runs').NOTES)};")
         lines.append(f"export const OUTPUT_LINES = {module('named_files').LINES};")
         lines.append(f"export const ISSUES_STALE = {module('github').STALE};")       # seconds: a list asked again
         lines.append(f"export const REVIEW_WORDS = {json.dumps(module('github').REVIEW_WORDS, indent=2)};")

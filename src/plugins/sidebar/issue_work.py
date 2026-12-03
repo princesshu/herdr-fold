@@ -11,7 +11,7 @@ import preview
 import statefile
 from github import Issue, Listing
 from pulls import MARKS, REVIEW
-from screen import truncate
+from screen import DONE, truncate
 
 
 def shared_path(state_dir, repo, query):
@@ -88,7 +88,8 @@ PAINT = {"added": "ok", "modified": "warn", "deleted": "bad", "muted": "dim"}   
 
 def pull_spec(review):
     """A pull request's REVIEW (core/github.py's review()) in the preview tab, read only: its head (number, title,
-    state, branches, checks), then each file's diff, numbered, each thread under its line; the pager draws it."""
+    state, branches, checks), then each file's diff, numbered, each thread under its line; the pager draws it, o
+    opening it on GitHub to comment and finish it."""
     word = REVIEW.get(review["review"])
     glyph, role = MARKS.get(review["mark"], ("", None))
     rows = [[(f"#{review['number']} ", "dim"), (printable(review["title"]), "bold"),
@@ -110,17 +111,22 @@ def pull_spec(review):
             rows.append([(f"      {file['cut']} more lines: in the browser", "dim")])
         rows += thread_rows(file["loose"])
     title = f"#{review['number']} {truncate(review['title'], TAB_TITLE)}"
-    return {"title": title, "line": None, "file": os.devnull, "pipeline": [],
+    return {"title": title, "line": None, "file": os.devnull, "pipeline": [], "opens": review.get("url"),
             "views": [{"key": "r", "name": "Review", "lines": preview.painted(rows), "wrap": True}], "view": "r"}
 
 
 def thread_rows(threads):
-    """THREADS under their line, as the app shows them: each comment's author and age (a resolved thread's first one
-    says so), then its words."""
+    """THREADS under their line, as the app shows them: each comment's author and age, then its words; a resolved one
+    folded to a line, who started it and how many more."""
     rows = []
     for thread in threads:
-        for n, comment in enumerate(thread["comments"]):
-            rows.append([("      ┃ ", "dim"), (printable(f"{comment['author']} · {comment['ago']}") +
-                                                 (" · resolved" if thread["resolved"] and not n else ""), "dim")])
+        first, *replies = thread["comments"]
+        if thread["resolved"]:
+            more = f" and {len(replies)} more" if replies else ""
+            said = printable(f" Resolved · {first['author']}{more}")
+            rows.append([("      ┃ ", "dim"), (DONE, "accent"), (said, "dim")])
+            continue
+        for comment in thread["comments"]:
+            rows.append([("      ┃ ", "dim"), (printable(f"{comment['author']} · {comment['ago']}"), "dim")])
             rows += [[("      ┃ ", "dim"), (printable(line), None)] for line in comment["body"].splitlines()]
     return rows

@@ -95,12 +95,22 @@ class View(unittest.TestCase):
 
     def test_a_header_button_under_the_mouse_lights_up(self):
         canvas = self.draw()
-        marks = [glyphs(self.view.icons)[name] for name in ("new_file", "new_folder", "refresh", "collapse")]
+        marks = [glyphs(self.view.icons)[name] for name in ("new_file", "new_folder", "refresh", "collapse",
+                                                             "eye_closed")]
         x = text(canvas, 0).index(marks[2])
         self.view.handle(Mouse("move", x, 0, 3))
         canvas = self.draw()
         colors = [canvas.rows[0][text(canvas, 0).index(mark)][1].fg for mark in marks]
-        self.assertEqual(colors, ["muted", "muted", "text", "muted"])
+        self.assertEqual(colors, ["muted", "muted", "text", "muted", "muted"])
+
+    def test_the_headers_eye_shows_the_hidden_files_as_dot_does(self):
+        canvas = self.draw()
+        x = text(canvas, 0).index(glyphs(self.view.icons)["eye_closed"])
+        self.assertEqual(self.view.tip("hidden"), "Show Hidden Files")
+        self.assertEqual(self.view.handle(Mouse("press", x, 0, 0)), Action("show_hidden", (True,)))
+        canvas = self.draw()
+        self.assertIn(glyphs(self.view.icons)["eye"], text(canvas, 0))       # open while they show
+        self.assertEqual(self.view.tip("hidden"), "Hide Hidden Files")
 
     def test_the_tree_starts_right_under_its_header(self):
         canvas = self.draw()
@@ -129,7 +139,7 @@ class View(unittest.TestCase):
     def test_the_header_icons_have_room_between_them(self):
         canvas = self.draw()
         icons = [x for x, (ch, _) in enumerate(canvas.rows[0]) if ch.strip() and x > 20]
-        self.assertEqual(len(icons), 4)
+        self.assertEqual(len(icons), 5)                                     # the eye the fifth, as the app's
         self.assertTrue(all(b - a >= 3 for a, b in zip(icons, icons[1:])), icons)
 
     def test_git_marks_on_the_right_edge(self):
@@ -323,6 +333,7 @@ class View(unittest.TestCase):
         self.assertEqual(menu_of("src"), [])                     # the sidebar on its own: no folder picker
         self.view.opens_workspace = True
         self.assertTrue(menu_of("src"))
+        self.assertEqual(self.view.menu.menu.choices[-1], "New space")       # after the folder's own, as the app's
         self.assertEqual(self.click("New space"), Action("new_workspace", (self.path("src"),)))
         self.assertEqual(menu_of("README.md"), [])               # a file is no workspace
 

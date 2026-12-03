@@ -390,8 +390,9 @@ bar's `1 run working`.
 
 - A row a run, under `Running`, `Today`, `Yesterday` or `Earlier`: a spinner while it works (the waiting dot while a
   background session needs you), a red ✕ for one that failed, no mark for one done; its name (the prompt's start), its
-  agent, its folder (the app's), when it started, what it made (`2 files`, `PR #61`, `2 images`, `no change`) and its
-  cost (`~$0.31`, from the token index as Usage counts it; `–` for a cloud task, whose list tells no tokens).
+  agent, its folder, when it started, what it made (`2 files`, `PR #61`, `2 images`, `no change`) and its cost
+  (`~$0.31`, from the token index as Usage counts it; `–` for a cloud task, whose list tells no tokens). In a narrow
+  TUI pane the folder gives way first, then the agent, then the time.
 - A PR is the one `gh pr create` printed in the run; the media are the run's written files of a picture's, a sound's or
   a video's type, the pictures shown small in its properties.
 - The chosen run's properties under it: `Ran as` (`Background session · Claude · Opus 5.5`, `codex exec`, `Codex
@@ -401,8 +402,9 @@ bar's `1 run working`.
   in Chats from then on), `Run again` and `Remove` once it ended; a cloud task's `Show diff` (`codex cloud diff`),
   `Apply to lumen-api` (`codex cloud apply` in the space's folder) and `Open on the web`. What a press did, or the
   agent's own words where it did not, is said under them.
-- `New run` (the TUI: `n`) asks the agent, the prompt, where (Codex: this Mac or its cloud, in one of the environments
-  its tasks ran in) and when, and starts it with `claude --bg`, `codex exec` or `codex cloud exec`. `On a schedule`
+- `New run` (the TUI: `n`) asks the agent, the prompt, where (Codex: this computer or its cloud, in one of the
+  environments its tasks ran in) and when, says what starts where in core's one sentence, and `Start run` starts it
+  with `claude --bg`, `codex exec` or `codex cloud exec`. `On a schedule`
   opens a new Claude chat with `/schedule` and your words, where Claude asks the rest; Codex schedules only in its
   own app, so its choice is greyed.
 - The list's foot says that scheduled cloud runs are not listed: Claude keeps its routines at claude.ai (the app's

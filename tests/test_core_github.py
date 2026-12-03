@@ -562,6 +562,8 @@ class PullRequests(unittest.TestCase):
                          [("passed", "yours", "ada", "3 checks passed"), ("running", "draft", "you", "checks 2 of 3"),
                           ("failed", "changes", "tomas", "1 check failed"), ("", "approved", "you", "")])
         self.assertIn("#57 group books by shelf feat/shelves @ada", listed[0]["said"])
+        self.assertEqual([p["pending"] for p in listed], [""] * 4)            # each says its state already
+        self.assertEqual(github.pending(github.Pull(1, "x", state="OPEN", decision="REVIEW_REQUIRED")), "no review yet")
         calls = logged(self.log)
         self.assertTrue(calls[0].startswith("pr list -R lumenworks/lumen-api --state open --limit 100 --json "))
         self.assertTrue(calls[0].endswith(",labels,assignees"))

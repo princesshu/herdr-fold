@@ -55,9 +55,10 @@ Issues, Agent, then Chats and More. The chosen one, in the accent, fills the res
 which one it is. A chosen row's highlight stands a cell in from each side, its content a cell inside it; », fields,
 buttons, headers, menus and the line at the foot keep to its edges. Words stand two cells before an icon or a glyph
 button after them on their row (a row's hover buttons, a field's ×), cut sooner where the row is narrow, never the
-button. Changes and Chats show a dot beside their icons while there is something to count, in the changes' color and the
-waiting chats', the number in the button's tip, and Agent while its setup has a problem, red for a server that failed
-over yellow for one to sign in to, the problems in its tip; nothing moves when a dot comes or goes. The button under the
+button. Changes shows its count beside its icon in the accent, as the app does (on the rail, where one cell is left,
+a dot), Chats a dot in the waiting color while a chat waits on you, the number in the button's tip, and Agent a dot
+while its setup has a problem, red for a server that failed over yellow for one to sign in to, the problems in its
+tip; nothing moves when a mark comes or goes. The button under the
 mouse stands whole on the hover background a list's row has under it, half a row of it above and below; so does a rail's
 icon, its five cells, and a menu's line from frame to frame, its text a cell in. Chats, under the AI sparkle, opens the
 Chats list over the sidebar, under its button, on the views' own background, with the keys; its lit button, Esc, a click
@@ -84,12 +85,13 @@ five cells, its name in its tip (centred under it), Changes', Agent's and Chats'
 own half rows, three rows apart; the column takes 5 cells inside herdr's frame (a tenth of the tab where that is more,
 and odd), the icons on its middle. The terminal moves under the agent, down to its fewest rows (herdr's least share, a
 tenth of the tab's); Terminal, the rail's icon after Chats (or 6), raises it as tall as it was in the right column and
-lowers it again (a bare shell drawing its prompt again from the top, Ctrl+L), lit while raised (its tip says so where
-the tab has no terminal); the dock opened again puts it back at that height, and the choice stays for the next fold, a
-new tab's terminal or one brought back taking it too. A press on an icon opens the dock in every tab, as « does, on that
-view (Chats on its list), the keys its own, as VS Code's activity bar; so do Cmd + Shift + G and the other views' keys.
-« at the top, on five cells over the icons, opens the dock again at the width it had; so does dragging the rail's edge
-more than 3 cells wider, a smaller nudge going back to the rail.
+lowers it again (a bare shell drawing its prompt again from the top, Ctrl+L), lit while raised (its tip
+`Terminal · shown`, as the app's; `No terminal in this tab` where there is none); the dock opened again puts it back at
+that height, and the choice stays for the next fold, a new tab's terminal or one brought back taking it too. A press on
+an icon opens the dock in every tab, as « does, on that view (Chats on its list), the keys its own, as VS Code's
+activity bar; so do Cmd + Shift + G and the other views' keys. « at the top, on five cells over the icons, opens the
+dock again at the width it had; so does dragging the rail's edge more than 3 cells wider, a smaller nudge going back to
+the rail.
 
 ## The Agent view
 
@@ -137,10 +139,12 @@ cut short, when it was last seen, and what runs there as herdr's own list tells 
 waiting). Its buttons run `./machines.sh` in a terminal tab on this Mac, so the questions and a fingerprint stay in a
 terminal: Status, Set up again (`add`), Remove (asked first: `Take build-01 off the list, and herdr-fold off it?`) and,
 on a Linux or macOS machine, ⋯'s Look around from here (`through`); an unreachable one has Check again and Copy command
-(its sentence's command) in their place. ↑ ↓ choose, ← → a button, Enter presses it, `s` Status, `g` the graph; Esc,
-`q`, its × or a click outside closes it. Its foot says `g Graph`, `s Status` and `Esc`, each a click away too (one it
-cannot do yet dim). It looks when it opens and once a minute while open, never in the background, with no login and
-nothing scanned: `core/networks.py`'s look, the app's, and herdr's own list of its machines.
+(its sentence's command) in their place. ↑ ↓ choose, ← → a button, Enter presses it, `r` Refresh, `s` Status, `g` the
+graph; Esc, `q`, its × or a click outside closes it. Its foot says `g Graph`, `r Refresh`, `s Status` and `Esc`, each a
+click away too (one it cannot do yet dim). It looks when it opens and once a minute while open, never in the
+background, with no login and nothing scanned: `core/networks.py`'s look, the app's, and herdr's own list of its
+machines. `r` is the app's Refresh: a login to each machine (`Checking…` meanwhile), and the look it gives stays till
+asked again.
 
 `g` shows how the machines connect, as a tree in the preview tab (as the Agent view's `g` shows the agent's graph), and
 the view closes; More's Machines graph, under Machines…, opens the same tree without the view (`Loading machines…` on

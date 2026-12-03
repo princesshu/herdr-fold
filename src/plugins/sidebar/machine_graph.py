@@ -350,11 +350,10 @@ def machine_properties(one, found, t, runs=None, kept=None, now=None):
         line("Address", first["address"])
     if first.get("user"):
         line("User", first["user"])
-    if len(routes) <= 1 and (one["network"] in NETWORKS or one["through"]):
-        line("Network", t("machines.network_through", one["through"]) if one["network"] == "through"
-             else t(f"machines.network_{one['network']}"))
-    if one["network"] == "through" and one["through"]:
+    if one["network"] == "through" and one["through"]:     # Path names the machine in front: no Network saying it
         line("Path", path_words(one, machines, t))
+    elif len(routes) <= 1 and one["network"] in NETWORKS:
+        line("Network", t(f"machines.network_{one['network']}"))
     if one["key"]:
         line("Key", short_key(one["key"]))
     if one["figures"]["seen"] and (why or {}).get("key") not in OFFLINE:

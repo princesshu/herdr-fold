@@ -464,8 +464,9 @@ sevenths of its height at first and 120 px at least, and the boundary between th
 the TUI's does; with the dock folded to its rail it stands under the tab, the centre's full
 width, 240 px high at first, a card of its own 8 px under the tab's, the edge between them resizing it; a tab with no
 terminal leaves the centre whole there, as the TUI shows nothing under its agent then, until one comes. The rail's
-Terminal shows or hides it there, as the TUI's rail raises and lowers its terminal; its height and whether it shows stay
-for the next fold, and the dock opened again takes it back to its foot.
+Terminal shows or hides it there, lit while it shows (its tip `Terminal · shown`), as the TUI's rail raises and lowers
+its terminal; its height and whether it shows stay for the next fold, and the dock opened again takes it back to its
+foot.
 
 ## The preview tab
 

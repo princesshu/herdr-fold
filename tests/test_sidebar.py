@@ -259,7 +259,7 @@ class Running(Harness):
         for cols, names in ((80, True), (69, True), (68, False), (column.FEWEST, False)):
             with self.subTest(cols=cols):
                 self.start(cols=cols)
-                self.until(lambda s: "project" in s and "●" in s.split("\n")[ROW])
+                self.until(lambda s: "project" in s and " 2 " in s.split("\n")[ROW])       # Changes' count
                 canvas = self.app.canvas
                 blocks = [sorted(x for x in range(cols) if canvas.hit(x, ROW) == target)
                           for target in ("button:files", "button:search", "button:changes", "button:agent",
@@ -274,21 +274,20 @@ class Running(Harness):
                 self.stop()
 
     def test_the_row_names_each_view_under_its_icon_the_chosen_one_in_the_accent(self):
-        self.until(lambda s: "project" in s and " ● " in s.split("\n")[ROW])     # a.txt changed, new.txt new
+        self.until(lambda s: "project" in s and " 2 " in s.split("\n")[ROW])     # a.txt changed, new.txt new
         canvas, marks = self.app.canvas, glyphs(True)
         icons, names = text(canvas, ROW), text(canvas, NAMES)
         self.assertEqual(names.split(), ["Files", "Search", "Changes", "Agent", "Chats", "More"])  # no Issues here
-        self.assertEqual(icons.split(), [marks["files"], marks["search"], marks["git"], "●", marks["robot"],
-                                         marks["ai"], "⋯", "»"])     # a dot beside its icon: it has changes
+        self.assertEqual(icons.split(), [marks["files"], marks["search"], marks["git"], "2", marks["robot"],
+                                         marks["ai"], "⋯", "»"])     # its count beside its icon, as the app's
         self.assertEqual((names.index("More"), icons.index("⋯")), (55, 56))     # More, the last
         self.assertEqual((text(canvas, 0).strip(), icons.index("»"), canvas.hit(COLS - 3, ROW)),
                          ("", COLS - 4, "to_rail"))                        # on the icons' line, at the right
         look = [canvas.rows[NAMES][names.index(part)][1] for part in ("Chats", "Files", "Search")]
         self.assertEqual([(style.fg, style.bold) for style in look],
                          [("muted", False), ("accent", True), ("muted", False)])
-        self.assertEqual([canvas.rows[ROW][icons.index(part)][1].fg for part in (marks["files"], "●",
-                                                                                 "⋯")],
-                         ["accent", "modified", "subtext"])                 # More's icon as any icon
+        self.assertEqual([canvas.rows[ROW][icons.index(part) + (part == " 2 ")][1].fg
+                          for part in (marks["files"], " 2 ", "⋯")], ["accent", "accent", "subtext"])   # More's: any
         self.assertNotIn("badge", {style.bg for row in canvas.rows[:sidebar.stack.TOP] for _, style in row})
 
     def test_a_blank_row_above_and_below_the_row_then_the_view_full_height(self):
@@ -333,7 +332,7 @@ class Running(Harness):
 
     def test_a_button_and_a_menu_line_under_the_mouse_have_the_hover_background_until_it_leaves(self):
         # a button: its widest line, a cell each side, the blank rows round the row; a menu's line: frame to frame
-        self.until(lambda s: "project" in s and "Changes" in s and " ● " in s.split("\n")[ROW])
+        self.until(lambda s: "project" in s and "Changes" in s and " 2 " in s.split("\n")[ROW])
         x = text(self.app.canvas, NAMES).index("Changes")
         row = text(self.app.canvas, ROW)
         self.term.type(Mouse("move", x + 3, ROW, 3))
@@ -1448,12 +1447,13 @@ class Dock(unittest.TestCase):
         self.app.handle(Key("char", "."))
         self.assertFalse(self.app.settings["hidden"])
 
-    def test_a_count_is_a_dot_by_its_icon_its_number_in_the_tip(self):
-        # in the row and on the rail: Changes' in the changes' color, Chats' in the waiting one's; a Nerd Font or not
+    def test_a_mark_by_its_icon_chats_a_dot_changes_its_count_its_number_in_the_tip(self):
+        # in the row: Changes' count in the accent, as the app's (the rail's one cell its dot); Chats' dot in the
+        # waiting color; a Nerd Font or not
         waiting = Chat("claude", "c1", "Fix the page", self.tmp, 0.0, "blocked", "w1:p1")
         self.app.work["chats"].view.items = [waiting, replace(waiting, id="c2")]
         self.app.status = Status(changes=[f"f{i}.py" for i in range(1234)])
-        dots = {"chats": ("●", "modified"), "changes": ("●", "modified")}
+        dots = {"chats": ("●", "modified"), "changes": ("1.2k", "accent")}
         self.assertEqual(self.app.marks(), dots)
         self.app.save(icons=False)
         self.assertEqual(self.app.marks(), dots)
@@ -1470,9 +1470,9 @@ class Dock(unittest.TestCase):
         self.app.status = Status(staged=["a.py"], changes=["b.py", "c.py"])
         self.app.draw()
         row, marks = text(self.app.canvas, ROW), glyphs(True)
-        self.assertEqual(row[:49], f"     {marks['files']}         {marks['search']}          {marks['git']} ●"
+        self.assertEqual(row[:49], f"     {marks['files']}         {marks['search']}          {marks['git']} 3"
                                    f"       {marks['robot']}         {marks['ai']} ●")
-        self.assertEqual([self.app.canvas.rows[ROW][x][1].fg for x in (28, 48)], ["modified", "modified"])
+        self.assertEqual([self.app.canvas.rows[ROW][x][1].fg for x in (28, 48)], ["accent", "modified"])
         self.app.work["chats"].view.items = [replace(waiting, state="working")]
         self.app.draw()
         self.assertEqual(text(self.app.canvas, ROW), row[:48] + " " + row[49:])          # gone: nothing moves
@@ -1813,11 +1813,12 @@ class Rail(unittest.TestCase):
         self.app.work["chats"].view.items = [waiting]
         self.app.status = Status(staged=["a.py"], changes=["b.py"])
         self.folded()
-        # as the row's icons alone, each with its own half rows (blank but under the mouse), « the same, no names
+        # as the row's icons alone, each with its own half rows (blank but under the mouse), « the same, no names;
+        # Changes' count a dot in the accent in its one cell
         self.assertEqual(self.rows()[:15], ["", "  «", "", "", f"  {marks['files']}", "", "", f"  {marks['git']} ●",
                                             "", "", f"  {marks['robot']}", "", "", f"  {marks['ai']} ●", ""])
         canvas = self.app.canvas
-        self.assertEqual([canvas.rows[7][4][1].fg, canvas.rows[13][4][1].fg], ["modified", "modified"])
+        self.assertEqual([canvas.rows[7][4][1].fg, canvas.rows[13][4][1].fg], ["accent", "modified"])
         self.assertEqual(canvas.rows[4][2][1].fg, "subtext")
         self.app.work["chats"].view.items = [replace(waiting, state="working")]
         self.assertEqual(self.rows()[13], f"  {marks['ai']}")              # none waits: no count
@@ -1917,6 +1918,8 @@ class Rail(unittest.TestCase):
         self.press("terminal")
         self.rows()
         self.assertEqual((root["first"]["ratio"], self.app.canvas.rows[19][2][1].fg), (0.5, "accent"))
+        self.app.point("terminal", 2, 19)
+        self.assertEqual(self.app.tip[1], "Terminal · shown")                # lit: the app's word for it
         self.app.handle(Key("char", "6"))                                   # its key, after the views' 1 to 5
         self.settle()
         self.rows()

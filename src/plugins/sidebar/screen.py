@@ -56,8 +56,8 @@ def width(text):
 
 
 def truncate(text, limit):
-    """TEXT in LIMIT cells: as it is if it fits, else cut with "…" (padded to exactly LIMIT if a wide character
-    would not fit)."""
+    """TEXT in LIMIT cells: as it is if it fits, else cut with "…" right after its last word's letter (padded to
+    exactly LIMIT where a space or a wide character would not fit)."""
     if width(text) <= limit:
         return text
     if limit <= 0:
@@ -69,7 +69,8 @@ def truncate(text, limit):
             break
         kept.append(ch)
         used += w
-    return "".join(kept) + ELLIPSIS + " " * (limit - 1 - used)
+    cut = "".join(kept).rstrip()                     # no space before it: "starts at 34.2k…", never "34.2k …"
+    return cut + ELLIPSIS + " " * (limit - 1 - width(cut))
 
 
 def short_count(n):

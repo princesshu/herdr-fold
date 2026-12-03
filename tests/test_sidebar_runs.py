@@ -99,14 +99,14 @@ class View(unittest.TestCase):
 
     def test_a_narrow_pane_keeps_the_runs_name_and_lets_the_agent_go(self):
         shown = "\n".join(self.rows(self.open(cells=40)))
-        self.assertIn("Update the API …", shown)                            # its time gone too, a cell inside
+        self.assertIn("Update the API…", shown)                            # its time gone too, a cell inside
         self.assertNotIn("Claude", shown.split("Update")[1].split("\n")[0])
         self.assertIn("n New run · o opens a file · Esc\n closes", shown)          # the keys wrap, never cut
 
     def test_new_run_starts_claudes_in_the_background_once_a_prompt_is_typed(self):
         app = self.open()
         self.keys(app, "n")
-        self.assertIn("Runs on this Mac in the background", "\n".join(self.rows(app)))
+        self.assertIn("Runs on this computer in the background", "\n".join(self.rows(app)))
         self.keys(app, "enter")
         self.assertEqual(self.started, [])                  # no prompt: Start is not lit
         for ch in "Fix the docs":
@@ -121,4 +121,4 @@ class View(unittest.TestCase):
         self.assertEqual((app.form["agent"], app.form["at"], app.form["when"]), ("codex", "when", "now"))
         shown = "\n".join(self.rows(app))
         self.assertIn("When     Now   On a schedule", shown)            # there, but never chosen
-        self.assertIn("Runs on this Mac with codex exec", shown)
+        self.assertIn("Runs on this computer with codex exec", shown)
