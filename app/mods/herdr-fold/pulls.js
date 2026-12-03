@@ -5,7 +5,7 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState, Textarea, TextareaState } from "gpui-base";
 import { theme } from "herdr";
 import { COMMIT_MESSAGE, GIT, GITHUB, ISSUES_STALE, REVIEW_WORDS } from "./helper.js";
-import { CENTRED, chipGroups, counted, filterGroups, hovering, issuesParts, listStale, ME, passes, primaryLit,
+import { CENTRED, chipGroups, counted, filterGroups, hovering, issuesParts, listStale, ME, ORDERS, passes, primaryLit,
   PULL_GROUPS, pullFacets, pullSearch, said, toggled } from "./logic.js";
 import { button, BUTTON, choices, field, footNote, GAP, icon, iconButton, keepNote, PAD, segmented, small, SPINNER }
   from "./parts.js";
@@ -28,7 +28,7 @@ const [COLUMN, MARK] = CENTRED.checksMark;        // px: the checks' column, its
 const RUNNING = CENTRED.checksDot[1];             // px: the running checks' disc, in that column
 /** the Review group's values in the filters' menu: the rows' words (REVIEW) with a capital, their role
  * @type {Record<string, [string, string | null]>} */
-const REVIEWS = Object.fromEntries(["draft", "yours", "approved", "changes"].map((state) => {
+const REVIEWS = Object.fromEntries(ORDERS.review.map((state) => {
   const [word, role] = REVIEW[state];
   return [state, [word[0].toUpperCase() + word.slice(1), role]];
 }));

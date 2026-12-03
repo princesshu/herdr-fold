@@ -14,9 +14,8 @@ import { toneInk } from "./layers.js";
 import { appMachines, graphPipe, importCommand, lastLine, machineCommand, machineRuns, machinesKept, NOTE_MS, said,
   setupFolder } from "./logic.js";
 import { panelSurface } from "./menus.js";
-import { addMachine } from "./sidebar.js";
 import { actButton, BUTTON, codeFont, icon, networkMark, PAD, viewId } from "./parts.js";
-import { showInSpaces } from "./sidebar.js";
+import { addMachine, showInSpaces } from "./sidebar.js";
 
 const POLL = 60000;                // ms between two looks while it shows a look with no login (none in the background)
 const LOOK_MS = 90000;             // ms a look takes at most: each network's client 5 s, a route 2 s a machine

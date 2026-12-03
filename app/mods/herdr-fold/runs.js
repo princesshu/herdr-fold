@@ -38,7 +38,7 @@ export function runActions(run, into) {
 /** The sentence under New run's choices: what starts where, as the agent does it, in core's words (runs.py
  * form_note(), RUN_NOTES by "agent when where"), INTO the space's folder. @param {Form} form @param {string} into */
 export const formNote = (form, into) => String(RUN_NOTES[/** @type {keyof typeof RUN_NOTES} */
-  (`${form.agent} ${form.when} ${form.where}`)] ?? "").replace("{into}", into);
+  (`${form.agent} ${form.when} ${form.where}`)] ?? "").split("{into}").join(into);     // a folder's $ as it is
 
 /** The status bar's words for N runs working: 1 run working, 2 runs working. @param {number} n */
 export const runsWorking = (n) => `${n} run${n === 1 ? "" : "s"} working`;

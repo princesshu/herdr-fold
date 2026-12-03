@@ -901,7 +901,8 @@ export default class HerdrFold extends View {
     // as tall as its rows, less when the panel is short: the open Graph below keeps a third
     return div().flex_grow(0).flex_shrink(1).h(Math.max(44, rows * 26 + PAD)).spring("height", SPRING).min_h(44)
       .relative().child(v_flex().id("changed").size_full().overflow_y_scrollbar().track_scroll(this.changesScroll)
-        .on_scroll_wheel((/** @type {any} */ _e, /** @type {any} */ cx) => cx.notify()).p(PAD / 2)
+        .on_scroll_wheel((/** @type {any} */ _e, /** @type {any} */ cx) => cx.notify())      // its head follows the
+        .on_mouse_up("left", (/** @type {any} */ _e, /** @type {any} */ cx) => cx.notify()).p(PAD / 2)    // bar too
         .children(parts.flatMap(([kind, title, files]) => [this.section(t, kind, title, files),
           v_flex().id(`${kind}-files`).flex_none().overflow_hidden().h(this.folded.has(kind) ? 0 : files.length * 26)
             .spring("height", SPRING).children(files.map((f) => this.file(t, kind, f)))]))

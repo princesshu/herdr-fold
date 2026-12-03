@@ -166,6 +166,12 @@ ISSUE_GROUPS = (*ME, "level", "type", "label")
 PULL_GROUPS = (*ME, "review", "checks", "label")
 REVIEWS = ("draft", "yours", "approved", "changes")      # review_state()'s that the Review group offers, in its order
 CHECKS = ("passed", "running", "failed")                 # checks_mark()'s, the Checks group's order
+SEARCH_ME = {"assigned": "assignee:@me", "authored": "author:@me"}       # GitHub's search for the ME groups
+SEARCH_REVIEW = {"draft": "draft:true", "yours": "review-requested:@me", "approved": "review:approved",
+                 "changes": "review:changes_requested"}                   # and for each review state
+# what both clients' filters read (the app's GITHUB_FILTERS, helper.js): the orders and the searches
+FILTERS = {"types": TYPES, "type_labels": TYPE_LABELS, "reviews": REVIEWS, "checks": CHECKS, "search_me": SEARCH_ME,
+           "search_review": SEARCH_REVIEW}
 TOP_LABELS = 6                # the labels a menu shows at first, the most used; the rest behind "N more"
 
 
@@ -183,10 +189,11 @@ def issue_facets(issue, me=""):
 
 
 def pull_facets(pull, me=""):
-    """PULL's values in each filter group: whether it is ME's, its review's state, its checks' mark, its labels."""
-    state, mark = review_state(pull), checks_mark(pull.checks)
-    return {**mine(pull, me), "review": (state,) if state in REVIEWS else (), "checks": (mark,) if mark else (),
-            "label": pull.labels}
+    """PULL's values in each filter group: whether it is ME's, every review state it is in, its checks' mark, its
+    labels."""
+    mark = checks_mark(pull.checks)
+    return {**mine(pull, me), "review": tuple(state for state in review_states(pull) if state in REVIEWS),
+            "checks": (mark,) if mark else (), "label": pull.labels}
 
 
 def passes(facets, chosen, skip=None):
@@ -229,7 +236,7 @@ def quoted(values):
 
 def searched_me(chosen):
     """GitHub's search for CHOSEN's Assigned to me and Created by me."""
-    return [term for group, term in (("assigned", "assignee:@me"), ("authored", "author:@me")) if chosen.get(group)]
+    return [term for group, term in SEARCH_ME.items() if chosen.get(group)]
 
 
 def issue_search(chosen):
@@ -251,10 +258,8 @@ def pull_search(chosen):
     """GitHub's search for CHOSEN's review states and labels, as issue_search(): each state found by its qualifier
     (a draft's review is also asked; the list narrows). The checks are the loaded list's: GitHub's status: tells a
     failed run from a running one otherwise than the rows' marks."""
-    qualifier = {"draft": "draft:true", "yours": "review-requested:@me", "approved": "review:approved",
-                 "changes": "review:changes_requested"}
     parts = searched_me(chosen)
-    reviews = [qualifier[state] for state in REVIEWS if state in (chosen.get("review") or ())]
+    reviews = [SEARCH_REVIEW[state] for state in REVIEWS if state in (chosen.get("review") or ())]
     if reviews:
         parts.append("(" + " OR ".join(reviews) + ")")
     labels = quoted(chosen.get("label") or ())
@@ -342,7 +347,7 @@ def fields(repo, numbers):
              f"{{ {SETTABLE} {asked} }} }}")
     done = gh("api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"name={name}")
     if done is None:
-        return {}, None, "", None
+        return {}, None, viewer(), None
     try:
         data = json.loads(done.stdout)["data"]
         repository, given = data["repository"], {}
@@ -351,9 +356,19 @@ def fields(repo, numbers):
                 if (str((value.get("field") or {}).get("name", "")).lower() == "priority"
                         and isinstance(value.get("name"), str)):
                     given[number] = value["name"]
-        return given, settable_of(repository), login_of(data), totals_of(repository)
+        return given, settable_of(repository), login_of(data) or viewer(), totals_of(repository)
     except (ValueError, TypeError, KeyError, AttributeError):
-        return {}, None, "", None
+        return {}, None, viewer(), None
+
+
+def viewer():
+    """The signed-in user's login by a query any GitHub answers (Enterprise Server's too), for Assigned to me and
+    Created by me where the larger one failed; "" where gh cannot tell."""
+    done = gh("api", "graphql", "-f", "query=query { viewer { login } }")
+    try:
+        return login_of(json.loads(done.stdout)["data"]) if done else ""
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return ""
 
 
 def login_of(data):
@@ -651,6 +666,15 @@ def checks_mark(checks):
     return "failed" if failed else "running" if running else "passed" if passed else ""
 
 
+def review_states(pull):
+    """Every review state PULL is in, for the Review filter: a draft can ask your review, an approved pull too; merged
+    or closed alone. review_state() is the one its row says."""
+    if pull.state in ("MERGED", "CLOSED"):
+        return (pull.state.lower(),)
+    decision = {"CHANGES_REQUESTED": "changes", "APPROVED": "approved"}.get(pull.decision)
+    return ("draft",) * pull.draft + ("yours",) * pull.yours + ((decision,) if decision else ())
+
+
 def review_state(pull):
     """What PULL waits on, one word for both clients: merged, closed, draft, yours (the user's review), changes
     (requested), approved, or nothing."""
@@ -664,8 +688,10 @@ def review_state(pull):
 
 
 def pending(pull):
-    """What an open PULL with no other review state waits on, as both clients' branch row says it: no review yet."""
-    return NO_REVIEW if not review_state(pull) else ""
+    """What an open PULL with no other review state waits on, as both clients' branch row says it: no review yet, where
+    GitHub requires a review and none is in (REVIEW_REQUIRED); a repository that requires none leaves its decision empty
+    even once someone approved, so it never says so."""
+    return NO_REVIEW if not review_state(pull) and pull.decision == "REVIEW_REQUIRED" else ""
 
 
 def pull_listed(pull, me=""):
@@ -676,6 +702,7 @@ def pull_listed(pull, me=""):
     return {**asdict(pull), "author": "you" if me and pull.author == me else pull.author,
             "mark": checks_mark(pull.checks),
             "checks_said": checks_said(pull.checks), "review": review_state(pull), "pending": pending(pull),
+            "reviews": list(review_states(pull)),
             "said": said_by,
             "ago": ago(pull.updated)}
 

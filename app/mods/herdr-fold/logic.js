@@ -2,7 +2,8 @@
 // What the mod works out without the window: a diff's rows, the sync button's words, a long job run in the background
 // on the space's machine (exec stops a program after 30 s; an AI may take minutes), the commit message writer's answer.
 
-import { AGENT_BRANDS, CHATS_NOT_DELETED, JOB, MACHINE_WORDS, MEDIA_KINDS, MEDIA_WEB } from "./helper.js";
+import { AGENT_BRANDS, CHATS_NOT_DELETED, GITHUB_FILTERS, JOB, MACHINE_WORDS, MEDIA_KINDS, MEDIA_WEB } from
+  "./helper.js";
 import { BRANDS, BY_EXTENSION, BY_NAME, FILE, FOLDER, LETTER, NETWORKS } from "./icons.js";
 import { format, written as timeIn } from "./timeline.js";
 
@@ -957,13 +958,13 @@ const UNITS = /** @type {[number, string][]} */ ([[1e6, "m"], [1e3, "k"]]);     
 // The filters of Issues and its pull requests, core/github.py's: each group's values a list (Assigned to me, Created by
 // me: [true] while on), any of a group's values (OR), every group (AND); counted on the latest LIMIT
 export const LEVELS = ["Urgent", "High", "Medium", "Low"];
-export const TYPES = ["Bug", "Feature", "Task"];          // GitHub's own issue types, each with its icon (TYPE_ICON)
+export const TYPES = GITHUB_FILTERS.types;                 // GitHub's own issue types, each with its icon (TYPE_ICON)
 export const TYPE_ICON = /** @type {const} */ ({ Bug: "bug", Feature: "lightbulb", Task: "clipboard-list" });
-const TYPE_LABELS = { bug: "Bug", enhancement: "Feature", feature: "Feature" };
+const TYPE_LABELS = /** @type {Record<string, string>} */ (GITHUB_FILTERS.type_labels);
 export const ME = ["assigned", "authored"];
 export const ISSUE_GROUPS = [...ME, "level", "type", "label"];
 export const PULL_GROUPS = [...ME, "review", "checks", "label"];
-const ORDERS = { review: ["draft", "yours", "approved", "changes"], checks: ["passed", "running", "failed"] };
+export const ORDERS = { review: GITHUB_FILTERS.reviews, checks: GITHUB_FILTERS.checks };     // core's
 export const TOP_LABELS = 6;      // the labels a menu shows at first, the most used; the rest behind "N more"
 // px: the parts centred in what holds them, each [the room, the part], differing by an even number: the room over a
 // part is the room under it to the pixel (the filters' field 30, a menu's row 28, the title's line 18, a chip 22, the
@@ -1005,10 +1006,11 @@ export const issueFacets = (issue, me) => ({ assigned: me && issue.assignees.inc
   authored: me && issue.author === me ? [true] : [], level: issue.level === null ? [] : [issue.level],
   type: issue.type ? [issue.type] : [], label: issue.shown ?? [] });
 
-/** A pull request's (core/github.py's pull_facets): whether it is ME's, its review's state, its checks, its labels.
- * @param {any} pull @param {string} me @returns {Chosen} */
+/** A pull request's (core/github.py's pull_facets): whether it is ME's (core's pull_listed names your own "you"),
+ * every review state it is in, its checks, its labels. @param {any} pull @param {string} me @returns {Chosen} */
 export const pullFacets = (pull, me) => ({ assigned: me && (pull.assignees ?? []).includes(me) ? [true] : [],
-  authored: pull.authored ? [true] : [], review: ORDERS.review.includes(pull.review) ? [pull.review] : [],
+  authored: pull.author === "you" ? [true] : [],
+  review: (pull.reviews ?? []).filter((/** @type {string} */ state) => ORDERS.review.includes(state)),
   checks: pull.mark ? [pull.mark] : [], label: pull.labels ?? [] });
 
 /** Whether an item of FACETS stays with CHOSEN on: one of each group's values (but SKIP's). @param {Chosen} facets
@@ -1091,19 +1093,18 @@ export function issueSearch(chosen) {
 /** The pull requests' (core/github.py's pull_search): each review state by its qualifier, the labels; the checks are
  * the loaded list's. @param {Chosen} chosen */
 export function pullSearch(chosen) {
-  const qualifier = { draft: "draft:true", yours: "review-requested:@me", approved: "review:approved",
-    changes: "review:changes_requested" };
+  const qualifier = /** @type {Record<string, string>} */ (GITHUB_FILTERS.search_review);
   const parts = searchedMe(chosen), labels = quoted(chosen.label ?? []);
   const reviews = ORDERS.review.filter((state) => (chosen.review ?? []).includes(state))
-    .map((state) => qualifier[/** @type {keyof typeof qualifier} */ (state)]);
+    .map((state) => qualifier[state]);
   if (reviews.length) parts.push(`(${reviews.join(" OR ")})`);
   if (labels?.length) parts.push(`label:${labels.join(",")}`);
   return parts.join(" ");
 }
 
 /** @param {Chosen} chosen */
-const searchedMe = (chosen) => [["assigned", "assignee:@me"], ["authored", "author:@me"]]
-  .filter(([group]) => chosen[group]?.length).map(([, term]) => term);
+const searchedMe = (chosen) => Object.entries(GITHUB_FILTERS.search_me).filter(([group]) => chosen[group]?.length)
+  .map(([, term]) => term);
 
 /** CHOSEN with GROUP's VALUE turned on, or off when on. @param {Chosen} chosen @param {string} group @param {any} value
  * @returns {Chosen} */

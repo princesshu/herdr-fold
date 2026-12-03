@@ -2615,9 +2615,11 @@ test("GitHub's search for the filters on, wider than they are, as core/github.py
   assert.equal(issueSearch({ label: ['say "hi"'] }), "");
   assert.equal(pullSearch({ authored: [true], review: ["changes", "yours"], checks: ["failed"], label: ["api"] }),
     'author:@me (review-requested:@me OR review:changes_requested) label:"api"');
-  const pull = { review: "draft", mark: "running", labels: ["api"], assignees: [], authored: true };
-  assert.deepEqual(pullFacets(pull, "you"), { assigned: [], authored: [true], review: ["draft"], checks: ["running"],
-    label: ["api"] });
+  const pull = { review: "draft", reviews: ["draft", "yours"], mark: "running", labels: ["api"], assignees: [],
+    author: "you" };                                    // core's pull_listed: your own "you", every review state
+  assert.deepEqual(pullFacets(pull, "dev"), { assigned: [], authored: [true], review: ["draft", "yours"],
+    checks: ["running"], label: ["api"] });             // a draft asking your review: found under Draft and Yours
+  assert.deepEqual(pullFacets({ ...pull, author: "ada" }, "dev").authored, []);
   assert.deepEqual(PULL_GROUPS, ["assigned", "authored", "review", "checks", "label"]);
 });
 

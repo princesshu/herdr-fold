@@ -24,10 +24,11 @@ ISSUES = [{"number": 42, "title": "Login fails on Safari", "state": "OPEN", "upd
            "url": "https://github.com/acme/app/issues/38", "labels": [], "assignees": []}]
 # a GitHub CLI that writes its arguments to $GH_LOG and answers with $GH_ANSWER (or fails as $GH_FAIL says); a GraphQL
 # request ("gh api graphql") with $GH_FIELDS and the exit code $GH_FIELDS_RC (gh's 1 when one part of it failed), or
-# fails without it
+# fails without it; the login alone ("query { viewer { login } }") with $GH_VIEWER where it is set
 FAKE_GH = """#!/bin/sh
 printf '%s\\n' "$*" >> "$GH_LOG"
 if [ -n "$GH_FAIL" ]; then printf '%s\\n' "$GH_FAIL" >&2; exit 4; fi
+case "$*" in *"viewer { login } }") [ -n "$GH_VIEWER" ] && { printf '%s' "$GH_VIEWER"; exit 0; } ;; esac
 if [ "$1 $2" = "api graphql" ]; then [ -n "$GH_FIELDS" ] || exit 1; cat "$GH_FIELDS"; exit "${GH_FIELDS_RC:-0}"; fi
 cat "$GH_ANSWER"
 """
@@ -58,7 +59,7 @@ class CLI(unittest.TestCase):
             json.dump(ISSUES, f)
         bin_dir = stubs(os.path.join(self.tmp, "bin"), {"gh": FAKE_GH})
         set_env(self, PATH=f"{bin_dir}:/usr/bin:/bin", GH_LOG=self.log, GH_ANSWER=self.answer, GH_FAIL=None,
-                GH_FIELDS=None, GH_FIELDS_RC=None)
+                GH_FIELDS=None, GH_FIELDS_RC=None, GH_VIEWER=None)
 
     def test_the_open_issues_of_the_repository(self):
         listing = github.issues("acme/app", Query())
@@ -153,6 +154,13 @@ class CLI(unittest.TestCase):
             self.assertIsNone(listing.error, answer)
             self.assertEqual([issue.priority for issue in listing.issues], ["", ""], answer)
             self.assertIsNone(listing.settable, answer)
+
+    def test_the_login_is_asked_alone_where_the_fields_query_fails_so_assigned_to_me_still_holds(self):
+        self.fields({"errors": [{"message": "Field 'issueFields' doesn't exist"}]})        # an Enterprise Server's
+        set_env(self, GH_VIEWER=json.dumps({"data": {"viewer": {"login": "dev"}}}))
+        listing = github.issues("acme/app", Query())
+        self.assertEqual(listing.me, "dev")
+        self.assertEqual(github.issue_facets(listing.issues[0], listing.me)["assigned"], (True,))
 
     def test_the_latest_hundred_then_the_filters_search_once_they_fill_it(self):
         # fewer than LIMIT: the list holds every one, the filters narrow it here; LIMIT: GitHub's search is asked too,
@@ -564,6 +572,10 @@ class PullRequests(unittest.TestCase):
         self.assertIn("#57 group books by shelf feat/shelves @ada", listed[0]["said"])
         self.assertEqual([p["pending"] for p in listed], [""] * 4)            # each says its state already
         self.assertEqual(github.pending(github.Pull(1, "x", state="OPEN", decision="REVIEW_REQUIRED")), "no review yet")
+        self.assertEqual(github.pending(github.Pull(1, "x", state="OPEN")), "")      # none required: none to tell
+        asked = github.Pull(1, "x", state="OPEN", draft=True, yours=True, decision="APPROVED")
+        self.assertEqual(github.pull_facets(asked)["review"], ("draft", "yours", "approved"))   # found under each
+        self.assertEqual(github.pull_listed(asked)["reviews"], ["draft", "yours", "approved"])
         calls = logged(self.log)
         self.assertTrue(calls[0].startswith("pr list -R lumenworks/lumen-api --state open --limit 100 --json "))
         self.assertTrue(calls[0].endswith(",labels,assignees"))

@@ -161,7 +161,7 @@ def js_note():
     return ["// @ts-check",
             "// Generated from core/ by tools/build.py (change them there): each module's source, run with "
             "Python's -c; its tables",
-            "// tables: MEDIA_*, AGENT_*, CHATS_*, RUN_*, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, THEME_NAMES, "
+            "// tables: MEDIA_*, AGENT_*, CHATS_*, RUN_*, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, GITHUB_FILTERS, "
             "MACHINE_WORDS."]
 
 
@@ -363,6 +363,7 @@ def outputs():
         lines.append(f"export const OUTPUT_LINES = {module('named_files').LINES};")
         lines.append(f"export const ISSUES_STALE = {module('github').STALE};")       # seconds: a list asked again
         lines.append(f"export const REVIEW_WORDS = {json.dumps(module('github').REVIEW_WORDS, indent=2)};")
+        lines.append(f"export const GITHUB_FILTERS = {json.dumps(module('github').FILTERS, indent=2)};")
         lines.append(f"export const MACHINE_WORDS = {words_js(machine_words())};")
         # the app's herdr-fold themes by the TUI's names, in its order (Cmd+Shift+T's list)
         names = {f"herdr-fold-{theme['id']}": theme["name"] for theme in themes}

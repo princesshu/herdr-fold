@@ -151,7 +151,7 @@ const PULLED = [
     checks_said: checks, review, ago, state: "OPEN", url: `https://example.com/pull/${number}`,
     said: String(title).toLowerCase() }))
   .map((pull) => ({ ...pull, labels: { 57: ["api", "shelves"], 58: ["api"], 53: ["docs"] }[pull.number] ?? [],
-    assignees: [], authored: pull.author === "you" }));      // its labels, and whether you wrote it (pull_listed's)
+    assignees: [], reviews: [pull.review] }));      // its labels; every review state, as pull_listed's
 const BRANCH = { ...STATUS, branch: "fix/page-past-end", upstream: "origin/fix/page-past-end", ahead: 0, behind: 0,
   staged: [], changes: [] };
 const PR_BODY = "Past the last page, /books answered an empty list; now it answers the last page, and a page below "

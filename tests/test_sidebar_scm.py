@@ -694,9 +694,12 @@ class PullRequestRow(unittest.TestCase):
         self.assertEqual(self.rows()[y][2], "●")
         self.assertEqual(self.rows()[y + 1].strip(), "checks 2 of 3")              # Draft says what it waits on
         self.assertEqual(self.click("#58 Keep a page"), Action("pull_row", ()))
-        self.view.pull = (replace(self.view.pull[0], draft=False), "main")
+        self.view.pull = (replace(self.view.pull[0], draft=False, decision="REVIEW_REQUIRED"), "main")
         self.draw(width=60)
         self.assertIn("checks 2 of 3 · no review yet", self.rows()[y + 1])      # core's words, the app's too
+        self.view.pull = (replace(self.view.pull[0], decision=""), "main")      # a repository that requires none
+        self.draw(width=60)
+        self.assertEqual(self.rows()[y + 1].strip(), "checks 2 of 3")
 
     def test_its_row_under_the_mouse_stands_a_cell_in_from_each_side(self):
         # as the message and Commit under it: the way to open one, or the pull request's two rows, a cell inside
