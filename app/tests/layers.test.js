@@ -6,12 +6,12 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { contrast } from "../mods/herdr-fold/agents.js";
 import { agentList, agentOf, ASK_MS, asked, bodyHeight, CHIP_LIFT, chipColors, chosenAgent, chosenFill,
-  chosenRow, doable, errorColors, FIRST, FOLDED, GROUP_H, HEAD_H, keepAgent, keepOpen, keepProblems, matches, MORE_H,
+  chosenRow, doable, errorColors, FIRST, GROUP_H, HEAD_H, keepAgent, keepOpen, keepProblems, matches, MORE_H,
   partColor, problem, problemTone, propertyLines, READ, ROW_H, sectionOpen, serverOf, shown, signInTab, tabAgent,
   tagRoom, tagWord, toneColor, toneInk, touches, USAGE_LINE, levelColor, levelFill, levelInk, resetWords, usageAgents,
   usageHeight, WARN_H, WORKS, actionLook, claudeIn, loginRun, MCP_AGENT, MCP_AT, MCP_LOGIN, overdue, printedAddress,
   SIGNING_MS, signingRow, signIns, tile, checkedOver, plusMenu, switched, graphAgent, usageRows, usageFigure, headline,
-  usageLine, usageRow, usageColumns, MODEL_W, afterSave, approves, asking, filePath, footWords, formAsk, headParts,
+  usageLine, usageRow, usageColumns, MODEL_W, afterSave, approves, asking, filePath, formAsk, headParts,
   HOOKS, layersShown, MODEL, RULE, removable, rowless, sayOnly, sentence, switchShown, GRAPHED }
   from "../mods/herdr-fold/layers.js";
 
@@ -95,7 +95,7 @@ test("a section's rows spring to their own height: a row 26, a conflict's two li
 test("Permissions' Hooks group: its rows under the section's own, each shown five at a time, found by the filter",
   () => {
     const hooks = Array.from({ length: 8 }, (_, n) => row(`hook-${n}`, { id: `hook:/p:Stop::hook-${n}`,
-      icon: "hook", state: { text: "hook", tone: "muted" } }));
+      icon: "hook" }));
     const permissions = section([row("Mode", { id: "mode" }), conflict("Bash(git push:*)")], { id: "permissions",
       title: "Permissions", count: null, groups: [{ id: "hooks", title: "Hooks", count: 8, rows: hooks }] });
     const found = shown(permissions);
@@ -108,16 +108,18 @@ test("Permissions' Hooks group: its rows under the section's own, each shown fiv
     assert.deepEqual(shown(permissions, { chosen: "hook:/p:Stop::hook-6" }).groups[0].rows.length, 6);
   });
 
-test("a section's fold is kept per space: all open but Subagents till folded by hand, a space gone forgotten", () => {
-  assert.deepEqual(FOLDED, ["subagents"]);
-  assert.deepEqual(["rules", "subagents"].map((id) => sectionOpen(null, "sp1", id)), [true, false]);
-  const kept = keepOpen({ gone: { rules: false }, sp1: { skills: false } }, "sp1", "subagents", true,
-    new Set(["sp1"]));
-  assert.deepEqual(kept, { sp1: { skills: false, subagents: true } });
-  assert.deepEqual(["rules", "skills", "subagents"].map((id) => sectionOpen(kept, "sp1", id)), [true, false, true]);
-  assert.equal(sectionOpen(kept, "sp2", "skills"), true);            // another space: its own
-  assert.deepEqual(keepOpen("x", "sp1", "rules", false, new Set(["sp1"])), { sp1: { rules: false } });
-});
+test("a section's fold is kept per space: Usage and Connectors open till folded by hand, a space gone forgotten",
+  () => {
+    assert.deepEqual(["rules", "subagents", "connectors"].map((id) => sectionOpen(null, "sp1", id)),
+      [false, false, true]);
+    const kept = keepOpen({ gone: { rules: false }, sp1: { skills: false } }, "sp1", "subagents", true,
+      new Set(["sp1"]));
+    assert.deepEqual(kept, { sp1: { skills: false, subagents: true } });
+    assert.deepEqual(["rules", "skills", "subagents"].map((id) => sectionOpen(kept, "sp1", id)),
+      [false, false, true]);
+    assert.equal(sectionOpen(kept, "sp2", "connectors"), true);        // another space: its own
+    assert.deepEqual(keepOpen("x", "sp1", "rules", false, new Set(["sp1"])), { sp1: { rules: false } });
+  });
 
 test("a long tag is cut to its column; a tone is its theme's color; a part of what loads its bar's", () => {
   assert.equal(tagWord("Project"), "Project");
@@ -810,14 +812,6 @@ test("after a save the form opens anew on what was written: a rule on its new ro
   assert.equal(afterSave({ action: "conflict" }, { action: "conflict", way: "remove" }, plan([])), null);
   assert.deepEqual(afterSave({ action: "mode" }, { action: "mode", value: "plan" }, plan([])), { chosen: null,
     ask: { action: "mode" } });
-});
-
-test("the foot says what was saved in core's words: a removal's line, else the change's first line", () => {
-  assert.deepEqual(footWords(plan([], { done: "Removed Bash(curl:*) from Project" })),
-    { text: "Removed Bash(curl:*) from Project", code: false });
-  assert.deepEqual(footWords(plan([], { changes: [{ path: ".claude/settings.json", lines: [["-", '"model": "opus"'],
-    ["+", '"model": "sonnet"']] }] })), { text: '− "model": "opus"', code: true });
-  assert.deepEqual(footWords(plan([])), { text: "", code: true });
 });
 
 test("core's sentences end as the mockup's: a period added, a question kept; a layer's file by its whole path",

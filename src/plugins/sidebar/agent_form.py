@@ -161,10 +161,6 @@ class Form:
             self.remove()
         return None
 
-    def saved(self):
-        """The foot's words once the plan is saved: what was removed, else when it applies."""
-        return self.plan["done"] or low(self.plan["when"] or "")
-
     # --- keys and presses
 
     def handle(self, event):
@@ -251,7 +247,7 @@ class Form:
         for one in self.fields():
             if one["kind"] != "text":
                 found += self.chips(one, room)
-                found += [("said", piece) for piece in pieces(one.get("hint") or "", room) if piece] * self.entered
+                found += [("said", piece) for piece in pieces(one.get("hint") or "", room) if piece]
             elif self.entered:
                 items = one.get("items") or []
                 found += [("item", (one, n)) for n in range(len(items))] + [("text", (one, not items))]
@@ -338,8 +334,8 @@ class Form:
         return end
 
     def chip_row(self, canvas, y, x, one, row, first, hover):
-        """A row of the choice ONE's chips: the one held lit (the accent's with the keys in the form), a grey one
-        that cannot be chosen here."""
+        """A row of the choice ONE's chips: the one held lit (bold on the hover's with the keys in the form: the accent
+        is Save's alone), a grey one that cannot be chosen here."""
         end, held = canvas.width - INSET, self.entered and self.at == one["id"]
         if first and self.column(one):
             canvas.put(y, x, one["label"], Style(fg="text" if held else "muted"))
@@ -349,9 +345,9 @@ class Form:
             lit, target = choice["id"] == one["value"] and one["value"] is not None, ("edit", (
                 "choose", one["id"], choice["id"]))
             if lit:
-                canvas.chip(y, x, width(words) + 2, "button" if self.entered else "input")
+                canvas.chip(y, x, width(words) + 2, "hover" if self.entered else "input")
             canvas.put(y, x + 1, words, Style(fg="muted") if choice["off"] else Style(
-                fg="button_text", bg="button", bold=True) if lit and self.entered else Style(
+                fg="text", bg="hover", bold=True) if lit and self.entered else Style(
                 fg="text", bg="input") if lit else Style(fg="text" if hover == target else "subtext"))
             if not choice["off"]:
                 canvas.region(y, x, x + width(words) + 2, target)

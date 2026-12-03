@@ -21,6 +21,8 @@ from jsonl import obj  # noqa: E402
 SECTIONS = (("subagents", "Subagents"), ("rules", "Rules"), ("skills", "Skills"), ("permissions", "Permissions"),
             ("connectors", "Connectors"))
 PARTS = ("rules", "skills", "connectors")       # what loads at start, the bar's parts and their sections' swatches
+# the sections both clients fold till opened: Usage and Connectors, the problems' home, open
+FOLDED = ("subagents", "rules", "skills", "permissions")
 # a server's state in its row's word and tone; a dim row's server does not run here
 SAID_AS = {ON: ("on", "ok"), FAILED: ("failed", "bad"), SIGN_IN: ("sign in", "warn"), PENDING: ("connecting", "busy"),
            NOT_APPROVED: ("not approved", "off"), OFF_HERE: ("off here", "off"), OFF: ("off", "off"),
@@ -139,10 +141,9 @@ def hook_rows(setup, agent, folder, home):
     for one in sorted(setup["hooks"] or stopped, key=lambda one: one["kind"] != "gate"):
         on = " · ".join([one["event"]] + [one["matcher"]] * (one["matcher"] not in (None, "", "*")))
         own = one["source"] == HERDR_FOLD
-        state = {"text": "hook", "tone": "muted"}
         lines = [["On", on, None], ["From", "this chat's settings", HERDR_FOLD] if own else origin(one, folder, home)]
         rows.append(layer(hook_key(one), "hook", one["name"], properties(
-            one["name"], state, lines + [["Runs", one["command"], None]] * bool(one["command"]),
+            one["name"], None, lines + [["Runs", one["command"], None]] * bool(one["command"]),
             actions=opened([one["path"]] if one["path"] else [], folder, home)),
             note=f"{one['event']} · adds context" if one["kind"] == "context" else f"on {on}",
             place=tag(one), agents=[agent], dim=bool(stopped)))
@@ -323,16 +324,17 @@ def connecting(agent, folder, have=()):
 
 
 def head(setup, agent, folder, parts):
-    """The panel's head: the model (an alias as the newest chat ran it; "runs" its id), effort, what it starts with (the
-    newest chat's first turn, else PARTS' sum as an estimate) of its model's window (the chat's, else the price
-    table's), their line, the problems as chips each leading to its first row."""
+    """The panel's head: the model (an alias as the newest chat ran it; "runs" its id), effort ("runs_effort" its id),
+    what it starts with (the newest chat's first turn, else PARTS' sum as an estimate) of its model's window (the
+    chat's, else the price table's), their line, the problems as chips each leading to its first row."""
     start, told = setup["start"], setup["model"]
     ran, measured = start["model"], start["tokens"] is not None
     model = ran if ran and (not told or words.family(told) == words.family(ran) and not told.startswith(
         ("claude-", "gpt-"))) else told
     window = (start["window"] if model == ran else None) or words.window(
         told if told and told.lower().endswith(words.ONE_M) else model)
-    effort = EFFORTS.get(setup["effort"] or start["effort"])
+    uses = setup["effort"] or start["effort"]
+    effort = EFFORTS.get(uses)
     starts = start["tokens"] if measured else sum(tokens for _, tokens in parts)
     said = f"starts at {'' if measured else '~'}{words.tokens(starts)}" + (
         f" of {words.tokens(window).replace('.0', '')}" if window else "")
@@ -341,7 +343,8 @@ def head(setup, agent, folder, parts):
         found = [one["name"] for one in setup["servers"] if one["state"] == state]
         problems += [{"text": f"{len(found)} {word}", "tone": tone, "row": "connector:" + found[0]}] if found else []
     return {"name": KNOWN[agent]["name"], "where": f"in {os.path.basename(os.path.abspath(folder))}",
-            "model": words.model_name(model) or None, "runs": model or None, "effort": effort, "starts": starts,
+            "model": words.model_name(model) or None, "runs": model or None, "effort": effort,
+            "runs_effort": uses if effort else None, "starts": starts,
             "measured": measured,
             "window": window, "line": " · ".join(part for part in (words.model_name(model), effort, said) if part),
             "problems": problems}

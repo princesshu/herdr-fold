@@ -1651,8 +1651,8 @@ export function guide(proto, cx) {
         warns: ["In git: your team gets it with your next commit"] })) }).draw, 620],
     ["Removed: the foot says so, Undo at its end", agentOf(layersWith("permissions", (one) => ({ rows:
       one.rows.filter((/** @type {any} */ row) => row.id !== CURL.id) }), RULED), { folded: NOT_PERMS,
-      foot: { text: "Removed Bash(curl:*) from Project", code: false, undo: [], word: "Undo", error: null,
-        busy: false } }).draw, 420],
+      foot: { text: "Removed Bash(curl:*) from Project", undo: [], word: "Undo", error: null, busy: false } })
+      .draw, 420],
     ["A conflict: its two ways, the chosen one's line with its file", agentOf(RULED, { chosen: CONFLICT.id,
       folded: NOT_PERMS, edit: editOf(planOf([wayOf("remove")], { submit: "Save", when: "Applies now",
         changes: [changed(FILES.Project, ["-", 'deny "Bash(git push:*)"'])] })) }).draw, 700],
@@ -1677,12 +1677,12 @@ export function guide(proto, cx) {
         changes: [changed(FILES.Project, ["-", '"model": "opus"'], ["+", '"model": "sonnet"'],
           ["+", '"effortLevel": "high"'])], warns: ["ANTHROPIC_MODEL is set: it wins over every file"] })) }).draw,
     520],
-    ["Saved: the head says it, the foot the line written, Undo", agentOf({ ...RULED, head: { ...RULED.head,
+    ["Saved: the head says it, the foot where and when, Undo", agentOf({ ...RULED, head: { ...RULED.head,
       model: "Sonnet", line: "Sonnet · High · starts at 34.2k of 1M" } }, { folded: SECTIONS,
-      foot: { text: '− "model": "opus"', code: true, undo: [], word: "Undo", error: null, busy: false } }).draw,
-    260],
+      foot: { text: "Saved in Project, from the next session", undo: [], word: "Undo", error: null, busy: false } })
+      .draw, 260],
     ["The file changed since: the way back refused, core's words in the foot", agentOf(RULED, { folded: SECTIONS,
-      foot: { text: "", code: true, undo: [], word: "Undo", busy: false,
+      foot: { text: "", undo: [], word: "Undo", busy: false,
         error: ".claude/settings.json changed since: nothing saved" } }).draw, 260],
     ["A skill turned off for the folder: the layers it can be off in", agentOf(SKILLED, { chosen: API_SKILL.id,
       folded: ["rules", "permissions", "connectors", "subagents"], edit: editOf(planOf([switchOf(false)],

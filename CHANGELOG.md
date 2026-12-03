@@ -247,6 +247,12 @@ and `herdr-fold.spaces 0.4.0` (in Tab Layout's place), with herdr-fold's mod for
   itself, its machines' heads too; a hovered machine's head reads; Add machine… wears a server's icon; a project's
   color is never home's. The command palette shows a two-stroke key as two, and the title field's tip says Command
   palette.
+- The Agent panel alike in both clients: Usage and Connectors open, the rest folded till opened; the problems at the
+  end of the model's line; a row's cost in its own column in the TUI too (in a narrow pane the tags go first); the
+  TUI's Connectors head has the app's +; a connector's switch only where it can be turned; Open on every row with a
+  file. After a save the foot says where and when it applies ("Saved in Project, from the next session"); the model's
+  form opens with the model and effort in use where no file names them; a removal names its file in the app; the TUI's
+  Enter does Connect or Retry first, else goes into the form, and its chosen choice is no longer a second accent.
 - One agent list in the Herdr app: the Agent panel's head, the Agents tab's and a new chat's agent chip draw the same
   rows, the agent's own icon, its plan's word or sign in, ✓ on the one in use; a new chat's chip opens a panel as the
   model chip does. A change Claude asks for and one in the timeline are drawn alike, the file's folder beside its

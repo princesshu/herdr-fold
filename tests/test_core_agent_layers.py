@@ -273,7 +273,7 @@ class AgentLayers(AgentHome, unittest.TestCase):
                                         {"part": "connectors", "tokens": 0, "share": 0}])
         # no chat yet: what it starts with estimated from what loads at start, no model nor window known
         self.assertEqual(found["head"], {"name": "Claude", "where": "in lumen-api", "model": None, "runs": None,
-                                         "effort": None,
+                                         "effort": None, "runs_effort": None,
                                          "starts": 0, "measured": False, "window": None, "line": "starts at ~0",
                                          "problems": []})
         self.assertIsNone(found["error"])
@@ -719,6 +719,7 @@ class AgentLayers(AgentHome, unittest.TestCase):
         window = agent_setup.words.window("claude-opus-5-5")
         self.assertEqual((head["model"], head["effort"], head["starts"], head["measured"], head["window"]),
                          ("Opus 5.5", "High", 34200, True, window))
+        self.assertEqual(head["runs_effort"], "high")                # the id the model's form opens with
         self.assertEqual(head["line"], f"Opus 5.5 · High · starts at 34.2k of {window // 1000000}M")
         # an alias as the chat ran it; another family, or a whole id, as the setting says
         self.settings("user", model="opus")

@@ -95,8 +95,8 @@ five rows, its problems and what the open chat used, then `N more`, which opens 
 Mode, Approval and Sandbox are always there. Where no file sets one, its tag is `Default` and its note is the agent's
 own default (`Manual`, `off`, `Codex's default`).
 
-What opens and folds differs: in the TUI, Usage and Connectors are open and the rest folded until opened, kept in
-every tab; in the app every section is open but Subagents, kept per space.
+Usage and Connectors are open and the rest folded until opened, in both; the TUI keeps what you open in every tab,
+the app per space.
 
 ### Usage
 
@@ -137,8 +137,9 @@ the status line keeps for this is in [The status line](usage.md#the-status-line)
 
 One column of marks stands before the names: ✕ red for a connector that failed, a yellow dot for one to sign in to
 or for a conflict, a green dot for what the open chat used. On and off have no mark. A row ends with its state (`32
-tools`, `on`, `failed`, `sign in`, `off here`; `allow`, `ask`, `deny`) and where it comes from (Global, Project,
-Local, Managed, claude.ai, Built-in, a plugin's name), each in a column; the tags are muted, never a hue. A known
+tools`, `on`, `failed`, `sign in`, `off here`; `allow`, `ask`, `deny`), where it comes from (Global, Project,
+Local, Managed, claude.ai, Built-in, a plugin's name) and what it loads (`1.8k`), each in a column; the tags and the
+costs are muted, never a hue. In a narrow pane the tags go first, then the costs; the states stay. A known
 service's connector is named as its maker writes it (Sentry, ElevenLabs, fal, FLUX), its name in the agent's config
 in its properties (`Name`), and wears its logo where the maker's licence gives one (SVG Logos'; FLUX and Meshy their
 letter; the TUI: its glyph or its letter). A file both agents read carries both agents' icons in the app.
@@ -164,7 +165,7 @@ its buttons:
 
 ### Adding a connector
 
-A connector is added from Connectors' + (the TUI: More's `Add from claude.ai…` and `Add by URL…`, or `a`). `From
+A connector is added from Connectors' + (the TUI: also More's `Add from claude.ai…` and `Add by URL…`, or `a`). `From
 claude.ai…` opens claude.ai's connectors page. `By URL…` is a form: Name (letters, digits, `-`, `_`), URL (https, or
 http to this machine) and, for Claude, For: this folder (Claude's `local` scope) or `All projects` (`user`). `Add and
 connect` runs the agent's own `mcp add`. Codex adds for every folder. Under them, by name and logo (the TUI: `Add
@@ -199,11 +200,12 @@ Every form works the same way:
    override it (a stronger layer, the environment, a rule that hides the new one), and in red why it cannot be saved.
    The change is tried on the file as it is, so a file that cannot take it says so here.
 3. Save (`Add`, `Remove`) writes one key in one file. A removal asks once first (`Remove from Project?`).
-4. The setup is read again, and a line at the panel's foot says what was saved, with Undo.
+4. The setup is read again, and a line at the panel's foot says where it was saved and when it applies (`Saved in
+   Project, from the next session`; a removal: `Removed Bash(curl:*) from Project`), with Undo.
 
-In the TUI → (or Enter) puts the keys in the form, ↑ ↓ step through its controls, ← → or Space choose, Tab changes
-the layer, Enter saves and Esc leaves; `x` on a rule removes it. In the app Tab steps, Enter in a field saves and Esc
-cancels.
+In the TUI → (or Enter, where the row offers no Connect or Retry) puts the keys in the form, ↑ ↓ step through its
+controls, ← → or Space choose, Tab changes the layer, Enter saves and Esc leaves; `x` on a rule removes it. In the app
+Tab steps, Enter in a field saves and Esc cancels.
 
 ### The layers and their files
 
@@ -251,10 +253,10 @@ Notes on single edits:
 
 - Mode: Manual, Edit automatically, Plan, Auto, Don't ask, Bypass permissions. Auto and Bypass permissions are grey
   outside Global, where Claude ignores them.
-- Model and effort: the file takes effect from the next session. A running Claude chat can be switched at once with
-  `Switch this chat now`: the app sends `/model` and `/effort` to it, the TUI types them into the tab's Claude for
-  you to send. A model or effort set in the environment (`ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL`) wins over
-  every file, and the form says so.
+- Model and effort: the form opens with those in use where no file names them, and the file takes effect from the
+  next session. A running Claude chat is switched at once in the app by the prompt's model chip; in the TUI the
+  form's `Switch this chat now` types `/model` and `/effort` into the tab's Claude for you to send. A model or effort
+  set in the environment (`ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL`) wins over every file, and the form says so.
 - Sandbox hosts: a host that comes from an allow rule (`WebFetch(domain:…)`) has no ×; its rule's row removes it.
   `More options` opens the file for the rest (filesystem rules, excluded commands).
 - A rule: a change in place keeps the rule's position in its list. A move between layers changes two files; if the

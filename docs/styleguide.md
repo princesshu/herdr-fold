@@ -367,7 +367,7 @@ The dock's fifth view, as center-chat.html's Agent panel: an agent's setup as la
 | Change | 8 and 6 in on `canvas`, rounded 6, 11, a line 16: core's lines in the code font, one taken out after `−` in `ansi1`, one put in after `+` in `ansi2` (each 4.5:1 on it), the file's path in `muted` over its lines where no layer is offered or two files change; 4 under them when it applies in `muted`, the text's font |
 | Warning, refusal | 11, a line 16, a sentence: a warning in `ansi3`, a refusal in `ansi1`, each 4.5:1 on the level |
 | Form's buttons | the row's own while its form is untouched, then `More options` and `Remove` plain; touched, in their place `Cancel` plain and the one solid button at the row's end (core's word), at half strength while nothing can be saved; a removal's question 12 semibold over its line |
-| Foot | after a save, under the properties: 32 high, 12 in, a hairline over it, on the side's level; what was saved 12 in `muted` (a written line in the code font 11), cut; `Undo` semibold at its end; a way back refused in `ansi1` in the words' place |
+| Foot | after a save, under the properties: 32 high, 12 in, a hairline over it, on the side's level; core's words for what was saved (where, and when it applies) 12 in `muted`, cut; `Undo` semibold at its end; a way back refused in `ansi1` in the words' place |
 
 ![The chosen row's properties under the layers: sentry failed, where it is from, what it runs, its error, Retry and
 its file; Retry pressed, Claude checking it; a check that could not

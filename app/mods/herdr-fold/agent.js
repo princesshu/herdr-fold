@@ -9,7 +9,7 @@ import { panelStep, RECENT_AGENTS } from "./agents.js";
 import { AGENT_LAYERS, AGENT_STATE, CONNECTORS, HARNESS, REPORT, TOKENS, USAGE } from "./helper.js";
 import { actionLook, afterSave, AGENT_ASK, AGENT_CHOSEN, AGENT_OPEN, AGENT_PROBLEMS, agentList, agentOf, approves,
   asked, asking, bodyHeight, changeLine, CHIP_LIFT, chipColors, chosenAgent, chosenFill, chosenRow, claudeIn,
-  conflicted, DEFAULT, doable, errorColors, filePath, footWords, formAsk, GROUP_H, HEAD_H, headline, headParts,
+  conflicted, DEFAULT, doable, errorColors, filePath, formAsk, GROUP_H, HEAD_H, headline, headParts,
   keepAgent, keepOpen, keepProblems, LABEL, layersShown, levelFill, levelInk, loginRun, MODEL, MODEL_W, MORE_H, NAMES,
   NARROW, overdue, partColor, printedAddress, propertyLines, READ, removable, resetWords, ROW_H, rowless, RULE,
   sayOnly, sectionOpen, sentence, SERVER, serverOf, shown, signingRow, signIns, signInTab, switchShown, tabAgent,
@@ -192,8 +192,8 @@ function setupChanged(reader, cx) {
 /** A row's form as core plans it (harness.py): what it opened with and asks now, a built-in subagent's NAME, the
  * newest PLAN, its text fields' INPUTS. @typedef {{ base: Ask, ask: Ask, name: string | null, plan: Plan | null,
  * inputs: Record<string, any>, typed: Record<string, string>, focus: string | null } & Standing} Edit */
-/** The last save: its words (CODE: a change's line), core's way back and its word, a way back refused.
- * @typedef {{ text: string, code: boolean, undo: any[], word: string, error: string | null, busy: boolean }} Foot */
+/** The last save: core's words for it, its way back and its word, a way back refused.
+ * @typedef {{ text: string, undo: any[], word: string, error: string | null, busy: boolean }} Foot */
 /** What draw() takes besides the view's own state: the agent, the app's programs, each section's fold, the panel's
  * width (under NARROW its tags go). @typedef {{ agent: string, programs: Record<string, any>,
  * open: (section: string) => boolean, px: number }} Look */
@@ -599,7 +599,7 @@ export class AgentView {
         const done = await this.write(plan.edits);
         if (key !== this.key) return;
         if (!done.applied) return void (edit.error = done.error);
-        this.foot = { ...footWords(plan), undo: done.undo, word: plan.undo, error: null, busy: false };
+        this.foot = { text: plan.done ?? "", undo: done.undo, word: plan.undo, error: null, busy: false };
         if (this.edit === edit) {
           const next = afterSave(edit.base, edit.ask, plan);
           this.chosen = next ? next.chosen ?? this.chosen : null;
@@ -1553,10 +1553,10 @@ export class AgentView {
   }
 
   /** What a save changes (the mockup's .diff): on the window's level, core's lines in the code font 11, one taken out
-   * red, one put in green; each file named where the form offers no layer or two files change; under them when it
-   * applies. @param {Plan} plan */
+   * red, one put in green; each file named where the form offers no layer, asks (a removal) or two files change;
+   * under them when it applies. @param {Plan} plan */
   changes(t, plan) {
-    const named = !plan.layers.length || plan.changes.length > 1;
+    const named = !plan.layers.length || Boolean(plan.ask) || plan.changes.length > 1;
     return v_flex().flex_none().px(8).py(6).gap(4).rounded(6).bg(t.canvas).text_size(11).line_height("16px")
       .child(v_flex().font_family(codeFont()).children(plan.changes.flatMap((one) => [
         ...(named ? [div().text_color(t.muted).child(one.path)] : []),
@@ -1589,14 +1589,13 @@ export class AgentView {
           (/** @type {any} */ cx) => this.save(cx)).when(!saves, (/** @type {any} */ e) => e.opacity(0.5)))));
   }
 
-  /** The foot after a save (the mockup's .pfoot), FOOT high under a hairline: what was written, core's words or the
-   * change's line in the code font, and Undo; a way back refused, core's words in red. */
+  /** The foot after a save (the mockup's .pfoot), FOOT high under a hairline: core's words for what was written
+   * (where, and when it applies; a removal's), and Undo; a way back refused, core's words in red. */
   footed(t) {
     const foot = /** @type {Foot} */ (this.foot), ground = t.chrome;
     return h_flex().id(`agent-foot-${this.slides}`).h(FOOT).flex_none().px(PAD).gap(8).items_center().border_t(1)
       .border_color(t.border).bg(ground).text_size(12)
       .child(div().flex_1().min_w(0).truncate().text_color(foot.error ? toneInk(t, "bad", ground) : t.muted)
-        .when(foot.code && !foot.error, (e) => e.font_family(codeFont()).text_size(11))
         .child(foot.error ? sentence(foot.error) : foot.text))
       .child(div().id(`agent-undo-${this.slides}`).flex_none().font_semibold()
         .text_color(foot.busy ? t.dim : t.foreground)

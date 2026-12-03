@@ -1,6 +1,6 @@
 // @ts-check
 // Generated from core/ by tools/build.py (change them there): each module's source, run with Python's -c; its tables
-// (MEDIA_*, AGENT_BRANDS, RUN_WHERE, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, THEME_NAMES); MACHINE_WORDS en.txt's.
+// (MEDIA_*, AGENT_*, RUN_WHERE, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, THEME_NAMES); MACHINE_WORDS en.txt's.
 export const AGENT_LAYERS = [
   "import sys as _sys, types as _types",
   "_sys.modules['model_windows'] = _types.ModuleType('model_windows')",
@@ -1391,6 +1391,7 @@ export const AGENT_LAYERS = [
     "(\"permissions\", \"Permissions\"),',",
   "'            (\"connectors\", \"Connectors\"))',",
   "'PARTS = (\"rules\", \"skills\", \"connectors\")',",
+  "'FOLDED = (\"subagents\", \"rules\", \"skills\", \"permissions\")',",
   "'SAID_AS = {ON: (\"on\", \"ok\"), FAILED: (\"failed\", \"bad\"), SIGN_IN: (\"sign in\", \"warn\"), PENDING: " +
     "(\"connecting\", \"busy\"),',",
   "'           NOT_APPROVED: (\"not approved\", \"off\"), OFF_HERE: (\"off here\", \"off\"), OFF: (\"off\", " +
@@ -1486,11 +1487,10 @@ export const AGENT_LAYERS = [
   "'        on = \" \u00b7 \".join([one[\"event\"]] + [one[\"matcher\"]] * (one[\"matcher\"] not in (None, " +
     "\"\", \"*\")))',",
   "'        own = one[\"source\"] == HERDR_FOLD',",
-  "'        state = {\"text\": \"hook\", \"tone\": \"muted\"}',",
   "'        lines = [[\"On\", on, None], [\"From\", \"this chat\\'s settings\", HERDR_FOLD] if own else " +
     "origin(one, folder, home)]',",
   "'        rows.append(layer(hook_key(one), \"hook\", one[\"name\"], properties(',",
-  "'            one[\"name\"], state, lines + [[\"Runs\", one[\"command\"], None]] * bool(one[\"command\"]),',",
+  "'            one[\"name\"], None, lines + [[\"Runs\", one[\"command\"], None]] * bool(one[\"command\"]),',",
   "'            actions=opened([one[\"path\"]] if one[\"path\"] else [], folder, home)),',",
   "'            note=f\"{one[\\'event\\']} \u00b7 adds context\" if one[\"kind\"] == \"context\" else f\"on " +
     "{on}\",',",
@@ -1677,7 +1677,8 @@ export const AGENT_LAYERS = [
   "'        (\"claude-\", \"gpt-\"))) else told',",
   "'    window = (start[\"window\"] if model == ran else None) or words.window(',",
   "'        told if told and told.lower().endswith(words.ONE_M) else model)',",
-  "'    effort = EFFORTS.get(setup[\"effort\"] or start[\"effort\"])',",
+  "'    uses = setup[\"effort\"] or start[\"effort\"]',",
+  "'    effort = EFFORTS.get(uses)',",
   "'    starts = start[\"tokens\"] if measured else sum(tokens for _, tokens in parts)',",
   "'    said = f\"starts at {\\'\\' if measured else \\'~\\'}{words.tokens(starts)}\" + (',",
   "'        f\" of {words.tokens(window).replace(\\'.0\\', \\'\\')}\" if window else \"\")',",
@@ -1688,8 +1689,8 @@ export const AGENT_LAYERS = [
     "found[0]}] if found else []',",
   "'    return {\"name\": KNOWN[agent][\"name\"], \"where\": f\"in " +
     "{os.path.basename(os.path.abspath(folder))}\",',",
-  "'            \"model\": words.model_name(model) or None, \"runs\": model or None, \"effort\": effort, " +
-    "\"starts\": starts,',",
+  "'            \"model\": words.model_name(model) or None, \"runs\": model or None, \"effort\": effort,',",
+  "'            \"runs_effort\": uses if effort else None, \"starts\": starts,',",
   "'            \"measured\": measured,',",
   "'            \"window\": window, \"line\": \" \u00b7 \".join(part for part in (words.model_name(model), " +
     "effort, said) if part),',",
@@ -17040,6 +17041,7 @@ export const GRAPH = [
     "(\"permissions\", \"Permissions\"),',",
   "'            (\"connectors\", \"Connectors\"))',",
   "'PARTS = (\"rules\", \"skills\", \"connectors\")',",
+  "'FOLDED = (\"subagents\", \"rules\", \"skills\", \"permissions\")',",
   "'SAID_AS = {ON: (\"on\", \"ok\"), FAILED: (\"failed\", \"bad\"), SIGN_IN: (\"sign in\", \"warn\"), PENDING: " +
     "(\"connecting\", \"busy\"),',",
   "'           NOT_APPROVED: (\"not approved\", \"off\"), OFF_HERE: (\"off here\", \"off\"), OFF: (\"off\", " +
@@ -17135,11 +17137,10 @@ export const GRAPH = [
   "'        on = \" \u00b7 \".join([one[\"event\"]] + [one[\"matcher\"]] * (one[\"matcher\"] not in (None, " +
     "\"\", \"*\")))',",
   "'        own = one[\"source\"] == HERDR_FOLD',",
-  "'        state = {\"text\": \"hook\", \"tone\": \"muted\"}',",
   "'        lines = [[\"On\", on, None], [\"From\", \"this chat\\'s settings\", HERDR_FOLD] if own else " +
     "origin(one, folder, home)]',",
   "'        rows.append(layer(hook_key(one), \"hook\", one[\"name\"], properties(',",
-  "'            one[\"name\"], state, lines + [[\"Runs\", one[\"command\"], None]] * bool(one[\"command\"]),',",
+  "'            one[\"name\"], None, lines + [[\"Runs\", one[\"command\"], None]] * bool(one[\"command\"]),',",
   "'            actions=opened([one[\"path\"]] if one[\"path\"] else [], folder, home)),',",
   "'            note=f\"{one[\\'event\\']} \u00b7 adds context\" if one[\"kind\"] == \"context\" else f\"on " +
     "{on}\",',",
@@ -17326,7 +17327,8 @@ export const GRAPH = [
   "'        (\"claude-\", \"gpt-\"))) else told',",
   "'    window = (start[\"window\"] if model == ran else None) or words.window(',",
   "'        told if told and told.lower().endswith(words.ONE_M) else model)',",
-  "'    effort = EFFORTS.get(setup[\"effort\"] or start[\"effort\"])',",
+  "'    uses = setup[\"effort\"] or start[\"effort\"]',",
+  "'    effort = EFFORTS.get(uses)',",
   "'    starts = start[\"tokens\"] if measured else sum(tokens for _, tokens in parts)',",
   "'    said = f\"starts at {\\'\\' if measured else \\'~\\'}{words.tokens(starts)}\" + (',",
   "'        f\" of {words.tokens(window).replace(\\'.0\\', \\'\\')}\" if window else \"\")',",
@@ -17337,8 +17339,8 @@ export const GRAPH = [
     "found[0]}] if found else []',",
   "'    return {\"name\": KNOWN[agent][\"name\"], \"where\": f\"in " +
     "{os.path.basename(os.path.abspath(folder))}\",',",
-  "'            \"model\": words.model_name(model) or None, \"runs\": model or None, \"effort\": effort, " +
-    "\"starts\": starts,',",
+  "'            \"model\": words.model_name(model) or None, \"runs\": model or None, \"effort\": effort,',",
+  "'            \"runs_effort\": uses if effort else None, \"starts\": starts,',",
   "'            \"measured\": measured,',",
   "'            \"window\": window, \"line\": \" \u00b7 \".join(part for part in (words.model_name(model), " +
     "effort, said) if part),',",
@@ -19649,6 +19651,10 @@ export const HARNESS = [
   "        else:",
   "            plan.update(edits=list(edits), changes=changes(agent, folder, home, edits), when=when, " +
     "submit=submit)",
+  "    if plan[\"edits\"] and plan[\"done\"] is None:     # the foot's line after the save in both clients: " +
+    "where, and when",
+  "        where = f\"{plan['saved']} {layer}\" if layer else \"Saved\"",
+  "        plan[\"done\"] = f\"{where}, {when[:1].lower()}{when[1:]}\" if when else where",
   "    return plan",
   "",
   "",
@@ -19682,17 +19688,17 @@ export const HARNESS = [
   "",
   "",
   "def model(agent, folder, home, asked):",
-  "    \"\"\"The model and the effort a chat starts with: {\"model\": an alias or an id, \"effort\", \"runs\": " +
-    "the head's, the",
-  "    model in use where no file names one}. Claude's effort is kept where that model reads it: under its own " +
-    "id in",
+  "    \"\"\"The model and effort a chat starts with: {\"model\": an alias or id, \"effort\", \"runs\", " +
+    "\"runs_effort\": the head's,",
+  "    those in use where no file names them}. Claude's effort is kept where that model reads it: under its " +
+    "own id in",
   "    modelSettings (words.own_effort()), else effortLevel. \"say\": what a running Claude chat is told to " +
     "switch now.\"\"\"",
   "    codex, wanted, runs = agent == \"codex\", [asked.get(\"model\"), asked.get(\"effort\")], " +
     "asked.get(\"runs\")",
   "    models, efforts = told(agent, folder, home, (\"model\",)), CODEX_EFFORTS if codex else CLAUDE_EFFORTS",
-  "    if any(one is not None and not plain(one, MODEL) for one in (wanted[0], runs)) or wanted[1] not in " +
-    "(None, *efforts):",
+  "    if any(one is not None and not plain(one, MODEL) for one in (wanted[0], runs)) or any(",
+  "            one not in (None, *efforts) for one in (wanted[1], asked.get(\"runs_effort\"))):",
   "        raise ValueError(\"not a model or an effort\")",
   "    own = None if codex else words.own_effort(wanted[0] or last(models) or runs)",
   "    keys = ((\"model\",), (\"model_reasoning_effort\",) if codex else (\"modelSettings\", own, " +
@@ -19707,7 +19713,10 @@ export const HARNESS = [
   "    files = [setup.obj(setup.read_json(path).get(\"env\")) for path, _ in setup.settings(folder, home)]",
   "    warns += [f\"{env} is set: it wins over every file\" for env in (\"ANTHROPIC_MODEL\", setup.EFFORT_ENV)",
   "              if not codex and (os.environ.get(env) or any(one.get(env) for one in files))]",
-  "    shown = [value or one.get(layer) or last(one) for value, one in zip(wanted, found)]",
+  "    shown = [value or one.get(layer) or last(one) or ran for value, one, ran in zip(wanted, found, (runs, " +
+    "asked.get(",
+  "        \"runs_effort\")))]                           # where no file names them: the model and effort the " +
+    "head says",
   "    ids = sorted((one for one in WINDOWS if \"codex\" in one), reverse=True) if codex else " +
     "list(words.FAMILIES)",
   "    ids += [one for one in shown[:1] if isinstance(one, str) and one not in ids]",
@@ -31047,6 +31056,7 @@ export const MEDIA_SERVICES = {
 export const AGENT_BRANDS = {
   "gemini": "gemini-cli"
 };
+export const AGENT_FOLDED = ["subagents", "rules", "skills", "permissions"];
 export const RUN_WHERE = [["here", "This computer"], ["cloud", "Cloud"]];
 export const OUTPUT_LINES = 400;
 export const ISSUES_STALE = 60;

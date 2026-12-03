@@ -114,6 +114,9 @@ def planned(agent, folder, home, fields, layer=None, among=None, edits=(), when=
             plan["error"] = str(why)
         else:
             plan.update(edits=list(edits), changes=changes(agent, folder, home, edits), when=when, submit=submit)
+    if plan["edits"] and plan["done"] is None:     # the foot's line after the save in both clients: where, and when
+        where = f"{plan['saved']} {layer}" if layer else "Saved"
+        plan["done"] = f"{where}, {when[:1].lower()}{when[1:]}" if when else where
     return plan
 
 
@@ -144,12 +147,13 @@ def mode(agent, folder, home, asked):
 
 
 def model(agent, folder, home, asked):
-    """The model and the effort a chat starts with: {"model": an alias or an id, "effort", "runs": the head's, the
-    model in use where no file names one}. Claude's effort is kept where that model reads it: under its own id in
+    """The model and effort a chat starts with: {"model": an alias or id, "effort", "runs", "runs_effort": the head's,
+    those in use where no file names them}. Claude's effort is kept where that model reads it: under its own id in
     modelSettings (words.own_effort()), else effortLevel. "say": what a running Claude chat is told to switch now."""
     codex, wanted, runs = agent == "codex", [asked.get("model"), asked.get("effort")], asked.get("runs")
     models, efforts = told(agent, folder, home, ("model",)), CODEX_EFFORTS if codex else CLAUDE_EFFORTS
-    if any(one is not None and not plain(one, MODEL) for one in (wanted[0], runs)) or wanted[1] not in (None, *efforts):
+    if any(one is not None and not plain(one, MODEL) for one in (wanted[0], runs)) or any(
+            one not in (None, *efforts) for one in (wanted[1], asked.get("runs_effort"))):
         raise ValueError("not a model or an effort")
     own = None if codex else words.own_effort(wanted[0] or last(models) or runs)
     keys = (("model",), ("model_reasoning_effort",) if codex else ("modelSettings", own, "effortLevel") if own
@@ -162,7 +166,8 @@ def model(agent, folder, home, asked):
     files = [setup.obj(setup.read_json(path).get("env")) for path, _ in setup.settings(folder, home)]
     warns += [f"{env} is set: it wins over every file" for env in ("ANTHROPIC_MODEL", setup.EFFORT_ENV)
               if not codex and (os.environ.get(env) or any(one.get(env) for one in files))]
-    shown = [value or one.get(layer) or last(one) for value, one in zip(wanted, found)]
+    shown = [value or one.get(layer) or last(one) or ran for value, one, ran in zip(wanted, found, (runs, asked.get(
+        "runs_effort")))]                           # where no file names them: the model and effort the head says
     ids = sorted((one for one in WINDOWS if "codex" in one), reverse=True) if codex else list(words.FAMILIES)
     ids += [one for one in shown[:1] if isinstance(one, str) and one not in ids]
     return planned(agent, folder, home, [

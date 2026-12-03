@@ -2,6 +2,7 @@
 // The Agent panel's own rules, pure: which agent it shows, which of a section's rows, what a filter finds, each
 // tone's color. The words, their order and the properties are core's (agent_layers.py's layers()), the TUI's too.
 import { contrast, mixColor, readableOn } from "./agents.js";
+import { AGENT_FOLDED } from "./helper.js";
 import { money, whole } from "./report.js";
 
 export const AGENT_CHOSEN = "herdr-fold.agent-chosen";   // shared: each space's agent, picked in the panel's head
@@ -29,7 +30,6 @@ export const GRAPHED = ["claude", "codex"];             // those graph.py draws 
 const EDITED = ["claude", "codex"];                     // those whose harness core changes (harness.py)
 export const NAMES = /** @type {Record<string, string>} */ ({ claude: "Claude", codex: "Codex",
   opencode: "OpenCode", copilot: "Copilot" });          // as core's
-export const FOLDED = ["subagents"];                    // folded till opened, as center-chat.html's Agent panel
 export const FIRST = 5;           // rows a section shows before "N more": its problems and used ones always
 export const TAG = 12;            // characters of a tag at most (a plugin's name may be long), as the TUI's cells
 export const NARROW = 300;        // px: a panel under it drops its tags; the states and the costs stay
@@ -124,11 +124,11 @@ export function bodyHeight({ rows, more, groups }) {
     + high(group.rows, group.more), 0);
 }
 
-/** Whether SECTION is open in SPACE: as KEPT ({space: {section: open}}) has it, else all but FOLDED.
+/** Whether SECTION is open in SPACE: as KEPT ({space: {section: open}}) has it, else all but core's folded ones.
  * @param {any} kept @param {string | null} space @param {string} section */
 export function sectionOpen(kept, space, section) {
   const mine = kept && typeof kept === "object" && space !== null ? kept[space] : null;
-  return typeof mine?.[section] === "boolean" ? mine[section] : !FOLDED.includes(section);
+  return typeof mine?.[section] === "boolean" ? mine[section] : !AGENT_FOLDED.includes(section);
 }
 
 /** KEPT with SECTION open or not (OPEN) in SPACE, the spaces no longer LIVE left out. @param {any} kept
@@ -247,7 +247,8 @@ export const doable = (row, agent = "claude") => (row.properties?.actions ?? [])
  * agent @param {string | null} id @param {Row | null} row @param {any} head @param {string | null} [name] */
 export function formAsk(agent, id, row, head, name = null) {
   if (!EDITED.includes(agent)) return null;
-  if (id === MODEL) return { action: "model", ...(head?.runs ? { runs: head.runs } : {}) };
+  if (id === MODEL) return { action: "model", ...(head?.runs ? { runs: head.runs } : {}),
+    ...(head?.runs_effort ? { runs_effort: head.runs_effort } : {}) };
   if (id === "sandbox" || id === (agent === "claude" ? "mode" : "approval")) return { action: id };
   if (agent !== "claude" || !id) return null;
   if (id === RULE || id === HOOKS) return { action: id };
@@ -311,13 +312,6 @@ export function afterSave(base, ask, plan) {
 
 /** A change's line as it is drawn: its sign (a true minus), then core's text. @param {[string, string]} line */
 export const changeLine = ([sign, text]) => `${sign === "-" ? "−" : sign} ${text}`;
-
-/** The foot's words after PLAN was saved: core's own (a removal's), else the change's first line, as CODE.
- * @param {Plan} plan */
-export function footWords(plan) {
-  const first = plan.changes[0]?.lines[0];
-  return plan.done ? { text: plan.done, code: false } : { text: first ? changeLine(first) : "", code: true };
-}
 
 /** Core's WORDS as a sentence, as the mockup ends its notes and warnings: a period where they end with no mark.
  * @param {string} words */

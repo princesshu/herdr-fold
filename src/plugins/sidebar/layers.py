@@ -6,17 +6,16 @@ import time
 import usage
 import widgets
 from agent_form import REMOVE_KEY, Form
-from agent_layers import NOT_APPROVED, SAID_AS
+from agent_layers import FOLDED, NOT_APPROVED, SAID_AS
 from agent_setup import READ
 from agent_state import HERE
 from connectors import BRANDS
 from icons import glyphs, network_mark
 from machine_graph import COLUMNS as MACHINE_COLUMNS, IN_USE, MAC, STANDBY, seen_words
-from screen import AIR, CONTENT, INSET, MAIN_BUTTON, PAD, SPINNER, Style, after, truncate, width
+from screen import AIR, CONTENT, INSET, PAD, SPINNER, Style, after, truncate, width
 from vt import Key, Mouse
 from widgets import MENU_WIDEST, Action, Keyed, Menu, Popup, TextInput, wrap
 
-FOLDED = ("subagents", "rules", "skills", "permissions")     # folded till opened: Connectors, the problems' home, open
 FIRST = 5                     # rows a section shows before "N more": its problems and used ones always
 TAG = 12                      # cells a tag takes at most (a plugin's name may be long)
 NAME_LEAST = 8                # cells a section's names keep at least: below that its tags go, its states stay
@@ -26,15 +25,16 @@ TEXT_ROWS, ERROR_ROWS = 3, 2  # rows of a chosen row's text (a rule's first line
 # A connector's Turn off and Turn on are its form's switch
 WORKS = ("open", "retry", "connect", "sign-out", "reopen", "cancel", "graph")
 CLAUDES = ("retry",)
+ENTER = ("connect", "retry")  # the actions Enter does before a row's form: what its server needs first
 ASKS = {"retry": "retry_server", "connect": "connect_server", "sign-out": "sign_out_server",
         "reopen": "reopen_sign_in", "cancel": "cancel_sign_in"}          # what an action asks the family for
 ADD_KEY, USAGE_KEY, GRAPH_KEY, RUNS_KEY = "a", "U", "g", "r"   # the form, the Usage and Runs views, the graph
 UNDO_KEY = "u"                # the foot line's Undo, while it shows
 WAITS = SAID_AS[NOT_APPROVED][0]     # a project server's state before it is approved: its form is core's two words
+TURNED = ("turn-off", "turn-on")     # core's actions a connector's switch does: its form only where core offers one
 EDITED = ("claude", "codex")  # the agents whose harness core changes (harness.py)
 RULES = "permissions"         # the section a rule is added in: `a` on it, its head's +
 PLUS = "+"
-OWN_FILE = ("mode", "approval", "sandbox", "permission:", "conflict:")     # rows whose form names their file
 PLUGIN = "Plugin"             # where a plugin's subagent is from (core's origin()): it turns off with its plugin
 # More's lines while this view shows (connectors.html's ⋯ menu), a key at the right of those it has
 OPEN_USAGE, SHOW_GRAPH, REFRESH = Keyed("Open Usage", USAGE_KEY), Keyed("Show graph", GRAPH_KEY), "Refresh"
@@ -416,11 +416,10 @@ def parts_of(section):
     return [section] + section["groups"]
 
 
-def doable(row, agent="claude", filed=False):
-    """ROW's actions this client can do, Claude's own commands only for AGENT Claude; FILED: its form names its file,
-    which opens there."""
+def doable(row, agent="claude"):
+    """ROW's actions this client can do, Claude's own commands only for AGENT Claude."""
     return [one for one in row["properties"]["actions"] if one["id"] in WORKS
-            and (agent == "claude" or one["id"] not in CLAUDES) and not (filed and one["id"] == "open")]
+            and (agent == "claude" or one["id"] not in CLAUDES)]
 
 
 def server_of(key):
@@ -509,8 +508,7 @@ class Layers:
         return (self.answer or {}).get("agent")
 
     def doable(self, row):
-        form = self.edit if self.edit and self.edit.key == ("row", row["id"]) else None
-        return doable(row, self.agent(), row["id"].startswith(OWN_FILE) and bool(form and not form.locked()))
+        return doable(row, self.agent())
 
     # --- the chosen item's form (core's plan, which the family asks for)
 
@@ -522,8 +520,8 @@ class Layers:
         kind, name = key
         head = self.answer["head"]
         if key == MODEL:
-            return {"action": "model", **({"runs": head["runs"]} if head.get("runs") else {})} if head.get(
-                "line") else None
+            ran = {key: head[key] for key in ("runs", "runs_effort") if head.get(key)}   # what the form opens with
+            return {"action": "model", **ran} if head.get("line") else None
         if kind == "group":
             return {"action": name}
         row = next((row for section in self.sections() for part in parts_of(section) for row in part["rows"]
@@ -535,6 +533,9 @@ class Layers:
             behavior, _, rule = rest.partition(":")
             return {"action": "conflict", "behavior": behavior, "rule": rule} if part == "conflict" else {
                 "action": "rule", "was": {"rule": rule, "behavior": behavior, "layer": row["tag"]}}
+        if part == "connector" and not (any(one["id"] in TURNED for one in row["properties"]["actions"]) or (
+                row["state"] or {}).get("text") == WAITS):           # a switch where core turns it, or it waits
+            return None
         if part == "connector":
             sizes = {"starts": head.get("starts"), "tokens": row["tokens"]}
             return {"action": part, "name": rest, **{key: size for key, size in sizes.items() if size is not None}}
@@ -580,7 +581,7 @@ class Layers:
         with no Claude in the tab says what it waits for (core's words); a rule's form left is gone."""
         form = self.edit
         if action and action.name == "save_harness":
-            self.saving = {"words": form.saved(), "label": form.plan["undo"]}
+            self.saving = {"words": form.plan["done"], "label": form.plan["undo"]}
         if action and action.name == "turn_server" and not self.claude():
             action = Action("say", (self.answer["connect"]["needs"]["turn-on"],))
         if not form.entered and form.key[0] == "section":
@@ -770,15 +771,19 @@ class Layers:
 
     @staticmethod
     def column(rows, cells, name):
-        """Where ROWS, every section's, folded or not, end their states and how wide their tags are, the same for
-        each, so nothing moves as one opens: (state end, tag cells); no tags where names from column NAME would keep
-        fewer than NAME_LEAST cells."""
+        """Where ROWS, every section's, folded or not, end their states and how wide their tags and costs are, the
+        same for each, so nothing moves as one opens: (state end, tag cells, cost cells); where names from column NAME
+        would keep fewer than NAME_LEAST cells the tags go, then the costs; the states stay."""
         edge = cells - CONTENT
         tags = max([min(TAG, width(row["tag"])) for row in rows if row["tag"]] or [0])
+        costs = max([width(row["cost"]) for row in rows if row["cost"]] or [0])
         states = max([width(row["state"]["text"]) for row in rows if row["state"]] or [0])
-        if tags and edge - tags - 2 - states - 2 - name < NAME_LEAST:
+        ends = lambda: edge - sum(one + 2 for one in (tags, costs) if one)      # noqa: E731 (the states' end)
+        if tags and ends() - states - 2 - name < NAME_LEAST:
             tags = 0
-        return edge - tags - (2 if tags else 0), tags
+        if costs and ends() - states - 2 - name < NAME_LEAST:
+            costs = 0
+        return ends(), tags, costs
 
     def properties(self, row, room):
         """ROW's properties as lines ROOM cells wide: label and value in aligned columns (a third at the right), none
@@ -857,43 +862,42 @@ class Layers:
         self.top = max(0, min(self.top, len(lines) - rows))
 
     def head(self, canvas, y):
-        """The agent's name bold, "in <folder>" dim and ⌄ AIR after them (Enter or a press opens the agents' list), its
-        problems at the right in their colors, a click choosing its row; where a setup shows, core's line dim and the
-        start-up rule (rule()), else a blank row; the words give way first. The rows it takes."""
+        """The agent's name bold, "in <folder>" dim and ⌄ AIR after them (Enter or a press opens the agents' list);
+        where a setup shows, core's line dim with the problems at its end in their colors (a click choosing its row),
+        the line giving way first, and the start-up rule (rule()), else a blank row. The rows it takes."""
         cells, head, agent = canvas.width, self.answer["head"], self.agent_of(self.looking)
         name = agent["name"] if agent else head["name"]
         standing = self.standing()
-        problems = [] if standing else head.get("problems") or []
         bg = "selection" if self.chosen == HEAD else "hover" if self.hover == HEAD else None
         if bg:
             canvas.band(y, bg)
         more = glyphs(self.icons)["more"]
         tail = AIR + width(more) + 1                        # ⌄ after the words: AIR, it, the cell it spills into
-        x = cells - CONTENT
-        name_room = x - CONTENT - tail - (sum(width(one["text"]) + 2 for one in problems))
-        if name_room < width(name):                         # no room for both: the name
-            problems = []
         canvas.region(y, 0, cells, ("layer", HEAD))
-        for one in reversed(problems):
-            x -= width(one["text"])
-            canvas.put(y, x, one["text"], Style(fg=STATE_ROLE[one["tone"]], bg=bg))
-            canvas.region(y, x, x + width(one["text"]), ("problem", one["row"]))
-            x -= 2
-        end = (x if problems else cells - CONTENT) - tail   # the column after the words' last
+        end = cells - CONTENT - tail                        # the column after the words' last
         at = canvas.put(y, CONTENT, truncate(name, max(1, end - CONTENT)), Style(fg="text", bg=bg, bold=True))
         if end - at > 2:
             at = canvas.put(y, at + 1, truncate(head["where"], end - at - 1), Style(fg=grey(bg), bg=bg))
         canvas.put(y, at + AIR, more, Style(fg=grey(bg), bg=bg))
         if standing or "bar" not in self.answer:
             return 2
-        line = 1 if head["line"] else 0
+        problems = head.get("problems") or []
+        line = 1 if head["line"] or problems else 0
         if line:
             bg = "selection" if self.chosen == MODEL else "hover" if self.hover == MODEL else None
             if bg:
                 canvas.band(y + 1, bg)
             if self.request(MODEL):
                 canvas.region(y + 1, 0, cells, ("layer", MODEL))
-            canvas.put(y + 1, CONTENT, truncate(head["line"], cells - 2 * CONTENT), Style(fg=grey(bg), bg=bg))
+            x = cells - CONTENT
+            if x - CONTENT - sum(width(one["text"]) + 2 for one in problems) < 1:     # no room for them: the line
+                problems = []
+            for one in reversed(problems):
+                x -= width(one["text"])
+                canvas.put(y + 1, x, one["text"], Style(fg=STATE_ROLE[one["tone"]], bg=bg))
+                canvas.region(y + 1, x, x + width(one["text"]), ("problem", one["row"]))
+                x -= 2
+            canvas.put(y + 1, CONTENT, truncate(head["line"], max(1, x - CONTENT)), Style(fg=grey(bg), bg=bg))
         self.rule(canvas, y + 1 + line, cells - 2 * INSET)               # as wide as a highlight, its edges theirs
         return 2 + line
 
@@ -910,9 +914,9 @@ class Layers:
 
     def says(self, canvas, y, bottom, standing):
         """What stands in the setup's place from row Y on (core's standing()): its title bold, its words, its install
-        line, what can be done as buttons (the chosen one lit), its last line dim."""
+        line, what can be done as buttons (the chosen one lit), its last line dim; the words in the head's column."""
         cells = canvas.width
-        room = max(1, cells - 2 * INSET)
+        room = max(1, cells - 2 * CONTENT)
         lines = [("title", standing["title"])] + [("words", standing["words"][start:end].rstrip())
                                                   for start, end in wrap(standing["words"], room)]
         lines += [("gap", ""), ("command", standing["command"])] if standing["command"] else []
@@ -924,7 +928,7 @@ class Layers:
             if kind == "offers":
                 self.offers(canvas, row, what)
             elif kind != "gap":
-                canvas.put(row, INSET, truncate(what, room), styles[kind])
+                canvas.put(row, CONTENT, truncate(what, room), styles[kind])
 
     def offers(self, canvas, y, actions):
         """What can be done instead of a setup, as the properties' buttons: the chosen one lit as a menu's line."""
@@ -984,17 +988,17 @@ class Layers:
 
     def section(self, canvas, y, what, bg):
         """A section's head: its chevron dim (none on an empty one), its title bold and count; at the right Usage's ↗
-        (folded, the figure that matters first: headline()'s), Permissions' summary in its tones' colors, else the
-        start-up rule's swatch before what it loads always; words AIR before a button (↗, +), cut first."""
+        (folded: headline()'s figure), Permissions' and Connectors' + (a rule's form, the ways to add one), Permissions'
+        summary in its tones' colors, else the rule's swatch and what loads always; words AIR before ↗, +, cut first."""
         cells, x, faint = canvas.width, self.columns(), grey(bg)
         if what["id"] == USAGE or what["rows"] or what["groups"]:       # Usage's line says when it has none
             mark = widgets.TURNS.mark(self.icons, ("agent", what["id"]), what["id"] not in self.folded)
             canvas.put(y, x["chevron"], mark, Style(fg=faint, bg=bg))
         end = cells - CONTENT                           # the column after the words' last: a button's AIR before it
-        if what["id"] == RULES and self.agent() == "claude":       # a rule added from its head
-            end -= width(PLUS) + AIR
-            canvas.put(y, end + AIR, PLUS, Style(fg="text" if self.hover == ("add", None) else faint, bg=bg))
-            canvas.region(y, end + AIR - 1, cells, ("add", None))
+        if what["id"] == RULES and self.agent() == "claude" or what["id"] == CONNECTORS and self.adds():
+            end -= width(PLUS) + AIR                    # a rule or a connector added from its head
+            canvas.put(y, end + AIR, PLUS, Style(fg="text" if self.hover == ("add", what["id"]) else faint, bg=bg))
+            canvas.region(y, end + AIR - 1, cells, ("add", what["id"]))
         elif what["id"] == USAGE:                       # the way to the Usage view
             end -= width(OPENS) + AIR
             canvas.put(y, end + AIR, OPENS, Style(fg=faint, bg=bg))
@@ -1017,19 +1021,21 @@ class Layers:
 
     def row(self, canvas, y, key, row, column, bg):
         """A row: its mark under its section's title (one being checked or signing in spins there), its name (dim
-        where it does not run here; a connector's after its brand) and note, what it states and its tag in the view's
-        columns."""
+        where it does not run here; a connector's after its brand) and note, what it states, its tag and its cost in
+        the view's columns."""
         cells, x, faint = canvas.width, self.columns(), grey(bg)
-        state_end, tags = column
+        state_end, tags, costs = column
         state = stated(row)
         if server_of(key) in self.checking or (state or {}).get("tone") == "busy":
             canvas.put(y, x["title"], self.frame, Style(fg="accent", bg=bg))
         elif row["mark"] in MARKS:
             glyph, role = MARKS[row["mark"]]
             canvas.put(y, x["title"], glyph, Style(fg=role, bg=bg))
+        if costs and row["cost"]:
+            canvas.put(y, cells - CONTENT - width(row["cost"]), row["cost"], Style(fg=faint, bg=bg))
         if tags and row["tag"]:
             words = truncate(row["tag"], tags)
-            canvas.put(y, cells - CONTENT - width(words), words, Style(fg=faint, bg=bg))
+            canvas.put(y, cells - CONTENT - (costs + 2 if costs else 0) - width(words), words, Style(fg=faint, bg=bg))
         name_x = self.name_x(key)
         if row["icon"] == "plug":                       # its brand between its mark and its name
             glyph, role = brand_cell(row, self.icons)
@@ -1172,9 +1178,9 @@ class Layers:
             canvas.put(y, x, add["fields"]["scope"], Style(fg="text" if at == "scope" else "muted"))
             for one in add["scopes"]:
                 lit, words = one["id"] == form["scope"], truncate(one["label"], max(1, end - value - 2))
-                if lit:
-                    canvas.chip(y, value, width(words) + 2, "button")
-                canvas.put(y, value + 1, words, MAIN_BUTTON if lit
+                if lit:                         # bold on the hover's: the accent is Add's alone
+                    canvas.chip(y, value, width(words) + 2, "hover")
+                canvas.put(y, value + 1, words, Style(fg="text", bg="hover", bold=True) if lit
                            else Style(fg="subtext"))
                 canvas.region(y, value, value + width(words) + 2, ("scope", one["id"]))
                 if lit and at == "scope":
@@ -1317,8 +1323,8 @@ class Layers:
         return Action("remember_agent_folded", (sorted(self.folded),))
 
     def activate(self):
-        """Enter: a section folded or opened (Usage's too); "N more" opened in place, its first new row chosen; the
-        chosen item's first action this client can do, else the keys into its form."""
+        """Enter: a section folded or opened (Usage's too); "N more" opened in place, its first new row chosen; on the
+        chosen item its server's Connect or Retry, else the keys into its form (as →), else its first action."""
         kind, name = self.chosen or (None, None)
         if kind == "head":
             return self.open_list()
@@ -1333,9 +1339,10 @@ class Layers:
             self.choose(("row", next(row["id"] for row in part["rows"] if row["id"] not in before)))
             return None
         does = self.actions()
-        if not does and self.edit:
-            self.edit.enter()
-        return self.act(does[0]) if does else None
+        urgent = next((one for one in does if one["id"] in ENTER), None)
+        if not urgent and self.edit and self.edit.enter():
+            return None
+        return self.act(urgent or does[0]) if does else None
 
     def act(self, one):
         """What action ONE asks the family for: a file opened, the Usage view, the graph, the agent's own command on
@@ -1353,6 +1360,8 @@ class Layers:
         popup, self.menu = self.menu, None
         if isinstance(popup.menu, AgentMenu):
             return self.picked(words)
+        if popup.on == CONNECTORS:
+            return self.menu_pick(words)
         return next((self.act(one) for one in self.actions() if one["label"] == words), None)
 
     def open_list(self):
@@ -1420,6 +1429,10 @@ class Layers:
             return Action("open_usage", ())
         if kind == "edit":
             return self.edited(self.edit.press(key)) if self.edit else None
+        if kind == "add" and key == CONNECTORS:        # the ways to add one under the head, More's lines (the app's +)
+            ways = [way_line(way) for way in self.adds()["menu"]]
+            self.menu = Popup(Menu(ways), CONNECTORS, event.y + 1, event.x) if ways else None
+            return None
         if kind == "add":
             return self.open_rule()
         if kind == "undo":

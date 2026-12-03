@@ -177,7 +177,6 @@ class AgentsList(unittest.TestCase):
         canvas = self.draw()
         self.assertTrue(text(canvas, 0).startswith("  Claude in lumen-api  ⌄ "), text(canvas, 0))   # inside its band
         self.assertEqual(canvas.rows[0][2][1], Style(fg="text", bg="selection", bold=True))
-        self.assertTrue(text(canvas, 0).rstrip().endswith("1 failed  1 sign in"))
 
     def test_enter_on_the_head_opens_the_agents_on_this_machine_then_the_ones_not_installed(self):
         self.press("home")
@@ -238,10 +237,10 @@ class AgentsList(unittest.TestCase):
         self.assertIsNone(self.press("enter"))
         lines = self.lines(self.draw())
         self.assertEqual(lines[0], "  Aider in lumen-api  ⌄")
-        self.assertEqual(lines[2], " Aider is not installed")
-        self.assertIn(" npm install -g aider", lines)
+        self.assertEqual(lines[2], "  Aider is not installed")              # in the head's column
+        self.assertIn("  npm install -g aider", lines)
         self.assertIn("  Copy    Open its page ↗", lines)
-        self.assertEqual(lines[[n for n, line in enumerate(lines) if line][-1]], " herdr-fold runs no installer.")
+        self.assertEqual(lines[[n for n, line in enumerate(lines) if line][-1]], "  herdr-fold runs no installer.")
         self.assertEqual(self.view.chosen, ("offer", "copy"))
         self.assertEqual(self.press("enter"), Action("copy_text", ("npm install -g aider",)))
         self.press("down")
@@ -259,10 +258,10 @@ class AgentsList(unittest.TestCase):
         canvas = self.draw(48)
         lines = self.lines(canvas)
         self.assertEqual(lines[:8], [
-            "  Gemini CLI in lumen-api  ⌄", "", " Gemini CLI is not signed in",
-            " It signs in its own way: Sign in opens it in a", " terminal tab, and you finish there, or in the",
-            " browser if it asks.", "", "  Sign in"])
-        self.assertEqual(lines[9], " herdr-fold keeps no token.")
+            "  Gemini CLI in lumen-api  ⌄", "", "  Gemini CLI is not signed in",
+            "  It signs in its own way: Sign in opens it in", "  a terminal tab, and you finish there, or in",
+            "  the browser if it asks.", "", "  Sign in"])
+        self.assertEqual(lines[9], "  herdr-fold keeps no token.")
         self.assertEqual((self.style(canvas, "Gemini CLI is").bold, self.style(canvas, "It signs").fg,
                           self.style(canvas, "herdr-fold keeps").fg), (True, "subtext", "muted"))
         self.assertEqual(self.view.chosen, ("offer", "sign-in"))                # Enter signs in
@@ -354,14 +353,15 @@ class View(unittest.TestCase):
         self.assertEqual(text(canvas, 0).rstrip(), " Loading setup…")
         self.assertEqual(canvas.rows[0][1][1].fg, "muted")
 
-    def test_the_head_names_the_agent_its_folder_and_problems_then_cores_line_then_the_start_up_rule(self):
+    def test_the_head_names_the_agent_its_folder_then_cores_line_and_its_problems_then_the_start_up_rule(self):
         canvas = self.draw()
-        head = text(canvas, 0)
+        head, line = text(canvas, 0), text(canvas, 1)
         self.assertTrue(head.startswith("  Claude in lumen-api "), head)        # a cell inside its highlight
-        self.assertTrue(head.endswith("1 failed  1 sign in  "), head)
+        self.assertTrue(line.startswith("  Opus 5.5 · High · starts at 34.2k …  "), line)     # it gives way first
+        self.assertTrue(line.endswith("1 failed  1 sign in  "), line)           # at its end, as the app's chips
+        self.assertTrue(text(self.draw(WIDE + 4), 1).startswith("  Opus 5.5 · High · starts at 34.2k of 1M  "))
         self.assertEqual([self.look(canvas, words) for words in ("Claude", "in lumen-api", "1 failed", "1 sign in")],
                          [Style(fg="text", bold=True), Style(fg="muted"), Style(fg="deleted"), Style(fg="modified")])
-        self.assertEqual(text(canvas, 1).rstrip(), "  Opus 5.5 · High · starts at 34.2k of 1M")
         self.assertEqual(self.look(canvas, "Opus 5.5"), Style(fg="muted"))
         # the blank row's place: what loads at start, a part by its share of the pane's cells, in its colors, as
         # wide as a row's highlight
@@ -373,7 +373,7 @@ class View(unittest.TestCase):
         answer["head"]["line"] = "starts at ~0"
         self.view.set(answer)
         canvas = self.draw()
-        self.assertEqual((text(canvas, 1).rstrip(), text(canvas, 2).strip()), ("  starts at ~0", ""))  # nothing loads
+        self.assertEqual((text(canvas, 1).split("  ")[1], text(canvas, 2).strip()), ("starts at ~0", ""))  # none loads
 
     def test_the_sections_in_cores_order_their_counts_after_the_title_swatches_and_summary_at_the_right(self):
         lines = self.lines(self.draw())
@@ -384,7 +384,7 @@ class View(unittest.TestCase):
             OPENED + "Connectors 5", f"     ✕ {sentry} sentry", "     ● B Box", f"       {drive} Google Drive",
             f"       {notion} Notion", f"     ● {dropbox} Dropbox", ""])
         self.assertEqual([lines[n][30:].strip() for n in range(3, 8)],
-                         ["", "■ 5.4k", "■ 2.1k", "1 allow  1 ask  1 deny  +", "■ 6.8k"])
+                         ["", "■ 5.4k", "■ 2.1k", "1 allow  1 ask  1 deny  +", "■ 6.8k  +"])
         self.assertEqual(len(lines[4]), WIDE - 2)                              # a cell inside a highlight's end
         self.view.chosen = layers.HEAD                                          # no row lit
         canvas = self.draw()
@@ -398,7 +398,8 @@ class View(unittest.TestCase):
         answer = lumen()
         answer["sections"][4] = section("connectors", "Connectors", [])
         self.view.set(answer)
-        self.assertEqual(self.lines(self.draw())[7], "     Connectors 0")
+        line = self.lines(self.draw())[7]
+        self.assertEqual((line[:17], line.split()[2:]), ("     Connectors 0", ["+"]))    # one added from its head
         self.choose(("section", "connectors"))
         self.assertIsNone(self.press("enter"))
         self.assertIsNone(self.press("left"))
@@ -434,12 +435,14 @@ class View(unittest.TestCase):
         self.assertEqual(marks, {"skill-6": dot, "skill-5": (" ", Style()), "code-reviewer": dot})
         self.assertEqual({self.at(canvas, name)[1] for name in ("skill-6", "skill-5", "code-reviewer")}, {7})
 
-    def test_the_states_and_tags_stand_in_aligned_columns_the_tags_at_the_right(self):
+    def test_the_states_tags_and_costs_stand_in_aligned_columns_the_costs_at_the_right(self):
         canvas = self.draw()
         rows = [text(canvas, self.at(canvas, name)[0]) for name in ("sentry", "Box", "Google Drive", "Dropbox")]
-        self.assertEqual({len(row.rstrip()) for row in rows}, {WIDE - 2})     # each tag a cell inside a highlight
-        states = {re.search(r"(failed|sign in|on|32 tools)\s+\S+\s*$", row).end(1) for row in rows}
-        self.assertEqual(states, {WIDE - 2 - len("claude.ai") - 2})             # the widest tag's column, 2 cells off
+        self.assertEqual(len(rows[3].rstrip()), WIDE - 2)                      # a cost a cell inside a highlight
+        costs = len("1.8k") + 2                                                 # the widest cost's column, 2 cells off
+        self.assertEqual({len(row.rstrip()) for row in rows[:3]}, {WIDE - 2 - costs})       # a tag before it
+        states = {re.search(r"(failed|sign in|on|32 tools)\s+[A-Za-z.]+", row).end(1) for row in rows}
+        self.assertEqual(states, {WIDE - 2 - costs - len("claude.ai") - 2})     # the widest tag's column, 2 cells off
         self.assertIn("sign in  claude.ai", rows[1])
         self.view.folded.discard("permissions")                                # one column in every section
         canvas = self.draw()
@@ -451,14 +454,17 @@ class View(unittest.TestCase):
         canvas = self.draw()
         own, built_in = (text(canvas, self.at(canvas, name)[0]).rstrip() for name in ("code-reviewer", "Explore"))
         self.assertTrue(own.endswith("Opus · 4 tools  pr-review"), own)
-        self.assertEqual(own.index("Opus") + len("Opus · 4 tools"), WIDE - 2 - len("claude.ai") - 2)
+        self.assertEqual(own.index("Opus") + len("Opus · 4 tools"), WIDE - 2 - len("1.8k") - 2 - len("claude.ai") - 2)
         self.assertEqual(self.look(canvas, "Opus · 4 tools").fg, "muted")
-        self.assertTrue(built_in.startswith("       Explore, general-purpose, Plan 2 more"), built_in)
+        self.assertTrue(built_in.startswith("       Explore, general-purpose, Plan 2 …"), built_in)  # its note cut
         self.assertTrue(built_in.endswith("Built-in"), built_in)
+        canvas = self.draw(WIDE + 4)
+        built_in = text(canvas, self.at(canvas, "Explore")[0])
+        self.assertTrue(built_in.startswith("       Explore, general-purpose, Plan 2 more"), built_in)
         self.assertEqual(self.look(canvas, "2 more").fg, "muted")
         narrow = text(self.draw(sidebar.column.FEWEST), self.at(canvas, "code-reviewer")[0]).rstrip()
         self.assertTrue(narrow.startswith("     ● code-reviewer  Opus"), narrow)    # the name whole, its words cut
-        self.assertTrue(narrow.endswith("…  pr-review"), narrow)
+        self.assertTrue(narrow.endswith("…"), narrow)                           # the tags gone first
 
     def test_permissions_mode_sandbox_the_conflict_the_rules_then_every_hook_in_its_group(self):
         self.view.folded.discard("permissions")
@@ -700,7 +706,7 @@ class View(unittest.TestCase):
                        "head": {"name": "Codex", "where": "in lumen-api"}})
         lines = self.lines(self.draw())
         self.assertTrue(lines[0].startswith("  Codex in lumen-api "), lines[0])      # a row: a cell inside its band
-        self.assertEqual(lines[1:3], ["", " Codex is not installed"])
+        self.assertEqual(lines[1:3], ["", "  Codex is not installed"])
 
     def test_at_the_columns_least_every_row_keeps_a_cell_in_from_each_side(self):
         self.view.folded.clear()
@@ -713,14 +719,17 @@ class View(unittest.TestCase):
                     self.assertEqual((row[0], row[cells - 1]), (" ", " "), row)
                 self.assertIn("sentry", text(canvas, self.at(canvas, "sentry")[0]))
 
-    def test_where_a_name_would_have_too_little_room_the_tags_go_first_the_states_stay(self):
-        canvas = self.draw(sidebar.column.FEWEST)                              # the column's least: room for all
-        self.assertIn("claude.ai", text(canvas, self.at(canvas, "Google Drive")[0]))
-        canvas = self.draw(34)                                                  # a window narrower than that
-        row = text(canvas, self.at(canvas, "Google Drive")[0])
-        self.assertEqual(len(row.rstrip()), 32, row)                            # a cell inside a highlight's end
-        self.assertTrue(row.rstrip().endswith(" on"), row)
-        self.assertNotIn("claude.ai", row)
+    def test_where_a_name_would_have_too_little_room_the_tags_go_first_then_the_costs_the_states_stay(self):
+        canvas = self.draw()
+        self.assertTrue(text(canvas, self.at(canvas, "Dropbox")[0]).rstrip().endswith("32 tools     Global  6.8k"))
+        canvas = self.draw(sidebar.column.FEWEST)              # the column's least: the tags go, as the app's narrow
+        row = text(canvas, self.at(canvas, "Dropbox")[0])
+        self.assertTrue(row.rstrip().endswith(" 32 tools  6.8k"), row)
+        self.assertNotIn("claude.ai", text(canvas, self.at(canvas, "Google Drive")[0]))
+        canvas = self.draw(30)                                                  # a window narrower still
+        row = text(canvas, self.at(canvas, "Dropbox")[0])
+        self.assertEqual(len(row.rstrip()), 28, row)                            # a cell inside a highlight's end
+        self.assertTrue(row.rstrip().endswith(" 32 tools"), row)
 
     def test_the_wheel_scrolls_the_list_under_the_head(self):
         self.view.folded.clear()
@@ -1549,6 +1558,20 @@ class Connectors(unittest.TestCase):
         self.assertEqual([one["id"] for one in layers.doable(row, "codex")], ["sign-out", "open"])
         self.assertEqual([one["id"] for one in layers.doable(row, "claude")], ["sign-out", "retry", "open"])
 
+    def test_connectors_plus_opens_the_ways_to_add_under_its_head_as_the_apps_does(self):
+        self.view.set(metered())
+        canvas = self.draw()
+        y, start = self.at(canvas, "Connectors")
+        x = text(canvas, y).index("+", start)
+        self.assertIsNone(self.view.handle(Mouse("press", x, y, 0)))
+        offered = [f"Add {name}…" for name in ("fal", "ElevenLabs", "FLUX", "Runway", "Figma")]
+        self.assertEqual(self.view.menu.menu.choices, ["Add from claude.ai…", "Add by URL…", *offered])
+        self.assertEqual(self.view.menu.y, y + 1)                               # under the head, the + in view
+        self.assertEqual(self.view.pick("Add from claude.ai…"), Action("open_url", (connectors.CLAUDE_AI,)))
+        self.view.handle(Mouse("press", x, y, 0))
+        self.assertIsNone(self.view.pick("Add by URL…"))
+        self.assertTrue(self.view.form and self.view.editing)                   # More's line, done the same
+
     def test_the_more_menu_opens_usage_runs_and_the_graph_adds_a_connector_two_ways_and_reads_again(self):
         self.view.set(metered())
         lines = self.view.menu_lines()
@@ -1610,13 +1633,13 @@ class Connectors(unittest.TestCase):
             "     For    lumen-api    All projects", "      Add and connect    Cancel"])
         self.assertEqual(self.look(canvas, "Add a connector").bold, True)
         self.assertEqual(self.look(canvas, "dropbox").bg, "input")
-        self.assertEqual((self.look(canvas, "lumen-api", "     For").bg, self.look(canvas, "All projects").bg),
-                         ("button", None))                                     # this folder's, till chosen otherwise
+        self.assertEqual((self.look(canvas, "lumen-api", "     For"), self.look(canvas, "All projects").bg),
+                         (Style(fg="text", bg="hover", bold=True), None))      # this folder's, till chosen otherwise
         self.assertTrue(text(canvas, self.at(canvas, "Add and connect")[0] + 2).startswith("     ✕"))  # then the rows
         self.assertEqual(canvas.cursor, (self.at(canvas, "https://")[0], self.at(canvas, "https://")[1] + 27))
         self.press("tab")                               # For: ← → choose
         self.press("right")
-        self.assertEqual(self.look(self.draw(), "All projects").bg, "button")
+        self.assertEqual(self.look(self.draw(), "All projects").bg, "hover")    # the accent is Add's alone
         self.press("tab")                               # Add and connect: lit always, the cursor on it now
         canvas = self.draw()
         self.assertEqual((self.look(canvas, "Add and connect").bg, canvas.cursor),
@@ -1654,7 +1677,7 @@ class Connectors(unittest.TestCase):
         canvas = self.draw()
         y, x = self.at(canvas, "All projects")
         self.view.handle(Mouse("press", x, y, 0))
-        self.assertEqual(self.look(self.draw(), "All projects").bg, "button")
+        self.assertEqual(self.look(self.draw(), "All projects").bg, "hover")
         y, x = self.at(canvas, "URL")
         self.view.handle(Mouse("press", x + 8, y, 0))
         self.type("x")

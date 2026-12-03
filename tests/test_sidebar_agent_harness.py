@@ -152,7 +152,7 @@ class Choices(Home):
         self.assertEqual(self.under("Mode Edit automatically", 3), [
             "From  .claude/settings.json", "Manual  Edit automatically  Plan  Auto", "Don't ask  Bypass"])
         self.assertFalse(self.view.editing)
-        self.assertIsNone(self.press("enter"))                                  # no Open beside it: into the form
+        self.assertIsNone(self.press("enter"))                                  # Open beside it, Enter into the form
         self.assertTrue(self.view.editing)
         self.assertEqual(self.under("Mode Edit automatically", 4), [
             "Manual  Edit automatically  Plan  Auto", "Don't ask  Bypass",
@@ -161,7 +161,7 @@ class Choices(Home):
         y, x = self.at(canvas, "Edit automatically  Plan")
         self.assertEqual(canvas.cursor, (y, x))                                 # the keys in the one held
         held = canvas.rows[y][x][1]
-        self.assertEqual((held.bg, held.bold), ("button", True))
+        self.assertEqual((held.bg, held.bold), ("hover", True))                # the accent is Save's alone
 
     def test_right_chooses_tab_moves_the_layer_and_the_change_shows_before_save(self):
         self.choose(MODE)
@@ -196,7 +196,7 @@ class Choices(Home):
         self.assertFalse(self.view.editing)
         canvas = self.draw(rows=30)
         self.assertIn("Mode Plan", text(canvas, self.at(canvas, "Mode")[0]))
-        self.assertEqual(text(canvas, 29).split(), ["from", "the", "next", "session", "u", "Undo"])
+        self.assertEqual(text(canvas, 29).split("  ")[0].strip(), "Saved in Project, from the next session")
         self.assertIsNone(self.press("U"))                                      # Usage's key: none to open here
         self.assertTrue(self.view.foot)
         undo = self.press("u")
@@ -347,9 +347,8 @@ class Rules(Home):
 
     def test_a_conflict_offers_its_two_ways_and_shows_the_chosen_ones_change_alone(self):
         self.choose(CONFLICT)
-        lines = self.under("deny in Project hides", 4)                          # both rules, the ways, no Open
-        self.assertEqual((lines[2], lines[3].split()[0]), ("Remove the deny in Project  Narrow the deny",
-                                                           "Bash(pytest:*)"))
+        lines = self.under("deny in Project hides", 4)                          # both rules, the ways, Open
+        self.assertEqual((lines[2], lines[3].split()[0]), ("Remove the deny in Project  Narrow the deny", "Open"))
         self.press("enter", "right")
         self.assertEqual(self.under("Remove the deny in Project", 4), [
             ".claude/settings.json", '− deny "Bash(git push:*)"', "applies now", "Save"])
@@ -386,8 +385,8 @@ class Switches(Home):
     def test_a_skill_is_turned_off_stays_as_a_dim_row_off_here_and_is_turned_on_again(self):
         self.choose(self.skill())
         self.assertEqual(self.under("release-notes", 4)[2:], ["On here  on  off", "Open SKILL.md    Show in graph"])
-        self.assertEqual(self.press("enter").name, "open_setup")                # Enter still opens its file
-        self.press("right", "right")
+        self.assertIsNone(self.press("enter"))                                  # Enter: into its form, as →
+        self.press("esc", "right", "right")
         self.assertEqual(self.under("release-notes", 5), [
             "On here  on  off", "Saved in ‹ Local ›  .claude/settings.local.json",
             '+ "skillOverrides": {"release-notes": "off"}', "from the next session", "Save"])
@@ -447,7 +446,7 @@ class Switches(Home):
         self.assertEqual(self.kept(self.local), {})
         self.assertFalse(text(self.draw(), self.at(self.draw(), "Hooks 1")[0]).rstrip().endswith("off here"))
 
-    def test_a_project_server_not_approved_yet_offers_cores_two_words_then_is_the_ordinary_switch(self):
+    def test_a_project_server_not_approved_yet_offers_cores_two_words_then_is_a_row_in_its_state(self):
         self.choose(("row", "connector:sentry"))
         self.assertIn("Approve in lumen-api  Keep off", self.under("sentry", 3))
         self.assertNotIn("On here", "".join(self.under("sentry", 4)))
@@ -463,8 +462,10 @@ class Switches(Home):
         self.click("Approve in lumen-api")
         self.save(self.press("enter"))
         self.assertEqual(self.kept(self.local), {"enabledMcpjsonServers": ["sentry"]})
-        self.assertIn("On here  on  off", self.under("sentry", 4))              # approved: off or on for the folder
-        self.assertNotIn("Approve", "".join(self.under("sentry", 4)))
+        lines = self.under("sentry", 4)                 # approved: what its state allows, here Retry (no switch: core
+        self.assertIn("Retry    Open .mcp.json    Show in graph", lines)        # turns off only one that is on)
+        self.assertNotIn("Approve", "".join(lines))
+        self.assertNotIn("On here", "".join(lines))
 
     def test_a_server_claudes_own_state_turns_off_is_turned_on_in_the_chat(self):
         self.put(os.path.join(self.home, ".claude.json"), {
@@ -572,7 +573,7 @@ class Family(Home):
         before = self.raw(self.project)
         self.keys(app, "enter", "right", "enter")
         self.assertEqual(self.kept(self.project)["permissions"]["defaultMode"], "plan")
-        self.assertEqual(view.foot["words"], "from the next session")
+        self.assertEqual(view.foot["words"], "Saved in Project, from the next session")
         row = next(row for key, (_, row) in view.items() if key == MODE)
         self.assertEqual(row["note"], "Plan")                                   # read again: the row says it
         self.assertEqual(view.edit.plan["fields"][0]["value"], "plan")

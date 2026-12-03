@@ -176,8 +176,13 @@ class Model(Harness):
                            ("claude-sonnet-5-5", '"effortLevel": "low"'), (None, '"effortLevel": "low"')):
             made = self.plan("model", effort="low", **({"runs": runs} if runs else {}))
             self.assertEqual(self.lines(made), [(".claude/settings.json", [["+", line]])], runs)
-        with self.assertRaises(ValueError):
-            self.plan("model", runs="opus\n")
+        # nor an effort: the form opens with those the head says run, nothing written till one is chosen
+        made = self.plan("model", runs="claude-sonnet-5-5", runs_effort="high")
+        self.assertEqual((self.field(made, "model")["value"], self.field(made, "effort")["value"], made["edits"]),
+                         ("claude-sonnet-5-5", "high", []))
+        for wrong in ({"runs": "opus\n"}, {"runs_effort": "loud"}):
+            with self.assertRaises(ValueError):
+                self.plan("model", **wrong)
 
     def test_claudes_model_and_effort_are_two_lines_of_one_file(self):
         self.settings("project", model="sonnet", unknown=True)
@@ -193,6 +198,7 @@ class Model(Harness):
             ["-", '"model": "sonnet"'], ["+", '"model": "haiku"'], ["+", '"effortLevel": "high"']])])
         self.assertEqual((made["when"], made["say"], made["now"]),
                          ("From the next session", ["/model haiku", "/effort high"], "Switch this chat now"))
+        self.assertEqual(made["done"], "Saved in Project, from the next session")    # the foot's line, both clients
         self.assertEqual(self.read("project"), {"model": "haiku", "unknown": True, "effortLevel": "high"})
         found = agent_setup.claude_setup(self.folder, self.home)
         self.assertEqual((found["model"], found["effort"]), ("haiku", "high"))
