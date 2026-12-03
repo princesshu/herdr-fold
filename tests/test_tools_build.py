@@ -285,8 +285,11 @@ class AppTheme(unittest.TestCase):
                 made, colors, frame = self.made(f"herdr-fold-{tui['id']}.json"), tui["colors"], tui["colors"]["herdr"]
                 self.assertEqual((made["background"], made["foreground"], made["cursor"], made["ansi"]),
                                  (colors["background"], colors["foreground"], colors["cursor"], colors["palette"]))
-                self.assertEqual((made["colors"]["accent"], made["colors"]["selected"]),
-                                 (frame["accent"], frame["active_row_bg"]))
+                self.assertEqual(made["colors"]["accent"], frame["accent"])
+                selected = made["colors"]["selected"]               # the TUI's active row, its words read 4.5:1
+                self.assertGreaterEqual(self.apply.contrast(frame["text"], selected), 4.5, tui["id"])
+                if self.apply.contrast(frame["text"], frame["active_row_bg"]) >= 4.5:
+                    self.assertEqual(selected, frame["active_row_bg"])
         themes = {rel for rel in built() if rel.startswith(os.path.join("app", "themes", ""))}
         self.assertEqual(len(themes), len(self.themes) + 1)        # each theme, and the layout's own
 

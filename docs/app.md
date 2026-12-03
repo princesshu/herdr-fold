@@ -169,22 +169,21 @@ in, as VS Code's Claude has it; back in front once signed in, the chat reads it 
 
 The model chip in a chat's bar names the model and, dimmer, its effort (Opus 5.5 High); a press opens Claude's models
 upward, as VS Code's Claude has them: each with its line (Default, the account's own, then Opus 5.5, Fable 5.2, Sonnet
-5.5 and Haiku 5.5, as Claude Code lists them; one in use that it does not list on top). On Default the chip never
-says the word: it names the model and level Default last ran as, which Default's line names too (The recommended model
-for your account: Opus 5.5), till the chat's Claude says its own. The one in use is checked on the
-accent's tint, a press picking one and closing the list. The mode chip beside it opens the Modes panel: Modes and its
-hint, ⇧ + tab to switch, at its head, each of the agent's modes with its icon and its line (the one in use checked),
-then Effort with a dot slider and the level's name at the row's end (a press or a drag picks the level), then Ultracode
-with its switch, faint with Claude's reason as its tip where Claude refuses it. ↑ ↓ step either panel's rows, ← → the
-level, Enter or Space picks or turns, Esc or a press beside closes it; ⇧ + tab in the prompt or the panel is Claude's
-own next mode. A running chat sends `/model`, `/effort` and `/effort ultracode` (or `off`) to Claude, and the mode by
-Claude's own shift+tab, as typed there, so Claude may keep the model and keeps the level as its defaults; Ultracode
-stays the chat's (`herdr-fold.chat-switches`). Before Claude runs, the mode chip shows the mode Claude will start in:
+5.5 and Haiku 5.5, as Claude Code lists them; one in use that it does not list on top). On Default the chip never says
+the word: it names the model and level Default last ran as, which Default's line names too (The recommended model for
+your account: Opus 5.5), till the chat's Claude says its own. The one in use is checked on the chosen row's fill, a
+press picking one and closing the list. The mode chip beside it opens the Modes panel: Modes and its hint, ⇧ + tab to
+switch, at its head, each of the agent's modes with its icon and its line (the one in use checked), then Effort with a
+dot slider and the level's name at the row's end (a press or a drag picks the level), then Ultracode with its switch,
+faint with Claude's reason as its tip where Claude refuses it. ↑ ↓ step either panel's rows, ← → the level, Enter or
+Space picks or turns, Esc or a press beside closes it; ⇧ + tab in the prompt or the panel is Claude's own next mode. A
+running chat sends `/model`, `/effort` and `/effort ultracode` (or `off`) to Claude, and the mode by Claude's own
+shift+tab, as typed there, so Claude may keep the model and keeps the level as its defaults; Ultracode stays the chat's
+(`herdr-fold.chat-switches`). Before Claude runs, the mode chip shows the mode Claude will start in:
 `permissions.defaultMode` in its settings (the user's, the project's, then the local ones, the last that names one),
-else Manual. In a narrow chat the context meter's words give way first, then the model chip's level (each tip says
-it); narrower still the bar's tools leave whole from their end and the model's name is cut short, never the mode or
-send. The rows are the agent's own: Codex, once a chat draws it, brings its own models, modes and levels and no
-Ultracode.
+else Manual. In a narrow chat the context meter's words give way first, then the model chip's level (each tip says it);
+narrower still the bar's tools leave whole from their end and the model's name is cut short, never the mode or send. The
+rows are the agent's own: Codex, once a chat draws it, brings its own models, modes and levels and no Ultracode.
 
 ### Context and cost
 

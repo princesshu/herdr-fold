@@ -9,7 +9,7 @@ import { mixColor, panelStep, RECENT_AGENTS } from "./agents.js";
 import { AGENT, AGENTS_ASK, agentsAsked, agentsTab, badgeAt, boxes, DISC, dragTo, dropLayout, EDGE, edgePath, extent,
   faded, gateAt, gatesRoom, GRAPH_LAYOUT, HEADS, keepLayout, layout, layoutKey, legendOf, nodeFor, nodeLines,
   measured, nodeShown, placed, portOf, propertiesOf, running, seen, shareWidth, shownInAgent, sizeOf, stepNode,
-  unzoomed, viewWords, VIEWS, wireColor, wireLook, FLOATS, floatPlace } from "./graph.js";
+  RING, unzoomed, viewWords, VIEWS, wireColor, wireLook, FLOATS, floatPlace } from "./graph.js";
 import { AGENT_STATE, COSTS, GRAPH } from "./helper.js";
 import { AGENT_CHOSEN, agentList, errorColors, GRAPHED, graphAgent, keepAgent, NAMES, tagWord, toneInk, usageAgents }
   from "./layers.js";
@@ -29,7 +29,6 @@ const QUICK = 5000;                // ms between two reads of This chat while so
 const DASH = [5, 5];               // px: an on-demand, waiting or failed edge's dashes
 const RUN_INSPECTOR = 340, RUN_LABEL = 82;         // px: This chat's properties (usage.html's .ginsp, .kv)
 const PARTS = /** @type {[string, string][]} */ ([["graph", "Graph"], ["usage", "Usage"], ["runs", "Runs"]]);
-const RING = 2;                    // px: the chosen node's ring round it
 const MOST = 300;                  // px: a node's width at most, its words cut past it
 const GATES = 320;                 // px: the room a gate's pills are centred in
 const INSPECTOR = 300, LABEL = 70;         // px: the chosen node's properties, their labels' column (.insp, .kv)
@@ -650,12 +649,12 @@ export class AgentsView {
       .when(node.chips.length > 0, (e) => e.child(h_flex().mt(6).gap(4).flex_wrap().children(node.chips.map((chip) =>
         div().h(18).px(6).flex().items_center().rounded(4).bg(t.canvas).font_family(code).text_size(11)
           .text_color(t.muted).whitespace_nowrap().child(chip)))));
-    return div().absolute().left(box.x - RING).top(box.y - RING).p(RING).rounded(10)
-      .when(chosen, (e) => e.bg(t.accent)).when(faded(node, view), (e) => e.opacity(0.5))
-      .child(this.still ? card : card.when(this.drag?.id === node.id, (e) => e.cursor_grabbing())
+    return div().absolute().left(box.x - RING).top(box.y - RING).rounded(10).border_2()   // RING: its 2 px
+      .border_color(chosen ? t.accent : `${t.accent}00`)
+      .child((this.still ? card : card.when(this.drag?.id === node.id, (e) => e.cursor_grabbing())
         .when(this.drag?.id !== node.id, (e) => e.cursor_grab())
         .on_mouse_down("left", (/** @type {any} */ e, /** @type {any} */ cx) => this.grab(node, { x: box.x,
-          y: box.y }, e, cx)));
+          y: box.y }, e, cx))).when(faded(node, view), (e) => e.opacity(0.5)));
   }
 
   /** The chosen NODE's properties in VIEW at the canvas's foot (agent-graph.html's .insp): its title with ×, its

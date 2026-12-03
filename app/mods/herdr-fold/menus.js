@@ -246,7 +246,7 @@ export const panelSurface = (t, id, wide) => v_flex().id(id).w(wide).rounded(10)
  * @param {Lister} lister @param {number | string} n @param {boolean} usable @param {boolean} [on] */
 export function panelRow(t, lister, n, usable, on = false) {
   return h_flex().id(`panel-${n}`).flex_none().py(R.gap).px(R.inset).gap(R.gap).items_center().rounded(6)
-    .when(on, (e) => e.bg(`${t.accent}24`)).when(!on && lister.cursor === n, (e) => e.bg(t.hover))
+    .when(on, (e) => e.bg(t.selected)).when(!on && lister.cursor === n, (e) => e.bg(t.hover))
     .when(usable && typeof n === "number", (e) => e.on_mouse_move((_e, cx) => {
       if (lister.cursor === n) return;
       lister.cursor = /** @type {number} */ (n);

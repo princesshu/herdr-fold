@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { contrast } from "../mods/herdr-fold/agents.js";
-import { agentList, agentOf, ASK_MS, asked, bodyHeight, CHIP_LIFT, chipColors, chosenAgent, chosenFill,
+import { agentList, agentOf, ASK_MS, asked, bodyHeight, CHIP_LIFT, chipColors, chosenAgent,
   chosenRow, doable, errorColors, FIRST, GROUP_H, HEAD_H, keepAgent, keepOpen, keepProblems, matches, MORE_H,
   partColor, problem, problemTone, propertyLines, READ, ROW_H, sectionOpen, serverOf, shown, signInTab, tabAgent,
   tagRoom, tagWord, toneColor, toneInk, touches, USAGE_LINE, levelColor, levelFill, levelInk, resetWords, usageAgents,
@@ -314,7 +314,7 @@ test("the properties' words, a pressed chip's and the chosen row's state read 4.
       /** @type {number} */ n) => [`ansi${n}`, hex])) };
     for (const tone of ["bad", "warn", "allow", "ask", "deny", "busy"]) {
       assert.ok(contrast(toneInk(t, tone, t.chrome), t.chrome) >= 4.5, `${name}: ${tone} on the side's level`);
-      assert.ok(contrast(toneInk(t, tone, chosenFill(t)), chosenFill(t)) >= 4.5, `${name}: ${tone} on the chosen row`);
+      assert.ok(contrast(toneInk(t, tone, t.selected), t.selected) >= 4.5, `${name}: ${tone} on the chosen row`);
     }
     for (const tone of ["bad", "warn"]) {
       const over = chipColors(t, tone, CHIP_LIFT);
@@ -323,7 +323,7 @@ test("the properties' words, a pressed chip's and the chosen row's state read 4.
     }
     const error = errorColors(t, t.chrome);
     assert.ok(contrast(error.ink, error.fill) >= 4.5, `${name}: the error`);
-    assert.ok(contrast(t.foreground, chosenFill(t)) >= 4.5, `${name}: the chosen row's name`);
+    assert.ok(contrast(t.foreground, t.selected) >= 4.5, `${name}: the chosen row's name`);
   }
 });
 

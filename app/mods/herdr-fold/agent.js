@@ -8,7 +8,7 @@ import { agents as paneAgents, exec, focused, hc, home, knownAgents, layout, pan
 import { panelStep, RECENT_AGENTS } from "./agents.js";
 import { AGENT_LAYERS, AGENT_STATE, CONNECTORS, HARNESS, REPORT, TOKENS, USAGE } from "./helper.js";
 import { actionLook, afterSave, AGENT_ASK, AGENT_CHOSEN, AGENT_OPEN, AGENT_PROBLEMS, agentList, agentOf, approves,
-  asked, asking, bodyHeight, changeLine, CHIP_LIFT, chipColors, chosenAgent, chosenFill, chosenRow, claudeIn,
+  asked, asking, bodyHeight, changeLine, CHIP_LIFT, chipColors, chosenAgent, chosenRow, claudeIn,
   conflicted, DEFAULT, doable, errorColors, filePath, formAsk, GROUP_H, HEAD_H, headline, headParts,
   keepAgent, keepOpen, keepProblems, LABEL, layersShown, levelFill, levelInk, loginRun, MODEL, MODEL_W, MORE_H, NAMES,
   NARROW, overdue, partColor, printedAddress, propertyLines, READ, removable, resetWords, ROW_H, rowless, RULE,
@@ -1091,7 +1091,7 @@ export class AgentView {
    * of rules, skills and connectors each by its share in its part's color. @param {any} found */
   loads(t, found) {
     const parts = /** @type {{ part: string, tokens: number }[]} */ (found.bar).filter((one) => one.tokens > 0);
-    const [first, rest] = headParts(found.head), lit = this.chosen === MODEL, fill = chosenFill(t);
+    const [first, rest] = headParts(found.head), lit = this.chosen === MODEL, fill = t.selected;
     return v_flex().flex_none().pb(8).gap(6).border_b(1).border_color(t.border)
       .child(h_flex().h(20).pl(first ? 8 : PAD).pr(PAD).gap(8).items_center().text_size(12)
         .child(h_flex().flex_1().min_w(0).h_full().items_center().text_color(t.muted)
@@ -1162,7 +1162,7 @@ export class AgentView {
    * it has a form (Claude's: all hooks off or on) a press chooses it. @param {import("./layers.js").Group} group
    * @param {Look} look */
   group(t, group, look) {
-    const chosen = this.chosen === group.id, ground = chosen ? chosenFill(t) : t.surface;
+    const chosen = this.chosen === group.id, ground = chosen ? t.selected : t.surface;
     return h_flex().id(`agent-group-${this.slides}${group.id}`).h(GROUP_H).flex_none().pl(NAME_IN).pr(PAD / 2).gap(6)
       .items_center().rounded(6).text_size(11).text_color(t.muted).when(chosen, (e) => e.bg(ground))
       .when(Boolean(formAsk(look.agent, group.id, null, null)), (e) => e.cursor_pointer()
@@ -1223,7 +1223,7 @@ export class AgentView {
    * has room for (no bars under NARROW), a month, or why none; under it the reset or the pace while yellow or red.
    * @param {Usage} row @param {number} n @param {Look} look @param {{ models: number, plans: boolean }} columns */
   meter(t, row, n, look, columns) {
-    const id = `usage:${row.key}`, chosen = this.chosen === id, ground = chosen ? chosenFill(t) : t.surface;
+    const id = `usage:${row.key}`, chosen = this.chosen === id, ground = chosen ? t.selected : t.surface;
     const bars = look.px >= NARROW, windows = Boolean(row.five || row.week);
     const window = (/** @type {import("./layers.js").Meter | null} */ one, wide = WINDOW) => h_flex().w(wide)
       .flex_none().gap(4).justify_end().items_center().text_size(11).text_color(t.muted)
@@ -1356,7 +1356,7 @@ export class AgentView {
   row(t, section, row, key, tags, look) {
     const conflict = conflicted(row), tone = row.state?.tone ?? "", chosen = row.id === this.chosen;
     const checking = this.checking.has(serverOf(row) ?? ""), signing = Boolean(row.properties?.words);
-    const ground = chosen ? chosenFill(t) : t.surface, aside = section.id === "subagents" && !row.names;
+    const ground = chosen ? t.selected : t.surface, aside = section.id === "subagents" && !row.names;
     const name = div().min_w(0).truncate().text_color(row.dim ? t.muted : t.foreground).child(row.name);
     const note = div().min_w(0).flex_shrink(NOTE_SHRINK).truncate().text_size(11);
     const both = row.agents.length > 1 ? row.agents.map((one) => agentMark(look.programs[one], 12)).filter(Boolean)

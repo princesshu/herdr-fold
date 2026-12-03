@@ -8,7 +8,7 @@ import { agents, exec, hc, home, panes, readTextFile, setShared, settings, share
 import { mixColor } from "./agents.js";
 import { boxes, dashOf, dragTo, dropLayout, edgePath, extent, GRAPH_LAYOUT, HEADS, keepLayout, labelAt, LABEL_HIGH,
   litEdges, MACHINES, MACHINES_ASK, machinesAsked, machinesLayout, machinesPlaced, machinesTab, measured, networkUnder,
-  portOf, sizeOf, stepNode, unzoomed, wireColor, wireLook, FLOATS, floatPlace } from "./graph.js";
+  portOf, RING, sizeOf, stepNode, unzoomed, wireColor, wireLook, FLOATS, floatPlace } from "./graph.js";
 import { MACHINE_GRAPH, MACHINE_WORDS, NETWORKS } from "./helper.js";
 import { toneInk } from "./layers.js";
 import { appMachines, graphPipe, importCommand, lastLine, machineCommand, machineRuns, machinesKept, NOTE_MS, said,
@@ -22,7 +22,6 @@ const POLL = 60000;                // ms between two looks while it shows a look
 const LOOK_MS = 90000;             // ms a look takes at most: each network's client 5 s, a route 2 s a machine
 const CHECK_MS = 120000;           // ms the status check takes at most: a login to each machine, ssh's 10 s to connect
 const GRID = 20;                   // px between two of the canvas's dots, agent-graph.html's
-const RING = 2;                    // px: the chosen node's ring round it, a border (a dimmed node shows no fill)
 const MOST = 300;                  // px: a node's width at most, its words cut past it
 const LABELS = 320;                // px: the room an edge's label is centred in
 const INSPECTOR = 300, LABEL = 70;         // px: the chosen node's properties, their labels' column (the Agents tab's)
@@ -435,7 +434,7 @@ export class MachinesView {
         () => addMachine()));                   // none listed: the next step, the sidebar foot's (the TUI says its key)
     }
     if (!buttons.length && !machine) return null;
-    return h_flex().flex_none().pt(2).gap(6)
+    return h_flex().flex_none().pt(2).gap(6).flex_wrap()            // wrapping, as the Agents tab's
       .children(buttons.map(([id, label, look]) => {
         const usable = needs(id) ? Boolean(this.folder) : !(id === "check" && this.busy);
         return actButton(t, `machines-act-${id}`, label, look, usable, (/** @type {any} */ cx) => this.act(id,

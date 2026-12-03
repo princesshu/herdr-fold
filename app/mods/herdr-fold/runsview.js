@@ -7,7 +7,7 @@ import { home, run as command, spaces } from "herdr";
 import { openChat } from "./chat.js";
 import { showChat } from "./chats.js";
 import { MEDIA, RUN_WHERE, RUNS } from "./helper.js";
-import { chosenFill, toneInk, usageAgents } from "./layers.js";
+import { toneInk, usageAgents } from "./layers.js";
 import { primaryLit, said } from "./logic.js";
 import { actButton, button, footNote, icon, keepNote, PAD, segmented, small, spinner } from "./parts.js";
 import { showPreview } from "./preview.js";
@@ -288,9 +288,9 @@ export class RunsView {
       muted(run.time), div().min_w(0).truncate().text_color(run.state === "failed" ? toneInk(t, "bad") : t.muted)
         .child(run.made || "–"), div().w_full().text_right().text_color(t.muted).child(run.cost)])
       .id(`runs-row-${run.key}`).h(30).tooltip(`${run.title}\n${run.place} · ${run.made || run.said}`)
-      .when(run.key === this.chosen, (e) => e.bg(chosenFill(t)))
+      .when(run.key === this.chosen, (e) => e.bg(t.selected))
       .when(!this.still, (e) => e.cursor_pointer().hover((/** @type {any} */ s) => s.bg(run.key === this.chosen
-        ? chosenFill(t) : t.hover)).on_click((/** @type {any} */ _e, /** @type {any} */ cx) => this.choose(run.key,
+        ? t.selected : t.hover)).on_click((/** @type {any} */ _e, /** @type {any} */ cx) => this.choose(run.key,
         cx)));
   }
 

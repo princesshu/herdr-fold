@@ -204,11 +204,6 @@ const ERROR_TINT = 0.08 - TINTS.bad;      // the properties' error box: red's 8%
  * @param {Record<string, string>} t @param {string} ground */
 export const errorColors = (t, ground) => chipColors(t, "bad", ERROR_TINT, ground);
 
-/** The chosen row's fill in theme T: the accent's 14% on the card (center-chat.html's .lrow.sel).
- * @param {Record<string, string>} t */
-export const chosenFill = (t) => ([t.accent, t.surface].every((hex) => HEX.test(hex ?? ""))
-  ? mixColor(t.surface, t.accent, 0.14) : t.selected ?? t.raised);
-
 /** The worst problem's tone in core's LAYERS, for the tab's and the rail's dot: "bad" over "warn", else null.
  * @param {any} layers @returns {"bad" | "warn" | null} */
 export function problemTone(layers) {

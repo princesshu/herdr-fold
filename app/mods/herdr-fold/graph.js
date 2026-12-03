@@ -11,6 +11,7 @@ export const AGENT = "agent";                        // the agent's own node, as
 export const MORE_TOOLS = "tools:more";              // the node the tools a chat alone called fold into
 // px: the canvas's edge to a column, the columns' names' and the first node's top, between two nodes, two groups
 export const EDGE = 24, HEADS = 48, FIRST = 80, APART = 12, GROUP = 32;
+export const RING = 2;     // px: a chosen node's ring in both tabs, a border (a dimmed node's card fades alone)
 export const UNDER = 48, INDENT = 16;                // px: a subagent under its agent, and in from its left
 export const IN_ROOM = 96, USES_ROOM = 264;          // px at least between two columns: the edges', the gates' too
 export const TIGHT = 48;                             // px at least between two columns on a canvas too narrow for those

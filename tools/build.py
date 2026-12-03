@@ -308,7 +308,7 @@ def app_theme(theme):
     content, palette = colors["background"], levels(theme["id"])["surface"]
     lifted = apply.luminance(palette) > apply.luminance(content) and apply.contrast(palette, content) >= MIN_STEP
     level = {"canvas": side, "chrome": side, "surface": content, "popover": palette if lifted else step(content, WHITE)}
-    panels = {"selected": "active_row_bg", "foreground": "text", "accent": "accent", "solid": "accent"}
+    panels = {"foreground": "text", "accent": "accent", "solid": "accent"}
     # a control as Herdr draws it on a card: its fill (the TUI's surface0, else a step lighter than the card), in a
     # frame between the two, lighter under the mouse; a field's frame a step lighter again
     card, text = level["surface"], frame["text"]
@@ -318,6 +318,10 @@ def app_theme(theme):
     # the captions (subtext0) read on a control's fill too, as a chip's words stand there (One Dark's read 4.2:1 on
     # it, Solarized's 4.1); the faintest words (folders, line numbers) legible on a card, as the TUI keeps its own
     muted = apply.readable(frame["subtext0"], text, raised, READ)
+    # the one chosen row's fill (the TUI's active row), a step toward the card where its words would read under 4.5:1
+    # on it (One Dark's 4.2, Solarized's 3.5)
+    selected = next((one for one in (apply.mix(frame["active_row_bg"], card, n / 10) for n in range(11))
+                     if apply.contrast(text, one) >= READ), card)
     dim = apply.readable(frame["overlay0"], text, card, apply.GUIDE)
     # an agent's state as the TUI marks it (theme.py's STATE_ROLE): the accent the theme's own, another role its
     # terminal color (31-37 the palette's 1-7, 90-97 its bright 8-15)
@@ -329,7 +333,7 @@ def app_theme(theme):
     made = {"background": colors["background"], "foreground": colors["foreground"], "selection": selection,
             "cursor": colors["cursor"], "ansi": colors["palette"],
             "colors": {**level, **{name: frame[key] for name, key in panels.items()},
-                       "muted": muted, "dim": dim, **controls,
+                       "selected": selected, "muted": muted, "dim": dim, **controls,
                        **states,
                        "selection": selection, "accent_foreground": ink, "solid_foreground": ink}}
     return json.dumps(made, indent=2) + "\n"

@@ -6,7 +6,7 @@ import { h_flex, v_flex, Input, InputState, Popover, ScrollHandle } from "gpui-b
 import { home, notify, readTextFile, spaces, writeTextFile } from "herdr";
 import { reopenChat } from "./chats.js";
 import { AGENT_STATE, REPORT, TOKENS } from "./helper.js";
-import { chosenFill, toneInk, usageAgents } from "./layers.js";
+import { toneInk, usageAgents } from "./layers.js";
 import { said } from "./logic.js";
 import { listNote, panelRow, panelSurface } from "./menus.js";
 import { actButton, BUTTON, icon, PAD, savePanel, segmented, spinner, swatch } from "./parts.js";
@@ -564,7 +564,7 @@ export class UsageView {
         cell.turns, cell.tokens, cell.cache,
         cell.kind ? this.figure(t, cell.cost, cell.kind) : none(cell.cost)], CHATS, RIGHT.chats)
         .id(`usage-chat-${n}`).h(32).when(n > 0, (e) => e.border_t_1().border_color(`${t.foreground}0d`))
-        .when(n === marked, (e) => e.bg(chosenFill(t)))
+        .when(n === marked, (e) => e.bg(t.selected))
         .tooltip(row.tip || cell.title)
         .when(!this.still, (e) => e.cursor_pointer().hover((/** @type {any} */ s) => s.bg(t.hover))
           .on_click((/** @type {any} */ _e, /** @type {any} */ cx) => this.open(row, cx)));
