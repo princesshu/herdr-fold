@@ -12,6 +12,7 @@ sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import statefile  # noqa: E402
 from chats import NOT_A_PROMPT, obj, open_regular, parse, session_files, text, texts_of  # noqa: E402
 from locate import find, tool_env  # noqa: E402
+from words import counted  # noqa: E402
 
 # Claude's file tools, the only changes a checkpoint covers, and the argument naming the file each writes
 WRITES = {"Edit": "file_path", "MultiEdit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_path"}
@@ -25,9 +26,9 @@ ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
 def points(path):
-    """The checkpoints of the Claude chat in PATH, oldest first: each prompt that starts a turn (its id, time and first
-    line), how many files its turn wrote, the Bash and subagent calls from it on (their changes stay), and whether
-    Claude still keeps its files (its snapshot for it is one of the KEEPS newest)."""
+    """The checkpoints of the Claude chat in PATH, oldest first: each prompt starting a turn (id, time, first line), the
+    files its turn wrote, the Bash and subagent calls from it on (their changes stay), what a restore to it leaves as
+    it is (stays()), and whether Claude still keeps its files (its snapshot one of the KEEPS newest)."""
     found, snapshots, last = [], [], None
     with open_regular(path, "rb") as f:
         for raw in f:
@@ -58,7 +59,19 @@ def points(path):
     for point in reversed(found):                       # what ran from a point on: its own turn and every later one
         bash, agents = bash + point["bash"], agents + point["agents"]
         point.update(files=len(point["files"]), bash=bash, agents=agents, kept=point["id"] in kept)
+        point["stays"] = stays(point)
     return found
+
+
+def stays(point):
+    """What a restore to POINT leaves as it is, both clients' two sentences: what Bash and subagents changed from it on
+    (Claude's checkpoints cover its file tools alone) and edits made outside Claude, then the chat itself."""
+    parts = [f"what {counted(point['bash'], 'Bash command')} changed"] * bool(point["bash"]) \
+        + [f"what {counted(point['agents'], 'subagent')} changed"] * bool(point["agents"]) \
+        + ["edits made outside Claude"]
+    listed = parts[0] if len(parts) == 1 \
+        else ", ".join(parts[:-1]) + ("," if len(parts) > 2 else "") + " and " + parts[-1]
+    return [f"Stays as it is: {listed}.", "This chat keeps the later turns in mind."]
 
 
 def folder_of(path):

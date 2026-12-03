@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(SRC, "plugins", "sidebar"))
 from chat_list import ChatList                  # noqa: E402
 from chats import Chat                  # noqa: E402
 from checkpoint_list import CheckpointList, clock  # noqa: E402
+from checkpoints import stays  # noqa: E402
 from screen import Canvas  # noqa: E402
 from vt import Key, Mouse  # noqa: E402
 from widgets import Action  # noqa: E402
@@ -22,8 +23,9 @@ RUNNING = Chat("claude", FIX.id, FIX.title, FOLDER, FIX.time, "idle", "w1:p1")
 
 
 def point(n, minute, words, files=0, kept=True, bash=0, agents=0):
-    return {"id": f"1a2b3c4d-000{n}-4a5b-8c6d-7e8f9a0b1c2d", "at": f"2026-11-25T13:{minute:02d}:00.000Z",
+    made = {"id": f"1a2b3c4d-000{n}-4a5b-8c6d-7e8f9a0b1c2d", "at": f"2026-11-25T13:{minute:02d}:00.000Z",
             "text": words, "files": files, "bash": bash, "agents": agents, "kept": kept}
+    return {**made, "stays": stays(made)}                                 # as core's points() gives it
 
 
 READ = point(1, 30, "Read the paging spec")
@@ -60,6 +62,7 @@ class Points(unittest.TestCase):
         rows = self.draw()
         self.assertEqual(rows[0][:33], " ‹ Fix the page past the last one")
         self.assertTrue(rows[0].endswith("Claude"))
+        self.assertEqual(len(rows[0]), len(rows[3]))                           # in the counts' right column
         listed = [" ".join(row.split()) for row in rows[2:8]]
         self.assertEqual(listed[0], "13:59 Note it under Unreleased")          # not kept: no count, no action
         self.assertEqual(listed[1], "13:58 Add a test below page one wrote 2 files")   # its turn's: chosen
@@ -90,9 +93,8 @@ class Points(unittest.TestCase):
         start = rows.index("Files as they were before this message")
         self.assertEqual(rows[start + 1:start + 4], ["src/lumen/routes/books.py", "tests/test_books.py",
                                                       "2 files · +1 −13"])
-        stays = rows.index("Stays as it is")
-        self.assertEqual(rows[stays + 1:stays + 4], ["what 2 Bash commands changed", "edits made outside Claude",
-                                                      "this chat: Claude keeps the later turns"])
+        self.assertIn("Stays as it is: what 2 Bash commands changed and edits made outside Claude. This chat keeps "
+                      "the later turns in mind.", " ".join(rows))             # core's two sentences, wrapped
         self.assertIn("Esc cancels Restore 2 files", rows)                    # the button at the right end
         y = self.row_of("Restore 2 files")
         self.assertEqual(self.canvas.rows[y][text(self.canvas, y).index("Restore 2")][1].bg, "button")
@@ -139,7 +141,7 @@ class Points(unittest.TestCase):
         rows = self.draw(cells=24, rows=30)
         self.assertTrue(all(len(row) <= 24 for row in rows))
         self.assertIn("Stays as it is", "\n".join(rows))
-        self.assertIn("what 2 Bash commands", "\n".join(rows))               # wrapped, not cut
+        self.assertIn("2 Bash commands", "\n".join(rows))                    # wrapped, not cut
         self.assertIn("…men/routes/books.py", "\n".join(rows))               # a path keeps its file's name
 
     def test_a_short_pane_keeps_the_restore_and_says_how_many_files_more(self):

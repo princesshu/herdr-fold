@@ -242,15 +242,6 @@ const counted = (/** @type {number} */ n, /** @type {string} */ one) => `${n} ${
  * @param {any} point */
 export const restorable = (point) => Boolean(point?.kept && point.files > 0);
 
-/** What a restore to POINT leaves as it is, as a sentence's end: what Bash and subagents changed from it on (Claude's
- * checkpoints cover its file tools alone), and edits made outside Claude. @param {any} point */
-export function stays(point) {
-  const parts = [point?.bash > 0 ? `what ${counted(point.bash, "Bash command")} changed` : "",
-    point?.agents > 0 ? `what ${counted(point.agents, "subagent")} changed` : "", "edits made outside Claude"]
-    .filter(Boolean);
-  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}` : parts[0];
-}
-
 /** PATH as a restore's list shows it: its name, and its folder from ROOT (the chat's; whole outside it, "" at its top).
  * @param {string} path @param {string} root */
 export function filePlace(path, root) {

@@ -186,6 +186,7 @@ export class Answer {
   questions(t) {
     const all = this.card?.questions ?? [], question = all[this.question];
     const answered = all.filter((q) => this.answers[q.question]?.length).length;
+    const ready = answered === all.length;
     return v_flex().gap(R.gap)
       .when(all.length > 1, (e) => e.child(h_flex().gap(16).children(all.map((q, n) => h_flex().id(`question-${n}`)
         .gap(6).pb(4).cursor_pointer().text_color(n === this.question ? t.foreground : t.muted)
@@ -212,11 +213,12 @@ export class Answer {
         .child(`${answered} of ${all.length} answered`)
         .when(all.length > 1, (e) => e.child(h_flex().gap(6).child(keyCap(t, "⇥")).child("next question")))
         .child(div().flex_1())
-        .child(h_flex().gap(6).child(keyCap(t, "esc")).child("cancel"))
-        .child(h_flex().id("submit").h(28).px(12).gap(6).items_center().rounded(6).bg(t.raised)
-          .text_color(answered === all.length ? t.foreground : t.dim).cursor_pointer()
-          .on_click((_e, cx) => this.choose(/** @type {any} */ (this.card?.options[0]), cx))
-          .child("Submit").child(keyCap(t, "↩"))));
+        .child(h_flex().gap(6).child(keyCap(t, "esc")).child("Cancel"))
+        .child(h_flex().id("submit").h(28).px(12).gap(6).items_center().rounded(8).font_semibold()
+          .bg(ready ? t.solid : t.raised).text_color(ready ? t.solid_foreground : t.dim).child("Submit")
+          .when(ready, (e) => e.cursor_pointer()
+            .on_click((_e, cx) => this.choose(/** @type {any} */ (this.card?.options[0]), cx))
+            .child(keyCap(t, "↩").border_color(t.solid_foreground + "80").text_color(t.solid_foreground)))));
   }
 
   /** A key as a small cap. @param {string} key */

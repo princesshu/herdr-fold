@@ -217,7 +217,7 @@ class Properties(unittest.TestCase):
             ["Key", [["SHA256:Qm9vZ0x1…a7Fk", "text"]], [], None],
             ["Runs", [["1 space", "text"], [", ", "text"], ["Codex waiting", "warn"]], [], None]])
         self.assertEqual([(one["id"], one["label"], one["primary"]) for one in props["actions"]], [
-            ("status", "Status", True), ("again", "Set up again", False), ("remove", "Remove", False),
+            ("status", "Status", True), ("again", "Set up again", False), ("remove", "Remove…", False),
             ("through", "Look around from here…", False)])
 
     def test_a_machine_on_two_routes_lists_them_the_one_in_use_first(self):

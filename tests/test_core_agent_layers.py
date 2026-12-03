@@ -663,10 +663,10 @@ class AgentLayers(AgentHome, unittest.TestCase):
         self.assertEqual((group["id"], group["title"], group["count"], group["state"]), ("hooks", "Hooks", 4, None))
         # herdr-fold's own, passed with its chat: there where the open chat is one of its
         self.assertEqual([(r["name"], r["note"], r["state"], r["tag"]) for r in group["rows"]], [
-            ("guard.sh", "on PreToolUse · Bash", {"text": "hook", "tone": "muted"}, "Project"),
-            ("herdr-fold", "on PermissionRequest", {"text": "hook", "tone": "muted"}, "herdr-fold"),
-            ("notify.sh", "on Stop", {"text": "hook", "tone": "muted"}, "Project"),
-            ("context.sh", "SessionStart · adds context", {"text": "hook", "tone": "muted"}, "Project")])
+            ("guard.sh", "on PreToolUse · Bash", None, "Project"),              # no state: the group's head says it
+            ("herdr-fold", "on PermissionRequest", None, "herdr-fold"),
+            ("notify.sh", "on Stop", None, "Project"),
+            ("context.sh", "SessionStart · adds context", None, "Project")])
         self.assertEqual(group["rows"][0]["properties"]["lines"], [
             ["On", "PreToolUse · Bash", None], ["From", ".claude/settings.json", "Project"],
             ["Runs", "./scripts/guard.sh", None]])

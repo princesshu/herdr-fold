@@ -243,7 +243,7 @@ def rule(agent, folder, home, asked):
         raise ValueError("not a rule's change")
     tables = {scope: setup.permission_table(path) for path, scope in setup.settings(folder, home)
               if scope in LAYERS[agent]}
-    key, said = ["permissions", behavior], {"remove": "Remove" if was else None}
+    key, said = ["permissions", behavior], {"remove": "Remove…" if was else None}
     old = {"layer": was["layer"], "key": ["permissions", was["behavior"]], "remove": was["rule"]} if was else None
     if was and was["rule"] not in setup.strings(tables[was["layer"]].get(was["behavior"])):
         return planned(agent, folder, home, fields, layer, error=f"No longer in {was['layer']}", **said)

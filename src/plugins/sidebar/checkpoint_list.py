@@ -6,6 +6,7 @@ from datetime import datetime
 from screen import CONTENT, MAIN_BUTTON, PLAIN, Style, truncate, width
 from vt import Key, Mouse
 from widgets import Action, ListView, wrap
+from words import counted
 
 TIME = 3                      # where a point's time starts, the back mark two cells before it
 ROOM = 28                     # cells the chosen point's lines keep at least: in fewer they start under its time
@@ -16,21 +17,9 @@ HINT = "Enter restores files · ← back to Chats"
 NONE = "Nothing to restore · ← back to Chats"
 
 
-def counted(n, one):
-    return f"{n} {one}{'' if n == 1 else 's'}"
-
-
 def restorable(point):
     """Whether POINT can take the chat's files back: Claude still keeps it, and its turn wrote a file."""
     return bool(point.get("kept")) and point.get("files", 0) > 0
-
-
-def stays(point):
-    """What a restore to POINT leaves as it is, a line each: what Bash and subagents changed from it on (Claude's
-    checkpoints cover its file tools alone), edits made outside Claude, and the chat itself."""
-    return [line for line in (f"what {counted(point['bash'], 'Bash command')} changed" if point.get("bash") else "",
-                              f"what {counted(point['agents'], 'subagent')} changed" if point.get("agents") else "",
-                              "edits made outside Claude", "this chat: Claude keeps the later turns") if line]
 
 
 def shown_path(path, folder, cells):
@@ -108,8 +97,8 @@ class CheckpointList:
         lines = wrapped("muted", "Files as they were before this message", room)
         lines += [("file", shown_path(path, self.item.folder, room)) for path in files]
         lines += [("sum", (counted(len(files), "file"), self.asked["insertions"], self.asked["deletions"])),
-                  ("gap", ""), ("muted", "Stays as it is")]
-        lines += [one for line in stays(point) for one in wrapped("muted", line, room)]
+                  ("gap", "")]
+        lines += [one for line in point["stays"] for one in wrapped("muted", line, room)]     # core's sentences
         label = "Restoring…" if self.busy else f"Restore {counted(len(files), 'file')}"
         return lines + [("gap", ""), ("restore", label)]
 
@@ -145,8 +134,9 @@ class CheckpointList:
         name = "Claude"
         canvas.put(top, 1, "‹", Style(fg="muted"))
         canvas.region(top, 0, 3, "points:back")
-        canvas.put(top, cells - 1 - width(name), name, Style(fg="muted"))
-        canvas.put(top, TIME, truncate(self.item.title, max(1, cells - TIME - width(name) - 3)), Style(bold=True))
+        canvas.put(top, cells - CONTENT - width(name), name, Style(fg="muted"))      # in the rows' right column
+        canvas.put(top, TIME, truncate(self.item.title, max(1, cells - CONTENT - width(name) - TIME - 2)),
+                   Style(bold=True))
         y = top + 2
         if self.item.state:
             for start, end in wrap(RUNNING, max(1, cells - TIME - 1))[:2]:

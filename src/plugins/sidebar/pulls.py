@@ -5,8 +5,8 @@ import time
 from dataclasses import replace
 
 from filters import Filtered, Filters, counted
-from github import ME, PULL_GROUPS, PULL_STATES, Query, ago, checks_mark, checks_said, pull_facets, pull_search, \
-    review_state
+from github import ME, PULL_GROUPS, PULL_STATES, REVIEW_WORDS, Query, ago, checks_mark, checks_said, pull_facets, \
+    pull_search, review_state
 from icons import glyphs
 from screen import AIR, BAND, MAIN_BUTTON, PAD, SPIN, SPINNER, Style, truncate, width
 from vt import Key, Mouse
@@ -15,13 +15,13 @@ from widgets import TYPED, Action, ListView, TextInput
 KEYS = {"t": "pull_to_agent", "b": "pull_web", "o": "preview_pull", "enter": "preview_pull"}
 HOVER = ("agent", "web")                  # the buttons a pull request shows on hover, in this order
 MARKS = {"passed": ("✓", "added"), "running": ("●", "modified"), "failed": ("✕", "deleted")}     # the checks'
-# a review's state (core/github.py's review_state) as one word and its color role
-REVIEW = {"draft": ("Draft", "muted"), "yours": ("your review", "modified"), "changes": ("changes", "deleted"),
-          "approved": ("approved", "added"), "merged": ("merged", "muted"), "closed": ("closed", "muted")}
+# a review's state (core/github.py's review_state) as its word (REVIEW_WORDS) and its color role
+REVIEW = {state: (REVIEW_WORDS[state], role) for state, role in (("draft", "muted"), ("yours", "modified"),
+          ("changes", "deleted"), ("approved", "added"), ("merged", "muted"), ("closed", "muted"))}
 TEXT = 3                      # a pull request's number: its checks' mark, a cell of air and the margin before it
-# the Review group's values in the filters' menu: its words and their role, as the rows' (REVIEW) in full
-REVIEWS = {"draft": ("Draft", None), "yours": ("Your review", "modified"), "approved": ("Approved", "added"),
-           "changes": ("Changes requested", "deleted")}
+# the Review group's values in the filters' menu: the rows' words (REVIEW) with a capital, Draft in no color
+REVIEWS = {state: (REVIEW[state][0][:1].upper() + REVIEW[state][0][1:], None if state == "draft" else REVIEW[state][1])
+           for state in ("draft", "yours", "approved", "changes")}
 CHECKS = {"passed": "Passing", "running": "Running", "failed": "Failing"}      # the Checks group's, with MARKS
 FIELDS = ("into", "title", "body", "as", "create")      # the form's parts, in Tab's order
 BODY_ROWS = 4                 # the body's rows at least, as the app's
@@ -336,7 +336,7 @@ class PullForm:
     def __init__(self, branch, bases, icons=True):
         self.branch, self.bases, self.base, self.icons = branch, list(bases), bases[0], icons
         self.title, self.body = TextInput(placeholder="Title"), TextInput(multiline=True, placeholder="Body")
-        self.draft, self.focus, self.commits = True, "title", 0
+        self.draft, self.focus = True, "title"
         self.note = None              # (what wrote it or why nothing was, its role)
         self.writing = None           # while ✦ writes: who writes it, its spinner's frame first
         self.canvas = None
@@ -349,14 +349,11 @@ class PullForm:
         self.body.clear()
         self.body.insert(answer.get("body") or "")
         self.title.cursor = self.body.cursor = 0              # both shown from their start
-        self.commits = answer.get("commits") or 0
-        by = "Codex" if answer.get("backend") == "codex" else "Claude"
-        self.note = (f"{by} wrote it from {self.commits} commit{'' if self.commits == 1 else 's'}", "muted") \
-            if answer.get("title") else (answer.get("note") or "No title written", "deleted")
+        self.note = (answer["note"], "muted" if answer.get("title") else "deleted")
 
     @property
     def label(self):
-        return "Create draft" if self.draft else "Create pull request"
+        return "Create draft pull request" if self.draft else "Create pull request"
 
     def draw(self, canvas, top, roomy):
         """The form from row TOP; returns the row under it."""

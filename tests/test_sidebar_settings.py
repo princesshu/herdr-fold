@@ -19,8 +19,8 @@ import sidebar  # noqa: E402
 import theme  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
 
-WIDE, HIGH = 62, 13                       # the popup's inside: herdr-plugin.toml's size less herdr's frame
-LIST, AT = 15, 17                         # the section list's cells; the section's first column, past the rule
+WIDE, HIGH = 64, 13                       # the popup's inside: herdr-plugin.toml's size less herdr's frame
+LIST, AT = 17, 19                         # the section list's cells; the section's first column, past the rule
 NOON = time.mktime(time.localtime()[:3] + (12, 30, 0, 0, 0, -1))                 # 12:30 today, this Mac's zone
 FOUND = {"version": "0.3.0", "latest": "0.3.0", "newer": False, "on": True, "checked": NOON, "error": None,
          "updated": None, "releases": "https://github.com/princesshu/herdr-fold/releases", "how": settings.update.HOW}
@@ -28,8 +28,9 @@ CLOSE = ""                          # Codicons' close
 
 
 def line(right="", left=""):
-    """A row as drawn: LEFT in the section list, the rule, a cell of air, RIGHT in the section."""
-    return f"{left:<{LIST}}│ {right}".rstrip()
+    """A row as drawn: LEFT in the section list a cell in from its side, the rule, a cell of air, RIGHT in the
+    section."""
+    return f" {left:<{LIST - 1}}│ {right}".rstrip()
 
 
 class Herdr:
@@ -95,12 +96,13 @@ class General(Popup):
             line("Nerd Font icons; i in Files switches it too.")] + [line()] * 7)
 
     def test_the_chosen_section_and_option_are_lit(self):
-        # the chosen section on the selection's background from the popup's side to the rule, bold; the other in the
-        # subtext; the rule a guide; the option in use lit as a chosen button, the other plain and faint
+        # the chosen section on the selection's background a cell in from the popup's side and the rule, bold; the
+        # other in the subtext; the rule a guide; the option in use lit as a chosen button, the other plain and faint
         app = self.open(section=None)
         rows = app.canvas.rows
-        self.assertEqual({(style.bg, style.bold) for _ch, style in rows[1][:LIST]}, {("selection", True)})
-        self.assertEqual({(style.fg, style.bg, style.bold) for _ch, style in rows[2][:LIST]},
+        self.assertEqual({(style.bg, style.bold) for _ch, style in rows[1][1:LIST - 1]}, {("selection", True)})
+        self.assertEqual({rows[1][0][1].bg, rows[1][LIST - 1][1].bg}, {None})
+        self.assertEqual({(style.fg, style.bg, style.bold) for _ch, style in rows[2][1:LIST - 1]},
                          {("subtext", None, False)})
         self.assertEqual({rows[y][LIST] for y in range(HIGH)}, {("│", settings.Style(fg="guide"))})
         lit = settings.Style(fg="button_text", bg="button", bold=True)
@@ -337,14 +339,15 @@ class Sections(Popup):
             self.assertEqual(app.section, section, key)
         app.handle(Key("down"))
         app.draw()
-        self.assertEqual({(style.bg, style.bold) for _ch, style in app.canvas.rows[2][:LIST]}, {("selection", True)})
+        self.assertEqual({(style.bg, style.bold) for _ch, style in app.canvas.rows[2][1:LIST - 1]},
+                         {("selection", True)})
         self.assertEqual(app.canvas.rows[1][1][1], settings.Style(fg="subtext"))
 
     def test_a_click_chooses_a_section_and_the_mouse_lights_the_other(self):
         app = self.open(section=None)
         app.handle(Mouse("move", LIST - 1, 3, 3))
         app.draw()
-        self.assertEqual({style.bg for _ch, style in app.canvas.rows[3][:LIST]}, {"hover"})
+        self.assertEqual({style.bg for _ch, style in app.canvas.rows[3][1:LIST - 1]}, {"hover"})
         app.handle(Mouse("press", LIST - 1, 3, 0))
         self.assertEqual(app.section, "about")
         app.handle(Mouse("press", LIST - 1, 2, 0))

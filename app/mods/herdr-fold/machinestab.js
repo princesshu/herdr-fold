@@ -412,9 +412,9 @@ export class MachinesView {
       .when(n < parts.length - 1, (e) => e.child(div().pr(4).text_color(t.dim).child("›"))));
   }
 
-  /** NODE's buttons in one row (.ibtns), core's actions (PROPS'): Status, Set up again, Check again, machines to add
-   * raised, Remove… plain, a machine's ⋯ (Show in Spaces, Look around from here…), the TUI view's row; those needing
-   * machines.sh wait for it; Remove asks. @param {Node} node @param {any} props @param {any} graph */
+  /** NODE's buttons in one row (.ibtns), core's actions (PROPS'): the primary one raised, the others plain, as the
+   * Agents tab's; a machine's ⋯ (Show in Spaces, Look around from here…), the TUI view's row; those needing
+   * machines.sh wait for it; Remove… asks. @param {Node} node @param {any} props @param {any} graph */
   buttons(t, node, props, graph) {
     const machine = node.kind === "machine", name = String(node.title);
     const actions = /** @type {any[]} */ (props.actions ?? []).filter((one) => one.id !== "copy");
@@ -427,14 +427,13 @@ export class MachinesView {
             this.ask(null, cx))));
     }
     const shown = actions.filter((one) => one.id !== "through"), around = actions.find((one) => one.id === "through");
-    const look = (/** @type {string} */ id) => (id === "remove" ? "plain" : "raised");
     const needs = (/** @type {string} */ id) => id !== "check";
-    const buttons = shown.map((one) => [one.id, one.id === "remove" ? `${one.label}…` : one.label]);
+    const buttons = shown.map((one) => [one.id, one.label, one.primary ? "raised" : "plain"]);
     if (!buttons.length && !machine) return null;
     return h_flex().flex_none().pt(2).gap(6)
-      .children(buttons.map(([id, label]) => {
+      .children(buttons.map(([id, label, look]) => {
         const usable = needs(id) ? Boolean(this.folder) : !(id === "check" && this.busy);
-        return actButton(t, `machines-act-${id}`, label, look(id), usable, (/** @type {any} */ cx) => this.act(id,
+        return actButton(t, `machines-act-${id}`, label, look, usable, (/** @type {any} */ cx) => this.act(id,
           node, graph, cx), needs(id) && !this.folder ? NO_PACKAGE : null);
       }))
       .when(machine, (e) => e.child(this.more(t, node, around ? String(around.label) : null, graph)));

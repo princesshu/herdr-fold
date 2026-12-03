@@ -14,6 +14,11 @@ MAKERS = ("anthropic", "openai")                        # a model id's maker, be
 FAMILIES = ("opus", "sonnet", "haiku")                  # Claude's families by name; every model of OpenAI's: codex
 
 
+def counted(n, one):
+    """N of ONE, its plural an s: 1 file, 2 files."""
+    return f"{n} {one}{'' if n == 1 else 's'}"
+
+
 def parts(model):
     """MODEL's id in its parts, without its maker, its date and a [1m]: claude-opus-5-5-20261101 as claude, opus, 5,
     5."""

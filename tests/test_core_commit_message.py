@@ -421,7 +421,8 @@ class PullRequest(unittest.TestCase):
         self.assertEqual(result["title"], "Keep a page past the last one in range")
         self.assertEqual(result["body"], "Past the last page /books answered an empty list.\n\nFixes #42\n\n"
                                          "Fixes #7")
-        self.assertEqual((result["backend"], result["note"], result["commits"]), ("claude", None, 2))
+        self.assertEqual((result["backend"], result["note"], result["commits"]),
+                         ("claude", "Claude wrote it from 2 commits", 2))
         log = logged(os.path.join(self.tmp, "log"))[0]
         self.assertIn("[--tools][]", log)                       # the commit writer's locks, the same
 

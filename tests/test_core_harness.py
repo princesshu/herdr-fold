@@ -332,7 +332,7 @@ class Rules(Harness):
         was = {"rule": "Bash(pytest:*)", "behavior": "allow", "layer": "Project"}
         made = self.plan("rule", was=was)
         self.assertEqual((self.field(made, "rule")["value"], self.field(made, "behavior")["value"], made["remove"],
-                          made["edits"]), ("Bash(pytest:*)", "allow", "Remove", []))
+                          made["edits"]), ("Bash(pytest:*)", "allow", "Remove…", []))
         self.assertEqual(self.plan("rule", was=was, rule="Bash(pytest:*)")["edits"], [])
         made = self.plan("rule", was=was, rule="Bash(python -m pytest:*)", layer="Local")
         self.assertEqual(self.lines(made), [

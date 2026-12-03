@@ -323,7 +323,7 @@ class Rules(Home):
         self.press("tab", "tab")
         self.assertEqual(self.under("Behavior  allow", 7), [
             "Saved in ‹ Local ›", "~/.claude/settings.json", '− allow "Bash(pytest:*)"',
-            ".claude/settings.local.json", '+ allow "Bash(pytest -q:*)"', "applies now", "Save   x Remove"])
+            ".claude/settings.local.json", '+ allow "Bash(pytest -q:*)"', "applies now", "Save   x Remove…"])
         self.save(self.press("enter"))
         self.assertEqual(self.kept(self.globals)["permissions"]["allow"], ["Bash(git push:*)"])
         self.assertEqual(self.kept(self.local)["permissions"]["allow"], ["Bash(pytest -q:*)"])
@@ -531,7 +531,8 @@ class Narrow(Home):
                 rows = [text(canvas, 3 + n).rstrip() for n, (kind, _, _) in enumerate(self.view.lines(LEAST))
                         if kind == "edit"]
                 self.assertTrue(any(row.strip() in ("Save", "Remove") or "Save  " in row for row in rows), rows)
-                self.assertFalse([row for row in rows if "…" in row or len(row) > LEAST - 1], rows)
+                cut = [row for row in rows if "…" in row.replace("Remove…", "") or len(row) > LEAST - 1]
+                self.assertFalse(cut, rows)                             # Remove… asks: its ellipsis is its own
                 self.press("esc")
 
 

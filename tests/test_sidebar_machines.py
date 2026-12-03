@@ -221,7 +221,7 @@ class View(unittest.TestCase):
             self.line((4, "Path"), (14, "This Mac › Tailscale › lumen-api › build-01")),
             self.line((4, "Key"), (14, "SHA256:Qm9vZ0x1…a7Fk")),
             self.line((4, "Runs"), (14, "1 space, Codex waiting")),
-            self.line((4, " Status   Set up again   Remove   ⋯ "))])
+            self.line((4, " Status   Set up again   Remove…   ⋯ "))])
         y, head = self.row(app, "Runs "), self.rows(app).index("", 1) + 1
         self.assertEqual(app.canvas.rows[y][27][1].fg, "modified")              # Codex waiting: yellow
         self.assertEqual(app.canvas.rows[head][89][1].fg, "added")              # connected: green

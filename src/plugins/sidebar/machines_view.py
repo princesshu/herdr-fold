@@ -387,7 +387,7 @@ class MachinesView(Loop):
                 self.term.write("\x1b]52;c;" + base64.b64encode(words.encode("utf-8")).decode("ascii") + "\x07")
             self.said = (COPIED, False)
         elif what == "remove":
-            self.confirm = (Confirm(f"Take {one['name']} off the list, and herdr-fold off it?", ACTIONS["remove"]),
+            self.confirm = (Confirm(f"Take {one['name']} off the list, and herdr-fold off it?", "Remove"),
                             one["name"])
         else:
             self.launch(what, one)

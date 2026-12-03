@@ -8,6 +8,7 @@ import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 from icons import NETWORKS  # noqa: E402
+from words import counted  # noqa: E402
 
 MOST = 256                    # the machines, and a network's names to add, one look gives at most
 ROUTES = 8                    # a machine's routes, at most
@@ -33,7 +34,7 @@ THIS_MAC, OTHER, BETWEEN = "This Mac", "Other", " › "
 BY_ADDRESS = "none yet: add one by its address"          # ZeroTier and WireGuard name no machine to offer
 CONNECTED, NOT_CONNECTED, AWAY, WAITING = "connected", "not connected", "unreachable", "waiting"
 IN_USE, STANDBY = "in use", "standby"
-ACTIONS = {"status": "Status", "again": "Set up again", "remove": "Remove", "through": "Look around from here…",
+ACTIONS = {"status": "Status", "again": "Set up again", "remove": "Remove…", "through": "Look around from here…",
            "check": "Check again", "copy": "Copy command"}
 MAC = "mac"                   # this Mac's node
 COLUMNS = ["mac", "networks", "machines", "through"]
@@ -214,10 +215,6 @@ def to_add(network, count, t):
     """NETWORK's machines to add: Add 4 machines… (questions follow, each in its terminal tab); its network is named
     above it wherever it shows (a head, a node, the inspector's title). NETWORK stays for its callers' sake."""
     return t("machines.to_add_one", count) if count == 1 else t("machines.to_add", count)
-
-
-def counted(count, word):
-    return f"{count} {word}{'' if count == 1 else 's'}"
 
 
 def why_lines(why, t):

@@ -134,7 +134,7 @@ def hook_key(one):
 
 def hook_rows(setup, agent, folder, home):
     """The hooks, the gates first: each with its event (and matcher), a context one saying so, what it runs; those
-    disableAllHooks stops in their place, dim."""
+    disableAllHooks stops in their place, dim; no state on the row (the Hooks group's head says what they are)."""
     rows, stopped = [], not setup["hooks"] and setup.get("stopped") or []
     for one in sorted(setup["hooks"] or stopped, key=lambda one: one["kind"] != "gate"):
         on = " · ".join([one["event"]] + [one["matcher"]] * (one["matcher"] not in (None, "", "*")))
@@ -145,7 +145,7 @@ def hook_rows(setup, agent, folder, home):
             one["name"], state, lines + [["Runs", one["command"], None]] * bool(one["command"]),
             actions=opened([one["path"]] if one["path"] else [], folder, home)),
             note=f"{one['event']} · adds context" if one["kind"] == "context" else f"on {on}",
-            place=tag(one), state=state, agents=[agent], dim=bool(stopped)))
+            place=tag(one), agents=[agent], dim=bool(stopped)))
     return rows
 
 

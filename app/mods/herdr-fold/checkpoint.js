@@ -1,11 +1,11 @@
 // @ts-check
-// A Claude chat's checkpoints (core/checkpoints.py): a prompt's quiet Restore files to here, the card in the prompt's
+// A Claude chat's checkpoints (core/checkpoints.py): a prompt's quiet Restore files to here…, the card in the prompt's
 // place with Claude's dry run (which files change, what stays), and the row after the restore with its one Undo.
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { said } from "./logic.js";
 import { fold, icon, keyCap, spinner } from "./parts.js";
-import { CARD_HEAD, clock, filePlace, restorable, restoredWords, restoreLabel, RHYTHM as R, stays }
+import { CARD_HEAD, clock, filePlace, restorable, restoredWords, restoreLabel, RHYTHM as R }
   from "./timeline.js";
 
 const LISTED = 160;                   // px: the card's files at most, scrolled past it
@@ -63,7 +63,7 @@ export class Checkpoints {
     const point = this.points.get(row.id);
     if (!idle || this.card || this.over !== index || !restorable(point)) return null;
     return h_flex().id(`restore-${index}`).gap(4).items_center().text_color(t.muted).cursor_pointer()
-      .hover((s) => s.text_color(t.foreground)).child(icon("rotate-ccw", 12)).child("Restore files to here")
+      .hover((s) => s.text_color(t.foreground)).child(icon("rotate-ccw", 12)).child("Restore files to here…")
       .on_click((_e, cx) => this.open(point, row.text, cx));
   }
 
@@ -221,9 +221,8 @@ export class Checkpoints {
           .child(div().flex_1().child(`${files.length} file${files.length === 1 ? "" : "s"}`))
           .child(div().text_color(t.ansi2).child(`+${card.asked.insertions}`))
           .child(div().text_color(t.ansi1).child(`−${card.asked.deletions}`))))
-        .child(v_flex().gap(R.pad).text_size(12).text_color(t.muted)
-          .child(div().child(`Stays as it is: ${stays(card.point)}.`))
-          .child(div().child("This chat keeps the later turns in mind."))))
+        .child(v_flex().gap(R.pad).text_size(12).text_color(t.muted)       // core's sentences, the TUI's too
+          .children(/** @type {string[]} */ (card.point.stays ?? []).map((line) => div().child(line)))))
       .when(Boolean(card.error), (e) => e.child(div().text_size(12).text_color(t.ansi1).child(card.error ?? "")));
     const ready = this.ready();
     const go = h_flex().id("restore-go").h(28).px(12).gap(R.gap).flex_none().items_center().rounded(8).text_size(12)

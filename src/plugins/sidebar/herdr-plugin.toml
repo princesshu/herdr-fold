@@ -38,14 +38,14 @@ platforms = ["windows"]
 command = ["python", "panes.py", "--startup"]
 
 # herdr-fold's Settings, More's last line (settings.py): General (the sidebar's icons), Notifications (herdr's toast)
-# and About (the version, the update check and its switch, What's new); herdr's popup, its 13 rows and 62 cells inside
+# and About (the version, the update check and its switch, What's new); herdr's popup, its 13 rows and 64 cells inside
 # herdr's frame (2 rows, 3 cells), closed by its ×, Esc or a click outside it
 [[panes]]
 id = "settings"
 platforms = ["macos", "linux"]
 title = "herdr-fold Settings"
 placement = "popup"
-width = 65
+width = 67
 height = 15
 command = ["/usr/bin/python3", "settings.py"]
 

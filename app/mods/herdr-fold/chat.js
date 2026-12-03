@@ -73,8 +73,9 @@ const CHOOSE = "function run(argv) { const app = Application.currentApplication(
   + "if (e.errorNumber === -128) return ''; throw e; } }";
 const NEXT_MODE = "herdr_fold_next_mode", CHAT_KEYS = "HerdrFoldChat";   // ⇧ + tab in a chat: its next mode
 const UPLOAD = "herdr_fold_upload";   // ⌘ U in a chat: Upload from computer…
-/** A panel of the bar's, upward from its chip or button; the / menu and Add context's list over the prompt.
- * @typedef {"plus" | "model" | "modes" | "commands" | "context" | "mention"} Panel */
+/** A panel of the bar's, upward from its chip or button; the / menu and Add context's list over the prompt; the empty
+ * chat's agent list (a menu).
+ * @typedef {"plus" | "model" | "modes" | "commands" | "context" | "mention" | "agent"} Panel */
 let bound = false;                    // that key bound, once a run (the app's keymap is one for every copy)
 
 /** A link's words in theme T: the accent, moved toward the text until it reads on the hover's fill (the keys' row).
@@ -279,6 +280,8 @@ export class Chat {
     this.shutAt = 0;                              // when a press beside closed it
     /** @type {Panel | null | undefined} the chip lit as while its panel is open, as the styleguide shows */
     this.litShown = undefined;
+    /** @type {string | null} the empty chat's agent list, the menu its chip opened last (lit while it is up) */
+    this.agentMenu = null;
     /** the / menu over the prompt in the page's flow, not a popup (the styleguide's: a popup there lands anywhere) */
     this.inPlace = false;
     /** @type {any} what the agent starts with in the chat's folder (agent_setup.py's rules, skills and mode): null
@@ -1725,7 +1728,7 @@ export class Chat {
     const mark = (/** @type {string | null} */ state) => div().w(14).flex_none().flex().justify_center()
       .child(state === "now" ? spinner(t) : state === "done" || state === "fold" ? icon("check", 12).text_color(t.done)
         : div().size(10).rounded_full().border(1).border_color(t.dim));
-    const head = h_flex().id("plan-head").h(34).pl(R.inset).pr(R.gap).gap(R.gap).items_center().cursor_pointer()
+    const head = h_flex().id("plan-head").h(32).pl(R.inset).pr(R.gap).gap(R.gap).items_center().cursor_pointer()
       .on_click((_e, cx) => {
         this.planOpen = !open;
         cx.notify();
@@ -1876,11 +1879,12 @@ export class Chat {
       .child(div().id(`bar-room-${viewId(this)}`).flex_1()
         .on_size_change((size, cx) => this.fit({ spare: size.width }, cx)))
       // the empty chat's agent: a chip as the model's, its caret, its list upward from it (decisions.html's)
-      .when(!started, (e) => e.child(pressable("agent", () => this.menus.open(this.agentList(), this.pressed,
-        undefined, { width: LIST, find: "Search agents", none: "No agent matches" })).bg(t.raised)
-        .text_color(t.foreground).hover((s) => s.bg(t.hover))
-        .when(Boolean(agentIcon), (e) => e.child(agentIcon)).child(this.adapter.name)
-        .child(icon("chevron-down", 12).text_color(t.dim))))
+      .when(!started, (e) => e.child(this.chipLook(t, "agent", pressable("agent", () => {
+        this.menus.open(this.agentList(), this.pressed, undefined,
+          { width: LIST, find: "Search agents", none: "No agent matches" });
+        this.agentMenu = this.menus.overlay;
+      }).text_color(t.foreground).when(Boolean(agentIcon), (e) => e.child(agentIcon)).child(this.adapter.name)
+        .child(icon("chevron-down", 12).text_color(t.dim)), true)))
       .when(Boolean(chip), (e) => e.child(chip))
       .when(Boolean(mode), (e) => e.child(this.panelChip(t, "modes", h_flex().id("mode").h(28).flex_none().px(R.gap)
         .gap(R.inner).items_center().text_size(12).text_color(t.foreground)
@@ -1926,7 +1930,9 @@ export class Chat {
   /** Whether the chip or tool opening panel WHICH is lit: while its panel is open (the styleguide's: as it shows it).
    * @param {Panel} which */
   lit(which) {
-    return this.litShown === undefined ? this.open === which : this.litShown === which;
+    if (this.litShown !== undefined) return this.litShown === which;
+    return which === "agent" ? Boolean(this.agentMenu && this.menus.overlay === this.agentMenu && this.menus.up)
+      : this.open === which;
   }
 
   /** CHIP opening panel WHICH upward (gpui-base's Popover: Esc or a press beside closes it), right-aligned on a chip,

@@ -685,7 +685,7 @@ class PullRequestRow(unittest.TestCase):
     def form(self):
         self.view.form = PullForm("fix/page-past-end", ["main", "release"], icons=False)
         self.view.form.fill({"title": "Keep a page past the last one in range", "body": "Fixes #42",
-                             "backend": "claude", "commits": 3})
+                             "backend": "claude", "commits": 3, "note": "Claude wrote it from 3 commits"})
         return self.view.form
 
     def test_the_form_in_the_messages_place_written_by_the_agent(self):
@@ -694,7 +694,8 @@ class PullRequestRow(unittest.TestCase):
         shown = " ".join(self.shown().split())
         self.assertNotIn("Commit message", shown)
         for part in ("New pull request", "Into ‹ main › from fix/page-past-end", "Title Keep a page",
-                     "Body Fixes #42", "As Draft Ready for review", "Claude wrote it from 3 commits", "Create draft"):
+                     "Body Fixes #42", "As Draft Ready for review", "Claude wrote it from 3 commits",
+                     "Create draft pull request"):
             self.assertIn(part, shown)
 
     def test_tab_goes_on_arrows_choose_and_the_button_follows_the_choice(self):
@@ -719,11 +720,12 @@ class PullRequestRow(unittest.TestCase):
         self.form()
         for cells in (60, 30):
             self.draw(width=cells)
-            row, title = self.rows()[self.row_of("Create draft")], self.canvas.rows[self.row_of("Title")]
-            self.assertTrue(row.rstrip().endswith("Create draft"), row)
+            row, title = self.rows()[self.row_of("Create draft pull request")], self.canvas.rows[self.row_of("Title")]
+            self.assertTrue(row.rstrip().endswith("Create draft pull request"), row)
             edge = max(n for n, cell in enumerate(title) if cell[1].bg in ("input", "hover"))     # the fields'
             self.assertEqual(len(row.rstrip()), edge)          # its last cell, a pad, on the fields' last column
-        self.assertTrue(row.lstrip().startswith("Esc cancels"), row)
+            if cells == 60:                                     # narrow, the hint gives the button its room
+                self.assertTrue(row.lstrip().startswith("Esc cancels"), row)
 
     def test_no_title_no_pull_request(self):
         form = self.form()

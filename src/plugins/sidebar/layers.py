@@ -78,7 +78,6 @@ SERVER = "connector:"         # a server's row id: this, then its name (what Cla
 OWN_AGENT = "subagent:"       # a subagent's row id: this, then its source and name; Claude's own folded in BUILT_IN
 BUILT_IN = "subagent:built-in"
 CONFLICT = "conflict:"        # a conflict's row id: its sentence under it, in yellow
-HOOK = "hook:"                # a hook's row id, under Permissions' Hooks group
 HEAD = ("head", None)         # the head's item: Enter opens the agents' list
 MODEL = ("model", None)       # the head's line: the model and the effort a chat starts with, its form under it
 OFFER_WORDS = {"page": "Open its page ↗"}                # the TUI's, as the plan's; else core's
@@ -404,10 +403,8 @@ def problem(row):
 
 
 def stated(row):
-    """What ROW says in the states' column: its state, but a hook's "hook" (the Hooks group's head says it); a
-    subagent of one's own its model and tools, muted (both clients' drawings put them there). None for neither."""
-    if row["id"].startswith(HOOK):
-        return None
+    """What ROW says in the states' column: its state; a subagent of one's own its model and tools, muted (both
+    clients' drawings put them there). None for neither."""
     if row["state"]:
         return row["state"]
     own = row["id"].startswith(OWN_AGENT) and row["id"] != BUILT_IN

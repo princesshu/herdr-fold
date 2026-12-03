@@ -227,8 +227,15 @@ and `herdr-fold.spaces 0.4.0` (in Tab Layout's place), with herdr-fold's mod for
 - The Herdr app's status bar is herdr-fold's own: the machine and branch, the agents in words (`1 of 3 agents waiting
   for you`), and the one update there is (Herdr's, herdr-core's or a newer herdr-fold).
 - Hidden files show in Files by default, in both clients.
-- One wording in both clients: a folder's right click says New space, and Add machine… ends in … where it opens a
-  window.
+- One wording in both clients: a folder's right click says New space; Add machine…, Settings…, Remove… and Restore
+  files to here… end in … where a window or a question follows; a pull request waiting on changes says changes
+  requested, the new one's button Create draft pull request and its note who wrote it from how many commits; a PDF's
+  Page 1 of 3, a diff's Side by side.
+- One default button in both clients: in a machine's properties the first raised and the others plain, as in an
+  agent's; a question card's Submit solid once every question is answered, as Restore files is. The TUI Settings'
+  chosen section stands a cell in from the popup's side and its rule.
+- A restore's card says what stays the same way in both clients: "Stays as it is: what 1 Bash command changed and edits
+  made outside Claude." and "This chat keeps the later turns in mind."
 - The TUI's Add machine opens its own window, Add a machine, framed as Settings: its close button, Esc or Ctrl + C end
   it at any question.
 - The installer keeps no copy of herdr-fold's own earlier files, which the package has; what is yours stays saved as

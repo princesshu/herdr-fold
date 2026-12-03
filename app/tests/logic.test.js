@@ -252,7 +252,7 @@ test("one Settings: the sidebar's Settings, open or on its rail, and ⌘, open h
   assert.deepEqual(find(root, "sidebar-footer")?.content, { mod: "herdr-fold", props: { part: "footer" } });
   assert.doesNotMatch(JSON.stringify(root), /workspace-chrome/);                // the app's footer ran app.settings
   assert.doesNotMatch(sidebar, /app\.settings/);
-  assert.match(sidebar, /\["settings", "settings", "Settings",\s*\(\) => openSettings\(\)\]/);
+  assert.match(sidebar, /\["settings", "settings", "Settings…",\s*\(\) => openSettings\(\)\]/);
   assert.match(sidebar, /\["machine", "plus", "Add machine…", \(\) => addMachine\(\)\]/);    // it opens a window
   assert.equal(sidebar.match(/FOOT\.map\(/g)?.length, 2);                        // open, and on its rail
   assert.match(settings, /\.child\("Settings"\)/);                                // its title, the one Settings

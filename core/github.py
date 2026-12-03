@@ -19,6 +19,10 @@ from words import since  # noqa: E402
 STATES = {"open": "Open", "closed": "Closed"}         # GitHub's own: is:open, is:closed
 LIMIT = 100
 STALE = 60                    # seconds: a list shown (or held) asked for again, both clients' (a new one shows up)
+# review_state()'s words on a pull request's row, both clients'; each gives them its color, the filters' menu a
+# capital first letter
+REVIEW_WORDS = {"draft": "Draft", "yours": "your review", "changes": "changes requested", "approved": "approved",
+                "merged": "merged", "closed": "closed"}
 FIELDS = "number,title,labels,assignees,updatedAt,state,url,id,issueType,author"
 VIEW = "number,title,body,state,url,createdAt,author,labels,assignees,comments,issueType"     # an issue's preview
 TIMEOUT = 30

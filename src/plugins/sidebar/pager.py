@@ -132,7 +132,8 @@ def shown(sgr):
 
 
 KEY_HINT = re.compile(r"  \S: [^:]*$")    # a status row's last key hint, left out where the row has no room for it
-TURN = {False: ("\ueb57", "Stacked"), True: ("\ueb56", "Side by Side")}   # the turn's glyph and word: where it goes
+SIDE_BY_SIDE, STACKED = "Side by side", "Stacked"     # a diff's two ways, its menu's words
+TURN = {False: ("\ueb57", STACKED), True: ("\ueb56", SIDE_BY_SIDE)}     # the turn's glyph and word: where it goes
 NAME = 8                     # cells a status row keeps for its file's name before the turn's word gives way
 
 
@@ -721,7 +722,7 @@ class Pdf(Picture):
         if self.note:
             return self.note
         count = len(self.sizes) if self.sizes else "?"            # no helper: the first page alone, through sips
-        return f"{self.title}  page {self.page() + 1} of {count}{browse_hint(self.path) if self.opens else ''}"
+        return f"{self.title}  Page {self.page() + 1} of {count}{browse_hint(self.path) if self.opens else ''}"
 
     def prepare(self, term, columns, height):
         """The first draw's wait, said in the pane: each page's size asked for (the helper compiled the first time)."""
@@ -889,14 +890,14 @@ class PictureAndCode:
 
     def choices(self):
         return [(view.title(), view == self.view) for view in VIEWS] + [
-            ("Side by Side", not self.stacking), ("Stacked", self.stacking)] + self.picture.choices()
+            (SIDE_BY_SIDE, not self.stacking), (STACKED, self.stacking)] + self.picture.choices()
 
     def choose(self, choice):
         if choice.lower() in VIEWS:
             self.view = choice.lower()
             return True
-        if choice in ("Side by Side", "Stacked"):
-            self.stacked = choice == "Stacked"
+        if choice in (SIDE_BY_SIDE, STACKED):
+            self.stacked = choice == STACKED
             self.stacking = self.stacked
             return True
         return self.picture.choose(choice)
@@ -977,11 +978,11 @@ class PictureChange:
 
     def choices(self):
         two = len(self.sides) == 2
-        return [("Side by Side", not self.stacking), ("Stacked", self.stacking)] * two + [(CLOSE, None)]
+        return [(SIDE_BY_SIDE, not self.stacking), (STACKED, self.stacking)] * two + [(CLOSE, None)]
 
     def choose(self, choice):
-        if choice in ("Side by Side", "Stacked"):
-            self.stacked = self.stacking = choice == "Stacked"
+        if choice in (SIDE_BY_SIDE, STACKED):
+            self.stacked = self.stacking = choice == STACKED
         return choice != CLOSE
 
     def close(self, term):

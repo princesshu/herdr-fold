@@ -580,9 +580,13 @@ const CHECKED = [
   { kind: "tool", id: "k4", name: "Bash", main: "pytest -q", input: {}, at: minute(59) },
   { kind: "result", id: "k4", ok: true, output: "14 passed", change: null, at: minute(59) },
   { kind: "text", text: "Both ends are covered now: 14 passed.", at: minute(59) }];
+/** a checkpoint's two sentences, core/checkpoints.py's stays() */
+const OUTSIDE = "edits made outside Claude", LATER = "This chat keeps the later turns in mind.";
 const CHECKPOINTED = new Map([
-  [POINTS[0], { id: POINTS[0], at: minute(32), text: CHECKED[0].text, files: 1, bash: 2, agents: 0, kept: true }],
-  [POINTS[1], { id: POINTS[1], at: minute(58), text: CHECKED[8].text, files: 1, bash: 1, agents: 0, kept: true }]]);
+  [POINTS[0], { id: POINTS[0], at: minute(32), text: CHECKED[0].text, files: 1, bash: 2, agents: 0, kept: true,
+    stays: [`Stays as it is: what 2 Bash commands changed and ${OUTSIDE}.`, LATER] }],
+  [POINTS[1], { id: POINTS[1], at: minute(58), text: CHECKED[8].text, files: 1, bash: 1, agents: 0, kept: true,
+    stays: [`Stays as it is: what 1 Bash command changed and ${OUTSIDE}.`, LATER] }]]);
 const DRY_RUN = { files: ["/work/lumen-api/src/lumen/routes/books.py", "/work/lumen-api/tests/test_books.py"],
   insertions: 1, deletions: 13 };
 
@@ -726,11 +730,10 @@ const CONFLICT = layer("shield", "Bash(git push:*)", { id: "conflict:allow:Bash(
     lines: [["Allow", "Bash(git push:*)", "Global"], ["Deny", "Bash(git push:*)", "Project"]],
     actions: acts(["open", "Open .claude/settings.json", `${LUMEN}/.claude/settings.json`],
       ["open", "Open ~/.claude/settings.json", "/home/dev/.claude/settings.json"]) } });
-const HOOK = /** @type {{ text: string, tone: string }} */ (said("hook", "muted"));
-/** A hook's row as core words it: its event (and matcher) its note. @param {string} name @param {string} note
- * @param {string} tag @param {Record<string, any>} [over] */
+/** A hook's row as core words it: its event (and matcher) its note, no state (its group's head says it).
+ * @param {string} name @param {string} note @param {string} tag @param {Record<string, any>} [over] */
 const hookOf = (name, note, tag, over = {}) => layer("hook", name, { id: `hook:${tag}:${note}:${name}`, note, tag,
-  state: HOOK, ...over });
+  ...over });
 const GUARD = hookOf("guard.sh", "on PreToolUse · Bash", "Project", { properties: { lines: [["On",
   "PreToolUse · Bash", null], ["From", ".claude/settings.json", "Project"], ["Runs", "./scripts/guard.sh", null]],
 actions: acts(["open", "Open settings.json", `${LUMEN}/.claude/settings.json`], GRAPHED) } });
@@ -1628,16 +1631,16 @@ export function guide(proto, cx) {
         warns: ["deny Bash(npm *) in Global hides it: this rule would never apply"] }), { focus: "rule" },
       { rule: "Bash(npm run test:*)" }) }).draw, 640],
     ["A rule chosen: its text, behavior and layer, Remove quiet beside its file", agentOf(RULED, { chosen: PYTEST.id,
-      folded: NOT_PERMS, edit: editOf(planOf(ruleOf("allow"), { layers: savedIn("Project"), remove: "Remove" }),
+      folded: NOT_PERMS, edit: editOf(planOf(ruleOf("allow"), { layers: savedIn("Project"), remove: "Remove…" }),
         { touched: false }, { rule: "Bash(pytest:*)" }) }).draw, 620],
     ["Its text changed and moved to Local: both files' lines", agentOf(RULED, { chosen: PYTEST.id, folded: NOT_PERMS,
-      edit: editOf(planOf(ruleOf("allow"), { layers: savedIn("Local"), remove: "Remove", submit: "Save",
+      edit: editOf(planOf(ruleOf("allow"), { layers: savedIn("Local"), remove: "Remove…", submit: "Save",
         when: "Applies now", changes: [changed(FILES.Project, ["-", 'allow "Bash(pytest:*)"']),
           changed(FILES.Local, ["+", 'allow "Bash(python -m pytest:*)"'])] }), {},
       { rule: "Bash(python -m pytest:*)" }) }).draw, 700],
     ["Remove asks once: the line that goes, who else gets it", agentOf(RULED, { chosen: CURL.id, folded: NOT_PERMS,
       edit: editOf(planOf(ruleOf("ask"), { layers: savedIn("Project"), ask: "Remove from Project?",
-        submit: "Remove", remove: "Remove", when: "Applies now", done: "Removed Bash(curl:*) from Project",
+        submit: "Remove", remove: "Remove…", when: "Applies now", done: "Removed Bash(curl:*) from Project",
         changes: [changed(FILES.Project, ["-", 'ask "Bash(curl:*)"'])],
         warns: ["In git: your team gets it with your next commit"] })) }).draw, 620],
     ["Removed: the foot says so, Undo at its end", agentOf(layersWith("permissions", (one) => ({ rows:
@@ -2042,7 +2045,7 @@ const machineProps = (title, state, lines = [], acts = [], why = [], command = n
  * @param {string} words */
 const mline = (label, words, right = /** @type {string[][]} */ ([]), mark = /** @type {string | null} */ (null)) =>
   [label, [[words, "text"]], right, mark];
-const UP_ACTS = [["status", "Status"], ["again", "Set up again"], ["remove", "Remove"],
+const UP_ACTS = [["status", "Status"], ["again", "Set up again"], ["remove", "Remove…"],
   ["through", "Look around from here…"]];
 const AWAY_ACTS = [["check", "Check again"], ["copy", "Copy command"]];
 const LINKED = { text: "connected", tone: "ok" }, UNREACHABLE = { text: "unreachable", tone: "muted" };
@@ -2754,7 +2757,7 @@ function sections(g, t) {
     ["chat-cards", () => [group(t, "What Claude waits on", g.cards.map(([name, chat], i) => specimen(t, `card-${i}`,
       name, chat.bottom(t, CODE_FONT), { width: CHAT, spec: i ? "" : "in the prompt's place · a digit picks" })))]],
     ["chat-checkpoints", () => [group(t, "A prompt's checkpoint", [specimen(t, "restore-action",
-      "A prompt under the mouse while Claude is idle: Restore files to here beside its time", fixed(300,
+      "A prompt under the mouse while Claude is idle: Restore files to here… beside its time", fixed(300,
         g.restoring.timeline(t, CODE_FONT)), { width: CHAT, spec: "checkpoints.html's · 11, muted, the foreground "
         + "under the mouse · Lucide's rotate-ccw 12 · only where its turn wrote files Claude keeps" })]
       .concat(g.restores.map(([name, chat], i) => specimen(t, `restore-${i}`, name, chat.bottom(t, CODE_FONT),

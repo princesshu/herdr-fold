@@ -852,9 +852,9 @@ class Pictures(unittest.TestCase):
         self.assertEqual(widths, [60, 50])
 
     def test_a_narrow_pane_leaves_the_key_hint_out_rather_than_cut(self):
-        status = "docs/pagination.pdf  page 1 of 3  o: open in browser"
+        status = "docs/pagination.pdf  Page 1 of 3  o: open in browser"
         self.assertEqual(pager.bar(status, 80).strip(), status)
-        self.assertEqual(pager.bar(status, 49).strip(), "docs/pagination.pdf  page 1 of 3")
+        self.assertEqual(pager.bar(status, 49).strip(), "docs/pagination.pdf  Page 1 of 3")
         split = "logo.svg  1-3/3  c: code  v: side by side"                 # each hint whole or none, last first
         self.assertEqual(pager.bar(split, 36).strip(), "logo.svg  1-3/3  c: code")
         self.assertEqual(pager.bar(split, 20).strip(), "logo.svg  1-3/3")
@@ -940,13 +940,13 @@ class Pictures(unittest.TestCase):
 
     def test_v_and_the_right_click_turn_between_side_by_side_and_stacked(self):
         view, term = self.split(80)
-        self.assertIn(("Side by Side", True), view.choices())                  # a wide pane: side by side
+        self.assertIn(("Side by side", True), view.choices())                  # a wide pane: side by side
         view.handle(Key("char", "v"))
         view.draw(term)
         self.assertIn("─" * 80, term.out)
         self.assertIn(("Stacked", True), view.choices())
-        self.assertIn("v \ueb56 Side by Side", self.bar_row(term)[1])        # the row says where v turns
-        self.assertTrue(view.choose("Side by Side"))
+        self.assertIn("v \ueb56 Side by side", self.bar_row(term)[1])        # the row says where v turns
+        self.assertTrue(view.choose("Side by side"))
         term.out = ""
         view.draw(term)
         self.assertIn(pager.GUIDE + "│", term.out)
@@ -1013,10 +1013,10 @@ class Pictures(unittest.TestCase):
             view.draw(term)
         click("Stacked")
         self.assertIn("─" * 80, term.out)
-        self.assertIn("\ueb56 Side by Side", self.bar_row(term)[1])
+        self.assertIn("\ueb56 Side by side", self.bar_row(term)[1])
         click("Code")
         self.assertEqual(view.view, "code")
-        self.assertNotIn("Side by Side", self.bar_row(term)[1])               # the code alone: nothing to turn
+        self.assertNotIn("Side by side", self.bar_row(term)[1])               # the code alone: nothing to turn
         click("Picture")
         self.assertEqual(view.view, "picture")
         click("Split")
@@ -1032,7 +1032,7 @@ class Pictures(unittest.TestCase):
             view.draw(term)
             self.assertEqual(self.bar_row(term)[1], text, columns)
         view.choose("Split")
-        view.choose("Side by Side")
+        view.choose("Side by side")
         for columns, text in ((46, " c Code  Split  Picture  v \ueb57 Stacked  logo.sv…"),
                               (44, " c Code  Split  Picture  v \ueb57  logo.svg  1-3…")):
             term = Written(columns, 24)
@@ -1082,7 +1082,7 @@ class Pictures(unittest.TestCase):
 
     def test_a_right_click_offers_the_views_the_browser_and_closing(self):
         view, _ = self.split(80)
-        self.assertEqual(view.choices(), [("Code", False), ("Split", True), ("Picture", False), ("Side by Side", True),
+        self.assertEqual(view.choices(), [("Code", False), ("Split", True), ("Picture", False), ("Side by side", True),
                                           ("Stacked", False), ("Open in Browser", None), ("Close Preview", None)])
         with mock.patch.object(pager.media, "open_in_browser", return_value=True) as opened:
             self.assertTrue(view.choose("Open in Browser"))
@@ -1244,7 +1244,7 @@ class Pictures(unittest.TestCase):
         view, term = self.scrolled([[612, 792]] * 3)
         view.draw(term)
         self.assertIn(f"i={pager.PICTURE},q=2,c=78,r=23,x=0,y=0,w=400,h=248,", term.out)    # the first page's top
-        self.assertIn("page 1 of 3", view.status())
+        self.assertIn("Page 1 of 3", view.status())
         view.handle(Key("pagedown"))
         view.handle(Key("pagedown"))                                       # rows 44 to 66 in view
         term.out = ""
@@ -1253,7 +1253,7 @@ class Pictures(unittest.TestCase):
         self.assertIn(f"\x1b[1;2H\x1b_Ga=T,f=100,i={pager.PICTURE},q=2,c=78,r=4,x=0,y=474,w=400,h=43,", term.out)
         self.assertIn(f"\x1b[6;2H\x1b_Ga=T,f=100,i={pager.PICTURE + 1},q=2,c=78,r=18,x=0,y=0,w=400,h=194,",
                       term.out)                                            # the next page, a row under the first
-        self.assertIn("page 2 of 3", view.status())
+        self.assertIn("Page 2 of 3", view.status())
         for key, page, top in (("G", 3, 146 - 23), ("g", 1, 0)):
             view.handle(Key("char", key))
             view.draw(term)
@@ -1276,7 +1276,7 @@ class Pictures(unittest.TestCase):
         view, term = self.scrolled(None)
         view.draw(term)
         self.assertIn("\x1b_Ga=T", term.out)
-        self.assertIn("page 1 of ?", view.status())
+        self.assertIn("Page 1 of ?", view.status())
 
     @unittest.skipUnless(sys.platform == "darwin" and shutil.which("swiftc"), "PDFKit and swiftc: macOS")
     def test_a_real_pdf_is_drawn_and_scrolled(self):
@@ -1284,10 +1284,10 @@ class Pictures(unittest.TestCase):
         self.addCleanup(view.close, term)
         view.draw(term)
         self.assertIn("\x1b_Ga=T", term.out)
-        self.assertIn("page 1 of 3", view.status())
+        self.assertIn("Page 1 of 3", view.status())
         view.handle(Key("char", "G"))
         view.draw(term)
-        self.assertIn("page 3 of 3", view.status())
+        self.assertIn("Page 3 of 3", view.status())
 
 
 class Made(unittest.TestCase):
@@ -1473,7 +1473,7 @@ class PictureChanges(unittest.TestCase):
         view, term = self.shown("logo.png", columns=40, rows=60)
         self.assertIn(pager.GUIDE + "─" * 40, term.out)
         row = re.findall(r"\x1b\[60;1H\x1b\[0m" + re.escape(pager.BAR) + r"(.*?)\x1b\[0m", term.out)[-1]
-        self.assertTrue(pager.plain(row).startswith(" v \ueb56 Side by Side  "), pager.plain(row))
+        self.assertTrue(pager.plain(row).startswith(" v \ueb56 Side by side  "), pager.plain(row))
         view.handle(Key("char", "v"))
         term.out = ""
         view.draw(term)

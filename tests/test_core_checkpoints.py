@@ -117,6 +117,10 @@ class Points(Checkpoints):
         self.assertEqual((found[1]["at"], found[1]["text"]),
                          (stamp(32), "Fix #42: past the last page the API should answer the last page."))
         self.assertEqual(found[3]["text"], "Note it under Unreleased.")
+        self.assertEqual(found[1]["stays"], [
+            "Stays as it is: what 2 Bash commands changed, what 1 subagent changed, and edits made outside Claude.",
+            "This chat keeps the later turns in mind."])
+        self.assertEqual(found[3]["stays"][0], "Stays as it is: edits made outside Claude.")
 
     def test_only_the_newest_hundred_are_kept_as_claude_keeps_them(self):
         ids = [f"5e6f7a8b-{n:04d}-4a5b-8c6d-7e8f9a0b1c2d" for n in range(checkpoints.KEEPS + 2)]

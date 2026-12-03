@@ -4,7 +4,7 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState, Textarea, TextareaState } from "gpui-base";
 import { theme } from "herdr";
-import { COMMIT_MESSAGE, GIT, GITHUB, ISSUES_STALE } from "./helper.js";
+import { COMMIT_MESSAGE, GIT, GITHUB, ISSUES_STALE, REVIEW_WORDS } from "./helper.js";
 import { CENTRED, chipGroups, counted, filterGroups, hovering, issuesParts, listStale, ME, passes, primaryLit,
   PULL_GROUPS, pullFacets, pullSearch, said, toggled } from "./logic.js";
 import { button, BUTTON, choices, field, footNote, GAP, icon, iconButton, keepNote, PAD, segmented, small, SPINNER }
@@ -16,18 +16,22 @@ import { showPreview } from "./preview.js";
 const ROW = 48;                   // px: a pull request's row, as an issue's
 const LOOK = 60000;               // ms between two looks at the branch's pull request while nothing changed
 const AS = /** @type {[string, string][]} */ ([["draft", "Draft"], ["ready", "Ready for review"]]);
-/** a review's state, core/github.py's review_state, in words and the role of their color (none: a neutral tag) */
-export const REVIEW = { draft: ["Draft", null], yours: ["your review", "ansi3"],
-  changes: ["changes requested", "ansi1"], approved: ["approved", "ansi2"], merged: ["merged", "muted"],
-  closed: ["closed", "muted"] };
+/** a review's state, core/github.py's review_state, as its word (REVIEW_WORDS) and the role of its color (none: a
+ * neutral tag) @type {Record<string, [string, string | null]>} */
+export const REVIEW = Object.fromEntries(/** @type {[string, string | null][]} */ ([["draft", null], ["yours", "ansi3"],
+  ["changes", "ansi1"], ["approved", "ansi2"], ["merged", "muted"], ["closed", "muted"]])
+  .map(([state, role]) => [state, [/** @type {Record<string, string>} */ (REVIEW_WORDS)[state], role]]));
 /** the checks' mark (core/github.py's pull_listed) and its color's role: passed and failed lucide's check and x,
  * running a filled dot */
 export const MARKS = { passed: ["check", "ansi2"], running: ["●", "ansi3"], failed: ["x", "ansi1"] };
 const [COLUMN, MARK] = CENTRED.checksMark;        // px: the checks' column, its check and x
 const RUNNING = CENTRED.checksDot[1];             // px: the running checks' disc, in that column
-/** the Review group's values in the filters' menu: its words and their role, as the rows' (REVIEW) in full */
-const REVIEWS = { draft: ["Draft", null], yours: ["Your review", "ansi3"], approved: ["Approved", "ansi2"],
-  changes: ["Changes requested", "ansi1"] };
+/** the Review group's values in the filters' menu: the rows' words (REVIEW) with a capital, their role
+ * @type {Record<string, [string, string | null]>} */
+const REVIEWS = Object.fromEntries(["draft", "yours", "approved", "changes"].map((state) => {
+  const [word, role] = REVIEW[state];
+  return [state, [word[0].toUpperCase() + word.slice(1), role]];
+}));
 const CHECKS = { passed: "Passing", running: "Running", failed: "Failing" };      // the Checks group's, with MARKS
 const FILTER_MENU = 228;          // px: its filters' menu, issue-types.html's
 
@@ -37,7 +41,7 @@ const FILTER_MENU = 228;          // px: its filters' menu, issue-types.html's
 
 /** A pull request's review state as one word on the right: Draft a neutral tag, the rest in their color. */
 export function reviewWord(t, review) {
-  const [word, role] = REVIEW[/** @type {keyof typeof REVIEW} */ (review)] ?? ["", null];
+  const [word, role] = REVIEW[review] ?? ["", null];
   if (!word) return div();
   return role ? div().flex_none().text_size(12).text_color(t[role]).child(word)
     : div().flex_none().h(18).px(6).flex().items_center().rounded(4).bg(t.raised).text_size(11).text_color(t.muted)
@@ -180,7 +184,7 @@ export class PullsView {
   look(t, group, value) {
     if (ME.includes(group)) return { words: MINE[/** @type {keyof typeof MINE} */ (group)], mark: null };
     if (group === "review") {
-      const [words, role] = REVIEWS[/** @type {keyof typeof REVIEWS} */ (value)];
+      const [words, role] = REVIEWS[value];
       return { words, mark: null, ...(role ? { color: t[role] } : {}) };
     }
     if (group === "checks") {
@@ -435,10 +439,7 @@ export class BranchPull {
         if (answer.title) this.title.set_value(answer.title);
         this.body.set_value(answer.body ?? "");
         form.commits = answer.commits ?? 0;
-        const by = answer.backend === "codex" ? "Codex" : "Claude";
-        form.note = answer.title ? { text: `${by} wrote the title and the body from the branch's ${form.commits === 1
-          ? "commit" : `${form.commits} commits`}; ✦ writes them again.`, error: false }
-          : { text: answer.note ?? "No title written", error: true };
+        form.note = { text: answer.note, error: !answer.title };
       } catch (e) {
         form.note = { text: said(e), error: true };
       } finally {

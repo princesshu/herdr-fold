@@ -72,14 +72,14 @@ an agent in a space waits on you, as the TUI's Space rows do:
 | A network | once five remote machines or more are on two networks or more, they stand under their network's head (its mark, its name, its machines' count, none while it has none of its own), in the routes' order: the local network, Tailscale, NetBird, ZeroTier, WireGuard, another tunnel, Cloudflare, public; those no network tells last, as before. While its client on this Mac is not on, its head says so (`off`, `signed out`…) and its tip says why and what to do, in `./machines.sh`'s words (`NetBird is not running on this Mac.`, `Start it: netbird up`). A click folds its machines away, and folded, it says their longest wait. A network on with none of its machines added yet shows its head all the same, with `Add 3 machines…` (its tip names them): a click asks about each in a terminal tab on this Mac (`./machines.sh new netbird`, from the package's folder the installer kept), then sets up the ones you took |
 | + | a new space, its agent started as + after the last tab starts one ([New chats](#new-chats)) |
 | The waypoints button | beside +, the [Machines](#machines) tab, how this Mac reaches each machine |
-| The foot | Settings, which opens [Settings](#settings), and Add machine…, as the app's own foot has them |
+| The foot | Settings…, which opens [Settings](#settings), and Add machine…, as the app's own foot has them |
 
 Cmd + Shift + U marks the focused agent unread, as in the TUI: its space says `waiting` again, from then, until you come
 back to it after leaving it; again, it takes the mark off. The app keeps its own waits, apart from the TUI's.
 
 Folded, by its toggle, by Cmd + B or dragged narrower than 160 px and let go, the sidebar is a dock as wide as the right
 dock's rail, as Illustrator's and Photoshop's panels collapse to icons: Spaces, its icon and name, its most urgent
-state's dot at the corner, level with the right rail's first icon, and at its foot Settings and Add machine…, centered,
+state's dot at the corner, level with the right rail's first icon, and at its foot Settings… and Add machine…, centered,
 as the open sidebar's foot has them, Settings opening [Settings](#settings). Dragged more than 24 px wider, it opens
 again as wide as it was, as the right dock's rail does. Its toggle is in its head, on the tab bar's line: at its end
 while it is open, centred over the dock while folded, as the right dock's « over its rail; both say Collapse to icons
@@ -219,7 +219,7 @@ Codex's list (its `update_plan`) comes to the same strip once a chat draws Codex
 ### Checkpoints
 
 Each prompt that starts a turn is a checkpoint: Claude keeps the files its file tools change as they were there. While
-Claude is idle, the prompt under the mouse shows `Restore files to here` beside its time, where its turn wrote files
+Claude is idle, the prompt under the mouse shows `Restore files to here…` beside its time, where its turn wrote files
 Claude still keeps (the newest 100 prompts' files, as Claude keeps them). It first asks Claude which files would change,
 as Claude's Agent SDK asks it, and a card takes the prompt's place: `Restore files to before 13:32?`, those files with
 the lines in all, and what stays as it is: what Bash commands and subagents changed since (Claude's checkpoints cover

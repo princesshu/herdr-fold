@@ -400,7 +400,7 @@ export class Preview {
       cx.notify();
     } })) : []),
     ...(both || this.change?.before && this.change?.after
-      ? [{ label: "Side by Side", on: !down, act: turn(false) }, { label: "Stacked", on: down, act: turn(true) }] : []),
+      ? [{ label: "Side by side", on: !down, act: turn(false) }, { label: "Stacked", on: down, act: turn(true) }] : []),
     ...(browsable(this.what) ? [{ label: this.opens(), act: (cx) => this.browse(cx) }] : []),
     { label: "Close Preview", act: () => {
       const tab = shownPreviewTab();

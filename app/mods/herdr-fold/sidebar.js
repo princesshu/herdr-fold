@@ -145,7 +145,7 @@ export const addMachine = () => command("mod.open", { name: "machine-add" });
 /** The sidebar's foot, open (sidebarFoot) or on its rail (dock), each [id, icon, name, act]: Settings, the one
  * Settings (herdr-fold's, the app's own in it), with no dot (the status bar says an update is ready), then Add
  * machine, dim. */
-const FOOT = /** @type {[string, string, string, () => void][]} */ ([["settings", "settings", "Settings",
+const FOOT = /** @type {[string, string, string, () => void][]} */ ([["settings", "settings", "Settings…",
   () => openSettings()], ["machine", "plus", "Add machine…", () => addMachine()]]);
 
 /** The open sidebar's foot (the layout's sidebar-footer), as the app's own footer drew it: FOOT's rows 28 high, an

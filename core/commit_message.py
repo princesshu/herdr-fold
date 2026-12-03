@@ -174,17 +174,21 @@ def pull_request(root, base):
 
 def pull_answer(root, base, state=None):
     """A pull request into BASE written for ROOT's branch, as both clients take it: its title (None when none was
-    written, the note says why), its body with the Fixes lines (the link in STATE's), its writer, its commits."""
+    written), its body with the Fixes lines (the link in STATE's), its writer, its commits, and its note: what wrote
+    it from how many commits, or why nothing was written."""
     req = pull_request(root, base)
     found = write(req)
     title, _, body = (found.message or "").partition("\n")
     linked = linked_issue(root, state)        # the issue Issues gave the agent, and those its commits close
     for number in dict.fromkeys(([linked[0]] if linked else []) + closed_by(req.subjects)):
         body = with_fixes(body.strip(), number)
-    commits = git(root, "rev-list", "--count", f"{base_ref(root, base)}..HEAD").strip()
-    return {"title": title.strip() or None, "body": body.strip(), "backend": found.backend,
-            "note": None if found.message else explain(found.problems), "commits": int(commits) if commits.isdigit()
-            else 0}
+    counted = git(root, "rev-list", "--count", f"{base_ref(root, base)}..HEAD").strip()
+    commits = int(counted) if counted.isdigit() else 0
+    by = "Codex" if found.backend == "codex" else "Claude"
+    title = title.strip() or None
+    note = f"{by} wrote it from {commits} commit{'' if commits == 1 else 's'}" if title \
+        else explain(found.problems) or "No title written"
+    return {"title": title, "body": body.strip(), "backend": found.backend, "note": note, "commits": commits}
 
 
 def context(req):

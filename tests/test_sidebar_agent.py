@@ -86,7 +86,7 @@ def lumen(skills=7, used=6):
     hook = state("hook", "muted")
     hooks = [A.layer(f"hook:/work/lumen-api/.claude/settings.json:PreToolUse:Bash:{name}", "hook", name, A.properties(
                 name, hook, [["On", on, None], ["From", ".claude/settings.json", "Project"], ["Runs", runs, None]],
-                actions=[GRAPH]), note=f"on {on}", place=place, state=hook)
+                actions=[GRAPH]), note=f"on {on}", place=place)
              for name, on, runs, place in (("guard.sh", "PreToolUse · Bash", "./scripts/guard.sh", "Project"),
                                            ("herdr-fold", "PermissionRequest", "herdr-fold", "Global"))]
     skill_rows = [A.layer(f"skill:s{n}", "skill", f"skill-{n}", A.properties(f"skill-{n}"), place="Project",

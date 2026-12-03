@@ -28,7 +28,7 @@ SWITCH = "Check for updates automatically"
 NOTICES = "Third-party notices"
 # the list at the left, from the row under the close button
 SECTIONS = {"general": "General", "notifications": "Notifications", "about": "About"}
-LIST, ROOM = 15, 45           # the list's cells (a cell of air before a name); the rule, a cell of air; the section's
+LIST, ROOM = 17, 45           # the list's cells, its lit row a cell in from each side; the section's, past the rule
 INSET = LIST + 2              # the section's first column
 ICONS = {True: "Nerd Font", False: "Plain marks"}       # General's one setting: the option in use is the lit one
 ICONS_NOTE = ("Plain marks where the terminal's font has no", "Nerd Font icons; ", "i", " in Files switches it too.")
@@ -291,15 +291,15 @@ class Settings(Loop):
         self.term.flush()
 
     def draw_list(self, canvas):
-        """The sections, a row each from the popup's side to the rule: the chosen one on the selection's background,
-        the one under the mouse on the hover's; the rule down every row."""
+        """The sections, a row each a cell in from the popup's side and the rule: the chosen one on the selection's
+        background, the one under the mouse on the hover's; the rule down every row."""
         for y, (name, words) in enumerate(SECTIONS.items(), NAME):
             target = ("section", name)
             if name == self.section:
-                canvas.put(y, 0, f" {words}".ljust(LIST), Style(fg="text", bg="selection", bold=True))
+                canvas.put(y, 1, f" {words}".ljust(LIST - 2), Style(fg="text", bg="selection", bold=True))
             else:
                 bg = "hover" if self.pointed == target else None
-                canvas.put(y, 0, f" {words}".ljust(LIST), Style(fg="text" if bg else "subtext", bg=bg))
+                canvas.put(y, 1, f" {words}".ljust(LIST - 2), Style(fg="text" if bg else "subtext", bg=bg))
             canvas.region(y, 0, LIST, target)
         for y in range(canvas.height):
             canvas.put(y, LIST, "│", Style(fg="guide"))

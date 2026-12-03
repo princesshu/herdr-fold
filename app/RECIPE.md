@@ -76,9 +76,9 @@ view, and twelve themes.
   way in (+, Chats, Issues' To agent, a new space) open the agent's CLI in a terminal tab instead.
 - The chat: Claude's chat as a timeline from its session file, a call and its result one row; what Claude waits on a
   card in the prompt's place, its answers numbered; the task list a strip over the prompt, `3 of 5 done`; a prompt's
-  checkpoint, `Restore files to here`, Claude's dry run first and one Undo after. A home space opens the Start tab (Open
-  project…, the folders of the chats so far); an empty chat whose agent is not signed in lists every installed agent
-  with Sign in or Use.
+  checkpoint, `Restore files to here…`, Claude's dry run first and one Undo after. A home space opens the Start tab
+  (Open project…, the folders of the chats so far); an empty chat whose agent is not signed in lists every installed
+  agent with Sign in or Use.
 - The model chip in a chat's bar (Opus 5.5 High, the level dimmer; in a narrow chat the model alone) opens the
   agent's models upward, a line each, the one in use checked; the mode chip opens the Modes panel (⇧ + tab to switch):
   the modes, Effort with a dot slider and the level's name, Ultracode with a switch (Claude only). Picked before the
