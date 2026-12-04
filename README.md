@@ -125,7 +125,8 @@ them: [Keys](docs/keybindings.md).
 Step 8 of the installer connects any machine the Mac reaches over SSH: from `~/.ssh/config`, by address, from a
 Tailscale or NetBird network where one is installed, or from those announcing SSH on the local network; Ctrl + B, then
 Shift + M (Add a machine) adds one later, `./machines.sh through` one behind another. The agents, the sidebar and the
-terminal run on the machine, and keep running when the Mac sleeps: [Remote machines](docs/remote-machines.md).
+terminal run on the machine, and keep running when the Mac sleeps; `./machines.sh` says why one is away, and the
+sidebar's Machines… and the app's Machines tab show how each is reached: [Remote machines](docs/remote-machines.md).
 
 ## Updating
 
@@ -184,14 +185,14 @@ of their owners; herdr-fold is not affiliated with them.
 
 ## Author and credits
 
-herdr-fold was created by [princesshu](https://github.com/princesshu): the installer, the settings, the themes and the
-three herdr plugins that put the programs below together into one setup. If you use or adapt it, please credit it with
-a link to [github.com/princesshu/herdr-fold](https://github.com/princesshu/herdr-fold).
+herdr-fold was created by [princesshu](https://github.com/princesshu): the installer, the settings, the themes, the
+three herdr plugins and the Herdr app's mod that put the programs below together into one setup. If you use or adapt
+it, please credit it with a link to [github.com/princesshu/herdr-fold](https://github.com/princesshu/herdr-fold).
 
-It builds on programs made by others, which it installs but does not contain: [herdr](https://github.com/herdrdev/herdr)
-by herdrdev, [Ghostty](https://github.com/ghostty-org/ghostty), [starship](https://github.com/starship/starship),
-Claude Code by Anthropic and Codex by OpenAI. Their licenses, and where the themes' colors come from:
-[Third-party notices](THIRD_PARTY_NOTICES.md).
+It builds on programs made by others, which it does not contain: [herdr](https://github.com/herdrdev/herdr) by
+herdrdev, [Ghostty](https://github.com/ghostty-org/ghostty) and [starship](https://github.com/starship/starship), which
+it installs, and the agents it works with, Claude Code by Anthropic, Codex by OpenAI, OpenCode and GitHub Copilot CLI.
+The licenses of what it installs, and where the themes' colors come from: [Third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## License
 

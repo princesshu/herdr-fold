@@ -14806,10 +14806,10 @@ export const GITHUB = [
     "\"review:approved\",",
   "                 \"changes\": \"review:changes_requested\"}                   # and for each review state",
   "# what both clients' filters read (the app's GITHUB_FILTERS, helper.js): the orders and the searches",
+  "TOP_LABELS = 6                # the labels a menu shows at first, the most used; the rest behind \"N more\"",
   "FILTERS = {\"types\": TYPES, \"type_labels\": TYPE_LABELS, \"reviews\": REVIEWS, \"checks\": CHECKS, " +
     "\"search_me\": SEARCH_ME,",
-  "           \"search_review\": SEARCH_REVIEW}",
-  "TOP_LABELS = 6                # the labels a menu shows at first, the most used; the rest behind \"N more\"",
+  "           \"search_review\": SEARCH_REVIEW, \"top_labels\": TOP_LABELS}",
   "",
   "",
   "def mine(item, me):",
@@ -31200,7 +31200,8 @@ export const GITHUB_FILTERS = {
     "yours": "review-requested:@me",
     "approved": "review:approved",
     "changes": "review:changes_requested"
-  }
+  },
+  "top_labels": 6
 };
 export const MACHINE_WORDS = {
   "machines.network_tailscale": "Tailscale",

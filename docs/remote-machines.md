@@ -135,8 +135,10 @@ Of a Tailscale network, its Linux, macOS and Windows machines are offered, tagge
 another tailnet among them. Left out, and counted in a line after the questions: Mullvad's exit nodes, the node of
 someone one of your machines is shared with (it is on the network only to reach that machine), and a node whose key
 expired. A subnet router's machines are on no list of the network: each is reached by its own address, so add it by
-that address. Tailscale SSH in check mode asks for a sign-in in the browser now and then, which herdr's connection in
-the background cannot answer: give the machines herdr-fold connects to `accept` in the tailnet's SSH rules.
+that address. Tailscale's own status is read for 5 seconds at most; when it does not answer, the questions say
+`Tailscale is not responding — are you signed in?` and offer none of its machines. Tailscale SSH in check mode asks for
+a sign-in in the browser now and then, which herdr's connection in the background cannot answer: give the machines
+herdr-fold connects to `accept` in the tailnet's SSH rules.
 
 Of a NetBird network, each machine NetBird lists is offered by its NetBird name (`tidepool.netbird.cloud`, or your own
 server's domain). NetBird tells no system, so after a yes the machine is reached and its system read, the user offered
@@ -146,13 +148,13 @@ server's domain). NetBird tells no system, so after a yes the machine is reached
 
 Of the local network, the machines announcing SSH on it (Bonjour, as a Mac with Remote Login on does) are offered after
 a question of their own, `Look for machines on this local network?`, whose default is no. A yes first says what they
-are: "These are the machines announcing SSH on the network this Mac is on now (a café's too). Any of them can claim any
-name, so each one's key is asked about." Nothing is scanned: the Mac's `dns-sd` is listened to for 3 seconds, then each
-machine heard is looked up for 2 seconds, all at once. Each is offered, and kept, by its `.local` name (`lab-pi.local`),
-never by the address it has today; the name it announces of itself (`Dev's MacBook Pro`) shows in its question where it
-says more than that, and is never kept. This computer is left out, and a machine announcing another port than 22 is
-named with how to add it (a Host with that `Port` in `~/.ssh/config`). After a yes, the user offered is this Mac's own,
-then the machine's fingerprint is shown and asked about, as for one added by hand, Enter alone a no.
+are: "These are the machines announcing SSH on the network this computer is on now (a café's too). Any of them can claim
+any name, so each one's key is asked about." Nothing is scanned: the Mac's `dns-sd` is listened to for 3 seconds, then
+each machine heard is looked up for 2 seconds, all at once. Each is offered, and kept, by its `.local` name
+(`lab-pi.local`), never by the address it has today; the name it announces of itself (`Dev's MacBook Pro`) shows in its
+question where it says more than that, and is never kept. This computer is left out, and a machine announcing another
+port than 22 is named with how to add it (a Host with that `Port` in `~/.ssh/config`). After a yes, the user offered is
+this Mac's own, then the machine's fingerprint is shown and asked about, as for one added by hand, Enter alone a no.
 
 | Network | What it is | How a machine is added |
 |---|---|---|
@@ -192,12 +194,12 @@ offered on a question of its own, default no:
 == lumen-api (Tailscale, linux)
       lumen-api lists what it sees: its Tailscale and NetBird peers, the machines announcing SSH next to it, its
       ~/.ssh/config. Nothing is scanned.
-  [✓] lumen-api sees 3 machines this Mac does not reach itself
+  [✓] lumen-api sees 3 machines this computer does not reach itself
   Import build-01 (198.51.100.30, from lumen-api's ~/.ssh/config) through lumen-api? [y/N] y
   user [root]:
       256 SHA256:Qm9vZ0x1bW5hcGlzYWZlMTIzNDU2Nzg5MGFiY2RlZmc 198.51.100.30 (ED25519)
   Trust this ED25519 key of build-01, read through lumen-api (compare it with the machine's own)? [y/N] y
-  [!] build-01 does not take this Mac's key (it may accept lumen-api's own key only).
+  [!] build-01 does not take this computer's key (it may accept lumen-api's own key only).
   Put this computer's public key on build-01, through lumen-api's own login? [y/N] y
   [✓] build-01 added (linux), through lumen-api
 ```
@@ -245,7 +247,7 @@ of the checks below that fails, and under it what to do:
   [!] The machine at studio.local shows another key than studio's: not used.
       On Tailscale it answers.
 == tidepool (NetBird, linux)
-  [!] NetBird is not running on this Mac.
+  [!] NetBird is not running on this computer.
       Start it: netbird up
 ```
 
@@ -290,8 +292,8 @@ each machine: the networks, the machines on them and those behind another, each 
 away, and the chosen machine's properties and actions (Status, Set up again, Remove…, Look around from here…, each
 `./machines.sh` in a terminal tab); its Refresh is the status check, a login to each machine, on your press alone
 ([Machines](app.md#machines)). In the TUI, More's Machines… shows them by network over the tab, with the chosen
-machine's properties and the same actions, and its `g` (or More's Machines graph) the way to each as a tree in the
-preview tab ([The Machines view](sidebar.md#the-machines-view)).
+machine's properties and the same actions, its `r` the same Refresh, and its `g` (or More's Machines graph) the way to
+each as a tree in the preview tab ([The Machines view](sidebar.md#the-machines-view)).
 
 ## Systems
 
@@ -312,6 +314,7 @@ In the `herdr-fold` folder:
 ./machines.sh tailscale         # add machines from your Tailscale network
 ./machines.sh netbird           # add machines from your NetBird network
 ./machines.sh local             # add machines announcing SSH on this local network, each key asked about
+./machines.sh manual            # add a machine by its address or name, its key asked about
 ./machines.sh through lumen-api # add the machines lumen-api sees, reached through it
 ./machines.sh add alpha         # set one machine up again
 ./machines.sh prepare           # push changed settings out to the machines
@@ -320,9 +323,11 @@ In the `herdr-fold` folder:
 herdr machine list              # the connected machines
 ```
 
-`sshconfig`, `tailscale`, `netbird`, `local` and `through` put the machines you say yes to on the list;
+`sshconfig`, `tailscale`, `netbird`, `local`, `manual` and `through` put the machines you say yes to on the list;
 `./machines.sh add <name>` then sets each up, as `new` and the installer's step 8 do by themselves; `new tailscale` or
-`new netbird` asks only that network's questions, then sets up the new ones (the clients' `Add 4 machines…`).
+`new netbird` asks only that network's questions, then sets up the new ones (the clients' `Add 4 machines…`). Without
+a name, `add` and `prepare` take every machine on the list. With no list yet, the machines connected in herdr go onto
+it first (`taken over from herdr onto the machine list`).
 
 `./machines.sh remove` asks first about the machines that go through the one it removes
 ([A machine behind another](#a-machine-behind-another)), then puts Claude's earlier status line and the machine's own

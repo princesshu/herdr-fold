@@ -965,7 +965,7 @@ export const ME = ["assigned", "authored"];
 export const ISSUE_GROUPS = [...ME, "level", "type", "label"];
 export const PULL_GROUPS = [...ME, "review", "checks", "label"];
 export const ORDERS = { review: GITHUB_FILTERS.reviews, checks: GITHUB_FILTERS.checks };     // core's
-export const TOP_LABELS = 6;      // the labels a menu shows at first, the most used; the rest behind "N more"
+export const TOP_LABELS = GITHUB_FILTERS.top_labels;     // core's: the labels a menu shows at first, the rest "N more"
 // px: the parts centred in what holds them, each [the room, the part], differing by an even number: the room over a
 // part is the room under it to the pixel (the filters' field 30, a menu's row 28, the title's line 18, a chip 22, the
 // checks' column 14; a Spaces head's 28, LIST.machine: its mark, chevron, corner, dot, +; the status bar's 28)

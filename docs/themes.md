@@ -45,5 +45,5 @@ Changes over the terminal), with its loading sheep and its app icon](../assets/s
 
 Where each theme's colors come from: [Third-party notices](../THIRD_PARTY_NOTICES.md#themes).
 
-When you run the installer again, it offers the current theme: the TUI's, else the Herdr app's. `./tools/sync.sh`
-also makes it the package's default.
+When you run the installer again, it offers the current theme, the TUI's, else the Herdr app's; an update with your
+earlier choices keeps it unasked. `./tools/sync.sh` also makes it the package's default.

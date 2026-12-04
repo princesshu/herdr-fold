@@ -159,7 +159,8 @@ class Files(Family):
         self.host.job("preview", lambda: preview.close_preview(self.host.herdr, os.environ["HERDR_WORKSPACE_ID"]))
 
     def do_open_browser(self, path):
-        self.host.note = "Opened in the browser" if media.open_in_browser(path) else "No browser to open it in"
+        where = {"Browser": "the browser", "Player": "the player"}.get(media.opener(path), "Preview")
+        self.host.note = f"Opened in {where}" if media.open_in_browser(path) else "No browser to open it in"
 
     def do_copy_path(self, path):
         if not self.ops.copy_path(path):        # no clipboard program: the terminal's own (OSC 52)

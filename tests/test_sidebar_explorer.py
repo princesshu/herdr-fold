@@ -304,6 +304,16 @@ class View(unittest.TestCase):
             self.draw()
             self.assertEqual(self.click("Open in Preview"), Action("open_browser", (self.path("art.psd"),)))
 
+    def test_a_clip_opens_in_the_player(self):
+        set_env(self, SSH_CONNECTION=None, SSH_CLIENT=None)
+        with open(self.path("demo.mp4"), "w") as f:
+            f.write("x\n")
+        self.view = Explorer(Tree(self.root), icons=False)
+        self.draw()
+        self.click("demo.mp4", button=2)
+        self.draw()
+        self.assertEqual(self.click("Open in Player"), Action("open_browser", (self.path("demo.mp4"),)))
+
     def test_close_preview_is_offered_while_the_workspace_shows_one(self):
         def offered(name=None):
             self.view.close_menu()

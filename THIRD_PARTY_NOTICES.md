@@ -212,11 +212,11 @@ Mac's own app icons. None of Ghostty's artwork is in it or in this repository.
 
 ## Trademarks
 
-Claude Code, Codex, Gemini CLI, VS Code, GitHub, Tailscale, herdr and Ghostty, and Box, Cartesia, Dropbox, ElevenLabs,
-fal, Figma, FLUX and Black Forest Labs, Google Drive, Higgsfield, Linear, Luma, Meshy, Notion, OneDrive, Runway and
-Sentry, and NetBird, ZeroTier, WireGuard and Cloudflare, with their logos, are trademarks of their respective owners.
-herdr-fold is an independent project, not affiliated with or endorsed by them. "WireGuard" and the "WireGuard" logo are
-registered trademarks of Jason A. Donenfeld.
+Claude Code, Codex, OpenCode, GitHub Copilot, Gemini CLI, VS Code, GitHub, Tailscale, herdr and Ghostty, and Box,
+Cartesia, Dropbox, ElevenLabs, fal, Figma, FLUX and Black Forest Labs, Google Drive, Higgsfield, Linear, Luma, Meshy,
+Notion, OneDrive, Runway and Sentry, and NetBird, ZeroTier, WireGuard and Cloudflare, with their logos, are trademarks
+of their respective owners. herdr-fold is an independent project, not affiliated with or endorsed by them. "WireGuard"
+and the "WireGuard" logo are registered trademarks of Jason A. Donenfeld.
 
 herdr-fold's name and its logo, the sheep (`src/themes/logo.svg`, and the app icon in each theme's colors made from
 it), identify this project. The MIT license covers the code and the files, but gives no right to use the name or the

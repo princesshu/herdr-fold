@@ -16,24 +16,25 @@ view, and twelve themes.
   under a hairline the app's commands in the app's groups, each with its key as caps at its end, the first lit.
 - Left, under it, the sidebar, 268 px (76 to 480; folded, a 76 px dock): its head (42 px, on the tab bar's line:
   Herdr's mark and name at its start, 16 px in, Go to space or tab and the sidebar's toggle at its end), then Spaces
-  taking the rest, its foot (69 px: Settings, Add machine…, as the app's own foot).
+  taking the rest, its foot (69 px: Settings…, Add machine…, as the app's own foot).
 - Beside it, 42 px: herdr-fold's own tab bar, the space's tabs as pills 28 px high, radius 6, then + (a new agent: New
   chat) and >_ (New terminal: the machine's shell); at the end, over the dock, Chats (✦, a dot while chats wait on
   you), More (⋯) and » (« while the dock is a rail), » in the row of the left sidebar's own toggle.
 - Middle, the active tab's panes, 8 px apart and from the edges, radius 10, a 1 px border, the focused one in the
   accent color; terminals in herdr-fold Mono 13, as the TUI's (padding 12 on every side).
 - Right, the dock, 368 px (76 to 900): one card (five sevenths of the height), its top level with the tab's, rounded 10
-  with a 1 px border: on top its views' text tabs, 8 px round them and a hairline under them (45 px): Files, Search,
-  Changes, Issues (a repository on GitHub), Agent (its agent's icon before its name), each as wide as its name, 28 px
-  high, radius 8, the shown one on a raised pill; Changes' changed files in a small round accent badge (18 px) after its
-  name, short when large (1.2k, 18k); narrower, the last tabs left out, never the shown one. Under it the view chosen,
-  or the Chats list in its place, 12 px inside on every side. Then, 8 px under it, the tab's own terminal on a card of
-  its own (two sevenths at first, 120 px at least; the boundary between the two drags). The dock is open or its rail,
-  hidden by Cmd + Shift + E alone; folded, the tab's terminal stands under the tab instead, the centre's width, 240 px
-  high at first (then as dragged), 8 px under it.
-- Bottom, herdr-fold's status bar, 28 px, on the side's level under a hairline, 16 px in and its items 16 apart, 12 px
-  text in the captions' tone: the shown space's machine (This computer) and branch, the agents behind a 6 px dot, and at
-  the end an update Herdr has ready (a green dot and `Update ready: herdr-core 0.1.21`).
+  with a 1 px border: on top its views' text tabs, 8 px over and under them and a hairline under them (45 px): Files,
+  Search, Changes, Issues (a repository on GitHub), Agent (its agent's icon before its name), each as wide as its name,
+  28 px high, radius 8, the shown one on a raised pill; Changes' changed files in a small round accent badge (18 px)
+  after its name, short when large (1.2k, 18k); narrower, the last tabs left out, never the shown one. Under it the view
+  chosen, or the Chats list in its place, 12 px inside on every side. Then, 8 px under it, the tab's own terminal on a
+  card of its own (two sevenths at first, 120 px at least; the boundary between the two drags). The dock is open or its
+  rail, hidden by Cmd + Shift + E alone; folded, the tab's terminal stands under the tab instead, the centre's width,
+  240 px high at first (then as dragged), 8 px under it.
+- Bottom, beside the sidebar, herdr-fold's status bar, 28 px, on the side's level under a hairline, 16 px in and its
+  items 16 apart, 12 px text in the captions' tone: the shown space's machine (This computer, else its name after its
+  network's mark) and branch, the agents behind a 6 px dot, `1 run working` while one does, and at the end an update
+  Herdr has ready (a dot in the accent and `Update ready: herdr-core 0.1.21`).
 - Colors are the theme's roles (canvas, chrome, surface, popover, border, accent, the ansi colors for states), drawn as
   the TUI is: every card on the terminals' background, the window, its bars and the left sidebar in herdr's sidebar
   color (one color in most themes, the cards parted by their 1 px border), the popovers a step lighter; fonts the
@@ -41,27 +42,31 @@ view, and twelve themes.
 
 ## How it behaves
 
-- An agent's state: working, blocked (waiting on you), done and idle, in herdr's colors, on its tab (a spinner while
+- An agent's state: working (the accent), blocked (waiting on you, yellow), done and idle, on its tab (a spinner while
   it works), on its space's row and on its chat; a space where one waits says `waiting 12m` in yellow, the
   longest wait when several do, until you come back to it after leaving it. A chat tab whose Claude asks something
   (its card in the prompt's place) says so the same way, its tab blocked, Chats' dot marking it, with the app's
   blocked sound and, while you look elsewhere, a toast that shows its tab; Claude asking in its own terminal (a new
   folder's trust question) shows that terminal under the chat until it is answered.
-- The title row drags the window (a double click maximizes it); its field, or Cmd + Shift + P (`herdr-fold.palette`
-  in the layout's keys, in place of the app's `app.palette`: one palette), opens herdr-fold's command palette onto it,
-  the field drawn empty while it is open; its tip `Commands`, its key the palette's as bound (`keys()`: the layout's own
-  section over global). The palette lists the app's commands (`commands()`, `layouts()`) as the app's palette names
+- The title row drags the window (a double click maximizes it); its field, or Cmd + Shift + P (`herdr-fold.palette` in
+  the layout's keys, in place of the app's `app.palette`: one palette), opens herdr-fold's command palette onto it, the
+  field drawn empty while it is open; its tip `Command palette`, its key the palette's as bound (`keys()`: the layout's
+  own section over global). The palette lists the app's commands (`commands()`, `layouts()`) as the app's palette names
   and groups them, then herdr-fold's own in a group of its name (`PALETTE_OWNED`), each with its key as it works in the
-  layout; typing finds them as the chat's / menu finds its rows,
-  the best first; Enter runs the lit one (`run`), ↑ ↓ move it, Esc, a press beside or the key again closes it.
-  Narrow, the field narrows, and under 160 px it is its mark alone, the key in its tip.
-- The status bar says the agents in words, those waiting on you first (`1 of 3 agents waiting for you`, the dot
-  yellow), else those working (the dot in the accent), else how many (`1 agent`, `2 agents`). While Herdr has an update
-  ready (`updates()`: herdr-core's, unless a package manager owns it, or the app's), its item's press runs
-  `app.update_core` (the terminals keep running; a spinner meanwhile) or `app.update` (a restart), its tip saying
-  which; it is the layout's one sign of it.
-- Spaces: a click shows a space, a drag reorders a machine's spaces, a right click opens the app's menu for it; with
-  another machine known, a head per machine that folds its spaces.
+  layout; typing finds them as the chat's / menu finds its rows, the best first; Enter runs the lit one (`run`), ↑ ↓
+  move it, Esc, a press beside or the key again closes it. Narrow, the field narrows, and under 160 px it is its mark
+  alone, the key in its tip.
+- The status bar says the agents in words, those waiting on you first (`1 of 3 agents waiting for you`, the dot yellow),
+  else those working (the dot in the accent), else how many (`1 agent`, `2 agents`, `No agents`). While Herdr has an
+  update ready (`updates()`: herdr-core's, unless a package manager owns it, or the app's), its item's press runs
+  `app.update_core` (the terminals keep running; a spinner meanwhile) or `app.update` (a restart), its tip saying which;
+  with neither, a newer herdr-fold stands there (`herdr-fold 0.5.0 is out`), its press opening Settings at About; one at
+  a time, the layout's one sign of them. The machine's press shows it in the Machines tab, and `1 run working` the
+  Agents tab's Runs.
+- Spaces: a click shows a space, a drag reorders a machine's spaces, a right click opens the app's menu for it; each
+  machine's home folder always a row, first; with another machine known, a head per machine that folds its spaces,
+  wearing its network's mark, and once five remote machines or more are on two networks or more, a head per network
+  over them.
 - Chats: Chats at the tab bar's end shows them in the view's place, its filter taking the keys, as the TUI sidebar's
   does: by space (a folder with no space open under its name), the running ones marked; a click goes to a running one or
   reopens a closed one in a new tab (a Claude chat as a chat tab; with Open agents in: Terminal, and Codex's,
@@ -94,8 +99,9 @@ view, and twelve themes.
   discard on hover, the Graph of the last 20 commits. The sync is ↻, the menu ⋯, the AI button ✦.
 - Files: the folder as a tree with git's marks; a click opens a text file in an editor tab of its own (Cmd + S saves in
   place, Cmd + F finds, a draft kept so closing asks nothing), anything drawn in the preview tab (an image or a PDF, a
-  PDF's pages scrolled, a page, Markdown, audio, a video), a right click New File, New Folder, Rename, Copy Path, Move
-  to Trash, Open in Browser (a page, a PDF or a picture on this Mac), New space (a folder).
+  PDF's pages scrolled, a page, Markdown, audio, a video), a right click Open in Browser (a page, a PDF or a picture on
+  this Mac; Open in Preview or Open in Player for what no browser shows), Close Preview, New File, New Folder, Rename,
+  Copy Path, Move to Trash, New space (a folder).
 - Search: ripgrep (else git grep) as you type, with case, word and regex switches. Issues: by priority, filters, hand
   one to the tab's agent (none there: a new one, as + starts it), reply, assign, close; Pull requests beside them, a
   press opening one's review in the preview tab (comments on a line, Approve, Request changes).
@@ -109,12 +115,19 @@ view, and twelve themes.
   subagent, a connector or every hook): the layer to save in, the line the save writes, Save, then Undo at the panel's
   foot; `helper.js`'s `HARNESS` plans and writes it. A chat's Context panel leads here (Show all in Agent).
 - Agents: a tab of the main area, one a space, with the agent's graph: three columns (what goes in, the agent with its
-  subagents, what they use), an edge solid, dashed, waiting or failed, the permission and the hook as gates on it. A
-  press chooses a node (its properties at the canvas's foot), a node drags and stays where it is let go, a double click
-  beside the nodes lays them out again. The Agent panel's Show in graph opens it on a row's node. Its other views:
-  Usage, the report of what the agents used and cost (the period and the agent, a summary, each day by model, a month
-  against its budget, the projects, chats and models, Export CSV), and Runs, what the agents ran in the background
-  (Claude's background sessions, Codex's `codex exec` runs and cloud tasks), with New run.
+  subagents, what they use), an edge solid, dashed, waiting or failed, the permission and the hook as gates on it; where
+  the graph would not fit its canvas, a gate says its first rule and how many more (`allow pytest +2`) and a hook
+  `hook`, the whole words in its tip. A press chooses a node (its properties at the canvas's lower left, dragged by
+  their head), a node drags and stays where it is let go, a double click beside the nodes lays them out again. The Agent
+  panel's Show in graph opens it on a row's node. Its other views: Usage, the report of what the agents used and cost
+  (the period and the agent, a summary, each day by model, a month against its budget, the projects, chats and models,
+  Export CSV), and Runs, what the agents ran in the background (Claude's background sessions, Codex's `codex exec` runs
+  and cloud tasks), with New run.
+- Machines: a tab of the main area, one a window, from Spaces' waypoints button or the status bar's machine: how this
+  Mac reaches each machine on herdr-fold's list, a graph in four columns (This computer, the networks, the machines on
+  them, those behind another), each edge direct, relayed, a standby route or away; a node's properties with Status,
+  Set up again, Remove… and Look around from here…, each `./machines.sh` in a terminal tab on this Mac; Refresh logs in
+  to each machine, on its press alone.
 - A tab shows its view; each space keeps its own, a new one starting on Files, Issues coming back on GitHub. More shows
   or hides each view (one always stays) and opens Settings at About; the sidebar's Settings and Cmd + , open the one
   Settings (General: agents open in a chat or a terminal; Notifications: an agent waiting on you; About: the version,
@@ -128,12 +141,14 @@ view, and twelve themes.
   rails on the side's level.
 - Keys (`layout:herdr-fold`): Cmd + Shift + G Changes, Cmd + Shift + F Search, Cmd + Shift + I Issues, each shown, the
   dock opened; Cmd + Shift + C commit and push, Cmd + Shift + R Chats and back, Cmd + Shift + U mark the agent unread,
-  Cmd + N a new agent (a chat, as +), Cmd + , Settings, Cmd + B the left sidebar folded or opened (never hidden),
-  Cmd + Option + B the right dock the same, Cmd + Shift + E the dock hidden or shown, Cmd + Shift + O Restore panels,
-  Cmd + Shift + L a file the terminal's output names; herdr-fold's TUI keys for moving: Cmd + 1…9 and Cmd + ↓ / ↑
-  spaces, Cmd + T / R tabs, Cmd + D / E agents, Ctrl + B then 1…9 a tab, Ctrl + B then w Go to space or tab, Ctrl + B
-  then Shift + N a new space in a folder, Ctrl + B then Shift + M Add machine…, Cmd + K then Cmd + T the theme. In the
-  `terminal` section, every layout: Shift + Enter sent as Option + Enter (a new line in Claude Code).
+  Cmd + N a new agent (a chat, as +), Cmd + , Settings, Cmd + B the left sidebar folded or opened (never hidden), Cmd +
+  Option + B the right dock the same, Cmd + Shift + E the dock hidden or shown, Cmd + Shift + O Restore panels, Cmd +
+  Shift + L a file the terminal's output names; herdr-fold's TUI keys for moving: Cmd + 1…9 and Cmd + ↓ / ↑ spaces,
+  Cmd + T / R tabs, Cmd + D / E agents, Ctrl + B then 1…9 a tab, Ctrl + B then w Go to space or tab, Ctrl + B then
+  Shift + N a new space in a folder, Ctrl + B then Shift + M Add machine…, Cmd + K then Cmd + T the theme, Cmd + Shift +
+  P the command palette. In `mod:herdr-fold`, while one of its views has the keys: Cmd + S saves and Cmd + F finds in
+  the editor tab and the preview tab's code. In the `terminal` section, every layout: Shift + Enter sent as Option +
+  Enter (a new line in Claude Code).
 
 ## Built from
 
@@ -148,19 +163,21 @@ view, and twelve themes.
   over the dock while folded), `footer` (the open sidebar's foot), `spaces` (folded, its dock), `tabs` (with Chats and
   More at its end), `dock-head` (the views' tabs, their stack's header), `files`, a view (no part, its `view`:
   `changes`, `search`, `issues`, `agent`), `chats` (the list in the view's place), `terminal` (the terminals' stack's
-  header), `none`, `rail`, `status` (the window's status bar); as overlays `float`, `menu` (a filter on top for a new
-  chat's agents), `palette` (a popup with no frame at the window's top), `settings` (a dialog); as tabs `preview`,
-  `editor`, `chat`, `start`, `agents` and `styleguide`. Herdr's mark from the app's own `frame/welcome/herdr.png`.
+  header), `none`, `rail`, `status` (the window's status bar); as overlays `float`, `menu` (every menu, a find field on
+  top where its list is long: Cmd + Shift + L's files, the filters' labels), `palette` (a popup with no frame at the
+  window's top), `settings` (a dialog); as tabs `preview`, `editor`, `chat`, `start`, `agents`, `machines` and
+  `styleguide`. Herdr's mark from the app's own `frame/welcome/herdr.png`.
 - herdr functions: `spaces`, `panes`, `agents`, `knownAgents`, `focused`, `machines`, `terminals`, `layout`,
-  `settings`, `theme`, `props`, `shared` / `setShared`, `readTextFile`, `watchFolder`, `exec`, `hc`, `home`, `run`,
-  `nextCommand`, `openOverlay` / `closeOverlay`, `notify`, `playSound`, `updates`, `keys`, `commands`, `layouts`,
-  `window`; commands `tab.*`, `space.*`, `layout.*`, `terminal.keep` / `terminal.park`, `mod.open`, `agent.focus`,
-  `app.settings`, `app.update`, `app.update_core`, `window.*`, and from the palette any the app lists.
+  `settings`, `theme`, `themes`, `props`, `shared` / `setShared`, `readTextFile` / `writeTextFile`, `watchFolder`,
+  `pickFolder`, `exec`, `hc`, `home`, `appHome`, `run`, `nextCommand`, `openOverlay` / `closeOverlay`, `notify`,
+  `playSound`, `updates`, `keys`, `commands`, `layouts`, `window`; commands `tab.*`, `space.*`, `layout.*`,
+  `terminal.keep` / `terminal.park`, `mod.open`, `agent.focus`, `app.settings`, `app.theme`, `app.update`,
+  `app.update_core`, `window.*`, and from the palette any the app lists.
 - Programs: Python 3 on the space's machine runs herdr-fold's data layer (`helper.js`: git, gh, ripgrep, Claude Code
-  or Codex for a message; on the Mac sips and swiftc for pictures and PDFs); `hc` runs the tabs' terminals and the
-  message writer as a job of its own.
-- Art: Lucide's icons for the views, Catppuccin Icons' for file types, SVG Logos' for a connector's service, in
-  `mods/herdr-fold/icons/`.
+  or Codex for a message; on the Mac sips and swiftc for pictures and PDFs, the network clients' own status and ssh
+  for the Machines tab); `hc` runs the tabs' terminals and the message writer as a job of its own.
+- Art: Lucide's icons for the views, Catppuccin Icons' for file types, SVG Logos' for a connector's service and a
+  network (a mark SVG Logos lacks from Simple Icons or its maker's own file), in `mods/herdr-fold/icons/`.
 
 ## Watch out
 
@@ -201,7 +218,7 @@ view, and twelve themes.
 - In a repository on GitHub, Issues lists the issues by priority, and To the agent hands one to the tab's Claude.
 - Agent shows the agent's name and the folder, then its sections; its chip lists the agents on this Mac; the search in
   its head filters the rows; a row pressed shows its properties under them.
-- A file clicked in Files opens in the preview tab; an image or a PDF is drawn there.
+- A text file clicked in Files opens in an editor tab; an image or a PDF opens in the preview tab, drawn there.
 - Spaces says `waiting` beside a space whose agent waits on you; the tab bar's Chats shows the list in the view's place,
   a closed chat reopens from it, and Esc brings the view back.
 - + after the tabs opens New chat with the agent's chip; >_ opens a terminal; with Settings' Open agents in:

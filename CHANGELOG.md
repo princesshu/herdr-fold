@@ -308,6 +308,10 @@ and `herdr-fold.spaces 0.4.0` (in Tab Layout's place), with herdr-fold's mod for
 
 ### Fixed
 
+- The TUI's Files: Open in Player, in a clip's or a sound's right click, plays it; it did nothing. The note says where
+  a file opened: the browser, Preview or the player.
+- An install of the Herdr app alone records where the package is, so the app's Machines tab can show a machine's
+  status, set it up again or remove it.
 - Importing from Tailscale no longer waits for good on a Tailscale that does not answer (its daemon down): after 5
   seconds it says Tailscale does not answer.
 - Importing from Tailscale offers only the machines that can be yours: never a Mullvad exit node, the node of

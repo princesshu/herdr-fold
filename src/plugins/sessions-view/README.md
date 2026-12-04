@@ -1,12 +1,13 @@
 # AI Sessions
 
-A herdr plugin that narrows herdr's Agents panel to AI sessions: only the current space's Claude and Codex
-agents that have a chat, each under its name.
+A herdr plugin that narrows herdr's Agents panel to AI sessions: only the current space's coding agents (Claude Code,
+Codex, OpenCode, Copilot) that have a chat, each under its name.
 
 ![herdr-fold's window: at the bottom left, in herdr's sidebar under the spaces, AI Sessions with the
 space's one chat, its name and its state, idle](../../../assets/screenshots/tui-hero.webp)
 
-- A session shows once its chat holds a message, the agent is working, or the chat has a title.
+- A session shows once the agent is working, its chat holds a message (read from Claude's and Codex's files), or the
+  chat has a title.
 - Its name is the pane name. Rename it from herdr's right-click menu (**Rename pane**), or with **Rename** in
   herdr-fold's sidebar, in its Chats; until then it follows the chat's title. **Clear pane name** brings
   the title back.

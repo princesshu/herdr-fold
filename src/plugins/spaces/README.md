@@ -4,7 +4,7 @@ A herdr plugin of herdr-fold that keeps herdr's spaces, the rows of the Spaces l
 workspaces). It draws no list of its own: herdr draws Spaces, and this plugin looks after what is in it:
 
 - A new space from herdr's **new** button (or Ctrl + B, then Shift + N) opens the folder picker instead of reusing
-  the active space's folder. A space of a git worktree keeps its own folder. The sidebar's New Space on a folder
+  the active space's folder. A space of a git worktree keeps its own folder. The sidebar's New space on a folder
   opens the same picker there.
 - It shows the confirmation window when you close a tab that holds a chat.
 - A space named after its folder takes the folder's new name, and so does its main tab, when the folder is renamed

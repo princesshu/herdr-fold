@@ -21,8 +21,8 @@ sidebar's Files with the page chosen](../assets/screenshots/tui-split.webp)
 ## How it gets there
 
 - The installer copies it to `~/.config/herdr-fold/plugins/sidebar` and links it (`herdr plugin link`): it lays out
-  every new empty tab, comes back in every tab when herdr starts, and brings its actions (the panels, Chats:
-  find, Restore panels) and the one-time tip when a pane is closed by hand; the link is recorded in
+  every new empty tab, comes back in every tab when herdr starts, and brings its actions (the views, the dock folded
+  or opened, Chats: find, Restore panels) and the one-time tip when a pane is closed by hand; the link is recorded in
   `~/.local/state/herdr-fold/plugins.txt`.
 - `machines.sh` copies it to each remote machine and links it there too.
 - On its own, without the rest of herdr-fold: `herdr plugin install princesshu/herdr-fold/src/plugins/sidebar`, then
@@ -55,11 +55,11 @@ Issues, Agent, then Chats and More. The chosen one, in the accent, fills the res
 which one it is. A chosen row's highlight stands a cell in from each side, its content a cell inside it; », fields,
 buttons, headers, menus and the line at the foot keep to its edges. Words stand two cells before an icon or a glyph
 button after them on their row (a row's hover buttons, a field's ×), cut sooner where the row is narrow, never the
-button. Changes shows its count beside its icon in the accent, as the app does (on the rail, where one cell is left,
-a dot), Chats a dot in the waiting color while a chat waits on you, the number in the button's tip, and Agent a dot
-while its setup has a problem, red for a server that failed over yellow for one to sign in to, the problems in its
-tip; nothing moves when a mark comes or goes. The button under the
-mouse stands whole on the hover background a list's row has under it, half a row of it above and below; so does a rail's
+button. Changes shows its count beside its icon in the accent, as the app does, as short as its room needs (`1k`,
+`12k`; a dot where none fits, as on the rail), Chats a dot in the waiting color while a chat waits on you, each
+number in the button's tip, and Agent a dot while its setup has a problem, red for a server that failed over yellow for
+one to sign in to, the problems in its tip; nothing moves when a mark comes or goes. The button under the mouse stands
+whole on the hover background a list's row has under it, half a row of it above and below; so does a rail's
 icon, its five cells, and a menu's line from frame to frame, its text a cell in. Chats, under the AI sparkle, opens the
 Chats list over the sidebar, under its button, on the views' own background, with the keys; its lit button, Esc, a click
 outside it or another pane closes it, and a press on another of the dock's buttons (a view's, ») closes it and does its
@@ -98,10 +98,10 @@ the rail.
 Agent, the row's fifth button, shows what the agent in the tab starts with in the folder, changes a part of it from a
 form, and leads to the Usage view (`U`), the Runs view (`r`: what the agents ran in the background) and the agent's
 graph as a tree in the preview tab (`g`). All of it, for both clients: [The agent's harness](harness.md). A known
-service's connector wears its letter or glyph, and a media service's says what it makes and its calls today; More's `Add
-fal…`, `Add ElevenLabs…` and the like fill the add form ([Media services](harness.md#media-services)). What such a
-service made shows in the preview tab with where it came from ([Pictures, audio and video an agent
-made](usage.md#pictures-audio-and-video-an-agent-made)).
+service's connector has its letter or glyph after its name, and a media service's says what it makes and its calls
+today; More's `Add fal…`, `Add ElevenLabs…` and the like fill the add form ([Media
+services](harness.md#media-services)). What such a service made shows in the preview tab with where it came from
+([Pictures, audio and video an agent made](usage.md#pictures-audio-and-video-an-agent-made)).
 
 ![The Usage view over lumen-api's tab, 7 days of every agent: Claude on Max as API value with no charge on the plan,
 Codex on an API key spent, December against its $150 budget, the tokens, per day by model, by project and the
@@ -163,21 +163,22 @@ Option + B (the rail) reach it from anywhere: [Keys](keybindings.md#panes-and-ta
 focused pane's output names at that line, a text file in your editor and a picture in the preview ([Opening a file the
 agent named](usage.md#opening-a-file-the-agent-named)).
 
-More at the row's end (or a right click on the row) lists the views first, each with a ✓ while shown, as Adobe's Window
-menu: one unchecked leaves the row in every tab, and a check or its key brings it back; one view always stays. Below
-them it closes or shows back the tab's terminal and offers Restore panels while a pane is closed. Last, on this Mac,
-Machines… opens [the Machines view](#the-machines-view), Machines graph its tree in the preview tab, and Settings…
-herdr-fold's own Settings in herdr's popup, as the Herdr app's: its sections in a list at the left, General,
-Notifications and About (↑ ↓ or a click), the chosen one beside it, in a window of one size; it opens where it was last
-(at About while a newer version is out). General has Icons, Nerd Font or Plain marks (← → or a click): the one lit is in
-use, within a second in every tab's sidebar; `i` in Files switches it too. Notifications has "An agent waits on you", a
-box as every yes or no (Space, Enter or a click): herdr's own note at the bottom right, once per agent
-(`[ui.toast] delivery` in `~/.config/herdr/config.toml`, `herdr` or `off`, which herdr then reads again). About has
-herdr-fold's version and license, its author's name a link to their GitHub page, Up to date and when it looked or a
-newer version and how to get it, Check now, Check for updates automatically (Space), What's new (this version's part of
-the CHANGELOG in the preview tab) and Third-party notices (Tab and ← → choose, Enter presses). Its close button, Esc or
-a click outside closes it. While a newer version is out, More has a dot, in the accent, and Settings opens at About. The
-keys inside the sidebar are in its README.
+More at the row's end (or a right click on the row) lists the shown view's own lines first (the Agent view's Open Usage,
+Open Runs, Show graph, its ways to add a connector and Refresh; the open Chats list's Show archived), then the views,
+each with a ✓ while shown, as Adobe's Window menu: one unchecked leaves the row in every tab, and a check or its key
+brings it back; one view always stays. Below them it closes or shows back the tab's terminal and offers Restore panels
+while a pane is closed. Last, on this Mac, Machines… opens [the Machines view](#the-machines-view), Machines graph its
+tree in the preview tab, and Settings… herdr-fold's own Settings in herdr's popup, as the Herdr app's: its sections in a
+list at the left, General, Notifications and About (↑ ↓ or a click), the chosen one beside it, in a window of one size;
+it opens where it was last (at About while a newer version is out). General has Icons, Nerd Font or Plain marks (← → or
+a click): the one lit is in use, within a second in every tab's sidebar; `i` in Files switches it too. Notifications has
+"An agent waits on you", a box as every yes or no (Space, Enter or a click): herdr's own note at the bottom right, once
+per agent (`[ui.toast] delivery` in `~/.config/herdr/config.toml`, `herdr` or `off`, which herdr then reads again).
+About has herdr-fold's version and license, its author's name a link to their GitHub page, Up to date and when it looked
+or a newer version and how to get it, Check now, Check for updates automatically (Space), What's new (this version's
+part of the CHANGELOG in the preview tab; `Release notes ↗` in its place while a newer one is out) and Third-party
+notices (Tab and ← → choose, Enter presses). Its close button, Esc or a click outside closes it. While a newer version
+is out, More has a dot, in the accent, and Settings opens at About. The keys inside the sidebar are in its README.
 
 ## Colors and icons
 

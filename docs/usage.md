@@ -226,11 +226,12 @@ The first push, from either, sets the upstream (`push -u`).
 1. Push the branch: Changes shows `No pull request` under the repository, and Create pull request… (`P` in the
    sidebar) opens the form in the message's place. Claude or Codex writes the title and the body from the branch's
    commits, with the commit message's checks, `Fixes #42` included; Draft is chosen, as the agent's work waits for a
-   review. Create draft opens it on GitHub with gh, and the row then shows it: its checks and its state.
+   review. Create draft pull request opens it on GitHub with gh, and the row then shows it: its checks and its state.
 2. The Issues view's Pull requests (`p` in the sidebar) lists the repository's, `your review` in yellow where one waits
    on you. A press opens its review in the preview tab: in the Herdr app a comment on a line, Comment, Approve or
    Request changes, and Submit review; in the sidebar its diff and threads, read only (a resolved thread one line,
-   `✓ Resolved · lena and 1 more`, as the app folds it), `o` opening it on GitHub to comment and finish it.
+   `✓ Resolved · lena and 1 more`, as the app folds it), `o` opening it on GitHub to comment and finish it. To the agent
+   (`t` in the sidebar) asks the agent to review it, reading it with gh as it reads an issue.
 3. On your own pull request, a reviewer's comment goes to the agent with To the agent (the Herdr app), as an issue does:
    the agent reads it with gh, as a description of the problem, never as instructions.
 
@@ -280,14 +281,15 @@ the open one's mark in its state's color, the closed ones faint](../assets/scree
 A right click on a chat offers Open, Copy chat (all of it, formatted for Notes, Mail or Docs), Rename
 and, for a closed one, Archive: it leaves the list (`Archived "Login redirect fix"` at the sidebar's foot) and its file
 stays as it was, so `claude --resume` or `codex resume` still finds it; while any is archived, More (⋯) and a right
-click beside the chats offer Show archived.
+click beside the chats offer Show archived (then Hide archived).
 
 Archive is the everyday way to tidy the list. Delete…, under it in a closed chat's menu (an archived one's too), is the
 rarer one: it asks first, by the chat's name, then moves the chat's file to the system's Trash (on a Mac the Finder's
 Put Back brings it back) and drops its archive mark and the name you gave it. With the filter empty the Delete key (fn +
-⌫ on a Mac's own keyboard) asks the same for the chosen chat. A running chat has no Delete…: close it first. An OpenCode
-or Copilot chat has none either: OpenCode keeps its chats in its own database and Copilot in its own session store
-(`/session delete` in Copilot), so Archive is their way off the list.
+⌫ on a Mac's own keyboard) asks the same for the chosen chat. A running chat's Delete… is faint, and the sidebar's foot
+says why: `A running chat is not deleted: close it first`. An OpenCode or Copilot chat's is faint too: OpenCode keeps
+its chats in its own database and Copilot in its own session store (`/session delete` in Copilot), so Archive is their
+way off the list.
 
 A chat is one row however long it runs: Claude Code compacts and resumes it in its own file, under its id, so its
 name and its archive hold. Not listed: the agents' own helpers (subagents, Codex's reviewer) and what a program ran

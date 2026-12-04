@@ -410,7 +410,7 @@ class Explorer:
             self.rename(node)
         elif choice == "Copy Path":
             return Action("copy_path", (node.path,))
-        elif choice in ("Open in Browser", "Open in Preview"):
+        elif node is not None and choice == f"Open in {media.opener(node.path)}":    # the browser, Preview, the player
             return Action("open_browser", (node.path,))
         elif choice == "Close Preview":
             return Action("close_preview")

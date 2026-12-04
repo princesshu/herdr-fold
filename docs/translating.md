@@ -1,8 +1,9 @@
 # Translating
 
 Everything the installer prints or asks comes from one file, `src/lang/en.txt`: `install.sh`, `machines.sh`, the remote
-machines' setup scripts (Linux, macOS, Windows), the uninstaller, the status line and theme setters, and the small
-windows in herdr (commit, close, the folder and theme pickers). A new language is one more file next to it,
+machines' setup scripts (Linux, macOS, Windows), the uninstaller, the status line and theme setters, the small
+windows in herdr (commit, close, Add a machine, the files Cmd + Shift + L offers, the folder and theme pickers), and
+what the TUI's Machines view says of a machine and its network. A new language is one more file next to it,
 `<code>.txt`. No code changes are needed.
 
 ## Steps
@@ -65,6 +66,8 @@ A new key in `en.txt` makes the check fail for every other language until it is 
 - The sidebar's own words (its views, buttons, menus and questions), the herdr plugins' command names, AI Sessions'
   one notification (a damaged names file), and the words the plugins put in the Spaces list (`waiting 12m`,
   `deleted`).
+- The Herdr app mod's words; what it says of a machine and its network is `en.txt`'s, which `tools/build.py` puts
+  into the mod.
 - The status line itself (`context:`, `current:`, `weekly:`) and its samples in the checkbox list.
 - Theme names and their short descriptions (`themes.js`, shared with the browser preview).
 - Commit messages written with Cmd + Shift + C.

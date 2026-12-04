@@ -402,8 +402,8 @@ package_files $parts | while IFS='|' read -r src rel; do
 done
 verbose || ok "$(t install.files_in_place "$(grep -c . "$record.new")")"
 [ -z "$toast" ] || python3 "$DOT/src/herdr_config.py" put "$herdr_config" ui.toast delivery "$toast" >/dev/null 2>&1
-# Where this package is: the TUI's Ctrl+B, Shift+M (add_machine.py) runs its machines.sh
-! of_parts tui $parts || printf '%s\n' "$DOT" > "$HOME/.config/herdr-fold/setup-folder"
+# Where this package is: the TUI's Ctrl+B, Shift+M (add_machine.py) and the app's Machines tab run its machines.sh
+printf '%s\n' "$DOT" > "$HOME/.config/herdr-fold/setup-folder"
 # Put in place by an earlier install but no longer in the package: delete it, or restore the machine's original. An
 # empty new record (an unreadable file list) deletes nothing: the earlier record stays.
 [ -s "$record.new" ] || { rm -f "$record.new"; cp "$record" "$record.new" 2>/dev/null || : > "$record.new"; }

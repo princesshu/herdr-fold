@@ -141,8 +141,8 @@ tools`, `on`, `failed`, `sign in`, `off here`; `allow`, `ask`, `deny`), where it
 Local, Managed, claude.ai, Built-in, a plugin's name) and what it loads (`1.8k`), each in a column; the tags and the
 costs are muted, never a hue. In a narrow pane the tags go first, then the costs; the states stay. A known
 service's connector is named as its maker writes it (Sentry, ElevenLabs, fal, FLUX), its name in the agent's config
-in its properties (`Name`), and wears its logo where the maker's licence gives one (SVG Logos'; FLUX and Meshy their
-letter; the TUI: its glyph or its letter). A file both agents read carries both agents' icons in the app.
+in its properties (`Name`), and wears its logo after its name where the maker's licence gives one (SVG Logos'; FLUX and
+Meshy their letter; the TUI: its glyph or its letter). A file both agents read carries both agents' icons in the app.
 
 A conflict is a permission a deny or an ask hides: a yellow dot, the rule, and its sentence under it (`deny in
 Project hides allow in Global`).
@@ -151,9 +151,9 @@ A skill, a subagent or a connector turned off for the folder stays a row, dim, w
 the `Hooks` line says `off here` over dim rows.
 
 A press chooses a row. Its properties are label and value: where it is from, what it runs or its address, a rule's
-paths, a subagent's tools, a hook's event, how often the chat used it, an error in words (the file it names in its
-tip), a rule's first lines or a skill's description. The TUI lays them under the row, the app under the layers. Then
-its buttons:
+paths, a subagent's tools, a hook's event, how often the chat used it, an error in words (the file it names in its tip),
+a rule's first lines or a skill's description. The TUI lays them under the row, two cells in from its name, the app
+under the layers. Then its buttons:
 
 | Button | What it does |
 |---|---|
@@ -251,8 +251,8 @@ A form opens on the strongest layer that already sets the value, else on the one
 
 Notes on single edits:
 
-- Mode: Manual, Edit automatically, Plan, Auto, Don't ask, Bypass permissions. Auto and Bypass permissions are grey
-  outside Global, where Claude ignores them.
+- Mode: Manual, Edit automatically, Plan, Auto, Don't ask, Bypass (Bypass permissions). Auto and Bypass are grey
+  outside Global, where Claude ignores them (`Auto and Bypass permissions work only in Global`).
 - Model and effort: the form opens with those in use where no file names them, and the file takes effect from the
   next session. A running Claude chat is switched at once in the app by the prompt's model chip; in the TUI the
   form's `Switch this chat now` types `/model` and `/effort` into the tab's Claude for you to send. A model or effort

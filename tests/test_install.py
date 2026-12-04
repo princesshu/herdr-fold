@@ -692,7 +692,11 @@ class InstallCleanup(PackageHome, unittest.TestCase):
             self.assertEqual(f.read(), "pick\nadd\n")
 
     def test_records_where_the_package_is(self):
-        # Ctrl+B, Shift+M (add_machine.py) runs this package's machines.sh
+        # Ctrl+B, Shift+M (add_machine.py) and the app's Machines tab run this package's machines.sh: the app alone too
+        self.install()
+        self.assertEqual(self.read(".config/herdr-fold/setup-folder").strip(), self.pkg)
+        os.remove(self.path(".config/herdr-fold/setup-folder"))
+        self.env["HERDR_FOLD_PARTS"] = "app"
         self.install()
         self.assertEqual(self.read(".config/herdr-fold/setup-folder").strip(), self.pkg)
 

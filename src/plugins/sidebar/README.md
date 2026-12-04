@@ -2,22 +2,25 @@
 
 A herdr plugin: AI agents' harnesses in one pane, the same on macOS, Linux and Windows: every space's Claude Code,
 Codex, OpenCode and Copilot chats and the Agent view (each agent's rules, skills, subagents, permissions and connectors,
-its limits and costs, a Usage view, its graph as a tree), with Files, Search, Changes (git) and Issues (GitHub). Every
-new empty tab gets it on the right, above a terminal, beside the tab's own shell, as wide as in every other tab; when
-herdr starts, it comes back in every tab, but where a pane was closed by hand.
+its limits and costs, a Usage view, a Runs view, its graph as a tree), with Files, Search, Changes (git) and Issues
+(GitHub). Every new empty tab gets it on the right, above a terminal, beside the tab's own shell, as wide as in every
+other tab; when herdr starts, it comes back in every tab, but where a pane was closed by hand.
 
 The views are buttons in one row at the top, each its icon over its name: Files, Search, Changes, Issues, Agent,
 then Chats and More. One view shows under the row, the whole height; a click on a button, or its key, shows its view,
-and each folder keeps the one it shows (`dock.json`). Changes and Chats have a dot beside their icons while there is
-something to count, the number in the button's tip, and Agent while its setup has a problem. Without a Nerd Font
-(Settings' Icons, or `i` in Files) the icons are plain marks: ▤ ⌕ ⎇ # ◇ ✦ ⋯.
+and each folder keeps the one it shows (`dock.json`). Changes has its count beside its icon, as short as its room needs
+(`1k`, `12k`; a dot where none fits), Chats a dot while a chat waits on you, each number in the button's tip, and Agent
+a dot while its setup has a problem. Without a Nerd Font (Settings' Icons, or `i` in Files) the icons are plain marks:
+▤ ⌕ ⎇ # ◇ ✦ ⋯.
 
 - Chats, under the AI sparkle, opens the Chats list over the sidebar, with the keys; its lit button, Esc, a click
   outside it or another pane closes it.
-- More opens the pane's own menu: the views, each checked while shown (one unchecked leaves the row in every tab:
-  `hidden_panels` in `settings.json`; one always stays), the tab's other panes, and Settings… (`settings.py`, herdr's
-  popup: General with the icons, Notifications with the note when an agent waits on you, About with the version, the
-  update check and its switch, What's new). More has a dot while a newer version is out.
+- More opens the pane's own menu: the shown view's own lines first (the Agent view's Open Usage, Open Runs, Show graph,
+  its ways to add a connector and Refresh; the open Chats list's Show archived), then the views, each checked while
+  shown (one unchecked leaves the row in every tab: `hidden_panels` in `settings.json`; one always stays), the tab's
+  other panes, and on the Mac where herdr-fold's package is Machines… and Machines graph, then Settings…
+  (`settings.py`, herdr's popup: General with the icons, Notifications with the note when an agent waits on you, About
+  with the version, the update check and its switch, What's new). More has a dot while a newer version is out.
 - Narrower than the names need (80 cells, 69 without Issues), the row shows its icons alone, each name in its tip.
 - The » at the row's end, or Cmd + Option + B, folds the dock to its rail in every tab: the icons alone, one under
   another, the terminal moved under the agent. A press on an icon, or a view's key, opens the dock again on that view;
@@ -30,63 +33,66 @@ The row, the column's width and the rail in full: [The sidebar](../../../docs/si
 the issue it fixes and the Graph, Issues by priority](../../../assets/screenshots/tui-sidebar.webp)
 
 - **Files:** the folder as a tree, with git's letter on each changed file and a dot on each folder holding changes; a
-  new file or folder, renaming, moving to the Trash, copying a path. A click or Enter opens a text file in your editor
-  (`$VISUAL`, `$EDITOR`, else micro, nano or vim) in a tab of its own, a new file too; anything drawn in a preview tab:
-  an image
+  new file or folder, renaming, moving to the Trash, copying a path; its head's New File, New Folder, Refresh, Collapse
+  Folders and an eye that hides or shows hidden files. A click or Enter opens a text file in your editor (`$VISUAL`,
+  `$EDITOR`, else micro, nano or vim) in a tab of its own, a new file too; anything drawn in a preview tab: an image
   (any macOS reads: PNG, JPEG, HEIC, AVIF, WebP, PSD, EXR, a camera's raw file…) or a PDF drawn there (Ghostty shows
   pictures in herdr), an image fitted and never larger than it is, a PDF's pages one under another, a row apart,
-  scrolled as the pager scrolls its lines, an SVG or a page drawn beside its code as VS Code's preview to the side, or
-  under it in a pane taller than wide (macOS's WebKit draws it, offline): the divider between them drags and the page is
-  drawn for its side as a browser that size shows it, once the divider is let go (an SVG at its own size, never larger,
-  what it leaves empty clear); the status row starts with Code, Split and Picture (a click, or `c` for the next) and in
-  Split the turn between side by side and one under the other (a click, or `v`), a narrow row keeping them whole, and a
-  right click in the preview offers them, Open in Browser and Close Preview; `o` there, or
-  the right click's Open in Browser, opens a page, a PDF or an image in the default browser (a picture no browser shows,
-  as a PSD or an EXR, in Preview: Open in Preview) (never over SSH: a browser there would open on the machine, out of
-  sight). While the space has a preview tab, the right click offers Close Preview, as `q` there. With herdr-fold's
-  Spaces plugin, a folder's right click offers New space: its folder picker opens on it.
+  scrolled as the pager scrolls its lines, a video as a frame of it and audio as its waveform, each with its length (`o`
+  opening either in the player), an SVG or a page drawn beside its code as VS Code's preview to the side, or under it in
+  a pane taller than wide (macOS's WebKit draws it, offline): the divider between them drags and the page is drawn for
+  its side as a browser that size shows it, once the divider is let go (an SVG at its own size, never larger, what it
+  leaves empty clear); the status row starts with Code, Split and Picture (a click, or `c` for the next) and in Split
+  the turn between side by side and one under the other (a click, or `v`), a narrow row keeping them whole, and a right
+  click in the preview offers them, Open in Browser and Close Preview; `o` there, or the right click's Open in Browser,
+  opens a page, a PDF or an image in the default browser (a picture no browser shows, as a PSD or an EXR, in Preview:
+  Open in Preview) (never over SSH: a browser there would open on the machine, out of sight). While the space has a
+  preview tab, the right click offers Close Preview, as `q` there. With herdr-fold's Spaces plugin, a folder's right
+  click offers New space: its folder picker opens on it.
 - **Search:** as you type (typing on narrows the hits at once, before the search answers), with match case, whole word
-  and regular expression; the hits by file. A hit opens the preview at its line. A folder or file you chose in Files (an
-  arrow key or a click on it) is the one searched, named above the field, a file even when git ignores it (a link chosen
-  narrows nothing); the field's × or Esc clears the text and it, until Search is shown again and takes the choice in
-  Files anew. A search stops after 60 s and says so. In a folder that is no repository, each repository in it is
-  searched as git sees it: its ignored files (node_modules, build output) are neither hits nor read.
+  and regular expression; the hits by file. A hit opens its file at its line, as Files opens it (a text file in your
+  editor, the rest in the preview tab). A folder or file you chose in Files (an arrow key or a click on it) is the one
+  searched, named above the field, a file even when git ignores it (a link chosen narrows nothing); the field's × or Esc
+  clears the text and it, until Search is shown again and takes the choice in Files anew. A search stops after 60 s and
+  says so. In a folder that is no repository, each repository in it is searched as git sees it: its ignored files
+  (node_modules, build output) are neither hits nor read.
 - **Changes** (git): on top, as VS Code's Repositories, the repository's row: its name, ⎇ its branch, ↻ the sync (how
   far the branch is from its upstream, when it is) and ⋯ to pull or push alone, or open it on GitHub; in a folder that
-  is no repository itself, the repository of the folder or file chosen in Files, as Search searches there, else the
-  one the Spaces row names; the staged
-  and unstaged changes, staging, unstaging and discarding them, none of them needed: with nothing staged, the message
-  and the commit take every change shown, as GitHub Desktop does (never a file .gitignore names, even one tracked
-  before, nor a repository inside; a file come after the commit was asked for waits for the next one); a commit message
-  written by Claude or Codex from what the commit takes (a file whose name looks like a secret's, such as `.env` or a
-  key, by its name only), the empty field saying who writes it meanwhile (with text in it, ✦'s tip says so); Commit,
-  Commit & Push or Commit & Sync, after a question when such a file goes in; the last 20 commits in the Graph, kept at
-  the view's bottom while the changes scroll above it; each file's letter under its section's count. Nothing moves the
-  list: a commit, sync, pull or push running spins in the sync glyph's place, its tip naming the step, and a failure
-  stands on the sidebar's last row, red, until a key.
+  is no repository itself, the repository of the folder or file chosen in Files, as Search searches there, else the one
+  the Spaces row names; the staged and unstaged changes, staging, unstaging and discarding them, none of them needed:
+  with nothing staged, the message and the commit take every change shown, as GitHub Desktop does (never a file
+  .gitignore names, even one tracked before, nor a repository inside; a file come after the commit was asked for waits
+  for the next one); a commit message written by Claude or Codex from what the commit takes (a file whose name looks
+  like a secret's, such as `.env` or a key, by its name only), the empty field saying who writes it meanwhile (with text
+  in it, ✦'s tip says so); Commit, Commit & Push or Commit & Sync, after a question when such a file goes in; the last
+  20 commits in the Graph, kept at the view's bottom while the changes scroll above it, the head of the section in sight
+  kept at the list's top; each file's letter under its section's count, and `No uncommitted changes` in the sections'
+  place while there are none. Nothing moves the list: a commit, sync, pull or push running spins in the sync glyph's
+  place, its tip naming the step, and a failure stands on the sidebar's last row, red, until a key.
 - **Pull requests**, the Issues view's other list (`p`, or its switch on top): each one's checks' mark, number,
   title and review's state (your review yellow), its branch, author and age, filtered as the issues (Assigned to me,
   Created by me, Review, Checks, Label); Enter shows its review in the preview tab, read only: each file's diff, each
-  thread under its line. In Changes, under the repository row, the branch's own, or
-  Create pull request…, whose form takes the message's place: Into, the Title and Body Claude or Codex writes from the
-  branch's commits, Draft or Ready; Commit is not lit while nothing is to commit.
+  thread under its line, a resolved one folded to a line (`✓ Resolved · lena and 1 more`), `o` there opening it on
+  GitHub; To the agent (`t`) asks the agent to review it, as an issue's prompt. In Changes, under the repository row,
+  the branch's own, or Create pull request…, whose form takes the message's place: Into, the Title and Body Claude or
+  Codex writes from the branch's commits, Draft or Ready for review; Commit is not lit while nothing is to commit.
 - **Issues** (for a repository on GitHub), laid out and keyed as GitHub's own issue list: the filter field with its
-  funnel, Open and Closed each with the repository's count (GitHub's, not the filters'; the word alone till it is
-  known), the refresh button at their right (`R` too): while gh runs over the issues shown it spins and
-  the list stays where it is; the first ask, a failure or none found is said on the first issue's row. The funnel's menu
-  (`a`, `u`, `l` open it there too) holds Assigned to me and Created by me, then a group for each of Priority, Type and
-  Label the list holds, each value with how many issues would stay with it on, counting the other groups' filters
-  (a zero dim, in its place); any of a group's values, every group; the menu stays open while values are pressed, and
-  past six labels the six most used show, the rest behind `N more` and a find field. What is on stands under the field
-  as one chip a group (× takes it off, Clear all, Backspace in the empty field the last), the funnel in the accent. The
-  latest 100 are counted (the menu says so when the list is that full); then GitHub's search is asked for the types,
-  labels and the two of yours as well, so the list loses none past them, and narrowed exactly here. Each issue's type
-  stands before its number, a muted icon (Bug, Feature, Task: GitHub's own issue type, else a `bug`, `enhancement` or
-  `feature` label, which then leaves the labels; an organization's own type its word under the title; without icons
-  the type's word after the priority's); the column is there only when an issue listed has one, so the numbers line
-  up. A closed one's marks are all muted. While shown, the list is asked for every minute; while it holds any,
-  behind another view too, so an issue made on GitHub or in another tab shows up and the chosen one stays chosen. Open
-  ones with a priority come first, the most pressing at the top: GitHub's own Priority field where the repository's
+  funnel and + (a new issue, as `c`), Open and Closed each with the repository's count (GitHub's, not the filters'; the
+  word alone till it is known), the refresh button at their right (`R` too): while gh runs over the issues shown it
+  spins and the list stays where it is; the first ask, a failure or none found is said on the first issue's row. The
+  funnel's menu (`a`, `u`, `l` open it there too) holds Assigned to me and Created by me, then a group for each of
+  Priority, Type and Label the list holds, each value with how many issues would stay with it on, counting the other
+  groups' filters (a zero dim, in its place); any of a group's values, every group; the menu stays open while values are
+  pressed, and past six labels the six most used show, the rest behind `N more` and a find field. What is on stands
+  under the field as one chip a group (× takes it off, Clear all, Backspace in the empty field the last), the funnel in
+  the accent. The latest 100 are counted (the menu says so when the list is that full); then GitHub's search is asked
+  for the types, labels and the two of yours as well, so the list loses none past them, and narrowed exactly here. Each
+  issue's type stands before its number, a muted icon (Bug, Feature, Task: GitHub's own issue type, else a `bug`,
+  `enhancement` or `feature` label, which then leaves the labels; an organization's own type its word under the title;
+  without icons the type's word after the priority's); the column is there only when an issue listed has one, so the
+  numbers line up. A closed one's marks are all muted. While shown, the list is asked for every minute; while it holds
+  any, behind another view too, so an issue made on GitHub or in another tab shows up and the chosen one stays chosen.
+  Open ones with a priority come first, the most pressing at the top: GitHub's own Priority field where the repository's
   organization uses it (Urgent, High, Medium, Low), else a priority label (`priority: high`, `P1`, `prio:3-low`, Jira's
   `Priority: Highest`, Kubernetes' `priority/critical-urgent`…), then a severity label (`severity: major`, `sev1`), then
   a word alone (`urgent`, `blocker`, `low`…; `minor`, `major`, `normal`, `moderate` and `backlog` only in a named label;
@@ -95,8 +101,9 @@ the issue it fixes and the Graph, Issues by priority](../../../assets/screenshot
   (Claude, Codex, OpenCode or Copilot; with none there, in the one started last, in a new tab of the space), and the
   next written commit message fixes it (`Fixes #42`), until a commit from anywhere closes it. A new issue, a reply,
   closing, reopening, assigning to you, and where the organization has the Priority field or issue types and you a role
-  that sets them, Priority… and Type…, each a second menu in the first one's place (the right click's menu): the row
-  shows the choice at once, the last row says `✓ Set #42 to High`, or why not.
+  that sets them, Priority… and Type…, each a second menu in the first one's place (the right click's menu), headed by
+  the issue's number and title: the row shows the choice at once, the last row says `✓ Set #42 to High`, or why not.
+  Closing or reopening asks first (`Close #42?`, Cancel first).
 - **Chats** (the list over the sidebar): the Claude Code, Codex, OpenCode and Copilot chats of herdr's spaces, each
   space with a chat a group in the Spaces list's order, its chats under it, a running one's mark in its state's color
   and the closed ones faint, their agent and age at the right (an OpenCode or Copilot chat is archived, never deleted
@@ -109,19 +116,20 @@ the issue it fixes and the Graph, Issues by priority](../../../assets/screenshot
   AI Sessions, a running one's pane and the tab it has to itself show too) and, for a closed one, Archive (off the list,
   its file as it was), several at once when marked (Space, Shift + ↑ ↓, or the box at a closed row's start); More (⋯)
   and a right click beside them, while any is archived, Show archived (the archived ones back in sight, a shade fainter;
-  Unarchive puts one back). Delete…, last in a closed chat's menu, is the rarer one: asked first at the list's foot, by
-  the chat's name, then its row leaves and its file is moved to the system's Trash; never a running chat's. The action
-  **Chats: find** (`actions.py find-chat`) opens the list, its filter empty and the keys going to it, in the tab's
-  sidebar (one closed by hand comes back) or the space's first.
+  Unarchive puts one back; Hide archived takes them out of sight again). Delete…, last in a closed chat's menu, is the
+  rarer one: asked first at the list's foot, by the chat's name, then its row leaves and its file is moved to the
+  system's Trash; a running chat's, an OpenCode or a Copilot chat's is faint, and the last row says why (`A running chat
+  is not deleted: close it first`). The action **Chats: find** (`actions.py find-chat`) opens the list, its filter empty
+  and the keys going to it, in the tab's sidebar (one closed by hand comes back) or the space's first.
 
   ![Chats open in the sidebar beside Claude: each space's chats, lumen-api's open with Claude's and Codex's four,
   the open one's mark in its state's color, the closed ones faint](../../../assets/screenshots/tui-chats.webp)
-- **Agent:** what the agent in the tab starts with in the folder: its model, effort and start-up context, then Usage
-  (a plan's limits or an API key's month against its budget), Subagents, Rules, Skills, Permissions (Mode, Sandbox,
-  the rules, every hook) and Connectors. The chosen row has its properties, its buttons and, where it can be changed,
-  its form: saved in the layer you choose, the lines it writes shown first, Undo after. `U` opens the Usage view over
-  the tab, `g` the agent's graph as a tree in the preview tab. All of it:
-  [The agent's harness](../../../docs/harness.md).
+- **Agent:** what the agent in the tab starts with in the folder: its model, effort and start-up context, then Usage (a
+  plan's limits or an API key's month against its budget), Subagents, Rules, Skills, Permissions (Mode, Sandbox, the
+  rules, every hook) and Connectors. The chosen row has its properties, its buttons and, where it can be changed, its
+  form: saved in the layer you choose, the lines it writes shown first, Undo after. `U` opens the Usage view over the
+  tab, `r` the Runs view (what the agents ran in the background), `g` the agent's graph as a tree in the preview tab.
+  All of it: [The agent's harness](../../../docs/harness.md).
 
 The preview opens in a tab of its own, one per space, laid out as the tab it was opened from: the preview where the
 agent is, and the sidebar and the terminal beside it as they are there, its sidebar where the one that opened it was.
@@ -136,16 +144,16 @@ a pane taller than wide, the status row's turn, `v` or the right click turning t
 
 | Where | Keys |
 |---|---|
-| Everywhere | `1` to `5` show the row's views, Files to Agent (on the rail, the dock opened), the keys going to the view shown; on the rail `6` raises or lowers the tab's terminal; `q` quits, unless a field, a menu or a question has the keys; F9 F10 F11 F12 show Files to Issues and Ctrl + C quits even then; F7 opens the Chats list, F6 folds or opens the dock (Cmd + Option + B sends it); Esc closes the list once its menu, a name being typed or a question has taken its own Esc |
+| Everywhere | `1` to `5` show the row's views, Files to Agent (on the rail, the dock opened), the keys going to the view shown; on the rail `6` raises or lowers the tab's terminal; `q` quits, unless a field, a menu or a question has the keys; F9 F10 F11 F12 show Files to Issues and Ctrl + C quits even then; F7 opens the Chats list, F6 folds or opens the dock (Cmd + Option + B sends it); Esc closes the list once its menu, a name being typed or a question has taken its own Esc, and in a preview tab's sidebar, with nothing of its own to close, closes that tab |
 | Files | ↑ ↓ ← → or `j` `k` `h` `l`, PgUp PgDn, Home End or `g` `G`, Enter or Space opens, `n` new file, `N` new folder, `r` rename, Delete to the Trash, `m` the menu, `.` or the head's eye hides or shows hidden files (shown by default), `i` plain icons, `R` refresh |
 | Search | type to search; a click or Alt + C, Alt + W, Alt + R the switches; Esc or the field's × clears the text and the folder or file; Tab or ↓ to the hits (PgUp PgDn Home End too), Enter opens a hit or folds a file's, Esc, Tab or another letter goes back to the field |
-| Changes | `c` or typing writes the message (Enter a new line; Esc, then Enter commits), `A` or the star beside the message has it written, Enter stages or unstages, Space shows the diff, `d` discards, `S` syncs, `P` the branch's pull request (its review, or with none the form: Tab and Shift + Tab its parts, ← → Into and Draft or Ready, Enter on the button opens it, `A` there writes it again, Esc gives it up) |
-| Issues | `p` switches to Pull requests and back (there: `/` `s` filter, `c` a new one in Changes, `o` or Enter its review, `t` to the agent, `b` the browser, `R`, ← →); GitHub's: `/` `s` or Ctrl + / search (Backspace in the empty field takes the last filter's chip off), `c` a new issue, `a` `u` `l` the filters' menu at Assigned to me, Created by me or the labels (Pull requests' too), `o` or Enter opens it; herdr-fold's: `t` hands it to the agent, `r` replies, `b` opens it in the browser, `x` closes or reopens it, `R` asks again; ↑ ↓ PgUp PgDn Home End, ← → Open and Closed; a right click: all of it, Assign to me too |
+| Changes | `c` or typing writes the message (Enter a new line; Esc, then Enter commits; → on the commit button its modes: Commit, Commit & Push, Commit & Sync), `A` or the star beside the message has it written, Enter stages or unstages, Space shows the diff, `d` discards, `S` syncs, `P` the branch's pull request (its review, or with none the form: Tab and Shift + Tab its parts, ← → Into and Draft or Ready for review, Enter on the button opens it, `A` there writes it again, Esc gives it up) |
+| Issues | `p` switches to Pull requests and back (there: `/` `s` filter, `c` a new one in Changes, `o` or Enter its review, `t` to the agent, `b` the browser, `R`, ← →); GitHub's: `/` `s` or Ctrl + / search (Backspace in the empty field takes the last filter's chip off), `c` a new issue, `a` `u` `l` the filters' menu at Assigned to me, Created by me or the labels (Pull requests' too), `o` or Enter opens it; herdr-fold's: `t` hands it to the agent, `r` replies, `b` opens it in the browser, `x` closes or reopens it (asked first), `R` asks again; ↑ ↓ PgUp PgDn Home End, ← → Open and Closed; a right click: all of it, Assign to me too |
 | Chats | every key goes to the list while it is open: type to filter; ↑ ↓ PgUp PgDn Home End; ← closes a group, → or Enter opens it; on a chat → lists its plan's done steps, ← folds them again; on a Claude chat → once more (or its right click's Checkpoints…) shows its checkpoints: Enter asks Claude what `Restore files to here…` would change, Enter again restores, Esc gives it up, `u` undoes the last restore, ← goes back; Enter goes to a running chat or reopens a closed one in a new tab; Space or Shift + ↑ ↓ marks closed ones (closing the list unmarks them); a right click: Open, Copy chat, Rename (Enter keeps the new name, Esc the old one), Archive, or with several marked, all of them at once, and Delete… for a closed one; Delete (fn + ⌫ on a Mac's own keyboard), while nothing is typed, asks the same of the chosen closed chat: Move the chat to the Trash? ← → or Tab choose, Enter presses the chosen button (Cancel at first), y moves it, n or Esc keeps it; its lit button, Esc or a click outside closes it |
-| Settings | herdr's popup, from More: ↑ ↓ choose the section; in General ← → or Tab switch the icons; in About Tab or ← → choose a button or a link, Enter presses it, Space switches Check for updates automatically; Esc or `q` closes it |
+| Settings | herdr's popup, from More: ↑ ↓ choose the section; in General ← → switch the icons; in Notifications Space or Enter switches its box; in About Tab, Shift + Tab or ← → choose a button or a link, Enter presses it, Space switches Check for updates automatically; Esc, `q` or Ctrl + C closes it |
 | Machines | herdr's overlay, from More where herdr-fold's package is (this Mac): ↑ ↓ choose a machine, or a network's machines to add (never chosen before a key or a click); ← → a button, Enter presses it (on machines to add, asks about them in a terminal tab), `r` Refresh (a login to each, as the app's), `s` Status, `g` how they connect as a tree in the preview tab (More's Machines graph too); Esc or `q` closes it; its foot's `g Graph`, `r Refresh`, `s Status` and `Esc` take a click |
-| Agent | ↑ ↓ PgUp PgDn Home End choose a section or a row; → opens a section (on an open one, to its first row), ← folds it (on a row, up to its section); Enter opens or folds a section, opens "N more", or does the row's first action (Open, Retry, Connect, Open Usage; with none, into its form); → on a row, the head's line or Hooks puts the keys in its form: ↑ ↓ step through it, ← → or Space choose, Tab changes the layer, Enter saves, Esc leaves; `a` on Permissions adds a rule, `x` on a rule removes it (it asks once), `u` undoes the last save while the foot shows it; `U` opens the Usage view (Tab steps the periods, `a` the agents, Enter edits the budget, Esc closes), `g` shows the graph as a tree; `a` adds a connector by URL (Tab or ↓ steps through the form, ← → choose For, Enter adds, Esc leaves); a click chooses, on a section opens or folds it, on Usage's ↗ opens its view, on a problem at the top chooses its server; a right click on a row: its actions |
-| Preview | ↑ ↓ or `j` `k`, PgUp PgDn or `b` Space, Home End or `g` `G`, `/` search, `n` `N` the next and previous hit, `c` turns an SVG or a page to its next view (Code, Split, Picture: the status row's, a click there chooses one), `v` sets them side by side or one under the other (the status row's turn; a right click: those, Open in Browser, Close Preview), `e` edits the page or the SVG in your editor (the status row's Edit), `o` opens it in the browser (or Preview), `q`, Esc or Ctrl + C closes the whole tab |
+| Agent | ↑ ↓ PgUp PgDn Home End choose a section or a row; → opens a section (on an open one, to its first row), ← folds it (on a row, up to its section); Enter opens or folds a section, opens "N more", on the head's first row opens its list of agents, on a row does its server's Connect or Retry, else puts the keys in its form, else does its first action (Open, Open Usage); → on a row, the head's line or Hooks puts the keys in its form: ↑ ↓ step through it, ← → or Space choose, Tab changes the layer, Enter saves, Esc leaves; `a` on Permissions adds a rule, `x` on a rule removes it (it asks once), `u` undoes the last save while the foot shows it; `U` opens the Usage view (Tab steps the periods, `a` the agents, Enter edits the budget, Esc closes), `r` the Runs view (↑ ↓ a run, Enter its properties, ← → a button, Enter presses it, Tab steps the agents, `n` New run, `o` opens what it made, Esc closes), `g` shows the graph as a tree; `a` adds a connector by URL (Tab or ↓ steps through the form, ← → choose For, Enter adds, Esc leaves); a click chooses, on a section opens or folds it, on Usage's ↗ opens its view, on a problem at the top chooses its server; a right click on a row: its actions |
+| Preview | ↑ ↓ or `j` `k`, PgUp PgDn or `b` Space, Home End or `g` `G`, `/` search, `n` `N` the next and previous hit, `c` turns an SVG or a page to its next view (Code, Split, Picture: the status row's, a click there chooses one), `v` sets them side by side or one under the other (the status row's turn; a right click: those, Open in Browser, Close Preview), `e` edits the page or the SVG in your editor (the status row's Edit), `o` opens it in the browser (or Preview, or audio and video in the player); in an agent's graph `w` Wiring and `c` This chat (the status row's); `q`, Esc or Ctrl + C closes the whole tab |
 
 Everything works with the mouse too: a click, a right click for the menu, the wheel, and the row icons on hover. A
 control shown by an icon alone (the message's ✦, ↻, », a row's icons, the row's when narrow…) says what it does once the
@@ -211,8 +219,8 @@ Alt + Enter commits from the message there too.
   `names.json`, under AI Sessions' own lock; Delete…, once you answer its question, moves a closed chat's own file to
   the system's Trash and nothing else, as [A chat you delete](../../../SECURITY.md#a-chat-you-delete) lists); each file
   is read through once, then only where it grew, kept in `chat-index.json` in its state folder; the chosen chat's file
-  is read on for its task list, and Open the plan copies the plan it approved into `plans/<id>/plan.md` there and opens
-  it in your editor. The archived chats, whether they are shown, the chat a pane reopens (until herdr knows its
+  is read on for its task list, and Open the plan copies the plan it approved into `plans/<id>/plan.md` there and shows
+  it in the preview tab. The archived chats, whether they are shown, the chat a pane reopens (until herdr knows its
   session), and whether the one-time note on a pane closed by hand was shown are in `chats.json` there. What each tab
   has had is in `panels.json` there: a pane closed by hand stays closed until it is brought back: its key, Restore
   panels (`panes.py --restore`, Cmd+Shift+O in herdr-fold), or the sidebar's ⋯ menu (a right click on the row too: the
@@ -253,8 +261,9 @@ Alt + Enter commits from the message there too.
   goes there too. It never deletes for good on its own, pulls only fast-forward, and its file operations never touch
   `~/.claude`, `~/.codex` or `~/.local/state/herdr`, nor move a folder that holds one of them; the two exceptions
   are a chat you delete and a settings key an Agent form saves, both above.
-- Its settings (hidden files, icons, the commit mode, the panels hidden, the issue each repository's next commit fixes,
-  the Agent view's sections folded, the agent started last, which the folder picker and a new agent start as) are in
+- Its settings (hidden files, icons, the commit mode, Changes' sections folded, the panels hidden, the issue each
+  repository's next commit fixes, the Agent view's sections folded and the agent picked for each folder, the agent
+  started last, which the folder picker and a new agent start as, the Settings section last shown) are in
   `settings.json` in its state folder, `~/.local/state/herdr/plugins/herdr-fold.sidebar/`. A `colors.json` there,
   written by herdr-fold's theme setter, gives the theme's exact colors; without it the sidebar uses the terminal's
   own 16. What a space's preview tab shows is in `preview-<workspace>.json` there until the tab closes (`q`, Close
@@ -287,8 +296,8 @@ beside the agent, on the folder of the tab's panes; a new tab after it gets them
 /path/to/sidebar`), or start it by hand in a herdr pane named `sidebar`
 (`python3 /path/to/sidebar/sidebar.py ~/my-project`).
 
-Its actions: the four that switch its view, Chats: find, and Restore panels; and the one-time tip when a pane
-is closed by hand.
+Its actions: the four that switch its view, the dock folded or opened, Chats: find, and Restore panels; and the
+one-time tip when a pane is closed by hand.
 
 ## Requirements
 

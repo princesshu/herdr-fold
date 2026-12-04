@@ -58,9 +58,10 @@ herdr plugin install princesshu/herdr-fold
 ```
 
 herdr shows what the plugin runs and asks first. Then, at the next pane you focus, the installer opens in a herdr tab
-of its own and asks the questions below; nothing changes before you answer. It keeps the package in
-`~/.local/share/herdr-fold`, as herdr's own copy moves with each version. The tab opens once for each version; open it
-again any time:
+of its own, without taking the focus, and a herdr notification says
+`herdr-fold's installer is ready, in a tab of its own`; there it asks the questions below, and nothing changes before
+you answer. It keeps the package in `~/.local/share/herdr-fold`, as herdr's own copy moves with each version. The tab
+opens once for each version; open it again any time:
 
 ```bash
 herdr plugin pane open --plugin herdr-fold --entrypoint install
@@ -102,7 +103,8 @@ The installer starts on Enter (any other key cancels it, before anything changed
 already, it asks the update question below instead. Then it asks only where a decision is needed. Enter always gives
 the default: the capital letter in `[Y/n]` (yes) or `[y/N]` (no). Each line it prints starts with a mark: `[✓]` done
 (dim: already there), `[!]` needs attention, `[✗]` stopped, `[-]` skipped, `[+]` a copy was kept, where the line says,
-`[…]` at work (its dots turn while a step takes a while).
+`[…]` at work (its dots turn beside the time a step has taken; past 8 seconds sheep walk across the terminal, jumping
+fences, in the theme's colors).
 
 | Step | Question | When | Default |
 |---|---|---|---|
@@ -173,11 +175,14 @@ that go through the machine it removes:
 
 For either part:
 
-- `~/.config/herdr-fold/`: the package's scripts, themes and texts, its license and the notices of what it builds on,
-  and this Mac's settings (`statusline.json`, `machines.txt`, and `ssh_config`, herdr-fold's own Hosts, once a machine
-  has several routes or is reached through another); with the TUI, its plugins too.
+- `~/.config/herdr-fold/`: the package's scripts, themes and texts, its license, its changelog (About's What's new) and
+  the notices of what it builds on, this Mac's settings (`statusline.json`, `machines.txt`, and `ssh_config`,
+  herdr-fold's own Hosts, once a machine has several routes or is reached through another) and `setup-folder`, where the
+  `herdr-fold` folder is (for Add a machine, the Machines view and the app's Machines tab); with the TUI, its plugins
+  too.
 - Claude Code's `statusLine` in `~/.claude/settings.json`, and Codex's `[tui] status_line` in `~/.codex/config.toml`.
-- `~/.cache/herdr-fold/`: the preview's helpers, compiled the first time a PDF, an SVG or a page is shown.
+- `~/.cache/herdr-fold/`: the preview's helpers, compiled the first time a PDF, an SVG, a page, a video or an audio
+  file is shown.
 - `~/.local/share/herdr-fold`: only when installed from herdr's marketplace, the package itself: herdr keeps its
   copy in a folder per version, so Ctrl+B, Shift+M, the next update and the uninstaller run from this one.
 
@@ -193,7 +198,9 @@ For the TUI:
 - `~/.zshrc`: one marked block that loads the herdr pane environment, only inside herdr panes.
 - `~/Library/Fonts/`: herdr-fold Mono's four files and its license, `herdr-fold-Mono-OFL.txt` ([below](#the-font)).
 - herdr plugins (the sidebar, AI Sessions, Spaces) and the herdr integrations for Claude and Codex; a
-  herdr-sidebar of your own stays, and is named ([The sidebar](sidebar.md)).
+  herdr-sidebar of your own stays, and is named ([The sidebar](sidebar.md)), as is a plugin of yours that also sets
+  herdr's Agents list or acts on every new tab. One of the three you installed alone from herdr's marketplace gives
+  its place to the installer's copy, and the uninstaller names the command that brings it back.
 - The theme's colors for the sidebar, in `~/.local/state/herdr/plugins/herdr-fold.sidebar/colors.json`.
 - In `~/.local/state/herdr/plugins/herdr-fold.spaces/`: the spaces named after their folder (`spaces.json`),
   so a renamed folder renames its space, and the space in front with the one before it (`focus.json`), so Esc
@@ -293,6 +300,9 @@ came with herdr-fold.
 | `HERDR_FOLD_VERBOSE=1` | show every item instead of one summary line per step |
 | `HERDR_FOLD_LANG=<code>` | the language of the installer's texts (see [Translating](translating.md)) |
 | `HERDR_FOLD_NO_UPDATE_CHECK=1` | for the sidebar and the Herdr app: no daily look for a newer version, nor for the model prices ([above](#a-newer-version)) |
+
+In the herdr tab the marketplace opens, the installer always asks: `HERDR_FOLD_YES` and `HERDR_FOLD_CONFIG` left in
+herdr's environment are dropped there.
 
 The commit message writer (Cmd + Shift + C and the sidebar's ✦) has a switch of its own, `HERDR_COMMIT_AI`: see
 [Commit and push](usage.md#commit-and-push).
