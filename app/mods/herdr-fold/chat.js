@@ -131,7 +131,7 @@ export async function choiceOf(agent, machine) {
  * one place it is decided (newAgent's). @param {string | null} machine */
 export const nextAgent = (machine) => newAgent(shared(RECENT_AGENTS), agentsOpen(shared(AGENTS_OPEN)), machine);
 
-/** A new agent in SPACE as +, Cmd+N and To agent start one (nextAgent's): a new chat (PROMPT sent at once; none:
+/** A new agent in SPACE as +, Cmd+N and To the agent start one (nextAgent's): a new chat (PROMPT sent at once; none:
  * empty), or the latest agent in a terminal tab, PROMPT its first message, in FOLDER (the space's by default);
  * "chat", or the agent's name. @param {any} space @param {string} [prompt] @param {any} [folder] */
 export async function newAgentIn(space, prompt = "", folder = null) {

@@ -244,7 +244,7 @@ export class PullsView {
     cx.notify();
   }
 
-  /** PULL to the focused tab's agent (else a new one) with core/github.py's prompt for it, as Issues' To agent.
+  /** PULL to the focused tab's agent (else a new one) with core/github.py's prompt for it, as Issues' To the agent.
    * @param {Listed} pull */
   toAgent(pull, cx) {
     const agent = tabAgent();
@@ -315,15 +315,15 @@ export class PullsView {
           .when(this.host.hovered !== key, (e) => e.child(reviewWord(t, pull.review))))
         .child(div().min_w(0).truncate().text_size(11).text_color(t.dim).child(under.filter(Boolean).join(" · "))))
       .when(this.host.hovered === key, (e) => e.child(h_flex().flex_none().gap(GAP)
-        .child(small(t, `${key}-agent`, icon("bot"), "To agent", !this.busy, (cx) => this.toAgent(pull, cx)))
-        .child(small(t, `${key}-web`, icon("external-link"), "Open in browser", true,
+        .child(small(t, `${key}-agent`, icon("bot"), "To the agent", !this.busy, (cx) => this.toAgent(pull, cx)))
+        .child(small(t, `${key}-web`, icon("external-link"), "Open in Browser", true,
           (cx) => cx.open_url(pull.url)))));
   }
 
   /** The right click's menu on PULL: all its keys do with it. @param {Listed} pull
    * @returns {import("./menus.js").Item[]} */
   picks(pull) {
-    return [{ label: "Open", act: (cx) => this.open(pull, cx) }, { label: "Open in the browser", url: pull.url },
+    return [{ label: "Open", act: (cx) => this.open(pull, cx) }, { label: "Open in Browser", url: pull.url },
       { label: "To the agent", act: (cx) => this.toAgent(pull, cx) }];
   }
 }

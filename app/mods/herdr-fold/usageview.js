@@ -226,7 +226,7 @@ export class UsageView {
     const typed = budget.rows.map((row) => ({ ...row, text: String(row.input.value()).trim() }));
     const odd = typed.find((row) => !amountTyped(row.text));
     if (odd) {
-      budget.error = `${odd.name}'s is not an amount`;
+      budget.error = `${odd.name}'s budget is not an amount`;
       return void cx.notify();
     }
     budget.busy = true;
@@ -370,7 +370,7 @@ export class UsageView {
       .when(Boolean(budget?.error), (e) => e.child(div().flex_none().text_size(11).text_color(bad)
         .child(budget?.error ?? "")))
       .child(h_flex().flex_none().pt(2).gap(6)
-        .child(actButton(t, "usage-budget-save", budget?.busy ? "Saving…" : "Save", "raised", !budget?.busy,
+        .child(actButton(t, "usage-budget-save", budget?.busy ? "Saving…" : "Save", "solid", !budget?.busy,
           (/** @type {any} */ cx) => this.save(cx)))
         .child(actButton(t, "usage-budget-cancel", "Cancel", "plain", true,
           (/** @type {any} */ cx) => this.budgets(false, "", cx))));

@@ -457,7 +457,7 @@ class Issues(Filtered):
         where the organization has the field or types and the user a role that sets them."""
         verb = "Reopen" if issue.state == "CLOSED" else "Close"
         settable = (self.listing.settable if self.listing else None) or {}
-        picks = {"Open": ("o", issue), "Open in the browser": ("b", issue), "To the agent": ("t", issue),
+        picks = {"Open": ("o", issue), "Open in Browser": ("b", issue), "To the agent": ("t", issue),
                  "Reply": ("r", issue), "Assign to me": ("assign", issue)}
         if settable.get("options"):
             picks["Priority…"] = ("priority", issue)

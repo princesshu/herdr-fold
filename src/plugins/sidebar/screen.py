@@ -73,16 +73,17 @@ def truncate(text, limit):
     return cut + ELLIPSIS + " " * (limit - 1 - width(cut))
 
 
-def short_count(n):
-    """Count N in COUNT cells at most: as it is up to 999, then in thousands (k) and millions (m), floored, one decimal
-    under ten of its unit (none for .0), whole from ten on, 999m at most."""
+def short_count(n, room=COUNT):
+    """Count N in ROOM cells (COUNT at most): as it is up to 999, then in thousands (k) and millions (m), floored, one
+    decimal under ten of its unit where it fits (none for .0), else whole, 999m at most; None where nothing fits."""
     if n < 1000:
-        return str(n)
-    unit, mark = (10 ** 6, "m") if n >= 10 ** 6 else (1000, "k")
-    if n < 10 * unit:
+        forms = [str(n)]
+    else:
+        unit, mark = (10 ** 6, "m") if n >= 10 ** 6 else (1000, "k")
         tenths = n * 10 // unit
-        return f"{tenths // 10}{f'.{tenths % 10}' if tenths % 10 else ''}{mark}"
-    return f"{min(n // unit, 999)}{mark}"
+        forms = [f"{tenths // 10}.{tenths % 10}{mark}"] if n < 10 * unit and tenths % 10 else []
+        forms.append(f"{min(n // unit, 999)}{mark}")
+    return next((one for one in forms if len(one) <= room), None)
 
 
 def after(nerd):

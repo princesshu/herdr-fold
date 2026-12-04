@@ -20,7 +20,7 @@ class Glyphs(unittest.TestCase):
         self.assertEqual((icons.glyphs(True)["close"], icons.glyphs(False)["close"]), ("\uea76", "×"))
 
     def test_the_agent_view_has_its_robot_the_rows_other_icons_stay(self):
-        # Codicons' robot, or a plain ◇; Chats' sparkle and Issues' To agent arrow as the owner chose them
+        # Codicons' robot, or a plain ◇; Chats' sparkle and Issues' To the agent arrow as the owner chose them
         self.assertEqual((icons.glyphs(True)["robot"], icons.glyphs(False)["robot"]), ("\uec20", "◇"))
         self.assertEqual([icons.glyphs(True)[name] for name in ("files", "search", "git", "issues", "ai", "agent")],
                          ["\ueaf0", "\uea6d", "\uea68", "\ueb0c", "\uec10", "\uec0f"])     # Issues: cod-issues

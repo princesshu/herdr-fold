@@ -975,7 +975,7 @@ class IssuesTab(Harness):
 
 
 class NewAgentForAnIssue(unittest.TestCase):
-    """To agent in a tab with no Claude or Codex: the agent started last, in a new tab of the workspace, as Chats
+    """To the agent in a tab with no Claude or Codex: the agent started last, in a new tab of the workspace, as Chats
     reopens one (the right column beside it), ready for the prompt typed in."""
 
     class Recorder:
@@ -1449,12 +1449,12 @@ class Dock(unittest.TestCase):
         self.assertFalse(self.app.settings["hidden"])
 
     def test_a_mark_by_its_icon_chats_a_dot_changes_its_count_its_number_in_the_tip(self):
-        # in the row: Changes' count in the accent, as the app's (the rail's one cell its dot); Chats' dot in the
-        # waiting color; a Nerd Font or not
+        # in the row: Changes' count in the accent, as the app's, as short as its room needs, else its dot (the
+        # rail's one cell its dot); Chats' dot in the waiting color; a Nerd Font or not
         waiting = Chat("claude", "c1", "Fix the page", self.tmp, 0.0, "blocked", "w1:p1")
         self.app.work["chats"].view.items = [waiting, replace(waiting, id="c2")]
         self.app.status = Status(changes=[f"f{i}.py" for i in range(1234)])
-        dots = {"chats": ("●", "modified"), "changes": ("1.2k", "accent")}
+        dots = {"chats": ("●", "modified"), "changes": (1234, "accent", "●")}
         self.assertEqual(self.app.marks(), dots)
         self.app.save(icons=False)
         self.assertEqual(self.app.marks(), dots)

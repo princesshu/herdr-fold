@@ -331,7 +331,7 @@ class View(unittest.TestCase):
         y = self.row_of("#38")
         self.assertIsNone(self.view.handle(Mouse("press", 5, y, 2)))
         self.assertEqual(self.view.menu.menu.choices,
-                         ["Open", "Open in the browser", "To the agent", "Reply", "Assign to me", "Close…"])
+                         ["Open", "Open in Browser", "To the agent", "Reply", "Assign to me", "Close…"])
         self.draw()
         self.assertEqual(self.click("Assign to me", self.row_of("Assign to me")),
                          Action("issue_change", (DARK, "assign")))
@@ -657,7 +657,7 @@ class Setting(unittest.TestCase):
 
     def test_priority_and_type_between_assign_and_close_only_where_they_can_be_set(self):
         self.shown()
-        self.assertEqual(self.right_click(42), ["Open", "Open in the browser", "To the agent", "Reply", "Assign to me",
+        self.assertEqual(self.right_click(42), ["Open", "Open in Browser", "To the agent", "Reply", "Assign to me",
                                                 "Priority…", "Type…", "Close…"])
         self.view.close_menu()
         self.shown(replace(TYPED, settable={"field": "", "options": [], "types": [["IT_1", "Bug"]]}))

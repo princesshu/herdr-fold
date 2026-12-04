@@ -131,6 +131,11 @@ export const gatesRoom = (edges, tight = false) => Math.min(GATES_MOST, Math.max
   ...edges.map((edge) => (edge.gates.length ? Math.ceil(edge.gates.reduce((sum, gate) => sum + [...gate.text].length
     * PILL_CHAR + PILL_PAD + 4, 12)) : 0))));
 
+/** EDGES with each gate's brief words (core's, where shorter: "allow pytest +2", "hook") in its words' place, the
+ * whole its tip: for a canvas too narrow for every gate's words. @param {Edge[]} edges @returns {Edge[]} */
+export const briefed = (edges) => edges.map((edge) => ({ ...edge, gates: edge.gates.map((/** @type {any} */ gate) =>
+  (gate.brief && gate.brief !== gate.text ? { ...gate, text: gate.brief, tip: gate.text } : gate)) }));
+
 /** Where NODES stand on a canvas SIZE large, agent-graph.html's three columns (docs/styleguide.md, The Agents tab),
  * IN_ROOM and ROOM apart; nearer on a canvas too narrow for that, to TIGHT and LEAST (gatesRoom()'s), then grown.
  * @param {Node[]} nodes @param {{ width: number, height: number }} size @param {Record<string, Size>} [sizes] */

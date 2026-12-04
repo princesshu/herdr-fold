@@ -32,6 +32,11 @@ const PREVIEW = {
    "glyph": ""
   }
  },
+ "marks": {
+  "repo": "",
+  "refresh": "",
+  "py": ""
+ },
  "logo": [
   "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024' width='1024' height='1024'>",
   "<!-- herdr-fold's logo, its app icon: written by tools/logo.swift, do not edit -->",

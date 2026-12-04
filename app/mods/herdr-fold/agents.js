@@ -100,7 +100,7 @@ export const agentsOpen = (kept) => (kept === "terminal" ? "terminal" : "chat");
 export const opensAs = (agent, how, machine = null) =>
   (how === "chat" && Object.hasOwn(ADAPTERS, agent) && !machine ? "chat" : "terminal");
 
-/** The agent + and Issues' To agent start, and how, by HOW in a space on MACHINE: a chat's, the latest of RECENT a
+/** The agent + and Issues' To the agent start, and how, by HOW in a space on MACHINE: a chat's, the latest of RECENT a
  * chat draws (its list picks another), else the latest of RECENT in a terminal. @param {unknown} recent
  * @param {string} how @param {string | null} [machine] @returns {{ agent: string, as: "chat" | "terminal" }} */
 export function newAgent(recent, how, machine = null) {

@@ -73,7 +73,7 @@ TIPS = {"suggest": "Write message", "mode": "Commit mode", "sync": "Sync",
         "new_file": "New File", "new_folder": "New Folder", "refresh": "Refresh",
         "collapse": "Collapse Folders", "case": "Match case", "word": "Whole word", "regex": "Regular expression",
         "clear": "Clear", "stage": "Stage", "unstage": "Unstage", "discard": "Discard changes", "diff": "Show diff",
-        "agent": "To agent", "web": "Open in browser", "remote": "More actions", "terminal": "Terminal"}
+        "agent": "To the agent", "web": "Open in Browser", "remote": "More actions", "terminal": "Terminal"}
 
 
 def grouped(panels):
@@ -970,12 +970,12 @@ class App(Loop):
 
     def marks(self, rail=False):
         """The marks by the icons, in the row and on the RAIL (the count or the words in the tip): the chats waiting a
-        dot in their color; Changes' count in the accent, as the app's (a dot in the rail's one cell); Agent's while its
+        dot in their color; Changes' count in the accent, as the app's (a dot where it has no room); Agent's while its
         setup has a problem, the worst one's (red over yellow); More's in the accent while a newer herdr-fold is out."""
         counts = self.counts()
         marks = {CHATS: (DOT, STATE_ROLE["blocked"])} if counts[CHATS] else {}
         if counts["changes"]:
-            marks["changes"] = (DOT if rail else short_count(counts["changes"]), "accent")
+            marks["changes"] = (DOT, "accent") if rail else (counts["changes"], "accent", DOT)
         tone = self.work[AGENT].tone()
         marks.update({AGENT: (DOT, LAYER_ROLE[tone])} if tone else {})
         return {**marks, "panels": (DOT, "accent")} if (self.update or {}).get("newer") else marks

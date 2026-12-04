@@ -44,7 +44,7 @@ export class Review {
     this.replying = null;
     this.reply = TextareaState.new({ placeholder: "Reply" });
     this.reply.set_auto_grow(2, 8);
-    /** @type {Record<string, string>} where each thread's comment went with To agent, by the thread */
+    /** @type {Record<string, string>} where each thread's comment went with To the agent, by the thread */
     this.sent = {};
     /** @type {Set<string>} the threads whose replies (or, resolved, all of it) are shown */
     this.unfolded = new Set();
@@ -145,8 +145,8 @@ export class Review {
     });
   }
 
-  /** THREAD's first comment to the focused tab's agent (else a new one), as Issues' To agent: core/github.py's prompt
-   * names where it is and how to read it; the thread then says where it went. */
+  /** THREAD's first comment to the focused tab's agent (else a new one), as Issues' To the agent: core/github.py's
+   * prompt names where it is and how to read it; the thread then says where it went. */
   toAgent(thread, cx) {
     const agent = tabAgent(), { root, on, github, number } = this.what, first = thread.comments[0];
     const comment = { id: first.id, author: first.author, path: thread.path, line: thread.line };
@@ -251,8 +251,8 @@ export class Review {
       .child(TextView.markdown(id, safeMarkdown(comment.body)).selectable());
   }
 
-  /** A thread under its line: its first comment with Reply, To agent (on one's own pull request) and Resolve, its
-   * replies folded; where To agent sent it; a resolved one folded to one line. */
+  /** A thread under its line: its first comment with Reply, To the agent (on one's own pull request) and Resolve, its
+   * replies folded; where To the agent sent it; a resolved one folded to one line. */
   thread(t, thread) {
     const open = this.unfolded.has(thread.id), [first, ...replies] = thread.comments;
     const card = v_flex().ml(INSET + NUMBER).mr(INSET).my(6).flex_none().rounded(8).border_1().border_color(t.border)
@@ -272,7 +272,7 @@ export class Review {
       this.reply.focus();
       cx.notify();
     }),
-    ...(this.pull.mine ? [small(t, `${id}-agent`, "To agent", "To the agent: it reads the comment with gh", enabled,
+    ...(this.pull.mine ? [small(t, `${id}-agent`, "To the agent", "It reads the comment with gh", enabled,
       (cx) => this.toAgent(thread, cx))] : []),
     ...(thread.resolved ? [] : [small(t, `${id}-resolve`, "Resolve", "Mark this thread resolved", enabled,
       (cx) => this.resolve(thread, cx))])];

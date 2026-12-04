@@ -105,6 +105,17 @@ class Row(unittest.TestCase):
                                          (" " + dot, Style(fg=role)))
                         self.assertLessEqual(icon + 2, blocks[panel][-1])
 
+    def test_a_count_is_as_short_as_its_room_needs_else_its_dot_never_cut(self):
+        # icons alone: one cell after the icon's air, a digit; with the names three, thousands whole (1k, 12k)
+        def beside(cells, count):
+            canvas = self.row(cells, marks={"changes": (count, "accent", "●")})
+            icon = icon_columns(canvas)[list(SPANS).index("changes")]
+            return text(canvas, 1)[icon + 2:icon + 6].rstrip(), canvas.rows[1][icon + 2][1]
+        self.assertEqual([beside(43, n)[0] for n in (5, 71)], ["5", "●"])
+        self.assertEqual([beside(70, n)[0] for n in (71, 999, 1234, 12345, 123456)], ["71", "999", "1k", "12k", "●"])
+        self.assertEqual(beside(43, 71)[1], Style(fg="accent"))
+        self.assertEqual((short_count(1234), short_count(1234, 3), short_count(10, 1)), ("1.2k", "1k", None))
+
     def test_its_names_from_its_ideal_width_its_icons_alone_down_to_its_least(self):
         # names: 9 or 10 cells each, a cell between two, else the icons alone in 5 cells each, the first version's
         # tabs; a cell in from the pane's side, then a cell of air and »'s block of an icon alone a cell in from the

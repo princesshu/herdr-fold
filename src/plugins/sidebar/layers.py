@@ -47,7 +47,6 @@ def way_line(way):
     return WAYS.get(way["id"]) or f"Add {way['label']}…"
 USAGE_BUTTON = {"id": "usage", "label": "Open Usage"}   # a Usage row's one action
 CONNECTORS = "connectors"     # the section a connector is added in
-BRAND = 2                     # cells a connector's brand takes before its name: its glyph or letter, and a space
 MARKS = {"bad": ("✕", "deleted"), "warn": ("●", "modified"), "ok": ("●", "added")}     # the one mark column
 STATE_ROLE = {"bad": "deleted", "warn": "modified", "ok": "muted", "busy": "accent", "off": "muted",
               "muted": "muted", "allow": "added", "ask": "modified", "deny": "deleted"}
@@ -769,14 +768,10 @@ class Layers:
         title = CONTENT + 1 + len(after(self.icons))
         return {"chevron": CONTENT, "title": title, "name": title + 2}
 
-    def name_x(self, key):
-        """Where the item KEY's name starts: a connector's past its brand."""
-        return self.columns()["name"] + (BRAND if server_of(key) is not None else 0)
-
     def under_x(self, key):
         """Where what lies under the item KEY starts: UNDER cells in from its name (the head's line: from the side);
         a rule's form at the names' column."""
-        return CONTENT + UNDER if key == MODEL else self.name_x(key) + (0 if key[0] == "section" else UNDER)
+        return CONTENT + UNDER if key == MODEL else self.columns()["name"] + (0 if key[0] == "section" else UNDER)
 
     def form_lines(self, key, cells):
         """The form's lines where it lies under the item KEY, which is not a row (a row's are among its properties)."""
@@ -1036,8 +1031,8 @@ class Layers:
 
     def row(self, canvas, y, key, row, column, bg):
         """A row: its mark under its section's title (one being checked or signing in spins there), its name (dim
-        where it does not run here; a connector's after its brand) and note, what it states, its tag and its cost in
-        the view's columns."""
+        where it does not run here; a connector's brand after it, as the app's) and note, what it states, its tag and
+        its cost in the view's columns."""
         cells, x, faint = canvas.width, self.columns(), grey(bg)
         state_end, tags, costs = column
         state = stated(row)
@@ -1051,25 +1046,25 @@ class Layers:
         if tags and row["tag"]:
             words = truncate(row["tag"], tags)
             canvas.put(y, cells - CONTENT - (costs + 2 if costs else 0) - width(words), words, Style(fg=faint, bg=bg))
-        name_x = self.name_x(key)
-        if row["icon"] == "plug":                       # its brand between its mark and its name
-            glyph, role = brand_cell(row, self.icons)
-            canvas.put(y, x["name"], glyph, Style(fg=role, bg=bg))
+        name_x, brand = x["name"], brand_cell(row, self.icons) if row["icon"] == "plug" else None
+        mark = 2 if brand else 0                        # a connector's brand after its name: a space and its glyph
         room = state_end - name_x                       # a tag's column keeps its two cells of air before it
         noted = state is not None and state is not row["state"]                   # its note in its state's column
         note = "" if noted or row["id"].startswith(CONFLICT) else row["note"] or ""    # or under it, or after its name
         least = 5 if noted else 1                       # a note there gives way to the name: what it is, first
-        roomy = room - width(row["name"]) - 2 if noted else room - 3
+        roomy = room - width(row["name"]) - mark - 2 if noted else room - mark - 3
         if state and roomy >= least:
             words = truncate(state["text"], roomy)
             role = STATE_ROLE.get(state["tone"], "muted")
             canvas.put(y, state_end - width(words), words, Style(fg=faint if role == "muted" else role, bg=bg))
             room -= width(words) + 2
         whole = row["name"] + (f" {note}" if note else "")
-        if width(whole) > room:
+        if width(whole) + mark > room:
             self.cut[key] = whole
-        at = canvas.put(y, name_x, truncate(row["name"], max(1, room)), Style(fg=faint if row["dim"] else "text",
-                                                                              bg=bg))
+        at = canvas.put(y, name_x, truncate(row["name"], max(1, room - mark)),
+                        Style(fg=faint if row["dim"] else "text", bg=bg))
+        if brand:
+            at = canvas.put(y, at + 1, brand[0], Style(fg=brand[1], bg=bg))
         if note and room - (at - name_x) > 2:
             canvas.put(y, at + 1, truncate(note, room - (at - name_x) - 1), Style(fg=faint, bg=bg))
 

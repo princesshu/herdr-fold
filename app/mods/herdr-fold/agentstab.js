@@ -7,7 +7,7 @@ import { panes, setShared, settings, shared, spaces } from "herdr";
 import { programs, watchSetup } from "./agent.js";
 import { mixColor, panelStep, RECENT_AGENTS } from "./agents.js";
 import { AGENT, AGENTS_ASK, agentsAsked, agentsTab, badgeAt, boxes, DISC, dragTo, dropLayout, EDGE, edgePath, extent,
-  faded, gateAt, gatesRoom, GRAPH_LAYOUT, HEADS, keepLayout, layout, layoutKey, legendOf, nodeFor, nodeLines,
+  briefed, faded, gateAt, gatesRoom, GRAPH_LAYOUT, HEADS, keepLayout, layout, layoutKey, legendOf, nodeFor, nodeLines,
   measured, nodeShown, placed, portOf, propertiesOf, running, seen, shareWidth, shownInAgent, sizeOf, stepNode,
   RING, unzoomed, viewWords, VIEWS, wireColor, wireLook, FLOATS, floatPlace } from "./graph.js";
 import { AGENT_STATE, COSTS, GRAPH } from "./helper.js";
@@ -488,18 +488,26 @@ export class AgentsView {
    * foot. A node drags, a double click beside them lays them out again. @param {any} graph @param {Look} look */
   canvas(t, graph, look) {
     /** @type {Node[]} */
-    const nodes = graph.nodes, size = this.size, apart = gatesRoom(graph.edges), near = gatesRoom(graph.edges, true);
-    const at = placed(this.still ? null : shared(GRAPH_LAYOUT), this.kept(), nodes, size, this.sizes, apart, near);
+    const nodes = graph.nodes, size = this.size;
+    const rooms = (/** @type {any[]} */ edges) => [gatesRoom(edges), gatesRoom(edges, true)];
+    const placing = (/** @type {number[]} */ [apart, near]) => placed(this.still ? null : shared(GRAPH_LAYOUT),
+      this.kept(), nodes, size, this.sizes, apart, near);
+    let edges = graph.edges, gaps = rooms(edges), at = placing(gaps);
+    if (extent(boxes(nodes, at, this.sizes), size).width > size.width) {     // too narrow: the gates' brief words
+      edges = briefed(edges);
+      gaps = rooms(edges);
+      at = placing(gaps);
+    }
     if (this.drag?.to) at[this.drag.id] = this.drag.to;
     const all = boxes(nodes, at, this.sizes), room = extent(all, size);
     const chosen = nodes.find((one) => one.id === this.chosen) ?? null, top = this.drag?.id ?? this.chosen;
     const view = graph.run ? this.mode : VIEWS[0];
-    const { wires, gates } = this.wires(t, graph.edges, all, view);
+    const { wires, gates } = this.wires(t, edges, all, view);
     const content = div().id("agents-content").relative().w(room.width).h(room.height)
       .when(!this.still, (e) => e.on_mouse_down("left", (/** @type {any} */ e, /** @type {any} */ cx) =>
         this.pressed(e, cx)))
       .child(this.dots(t, room)).children(wires)
-      .children(this.heads(t, graph.words.columns, boxes(nodes, layout(nodes, size, this.sizes, apart, near),
+      .children(this.heads(t, graph.words.columns, boxes(nodes, layout(nodes, size, this.sizes, ...gaps),
         this.sizes), room))
       .children([...nodes.filter((one) => one.id !== top), ...nodes.filter((one) => one.id === top)]
         .map((one) => this.node(t, one, all[one.id], look, view)))
@@ -563,7 +571,7 @@ export class AgentsView {
         paths[drawn.key] = { color: drawn.color, path: was.move_to(from[0], from[1])
           .cubic_bezier_to(to[0], to[1], a[0], a[1], b[0], b[1]) };
         if (edge.gates.length && (view !== "run" || edge.run?.ran)) {
-          gates.push(this.gate(t, gateAt([from, a, b, to]), edge.gates));
+          gates.push(this.gate(t, gateAt([from, a, b, to]), edge.gates, `${edge.from}>${edge.to}`));
         }
       }
     }
@@ -573,14 +581,15 @@ export class AgentsView {
     return { wires: order.map((key) => painted(paths[key].path, paths[key].color)), gates };
   }
 
-  /** An edge's GATES at AT (agent-graph.html's .gate): pills on the window's level with a hairline, verb and object
-   * in its tone (ask yellow, allow green, deny red, a hook muted), 4 apart, centred on the edge.
-   * @param {import("./graph.js").Point} at @param {{ text: string, tone: string }[]} gates */
-  gate(t, at, gates) {
+  /** An edge's GATES at AT (agent-graph.html's .gate): pills on the window's level with a hairline, verb and object in
+   * its tone, 4 apart, centred on the edge; brief ones (briefed()) their whole words a tip. @param {string} key the
+   * edge's @param {import("./graph.js").Point} at @param {{ text: string, tone: string, tip?: string }[]} gates */
+  gate(t, at, gates, key) {
     return div().absolute().left(at.x - GATES / 2).top(at.y - 9).w(GATES).flex().justify_center()
-      .child(h_flex().flex_none().gap(4).children(gates.map((one) => div().h(18).flex_none().px(6).flex()
-        .items_center().rounded(4).border_1().border_color(t.border).bg(t.canvas).text_size(11).line_height("16px")
-        .whitespace_nowrap().text_color(toneInk(t, one.tone, t.canvas)).child(one.text))));
+      .child(h_flex().flex_none().gap(4).children(gates.map((one, n) => div().id(`gate-${key}-${n}`).h(18)
+        .flex_none().px(6).flex().items_center().rounded(4).border_1().border_color(t.border).bg(t.canvas)
+        .text_size(11).line_height("16px").whitespace_nowrap().text_color(toneInk(t, one.tone, t.canvas))
+        .when(Boolean(one.tip), (e) => e.tooltip(one.tip ?? "")).child(one.text))));
   }
 
   /** The columns' names (.gcols), 11 muted, HEADS down: In from the left edge, Agents over the agent, Uses to the right

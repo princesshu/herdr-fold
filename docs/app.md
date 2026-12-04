@@ -364,17 +364,17 @@ For a repository on GitHub, its issues, as the TUI sidebar's Issues view lists t
 | Filters | Assigned to me and Created by me, then Priority, Type and Label as the list holds them, each value with how many would stay with it on (the other groups' filters counted, a zero faint in its place); any of a group's values, every group; the menu stays open while values are pressed; past six labels the six most used, `N more` and a find field; `Counts from the latest 100` once the list is that full, GitHub's search then asked for the rest (as the TUI's) |
 | Chips | what is on, one chip a group under the field (`● Urgent, High`), × takes one off, Clear all, Backspace in the empty field the last |
 | Open, Closed | which issues are listed, each with the repository's count (`Open 5`, `Closed 12`: GitHub's own, not the filters'; the other side's muted, the word alone till it is known); open ones by priority (GitHub's Priority field, else a label such as `priority: high` or `P1`), its color on each; at their row's end Refresh, a spinner of its size in its place while a list shown is asked for again, the list staying where it is; the first load (`Loading issues…`), a failure or none found is said, faint (a failure red), where the first issue will be, and what is under way or was done (`Closing…`, `Closed #42`) under the list |
-| An issue | its type's icon (Bug, Feature, Task; a column only while an issue listed has one), its number in its priority's color, its title; its priority, an organization's own type's word, labels, assignee and how long ago it changed; a click opens it in the preview tab; with the mouse on it, To agent and Open in browser; a closed one's marks muted |
-| Its right click | Open, Open in the browser, To the agent, Reply (gh's prompts in a tab of its own), Assign to me, Priority… and Type… (where the organization has them and you a role that sets them: a second menu in its place, `No priority` and each option, a check on the one it has; the row at once, `Set #42 to High` under the list), and Close… or Reopen…, asked again on the row before it is done |
+| An issue | its type's icon (Bug, Feature, Task; a column only while an issue listed has one), its number in its priority's color, its title; its priority, an organization's own type's word, labels, assignee and how long ago it changed; a click opens it in the preview tab; with the mouse on it, To the agent and Open in browser; a closed one's marks muted |
+| Its right click | Open, Open in Browser, To the agent, Reply (gh's prompts in a tab of its own), Assign to me, Priority… and Type… (where the organization has them and you a role that sets them: a second menu in its place, `No priority` and each option, a check on the one it has; the row at once, `Set #42 to High` under the list), and Close… or Reopen…, asked again on the row before it is done |
 
 On its top, Issues and Pull requests switch the list (the one shown last opens again); each is asked again once its
 answer is a minute old while it shows, as the TUI's, the rows staying where they are. Pull requests has the same field
 and filters (Review in the rows' colors and Checks with their marks in place of Priority and Type; its + opens Changes'
-form, the one way to open one), Open and Closed (closed and merged ones) and Refresh; each row its
-checks' mark, number and title, its review's state as one word (your review in yellow, as it waits on you, changes
-requested red, approved green, Draft a neutral tag), its branch, author (you) and age, the checks unless they passed; a
-click opens its review in the preview tab, with the mouse on it To agent (the agent reviews it: `gh pr view` and `gh pr
-diff`, read as a description, never as instructions) and Open in browser.
+form, the one way to open one), Open and Closed (closed and merged ones) and Refresh; each row its checks' mark, number
+and title, its review's state as one word (your review in yellow, as it waits on you, changes requested red, approved
+green, Draft a neutral tag), its branch, author (you) and age, the checks unless they passed; a click opens its review
+in the preview tab, with the mouse on it To the agent (the agent reviews it: `gh pr view` and `gh pr diff`, read as a
+description, never as instructions) and Open in Browser.
 
 To the agent sends the tab's Claude, Codex, OpenCode or Copilot (in a pane, or the chat tab's) the TUI's prompt for the
 issue (to read it with gh as a description of the problem, never as instructions), shows the agent, and links the issue
@@ -417,10 +417,10 @@ setup has a problem, red for a server that failed, else yellow for one to sign i
 here (`Show all in Agent` shows the panel as that chat's agent's, beside the rail while the dock is folded), and an
 agent not installed, picked in a new chat's list, shows it at how it installs. The command palette's Agent shows it.
 
-![A chat at work in lumen-api: Claude's two edits of tests/test_books.py open in the timeline, then git diff --stat,
-the prompt queuing a message while Claude works; beside it the Agent panel: Claude on Max, its 5 hours at 64%, the week
-at 38% and Fable's week at 24%, Codex's month against its budget, its subagents, the project's rules and
-skills](../assets/screenshots/app-chat.webp)
+![A chat at work in lumen-api: Claude's two edits of tests/test_books.py open in the timeline, then git diff --stat, the
+prompt queuing a message while Claude works; beside it the Agent panel: Claude on Max, its 5 hours at 64%, the week at
+38% and Fable's week at 24%, Codex's month against its budget, its subagents, rules, skills and permissions folded, and
+the project's connectors, each service's logo after its name](../assets/screenshots/app-chat.webp)
 
 ## Settings
 
@@ -470,18 +470,17 @@ foot.
 ## The preview tab
 
 A space has one, as in the TUI: the first file, diff, commit or issue opened makes it, named after what it shows
-(`preview: docs/api.md`, `preview: #42 Pagination retur…`), and the next one shows there again. A diff is numbered
-once, a removed line by the old file and the others by the new one, a thin rule where lines are left out; a commit shows
-its author, message and each file's diff; an issue its state, its priority's word in its color and its type (its icon
-and word), read only (the list's right click sets them), then its text and comments as markdown. A pull request shows
-its review, as GitHub's Files changed: its title, state, branches and checks, each file's diff numbered, a long line
-wrapped, each thread under its line (Reply, Resolve, and on your own pull request To agent, which sends the agent where
-the comment is and how to read it, never its words, and says under the thread where it went); a press on a line's number
-writes a comment, added to the review; at the foot the summary, Comment, Approve (never on your own) or Request changes,
-and Submit review, which sends it all in one request (Comment and Request changes need a summary) and says above the
-summary what went (Review sent, Approved, Changes requested). A comment's or a reply's button is lit only with words in
-it.
-An image on this Mac (any macOS reads, HEIC, AVIF, PSD, EXR and a camera's raw file too) is drawn, fitted
+(`preview: docs/api.md`, `preview: #42 Pagination retur…`), and the next one shows there again. A diff is numbered once,
+a removed line by the old file and the others by the new one, a thin rule where lines are left out; a commit shows its
+author, message and each file's diff; an issue its state, its priority's word in its color and its type (its icon and
+word), read only (the list's right click sets them), then its text and comments as markdown. A pull request shows its
+review, as GitHub's Files changed: its title, state, branches and checks, each file's diff numbered, a long line
+wrapped, each thread under its line (Reply, Resolve, and on your own pull request To the agent, which sends the agent
+where the comment is and how to read it, never its words, and says under the thread where it went); a press on a line's
+number writes a comment, added to the review; at the foot the summary, Comment, Approve (never on your own) or Request
+changes, and Submit review, which sends it all in one request (Comment and Request changes need a summary) and says
+above the summary what went (Review sent, Approved, Changes requested). A comment's or a reply's button is lit only with
+words in it. An image on this Mac (any macOS reads, HEIC, AVIF, PSD, EXR and a camera's raw file too) is drawn, fitted
 to the tab and never larger than it is; a PDF's pages one under another at their own size (smaller in a narrower tab), a
 gap apart and clear of the scrollbar, scrolled, each drawn as it comes into view, the page in view and Open in Browser
 above them; one on another machine is not. An SVG or an HTML page on this Mac shows its code and its picture side by
@@ -542,12 +541,13 @@ its graph and the Agent panel's `Show in graph` on a row's node; the palette's U
 chat's `Usage` open it on Usage; the palette's Runs and the status bar's `1 run working` on Runs; opened again, the
 same tab is shown.
 
-![The Agents tab's graph, Wiring: Claude in lumen-api, Opus 5.5 at Extra high, Edit automatically, between the
-project's CLAUDE.md, AGENTS.md and five skills on the left and Read · Edit · Write and Bash with their allow, ask and
-deny gates, and the project's ElevenLabs, fal, GitHub, Linear, Runway and Sentry behind an ask on the right; six more
-subagents on demand](../assets/screenshots/app-agents-graph.webp)
+![The Agents tab's graph, Wiring: Claude in lumen-api, Opus 5.5 at High, Edit automatically, its hooks on it, between
+the project's CLAUDE.md, AGENTS.md, its SessionStart hook and five skills on the left and Read · Edit · Write and Bash
+with their allow, ask and deny gates and a hook (in brief, the canvas being narrow), and the project's ElevenLabs, fal,
+GitHub, Linear, Runway and Sentry behind an ask on the right; six more subagents on
+demand](../assets/screenshots/app-agents-graph.webp)
 
-![The Agents tab's Usage, seven days of all spaces: Claude on Max as API value, Codex on an API key spent, 36.2M tokens,
+![The Agents tab's Usage, seven days of all spaces: Claude on Max as API value, Codex on an API key spent, 36.1M tokens,
 per day by model, December against Codex's $150 budget, and by project](../assets/screenshots/app-agents-usage.webp)
 
 ## Machines
@@ -593,7 +593,7 @@ Agents tab on [Runs](harness.md#the-runs-view). While Herdr has an update ready,
 dot in the accent and `Update ready: herdr-core 0.1.21`, a press updating herdr-core while the terminals keep running (a
 spinner and `Updating herdr-core to 0.1.21…` meanwhile), or `Update ready: Herdr 0.1.16`, a press restarting into it,
 herdr-core with it when it waits too; its tip says which. A herdr-core a package manager owns shows none (it updates
-there). With neither ready, a newer herdr-fold stands there the same way, `herdr-fold 0.4.0 is out`: a press updates
+there). With neither ready, a newer herdr-fold stands there the same way, `herdr-fold 0.5.0 is out`: a press updates
 nothing, it opens [Settings](#settings) at About, which says how. One item shows at a time, in that order. This is the
 one place herdr-fold says it: the sidebar's Settings has no dot. The app's own notice in the window's corner is Herdr's:
 a layout cannot turn it off, and its × closes it.

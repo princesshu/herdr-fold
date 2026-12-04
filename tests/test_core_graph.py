@@ -206,9 +206,10 @@ class Lumen(Folder):
         # herdr-fold's PermissionRequest hook asks on every call: its chip on the agent, never a pill on each edge
         ask = {"text": "ask", "tone": "ask"}
         self.assertEqual(edge(found, "Claude", "Read · Edit · Write")["gates"], [ask])
-        # each gate a verb and its object
+        # each gate a verb and its object, its brief words the same with one exception named
         self.assertEqual(edge(found, "Claude", "Bash")["gates"], [
-            ask, {"text": "allow pytest", "tone": "allow"}, {"text": "deny git push", "tone": "deny"}])
+            ask, {"text": "allow pytest", "tone": "allow", "brief": "allow pytest"},
+            {"text": "deny git push", "tone": "deny", "brief": "deny git push"}])
         self.assertEqual(edge(found, "Claude", "GitHub")["gates"], [{"text": "allow", "tone": "allow"}])
         self.assertEqual([edge(found, "Claude", name)["gates"] for name in ("Figma", "Sentry", "code-reviewer")],
                          [[], [], []])
@@ -230,6 +231,7 @@ class Lumen(Folder):
         # agent
         self.assertEqual([one["text"] for one in edge(found, "Claude", "Bash")["gates"]],
                          ["ask", "allow pytest", "deny git push", "hook guard.sh"])
+        self.assertEqual(edge(found, "Claude", "Bash")["gates"][-1]["brief"], "hook")         # its name in the tip
         self.assertEqual([one["text"] for one in edge(found, "Claude", "GitHub")["gates"]], ["allow", "hook gh-guard"])
         self.assertEqual(node(found, "Claude")["chips"], ["PermissionRequest → herdr-fold", "Stop → notify.sh"])
         self.assertEqual(node(found, "Bash")["sub"], "sandboxed, 2 hosts")
@@ -253,6 +255,9 @@ class Lumen(Folder):
         # the ask a deny hides is not said; past two exceptions of a kind, their count
         self.assertEqual([one["text"] for one in edge(found, "Claude", "Bash")["gates"]],
                          ["allow", "ask rm, curl +1", "deny git push"])
+        # for a canvas too narrow, each gate's brief words: its first exception and the count
+        self.assertEqual([one.get("brief") for one in edge(found, "Claude", "Bash")["gates"]],
+                         [None, "ask rm +2", "deny git push"])
         self.assertEqual([one["text"] for one in edge(found, "Claude", "GitHub")["gates"]], ["ask", "allow 2 tools"])
         self.session(*self.told, self.line(type="permission-mode", permissionMode="bypassPermissions"))
         found = self.graph(os.path.join(os.path.dirname(self.status), "..", "..", "none.jsonl"))
@@ -560,7 +565,8 @@ class Codex(Folder):
             ("uses", "connector", "Sentry", "on", "Global")])
         self.assertEqual((found["name"], node(found, "Codex")["chips"], found["run"]), ("Codex", [], False))
         self.assertEqual(edge(found, "Codex", "Shell")["gates"], [
-            {"text": "allow git status", "tone": "allow"}, {"text": "deny git push", "tone": "deny"}])
+            {"text": "allow git status", "tone": "allow", "brief": "allow git status"},
+            {"text": "deny git push", "tone": "deny", "brief": "deny git push"}])
         self.assertEqual(edge(found, "Codex", "Sentry")["gates"], [])
         self.assertNotIn("invented", json.dumps(found))
         self.assertNotIn("PermissionRequest", json.dumps(found))
@@ -576,7 +582,8 @@ class Codex(Folder):
         self.assertEqual([(one["title"], one["run"]["order"], one["run"]["calls"]) for one in found["nodes"]
                           if one["run"]["order"]], [("Shell", 1, "3 calls"), ("wait", 2, "1 call")])
         self.assertEqual(edge(found, "Codex", "Shell")["gates"][:2],
-                         [{"text": "ask", "tone": "ask"}, {"text": "allow git status", "tone": "allow"}])
+                         [{"text": "ask", "tone": "ask"},
+                          {"text": "allow git status", "tone": "allow", "brief": "allow git status"}])
         self.assertTrue(edge(found, "Codex", "Shell")["run"]["running"])
         codex = node(found, "Codex")
         self.assertEqual((codex["tag"], codex["run"]["sub"], codex["run"]["properties"]["state"]["text"]),

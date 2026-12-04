@@ -511,7 +511,7 @@ test("every way in opens an agent as Open agents in says: a chat where one draws
   assert.equal(opensAs("codex", "chat"), "terminal");               // no adapter yet: always a terminal
   assert.equal(opensAs("claude", "chat", "lab"), "terminal");       // a chat runs on this Mac for now
   assert.equal(opensAs("constructor", "chat"), "terminal");         // not an adapter of the object's own
-  // + and Issues' To agent: a chat with the latest agent a chat draws; in a terminal the latest of all
+  // + and Issues' To the agent: a chat with the latest agent a chat draws; in a terminal the latest of all
   assert.deepEqual(newAgent(["codex", "claude"], "chat"), { agent: "claude", as: "chat" });
   assert.deepEqual(newAgent(["codex", "claude"], "terminal"), { agent: "codex", as: "terminal" });
   assert.deepEqual(newAgent(["codex"], "chat"), { agent: "claude", as: "chat" });

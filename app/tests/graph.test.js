@@ -7,7 +7,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { contrast } from "../mods/herdr-fold/agents.js";
 import { AGENT, AGENTS_TAB, agentsAsked, agentsTab, APART, askAgents, boxes, dragTo, dropLayout, EDGE, edgePath,
   FLOATS, floatPlace,
-  extent, FIRST, folded, gateAt, gatesRoom, GROUP, INDENT, IN_ROOM, keepLayout, layout, layoutKey, nodeFor, nodeLines,
+  briefed, extent, FIRST, folded, gateAt, gatesRoom,
+  GROUP, INDENT, IN_ROOM, keepLayout, layout, layoutKey, nodeFor, nodeLines,
   placed, portOf, sizeOf, stepNode, TIGHT, UNDER, USES_ROOM, GATES_MOST, wireColor, badgeAt, DISC, faded,
   FAINT, legendOf, measured, nodeShown, propertiesOf, running, seen, shareWidth, shownInAgent, unzoomed, VIEWS,
   viewWords, wireLook, askMachines, dashOf, labelAt, labelWidth, LABEL_HIGH, MACHINE_ROOM, MACHINE_ROOM_MOST,
@@ -160,6 +161,18 @@ test("the columns stand as far apart as the widest gate needs; with nothing goin
   assert.equal(close["tool:files"].x, close[AGENT].x + 250 + IN_ROOM);
   const alone = LUMEN.nodes.filter((one) => one.column !== "in");
   assert.equal(layout(alone, narrow)[AGENT].x, EDGE);
+});
+
+test("for a canvas too narrow, a gate wears core's brief words, its whole words its tip; one with none as is", () => {
+  const edges = [{ from: AGENT, to: "tool:bash", style: "always", run: null, gates: [{ text: "ask", tone: "ask" },
+    { text: "allow python3 -m pytest, git status +1", tone: "allow", brief: "allow python3 -m pytest +2" },
+    { text: "hook guard.sh", tone: "hook", brief: "hook" }] }];
+  assert.deepEqual(briefed(edges)[0].gates, [{ text: "ask", tone: "ask" },
+    { text: "allow python3 -m pytest +2", tone: "allow", brief: "allow python3 -m pytest +2",
+      tip: "allow python3 -m pytest, git status +1" },
+    { text: "hook", tone: "hook", brief: "hook", tip: "hook guard.sh" }]);
+  assert.ok(gatesRoom(briefed(edges)) < gatesRoom(edges));                  // nearer columns
+  assert.equal(edges[0].gates[1].text, "allow python3 -m pytest, git status +1");     // the graph's own kept
 });
 
 test("a canvas narrower than the columns' room brings them nearer, to TIGHT and the gates' own; then it scrolls",

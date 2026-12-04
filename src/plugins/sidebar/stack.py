@@ -6,7 +6,7 @@ import os
 import statefile
 from dock import PANELS
 from icons import glyphs
-from screen import INSET, MARGIN, Style, centered, truncate, width
+from screen import INSET, MARGIN, Style, centered, short_count, truncate, width
 
 ROW, NAMES, TOP = 1, 2, 4     # the buttons' icons, their names under them, the view's first row: a blank row around
 MORE = "More"                 # the row's last button, an ellipsis over its name: the pane's own menu
@@ -80,9 +80,9 @@ def hover(canvas, lines, first, end):
 
 
 def button_row(canvas, y, groups, chosen, marks, opened=None, pointed=None, icons=True):
-    """GROUPS' buttons (laid()) on row Y, their names under them where the row has room, MARKS' dots by the icons, More
-    last: CHOSEN's and OPENED's in the accent, CHOSEN's name bold, the rest faint; each one, the blank rows round it
-    too, answers "button:PANEL", lit under the mouse (POINTED, hover()). More's first cell."""
+    """GROUPS' buttons (laid()) on row Y, names under them where there is room, MARKS by the icons (a count as short as
+    its room needs, else its dot), More last: CHOSEN's and OPENED's in the accent, CHOSEN's name bold, the rest faint;
+    each, its blank rows too, answers "button:PANEL", lit under POINTED (hover()). More's first cell."""
     buttons, lit = laid(groups, canvas.width), None
     lines = (y, y + 1) if buttons[0][3] is not None else (y,)
     for panel, x, end, first, icon in buttons:
@@ -90,8 +90,10 @@ def button_row(canvas, y, groups, chosen, marks, opened=None, pointed=None, icon
         target = panel if more else f"button:{panel}"
         look = "accent" if panel in (chosen, opened) else "text" if target == pointed else None
         canvas.put(y, icon, ("⋯" if more else glyphs(icons)[PANELS[panel]["glyph"]]), Style(fg=look or "subtext"))
-        text, role = marks.get(panel) or ("", None)
-        canvas.put(y, icon + 2, truncate(text, max(0, end - icon - 2)), Style(fg=role))
+        mark, role, *dot = marks.get(panel) or ("", None)
+        room = max(0, end - icon - 2)
+        text = (short_count(mark, room) or dot[0]) if isinstance(mark, int) else mark
+        canvas.put(y, icon + 2, truncate(text, room), Style(fg=role))
         if first is not None:
             canvas.put(y + 1, first, label(panel), Style(fg=look or "muted", bold=panel == chosen))
         for row in (y - 1, lines[-1] + 1, *lines):  # its own lines last, as the latest region on top

@@ -20,8 +20,8 @@ import { indexed, reportArgs } from "./report.js";
 import { CHAT_LABEL, CHAT_TAB, DOCK, find, lastLine, PANEL_PX, panelPx, panelRailed, panelShown,
   said } from "./logic.js";
 import { agentRows, listNote, panelRow, panelSurface } from "./menus.js";
-import { actButton, ACTION, agentMark, brandMark, BUTTON, codeFont, field, fold, icon, iconButton, PAD, propertyLine,
-  scopeTag, spinner, SPRING, systemForms, toggle } from "./parts.js";
+import { actButton, ACTION, agentMark, brandMark, BUTTON, codeFont, field, fold, GAP, icon, iconButton, PAD,
+  propertyLine, scopeTag, spinner, SPRING, systemForms, toggle } from "./parts.js";
 import { showPreview } from "./preview.js";
 import { format, setForms, written } from "./timeline.js";
 
@@ -45,7 +45,6 @@ const WATCH = 2000;                // ms between two looks at the sign-ins runni
 const SETTLE = [2000, 6000];       // ms after Claude was told to turn a server on: its setup read again
 const TYPING = 250;                // ms a form's typed field rests before core plans it
 const FOOT = 32;                   // px: the foot after a save, the mockup's .pfoot
-const LOGO = 16;                   // px: a connector's logo or letter tile, connectors.html's .tile.xs
 const ADD = 22;                    // px: Connectors' + at its head's end, connectors.html's .lsec .add
 const ADD_MENU = 200;              // px: what it opens, connectors.html's .addm
 const FIELD = 28;                  // px: a form's fields and lines, connectors.html's .fld .in
@@ -1319,7 +1318,7 @@ export class AgentView {
       .children(add.menu.map((/** @type {any} */ way, /** @type {number} */ n) => panelRow(t, this.addList, n, true)
         .id(`agent-add-way-${this.slides}${way.id}`).line_height("16px").cursor_pointer()
         .on_click((/** @type {any} */ _e, /** @type {any} */ cx) => this.add(way, cx))
-        .child(way.brand ? brandMark(t, way.brand, way.label) : icon(marks[way.id] ?? "plus", 16).text_color(t.muted))
+        .child(way.brand ? brandMark(t, way.brand, way.label) : icon(marks[way.id] ?? "plus").text_color(t.muted))
         .child(way.label)));
   }
 
@@ -1361,20 +1360,22 @@ export class AgentView {
     const note = div().min_w(0).flex_shrink(NOTE_SHRINK).truncate().text_size(11);
     const both = row.agents.length > 1 ? row.agents.map((one) => agentMark(look.programs[one], 12)).filter(Boolean)
       : [];
-    const words = conflict ? v_flex().flex_1().min_w(0).child(name)
+    // after the name its marks, GAP apart: a connector's logo, the agents' icons where both read it
+    const marks = [...(row.icon === "plug" ? [brandMark(t, row.brand, row.name)] : []),
+      ...(both.length > 1 ? [h_flex().id(`agent-both-${key}`).flex_none().gap(GAP).items_center().text_color(t.muted)
+        .children(both).tooltip(`${row.agents.map((one) => NAMES[one] ?? one).join(" and ")} both read it`)] : [])];
+    const named = marks.length ? h_flex().min_w(0).gap(6).items_center().child(name)
+      .child(h_flex().flex_none().gap(GAP).items_center().children(marks)) : name;
+    const words = conflict ? v_flex().flex_1().min_w(0).child(named)
       .child(note.text_color(toneInk(t, "warn", ground)).child(row.note ?? ""))
-      : h_flex().flex_1().min_w(0).gap(6).items_center().child(name)
-        .when(Boolean(row.note) && !aside, (e) => e.child(note.text_color(t.muted).child(row.note ?? "")))
-        .when(both.length > 1, (e) => e.child(h_flex().id(`agent-both-${key}`).flex_none().gap(2)
-          .items_center().text_color(t.muted).children(both)
-          .tooltip(`${row.agents.map((one) => NAMES[one] ?? one).join(" and ")} both read it`)));
+      : h_flex().flex_1().min_w(0).gap(6).items_center().child(named)
+        .when(Boolean(row.note) && !aside, (e) => e.child(note.text_color(t.muted).child(row.note ?? "")));
     return h_flex().id(`agent-row-${this.slides}${key}`).h(conflict ? WARN_H : ROW_H).flex_none().pl(INSET)
       .pr(PAD / 2).gap(6).items_center().rounded(6).cursor_pointer()
       .when(chosen, (e) => e.bg(ground)).when(!chosen, (e) => e.hover((/** @type {any} */ s) => s.bg(t.hover)))
       .on_click((/** @type {any} */ _e, /** @type {any} */ cx) => this.choose(row.id, cx))
       .when(Boolean(row.note), (e) => e.tooltip(`${row.name}: ${row.note}`))
       .child(this.mark(t, row.mark))
-      .when(row.icon === "plug", (e) => e.child(brandMark(t, row.brand, row.name, LOGO)))
       .child(words)
       .when(checking || signing, (e) => e.child(spinner(t)))
       .when(aside && Boolean(row.note), (e) => e.child(div().flex_none().text_size(11).text_color(t.muted)
@@ -1398,7 +1399,7 @@ export class AgentView {
     const buttons = this.buttons(t, acts, checking);
     return this.sheet(t, `agent-properties-${this.slides}`)
       .child(h_flex().h(20).flex_none().gap(8).items_center()
-        .when(row.icon === "plug", (e) => e.child(brandMark(t, row.brand, row.name, LOGO)))
+        .when(row.icon === "plug", (e) => e.child(brandMark(t, row.brand, row.name)))
         .child(div().flex_1().min_w(0).truncate().font_semibold().child(props?.title ?? row.name))
         .when(checking, (e) => e.child(spinner(t)))
         .when(Boolean(row.state) && !checking, (e) => e.child(div().flex_none().text_size(11)

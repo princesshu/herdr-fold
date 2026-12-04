@@ -73,7 +73,7 @@ view, and twelve themes.
   recent first, not installed dim, `terminal` for one no chat draws) picks another, one marked terminal opening in a
   terminal tab in the chat's place; the first message starts the agent. A space on this Mac that holds shells alone (a
   new one too) gets an empty chat as its first tab the first time it shows, once. Settings' Open agents in: Terminal
-  makes every way in (+, Chats, Issues' To agent, a new space) open the agent's CLI in a terminal tab instead.
+  makes every way in (+, Chats, Issues' To the agent, a new space) open the agent's CLI in a terminal tab instead.
 - The chat: Claude's chat as a timeline from its session file, a call and its result one row; what Claude waits on a
   card in the prompt's place, its answers numbered; the task list a strip over the prompt, `3 of 5 done`; a prompt's
   checkpoint, `Restore files to here…`, Claude's dry run first and one Undo after. A home space opens the Start tab
@@ -198,7 +198,7 @@ view, and twelve themes.
   field over the field's place, and Cmd + Shift + P opens and closes it; typed words find commands, Enter runs one, Esc
   closes it; dragging the row moves the window; on macOS the traffic lights sit on its middle line.
 - Search finds a word in the space's folder; a hit's file shows at its line.
-- In a repository on GitHub, Issues lists the issues by priority, and To agent hands one to the tab's Claude.
+- In a repository on GitHub, Issues lists the issues by priority, and To the agent hands one to the tab's Claude.
 - Agent shows the agent's name and the folder, then its sections; its chip lists the agents on this Mac; the search in
   its head filters the rows; a row pressed shows its properties under them.
 - A file clicked in Files opens in the preview tab; an image or a PDF is drawn there.

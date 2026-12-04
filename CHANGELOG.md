@@ -276,6 +276,15 @@ and `herdr-fold.spaces 0.4.0` (in Tab Layout's place), with herdr-fold's mod for
 - A chosen chip is never the accent, in both clients: Issues | Pull requests, Open and Closed, Search's switches,
   Settings' two-way choices and the preview's views stand out raised and bold (the TUI's hover, bold); the accent is a
   view's default button alone.
+- One name for one action in both clients: Open in Browser and To the agent, in the menus, the hover buttons' tips
+  and the docs; an issue's close question puts Cancel first, as every other.
+- A connector's logo stands after its name, as the agents' icons do: 14 px in the app (a tall mark drawn smaller in its
+  square), its letter in the TUI; icons side by side stand 4 px apart everywhere.
+- The TUI's Changes count beside its icon is as short as its room needs (1k, 12k) and a dot where none fits, never
+  cut; its tip says how many.
+- Where the Agents tab's graph would not fit its canvas, a gate names its first rule and how many more
+  (`allow pytest +2`) and a hook says `hook`, the whole words in its tip.
+- The monthly budget's Save is the form's solid button, and a figure that is not an amount says whose budget it is.
 - One agent list in the Herdr app: the Agent panel's head, the Agents tab's and a new chat's agent chip draw the same
   rows, the agent's own icon, its plan's word or sign in, ✓ on the one in use; a new chat's chip opens a panel as the
   model chip does. A change Claude asks for and one in the timeline are drawn alike, the file's folder beside its

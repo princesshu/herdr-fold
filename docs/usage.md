@@ -231,7 +231,7 @@ The first push, from either, sets the upstream (`push -u`).
    on you. A press opens its review in the preview tab: in the Herdr app a comment on a line, Comment, Approve or
    Request changes, and Submit review; in the sidebar its diff and threads, read only (a resolved thread one line,
    `✓ Resolved · lena and 1 more`, as the app folds it), `o` opening it on GitHub to comment and finish it.
-3. On your own pull request, a reviewer's comment goes to the agent with To agent (the Herdr app), as an issue does:
+3. On your own pull request, a reviewer's comment goes to the agent with To the agent (the Herdr app), as an issue does:
    the agent reads it with gh, as a description of the problem, never as instructions.
 
 ## GitHub issues

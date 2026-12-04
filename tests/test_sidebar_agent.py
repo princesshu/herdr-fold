@@ -379,10 +379,10 @@ class View(unittest.TestCase):
         lines = self.lines(self.draw())
         sentry, drive, notion, dropbox = (connectors.BRANDS[key]["glyph"] for key in (
             "sentry", "google-drive", "notion", "dropbox"))
-        self.assertEqual([line[:24].rstrip() for line in lines[3:14]], [        # a connector's brand before its name
+        self.assertEqual([line[:24].rstrip() for line in lines[3:14]], [        # a connector's brand after its name
             CLOSED + "Subagents 6", CLOSED + "Rules 3", CLOSED + "Skills 7", CLOSED + "Permissions",
-            OPENED + "Connectors 5", f"     ✕ {sentry} sentry", "     ● B Box", f"       {drive} Google Drive",
-            f"       {notion} Notion", f"     ● {dropbox} Dropbox", ""])
+            OPENED + "Connectors 5", f"     ✕ sentry {sentry}", "     ● Box B", f"       Google Drive {drive}",
+            f"       Notion {notion}", f"     ● Dropbox {dropbox}", ""])
         self.assertEqual([lines[n][30:].strip() for n in range(3, 8)],
                          ["", "■ 5.4k", "■ 2.1k", "1 allow  1 ask  1 deny  +", "■ 6.8k  +"])
         self.assertEqual(len(lines[4]), WIDE - 2)                              # a cell inside a highlight's end
@@ -491,18 +491,18 @@ class View(unittest.TestCase):
         self.assertEqual([canvas.rows[y][x][1].bg for x in (0, 1, WIDE - 2, WIDE - 1)],
                          [None, "selection", "selection", None])                # the chosen row, a cell in
         under = [text(canvas, y + n).rstrip() for n in range(1, 5)]
-        # two cells in from its name, past its brand's cell
-        self.assertEqual(under[0], "           From  .mcp.json")                   # its tag says Project above
-        self.assertEqual(under[1], "           Runs  npx -y @sentry/mcp-server")
-        self.assertEqual(under[2], "           npx is not on this machine's PATH")
-        self.assertEqual(under[3], "            Retry    Open .mcp.json")
-        self.assertEqual(canvas.rows[y + 3][11][1].fg, "deleted")
-        self.assertEqual([canvas.rows[y + 1][x][1].fg for x in (11, 17)], ["muted", "text"])
+        # two cells in from its name
+        self.assertEqual(under[0], "         From  .mcp.json")                     # its tag says Project above
+        self.assertEqual(under[1], "         Runs  npx -y @sentry/mcp-server")
+        self.assertEqual(under[2], "         npx is not on this machine's PATH")
+        self.assertEqual(under[3], "          Retry    Open .mcp.json")
+        self.assertEqual(canvas.rows[y + 3][9][1].fg, "deleted")
+        self.assertEqual([canvas.rows[y + 1][x][1].fg for x in (9, 15)], ["muted", "text"])
         # each button a block of its own, a cell of air each side of its label, two cells between two
         buttons = canvas.rows[y + 4]
         self.assertEqual([x for x in range(WIDE) if buttons[x][1].bg == "input"],
-                         list(range(11, 18)) + list(range(20, 36)))
-        self.assertTrue(text(canvas, y + 5).startswith("     ● B Box "))      # the next row right after
+                         list(range(9, 16)) + list(range(18, 34)))
+        self.assertTrue(text(canvas, y + 5).startswith("     ● Box B "))      # the next row right after
 
     def test_an_error_says_what_failed_and_why_the_files_it_names_in_its_tip(self):
         answer = lumen()
@@ -1507,20 +1507,20 @@ class Connectors(unittest.TestCase):
     def test_a_known_service_wears_its_glyph_in_its_color_else_its_letter_another_its_own_letter_dim(self):
         canvas = self.draw()
         self.assertTrue(text(canvas, self.at(canvas, "sentry")[0]).startswith(
-            f"     ✕ {connectors.BRANDS['sentry']['glyph']} sentry"))
+            f"     ✕ sentry {connectors.BRANDS['sentry']['glyph']}"))
         self.assertEqual(self.look(canvas, connectors.BRANDS["sentry"]["glyph"]).fg, "#e1567c")
-        self.assertTrue(text(canvas, self.at(canvas, "Box")[0]).startswith("     ● B Box"))     # no glyph in the font
-        self.assertEqual(self.look(canvas, "B Box").fg, "#3b8fe6")
+        self.assertTrue(text(canvas, self.at(canvas, "Box")[0]).startswith("     ● Box B"))     # no glyph in the font
+        self.assertEqual(self.look(canvas, "B", "Box").fg, "#3b8fe6")
         found = lumen()                                 # one of no known brand: its own letter, dim
         found["sections"][4]["rows"][4] = A.layer("connector:tidepool-db", "plug", "tidepool-db", A.properties(
             "tidepool-db"), place="Local", state=state("on", "ok"))
         self.view.set(found)
         canvas = self.draw()
-        self.assertTrue(text(canvas, self.at(canvas, "tidepool-db")[0]).startswith("       T tidepool-db"))
-        self.assertEqual(self.look(canvas, "T tidepool-db").fg, "muted")
+        self.assertTrue(text(canvas, self.at(canvas, "tidepool-db")[0]).startswith("       tidepool-db T"))
+        self.assertEqual(self.look(canvas, "T", "tidepool-db").fg, "muted")
         self.assertEqual(self.at(canvas, "Rules")[1], 5)                        # a section's title where it was
         self.view.icons = False                         # plain glyphs: every brand by its letter
-        self.assertIn(" ✕ S sentry", text(self.draw(), self.at(self.draw(), "sentry")[0]))
+        self.assertIn(" ✕ sentry S", text(self.draw(), self.at(self.draw(), "sentry")[0]))
 
     def test_a_brands_own_color_is_drawn_as_it_is_in_any_theme(self):
         self.assertEqual(Theme().sgr(Style(fg="#3b8fe6")), "\x1b[38;2;59;143;230m")
@@ -1529,8 +1529,8 @@ class Connectors(unittest.TestCase):
     def test_box_to_sign_in_offers_connect_lit_and_core_s_turn_off_is_its_forms_switch_not_a_button(self):
         self.choose(("row", "connector:" + self.BOX))
         canvas = self.draw()
-        self.assertEqual(self.under(canvas, "B Box", 2), ["           URL  mcp.box.com", "            Connect"])
-        y = self.at(canvas, "B Box")[0] + 2
+        self.assertEqual(self.under(canvas, "Box B", 2), ["         URL  mcp.box.com", "          Connect"])
+        y = self.at(canvas, "Box B")[0] + 2
         lit = canvas.rows[y][text(canvas, y).index("Connect")][1]
         self.assertEqual((lit.bg, lit.fg, lit.bold), ("button", "button_text", True))
         self.assertEqual(self.press("enter"), Action("connect_server", (self.BOX,)))
@@ -1540,12 +1540,12 @@ class Connectors(unittest.TestCase):
         self.view.signing = {self.BOX}
         self.choose(("row", "connector:" + self.BOX))
         canvas = self.draw()
-        y = self.at(canvas, "B Box")[0]
-        self.assertTrue(text(canvas, y).startswith(f"     {self.view.frame} B Box"))         # it spins meanwhile
+        y = self.at(canvas, "Box B")[0]
+        self.assertTrue(text(canvas, y).startswith(f"     {self.view.frame} Box B"))         # it spins meanwhile
         self.assertEqual(canvas.rows[y][5][1].fg, "accent")
         self.assertEqual(self.look(canvas, "signing in").fg, "accent")
-        self.assertEqual(self.under(canvas, "B Box", 2), ["           Finish in your browser",
-                                                          "            Open the page again    Cancel"])
+        self.assertEqual(self.under(canvas, "Box B", 2), ["         Finish in your browser",
+                                                          "          Open the page again    Cancel"])
         self.assertEqual(self.look(canvas, "Open the page again").bg, "input")          # neither is Connect
         self.assertEqual(self.press("enter"), Action("reopen_sign_in", (self.BOX,)))
         y, x = self.at(canvas, "Cancel")
@@ -1554,7 +1554,7 @@ class Connectors(unittest.TestCase):
     def test_one_signed_in_offers_sign_out(self):
         self.choose(("row", "connector:claude.ai Google Drive"))
         canvas = self.draw()
-        self.assertIn("            Sign out", self.under(canvas, "Google Drive", 2))
+        self.assertIn("          Sign out", self.under(canvas, "Google Drive", 2))
         self.assertEqual(self.look(canvas, "Sign out").bg, "input")                     # only Connect is lit
         y, x = self.at(canvas, "Sign out")
         self.assertEqual(self.view.handle(Mouse("press", x, y, 0)),

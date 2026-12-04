@@ -425,8 +425,8 @@ export class IssuesView {
   }
 
   /** An issue's two rows, as the TUI sidebar's: its bar, its type's icon (SLOT: the list keeps its column), number and
-   * title; its priority, an icon-less type's word, labels, assignee, age; on hover To agent and the browser; a close
-   * asked in its place; a closed one's marks muted. @param {Listed} issue @param {boolean} slot */
+   * title; its priority, an icon-less type's word, labels, assignee, age; on hover To the agent and Open in Browser; a
+   * close asked in its place; a closed one's marks muted. @param {Listed} issue @param {boolean} slot */
   row(t, issue, slot) {
     const key = `issue-${issue.number}`, color = issue.state === "CLOSED" ? t.muted : priorityColor(t, issue.level);
     const iconed = TYPES.includes(issue.type);
@@ -456,12 +456,12 @@ export class IssuesView {
           .child(div().flex_none().text_color(t.dim).child(issue.ago))))
       .when(Boolean(asking), (e) => e.child(h_flex().flex_none().gap(GAP).items_center()
         .child(div().text_size(11).text_color(t.ansi1).child(`${verb}?`))
+        .child(small(t, `${key}-cancel`, "Cancel", "Leave it as it is", true, (cx) => this.unask(cx)))
         .child(small(t, `${key}-yes`, verb, `${verb} #${issue.number} on GitHub`, !this.busy,
-          (cx) => this.change(issue, /** @type {"close" | "reopen"} */ (asking), cx)))
-        .child(small(t, `${key}-cancel`, "Cancel", "Leave it as it is", true, (cx) => this.unask(cx)))))
+          (cx) => this.change(issue, /** @type {"close" | "reopen"} */ (asking), cx)))))
       .when(!asking && this.host.hovered === key, (e) => e.child(h_flex().flex_none().gap(GAP)
-        .child(small(t, `${key}-agent`, icon("bot"), "To agent", !this.busy, (cx) => this.toAgent(issue, cx)))
-        .child(small(t, `${key}-web`, icon("external-link"), "Open in browser", true,
+        .child(small(t, `${key}-agent`, icon("bot"), "To the agent", !this.busy, (cx) => this.toAgent(issue, cx)))
+        .child(small(t, `${key}-web`, icon("external-link"), "Open in Browser", true,
           (cx) => cx.open_url(issue.url)))));
   }
 
@@ -470,7 +470,7 @@ export class IssuesView {
    * this one's place. @param {Listed} issue @returns {(import("./menus.js").Item | null)[]} */
   picks(t, issue) {
     const verb = issue.state === "CLOSED" ? "reopen" : "close", settable = this.listing?.settable;
-    return [{ label: "Open", act: (cx) => this.open(issue, cx) }, { label: "Open in the browser", url: issue.url },
+    return [{ label: "Open", act: (cx) => this.open(issue, cx) }, { label: "Open in Browser", url: issue.url },
       { label: "To the agent", act: (cx) => this.toAgent(issue, cx) },
       { label: "Reply", act: (cx) => this.terminal(["reply", String(issue.number)], cx) },
       { label: "Assign to me", act: (cx) => this.change(issue, "assign", cx) },
@@ -525,7 +525,7 @@ export function filterMenu(t, groups, look, toggle, more, limit) {
   return items;
 }
 
-/** The focused tab's Claude or Codex (a pane's, or its chat's), or null: where To agent sends. */
+/** The focused tab's Claude or Codex (a pane's, or its chat's), or null: where To the agent sends. */
 export const tabAgent = () => issueAgent(agents(), focused()?.tab, terminals());
 
 /** PROMPT to AGENT (tabAgent's), else to a new agent as + starts one (a chat, or a terminal) in ROOT: where it went,

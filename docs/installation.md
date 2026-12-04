@@ -269,7 +269,7 @@ keeps nothing an earlier version left in it; your terminals keep running.
 The sidebar and the Herdr app look for a newer herdr-fold once a day: they ask api.github.com for its latest release,
 with the request alone (no id, no cookie), and keep the answer in `~/.local/state/herdr-fold/update.json`. While a newer
 one is out, the sidebar has a dot on More (its Settings… then opens at About), and the app's status bar says `herdr-fold
-0.4.0 is out` (a press opens herdr-fold's Settings at About): About names the version installed and the newer one, how
+0.5.0 is out` (a press opens herdr-fold's Settings at About): About names the version installed and the newer one, how
 to update and its release notes; Check now there looks at once, and says Couldn't check, with the time of the last look
 that answered, when GitHub does not. After an update, one notice says it (a herdr notification; the app's toast opens
 What's new when clicked). About's Check for updates automatically turns the daily look off and on again;

@@ -76,11 +76,12 @@ herdr-fold Mono (`CODE_FONT` in `parts.js`, the layout's), 13 in the preview tab
 
 ![The spacing scale, the radii and the heights](../assets/styleguide/shape.webp)
 
-Padding and gaps keep to a 4 px grid (`SPACE` in `parts.js`: 2, 4, 6, 8, 12, 16 and up): 4 between two buttons, 6
-between an icon and its words, 12 inside a card on every side (`PAD`: a terminal's text, a view's words and fields, its
-last row at the bottom; a row's hover pad reaches halfway in: a list 6 in, its row 6 more on each side, a tree's indent
-on the left alone), 8 over and under the dock's tabs and 6 at their sides. Panels are rounded 10, controls 8, rows 6 and
-chips 4. A test checks every padding, gap, text size and corner against these scales.
+Padding and gaps keep to a 4 px grid (`SPACE` in `parts.js`: 2, 4, 6, 8, 12, 16 and up): 4 between two buttons and
+between two icons side by side (`GAP`: a connector's logo and the agents' icons after a name), 6 between an icon and its
+words, 12 inside a card on every side (`PAD`: a terminal's text, a view's words and fields, its last row at the bottom;
+a row's hover pad reaches halfway in: a list 6 in, its row 6 more on each side, a tree's indent on the left alone), 8
+over and under the dock's tabs and 6 at their sides. Panels are rounded 10, controls 8, rows 6 and chips 4. A test
+checks every padding, gap, text size and corner against these scales.
 
 ### Motion
 
@@ -129,7 +130,7 @@ square, radius 6.
 
 ### Files
 
-![The Files tree: as it opens, a file chosen, a full folder, hidden files shown, no
+![The Files tree: as it opens, hidden files shown; a file chosen, a full folder, hidden files left out, no
 folder](../assets/styleguide/files.webp)
 
 ![A new file's and a renamed file's name typed in its row, a name taken, Move to Trash
@@ -215,17 +216,17 @@ out](../assets/styleguide/status-bar.webp)
 The window's foot, herdr-fold's own in place of the app's, as the mockups' `.status`: 28 high on the side's level
 (`chrome`) under a hairline, 16 in and its items 16 apart, 12 in the captions' tone. The machine (This computer; another
 machine its network's mark 14 before it, 6 apart, none for one behind another), the branch, then the agents behind a 6
-px dot: those waiting on you in ansi3 (`1 of 3 agents waiting for you`), else those working in the accent (`1 agent
-working`), else how many (`2 agents`) with a dim dot. The machine is a press's too: 20 high, 6 inside (its words where
-they were), rounded 4, the hover fill under the pointer, opening the Machines tab on it. While a run works in the
-background, `1 run working` after them in the text's color, 20 high, 6 inside, rounded 4, the hover fill under the
-pointer, a press opening the Agents tab on Runs. At its end, only while Herdr has one ready, its update: a green dot
-(`ansi2`) and `Update ready: herdr-core 0.1.21` or `Update ready: Herdr 0.1.16`, 20 high, 6 inside, rounded 4, on the
-hover fill in the text's color under the pointer, its tip saying what a press does (herdr-core updated, the terminals
-running; Herdr restarted into it); while herdr-core updates, a spinner in the dot's place and no press. With neither
-ready, a newer herdr-fold is the same item, `herdr-fold 0.4.0 is out`: its words say what is true (a press updates
-nothing, it opens Settings at About), so they are not Update ready. One item at a time: Herdr, herdr-core, herdr-fold.
-It is the mod's one sign of an update.
+px dot: those waiting on you in ansi3 (`1 of 3 agents waiting for you`), else those working in the accent
+(`1 agent working`), else how many (`2 agents`) with a dim dot. The machine is a press's too: 20 high, 6 inside (its
+words where they were), rounded 4, the hover fill under the pointer, opening the Machines tab on it. While a run works
+in the background, `1 run working` after them in the text's color, 20 high, 6 inside, rounded 4, the hover fill under
+the pointer, a press opening the Agents tab on Runs. At its end, only while Herdr has one ready, its update: an accent
+dot (the TUI's More dot's) and `Update ready: herdr-core 0.1.21` or `Update ready: Herdr 0.1.16`, 20 high, 6 inside,
+rounded 4, on the hover fill in the text's color under the pointer, its tip saying what a press does (herdr-core
+updated, the terminals running; Herdr restarted into it); while herdr-core updates, a spinner in the dot's place and no
+press. With neither ready, a newer herdr-fold is the same item, `herdr-fold 0.5.0 is out`: its words say what is true (a
+press updates nothing, it opens Settings at About), so they are not Update ready. One item at a time: Herdr, herdr-core,
+herdr-fold. It is the mod's one sign of an update.
 
 ### The dock's tabs and the search field
 
@@ -343,13 +344,13 @@ The dock's fifth view, as center-chat.html's Agent panel: an agent's setup as la
 | Head | 12 in and over it, 6 under: the agent's icon 14, its name 13 semibold, `in lumen-api` in `muted`, 6 apart; the filter's icon button at its end; under it the head's line 12 in `muted` (`Opus 5.5 · High · starts at 34.2k of 1M`), its model and effort a press (4 in, rounded 4, the hover fill, `selected` while their form is open), the problems' chips 18 high at its end, a press choosing its row; a file it could not read 12 in `ansi1` under it, the file its tip |
 | Bar | 12 in, 8 under, a hairline under it: 6 high on `canvas`, its parts 2 apart, each as long as its share, rules the accent, skills `ansi6`, connectors `ansi4` (`partColor`, the Context panel's too); no legend |
 | Section head | 28 high, 6 in, rounded 6, the hover fill under the pointer: the chevron 14 in `dim` (`fold`; none on an empty section, its room kept), its title 12 semibold, its count 11 in `muted`, 6 apart; at its end Permissions' summary 11 in its tones, Connectors' +, and the cost 11 in `muted` in a column 52 wide after its part's swatch 7 square, rounded 2 |
-| Row | 26 high, 10 in, 12: its mark in a column 12 (✕ 12 in `ansi1` failed, a 6 dot in `ansi3` to sign in or a conflict, in `ansi2` used), a connector's logo 16 (no other row an icon), its name (one that does not run here in `muted`), its note 11 in `muted` (a subagent's model and tools in the states' column), both agents' icons 12; then its state 11 in its tone, its tag (`scopeTag`: 11, 16 high, 6 in, rounded 4, `muted` on `raised`, never a hue) in the section's one column, its cost 11 in `muted`, right-aligned in 52; a group's head (Hooks) 22 high, 11 in `muted`, from the names' column, rounded 6, its state (`off here`) at its end; Claude's a press choosing it, as a row |
+| Row | 26 high, 10 in, 12: its mark in a column 12 (✕ 12 in `ansi1` failed, a 6 dot in `ansi3` to sign in or a conflict, in `ansi2` used), its name (one that does not run here in `muted`), 6 after it its marks 4 apart (a connector's logo 14, no other row an icon; both agents' icons 12 where both read it), its note 11 in `muted` (a subagent's model and tools in the states' column); then its state 11 in its tone, its tag (`scopeTag`: 11, 16 high, 6 in, rounded 4, `muted` on `raised`, never a hue) in the section's one column, its cost 11 in `muted`, right-aligned in 52; a group's head (Hooks) 22 high, 11 in `muted`, from the names' column, rounded 6, its state (`off here`) at its end; Claude's a press choosing it, as a row |
 | Conflict | 40 high: its yellow dot, the rule, and its sentence under it, 11 in `ansi3` |
 | `11 more` | 24 high, 11 in `muted`, from the names' column (28 in); the hover fill, rounded 6 |
 | Usage | the first section, its head a section's with no count; folded, its figure before Open Usage, 4 apart: the agent's icon 14, 6, then its words 11 in `muted` and its figure semibold in its level's color; a row 26 high, 10 in, a press choosing it: its mark's room 12, the agent's icon 14, its name, its plan 11 in `muted`; at its end each window in a column 74 wide, right-aligned: `5h` or `wk` 11 in `muted`, its bar 22 × 4 on `raised` in its level (`levelFill`, 3:1), its percent 11 semibold in its level's color (`levelInk`, 4.5:1), `–` in `muted`; a model's own week after them in a column 90 wide, its name in the label's place, the first part to go: from 364 px, the plans' words beside it from 392, a row without one keeping its room so the columns stand under each other; an API key its month's figure semibold in its level, `of $150` in `muted`; under a row only while yellow or red, 20 high, 11 in `muted` from the names' column: its reset, or the pace; under 300 px the bars go |
 | Open Usage | at Usage's head's end: 22 square, rounded 6, Lucide's external-link 14 in `muted`, `raised` under the pointer, its tip `Open Usage` |
 | Chosen row | a press chooses a row: the hover fill under the pointer, the chosen one on `selected`, as every list's, its state's word read on that |
-| Properties | under the layers, on the side's level (`chrome`) with a hairline over it, 12 in, its parts 6 apart, 12: the title 20 high (a connector's logo 16, its name semibold, its state 11 at the end, 8 apart); a line 20 high: its label in `muted` in a column 64 wide, cut, 8, its value in the code font 11 (a phrase, `Used`, `On`, `Plan`, `Read`, in the text's), a third column in `muted` at the end; the built-in subagents' a list, each name and its model and tools in `muted`; the error 8 and 6 in, rounded 6, the code font 11, `ansi1` on its 8% of the level (`errorColors`), the files it named its tip; a rule's first lines in the code font 11, `muted`, a line 16, each cut; a description 11, `muted`, three lines at most |
+| Properties | under the layers, on the side's level (`chrome`) with a hairline over it, 12 in, its parts 6 apart, 12: the title 20 high (a connector's logo 14, its name semibold, its state 11 at the end, 8 apart); a line 20 high: its label in `muted` in a column 64 wide, cut, 8, its value in the code font 11 (a phrase, `Used`, `On`, `Plan`, `Read`, in the text's), a third column in `muted` at the end; the built-in subagents' a list, each name and its model and tools in `muted`; the error 8 and 6 in, rounded 6, the code font 11, `ansi1` on its 8% of the level (`errorColors`), the files it named its tip; a rule's first lines in the code font 11, `muted`, a line 16, each cut; a description 11, `muted`, three lines at most |
 | Actions | 8 under the rest, 6 apart, wrapping: 26 high, 12 in, rounded 8, 12; the first on `raised`, the others plain in `muted`, the hover fill under the pointer; while Claude checks a server, `Checking…` faint and the state a spinner 12 in the accent, on its row too |
 | Connector | its row's and its properties' mark is 16 square in the icon's place: the service's logo, or for one of no known brand, or one whose maker gives no logo (FLUX, Meshy), its letter 10 bold in white on a tile rounded 4, in a space's avatar's colors by its name (`tile`); a known service's row named as its maker writes it (`fal`, `ElevenLabs`), its config's name a `Name` line |
 | Media service | its note what it makes (`voice`, `image, video`), its state its calls today in `muted` in place of its tools (`7 calls today`, `no calls today`), no cost in the costs' column; `Loads` in its properties |
@@ -444,12 +445,12 @@ chat read](../assets/styleguide/agents-graph-conversation.webp)
 | Switch | `segmented` in `parts.js` (usage.html's `.seg`): 26 high on `canvas` with a hairline, 2 in, rounded 8; a part 8 in, rounded 6, 12 in `muted`, the chosen one on `raised` in the text's color, the hover fill under the pointer |
 | Canvas | 12 from the card's sides and foot: a hairline frame, rounded 10, on `surface`; dots 2 square, 20 apart, in the text's color at 5%; scrolled both ways where the graph needs more room |
 | Columns | their names 11 in `muted`, 48 down: In from the left edge, Agents over the agent, Uses to the right edge; the first node 80 down, 24 from the sides; two nodes 12 apart, two groups (rules and skills, tools and connectors) 32; the agent on the middle, its subagents 48 under it, 16 in, 12 apart; In and the agents 96 apart, the agents and Uses as far as the widest edge's gates need, so no gate lies over a node (`gatesRoom`: 96 to 528); a canvas too narrow for that brings both nearer, to 48 and the gates' own room (`gatesRoom`'s tight one), before it scrolls; with nothing going in, the agent from the left edge |
-| Node | on `chrome`, a 1 px line in the edges' color, rounded 10, lifted (`shadow_md`), 8 over and under and 12 in, 190 wide at least (the agent 250, a subagent 230), 300 at most: its icon 14 in `muted` (a connector's logo or letter tile 16, the agent's own icon), its title 12 semibold, its source's tag 11 at its top right in the tag's color read 4.5:1 on the node (`tagInk`), cut at twelve characters; 2 under it its line 11 in `muted`, 16 high |
+| Node | on `chrome`, a 1 px line in the edges' color, rounded 10, lifted (`shadow_md`), 8 over and under and 12 in, 190 wide at least (the agent 250, a subagent 230), 300 at most: its icon 14 in `muted` (a connector's logo or letter tile 14, the agent's own icon), its title 12 semibold, its source's tag 11 at its top right in the tag's color read 4.5:1 on the node (`tagInk`), cut at twelve characters; 2 under it its line 11 in `muted`, 16 high |
 | Agent's node | its fill the accent's 6% of `chrome`, its edge the accent at 60%, its line in `muted`; its chips 6 under: 18 high, 6 in, rounded 4, the code font 11 in `muted` on `canvas`, 4 apart |
 | A node's state | failed: its edge `ansi1` at 60%, its line in red; to sign in: its edge `ansi3` at 50%, its line in yellow (`toneInk` on the node); one that does not run here at half strength, with no edge |
 | Chosen node | ringed 2 in the accent, drawn over the others; under the pointer the grab hand, the closed one while it drags |
 | Edge | 1.5 wide, from a node's right to the next one's left as a cubic with handles 120 long (half the way where closer), a node's edges leaving it 4 apart in their targets' order; a subagent's straight down from its agent's foot, 24 in from its own left; always solid in `muted`; on demand dashed 5 and 5; waiting dashed in `ansi3`, failed dashed in `ansi1`; each color moved toward the text until it is seen 3:1 on `surface` (`wireColor`) |
-| Gate | pills centred 55% along their edge, over the nodes: 18 high, 6 in, rounded 4, a hairline, on `canvas`, 11, 4 apart; ask in `ansi3`, allow in `ansi2`, deny in `ansi1`, a hook in the accent, each read 4.5:1 there (`toneInk`) |
+| Gate | pills centred 55% along their edge, over the nodes: 18 high, 6 in, rounded 4, a hairline, on `canvas`, 11, 4 apart; ask in `ansi3`, allow in `ansi2`, deny in `ansi1`, a hook in the accent, each read 4.5:1 there (`toneInk`); where the graph would not fit the canvas, each gate's brief words (core's: its first exception and the count, `allow pytest +2`; a hook `hook`), its whole words its tip |
 | Legend | at the canvas's top right, 12 in: 26 high, 12 inside, rounded 8, a hairline, `chrome` at 90%; a sample 22 wide and 2 high (dashed: three 5 px pieces), its word 11 in `muted`, 6 apart, the kinds 12 apart |
 | This chat | what ran at full strength, the rest at half (`faded`), its edges in their colors at 35%; an edge that ran 2 wide in the accent, the one a call waits on 3; gates on the edges that ran alone; a first use's number a disc 18 across in the accent, 11 bold in the accent's own text color, its centre on its node's top right corner (`badgeAt`); at a node's top right its cost 12 in the text's color, or its calls 11 in `muted`, in the tag's place; a model's square 8 with corners 2 before the line, 6 apart; the share a bar 4 high, 6 under the line, round-ended, its track `raised`, its fill the model's color; the legend gains `ran here`, its sample in the accent |
 | What a node ran | the properties 340 wide, the cost with its word 12 at the title's end; a line 20 high, its label in `muted` in a column 82 wide, its value in the text's font, the value's note in `muted` after it, 8 apart; `Open in Usage` a plain button, `Show in Agent` after it |
@@ -791,7 +792,7 @@ computer… and Add context… under Lucide's arrow-up-from-line and at-sign, th
 on a list's line), the first row lit as it opens; a rule; then the head, 32 high: Connectors 12 semibold in `muted`, the
 problems' pills as the Agent panel's chips (16 high, rounded 4, the tone's tint and its words 4.5:1 on it), and at its
 end `Manage`, 12 in the accent as words read it on the hover's fill, its end with the switches'. A connector's row is
-its logo 16 (`brandMark` in `parts.js`: the Agent panel's), its name (in `muted` while off) and its switch, 28 × 16 with
+its logo 14 (`brandMark` in `parts.js`: the Agent panel's), its name (in `muted` while off) and its switch, 28 × 16 with
 a 12 px knob 2 in, the size of a list's 16 line (`toggle`'s line form; Ultracode's stays 34 × 20 on its row). In the
 rows' place it says `Reading the connectors…`, why they could not be read (`ansi1`), or `None on in this folder`, 12 and
 dim. Add context's list is the / menu's form and width over the prompt: a file's type's icon, its name and its folder 12
@@ -832,7 +833,7 @@ card Claude waits on 16 under the last step (its head 44 high), the line running
 ![Connectors in the timeline: Box needing a sign-in, Connect at its step's end; signing in; signed in; the sign-in
 that could not start; Box turned off since](../assets/styleguide/chat-timeline-connectors.webp)
 
-A connector's call starts with its service's logo, 16, then its name bold, the tool in the code font 12 in `muted` and
+A connector's call starts with its service's logo, 14, then its name bold, the tool in the code font 12 in `muted` and
 the call's first words in `dim`, cut where long. A sign-in's step is the logo, the name and `needs you to sign in` in
 `muted`, its dot `ansi3` and fading as a call's that waits on you, Connect at its end as the way out's button (24 high
 on the raised fill, 8 in, rounded 6, 12); while it signs in the dot is the accent and a 12 px spinner stands in

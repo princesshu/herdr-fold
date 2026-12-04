@@ -239,7 +239,7 @@ def close_placeholder(ws, back=False):
 
 def open_folder(path, agent, placeholder):
     try:
-        remember_agent(PLUGIN_STATE, agent)              # the next picker's, and a new agent's (Issues' To agent)
+        remember_agent(PLUGIN_STATE, agent)              # the next picker's, and a new agent's (Issues' To the agent)
     except OSError:
         pass                                            # the toggle starts on the first one next time
     ws = open_workspaces(placeholder).get(path)

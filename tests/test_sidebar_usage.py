@@ -457,8 +457,8 @@ class View(unittest.TestCase):
         self.click(app, "Budget…")
         self.press(app, "f", "i", "f", "t", "y", "enter")
         y = self.at(app, "Monthly budget")[0]
-        self.assertEqual(self.rows(app)[y + 2], " Codex's is not an amount")
-        self.assertEqual((self.look(app, "Codex's is"), self.kept()), (Style(fg="deleted"), {}))
+        self.assertEqual(self.rows(app)[y + 2], " Codex's budget is not an amount")
+        self.assertEqual((self.look(app, "Codex's budget"), self.kept()), (Style(fg="deleted"), {}))
         self.press(app, "x")
         self.assertNotIn("not an amount", "\n".join(self.rows(app)))            # typed over
 

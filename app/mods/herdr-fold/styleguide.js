@@ -394,7 +394,7 @@ const ISSUE = { ago: ["1d", "4h"], issue: { number: 42, title: LISTED[0].title, 
   labels: ["priority: high", "bug", "api"], type: "Bug", typed_by: "bug",
   body: "Steps:\n\n1. Ask `GET /books?page=99`\n2. The answer is an empty page" +
     "\n\nExpected: the last page, as `pages` says.",
-  comments: [{ author: "tomasz-kowal", body: "Same with `page=0`." }] } };
+  comments: [{ author: "tom-walker", body: "Same with `page=0`." }] } };
 const HITS = [
   { path: "src/lumen/routes/books.py", line: 12, text: "    page = min(max(1, page), last)",
     spans: [[4, 8], [22, 26]] },
@@ -464,20 +464,22 @@ const INERT_FILES = ["ask", "collapse", "copy", "drop", "look", "make", "name", 
  * @param {boolean} [ignored] */
 const entry = (name, dir = false, mark = null, ignored = false) => ({ name, dir, mark, ignored });
 const FOLDERS = {
-  "": { more: 0, entries: [entry("build", true, null, true), entry("docs", true, "M"), entry("src", true, "?"),
-    entry("tests", true, "M"), entry("pyproject.toml"), entry("README.md")] },
+  "": { more: 0, entries: [entry(".git", true), entry("build", true, null, true), entry("docs", true, "M"),
+    entry("src", true, "?"), entry("tests", true, "M"), entry(".env", false, null, true), entry(".gitignore"),
+    entry("pyproject.toml"), entry("README.md")] },
   src: { more: 0, entries: [entry("lumen", true, "?")] },
   "src/lumen": { more: 0, entries: [entry("routes", true, "M"), entry("app.py", false, "M"),
     entry("pagination.py", false, "?"), entry("store.py")] },
   "src/lumen/routes": { more: 1846, entries: [entry("authors.py"), entry("books.py", false, "M")] } };
-const HIDDEN_FOLDERS = { ...FOLDERS, "": { more: 0, entries: [entry(".git", true), ...FOLDERS[""].entries.slice(0, 4),
-  entry(".env", false, null, true), entry(".gitignore"), ...FOLDERS[""].entries.slice(4)] } };
+/** FOLDERS with the hidden files left out, as Files lists them once its eye is off. */
+const UNHIDDEN = { ...FOLDERS,
+  "": { more: 0, entries: FOLDERS[""].entries.filter((one) => !one.name.startsWith(".")) } };
 
-/** The Files view over FOLDERS with FIELDS (a file chosen, a name typed, a question asked, hidden files shown). */
+/** The Files view over FOLDERS with FIELDS (a file chosen, a name typed, a question asked, hidden files left out). */
 function filesOf(fields = {}) {
   const view = Object.assign(Object.create(FilesView.prototype), { key: "styleguide", root: "/work/lumen-api",
     on: null, folders: FOLDERS, open: new Set(["src", "src/lumen"]), picked: null, naming: null, asking: null,
-    note: null, hidden: false, loading: false, menus: new Menus(), previewTab: () => ({ id: "styleguide" }) }, fields);
+    note: null, hidden: true, loading: false, menus: new Menus(), previewTab: () => ({ id: "styleguide" }) }, fields);
   for (const name of INERT_FILES) view[name] = () => {};
   return view;
 }
@@ -1262,7 +1264,7 @@ export function guide(proto, cx) {
     reviews: [["Waiting on your review: a thread, a comment added, Request changes", previewOf({ review: reviewOf(
       REVIEWED, { summary: "Page the shelves as the books", event: "request", pending: [{ path: THREAD.path,
         line: 31, side: "RIGHT", body: "Name the 50: PAGE_SIZE is shared with /books." }] }) }), 420],
-    ["Your own: no Approve, To agent on a comment, where it went", previewOf({ review: reviewOf(OWN,
+    ["Your own: no Approve, To the agent on a comment, where it went", previewOf({ review: reviewOf(OWN,
       { sent: { t2: "Sent to Claude: #58 · books.py:31" } }) }), 300]],
     preview: [["An agent's picture: its pixels, the chat it came from, where from under it; Show in Finder, Ask for "
       + "another, Open at the end", previewOf({ picture: { png: PAGE, size: [306, 396], pixels: [1920, 1080] },
@@ -1289,7 +1291,7 @@ export function guide(proto, cx) {
     editors: /** @type {[string, Editing, number, number][]} */ ([]),
     files: [["Default", filesOf()], ["A file chosen", filesOf({ picked: "src/lumen/app.py" })],
       ["A full folder", filesOf({ open: new Set(["src", "src/lumen", "src/lumen/routes"]) })],
-      ["Hidden files shown", filesOf({ hidden: true, folders: HIDDEN_FOLDERS, open: new Set() })],
+      ["Hidden files left out", filesOf({ hidden: false, folders: UNHIDDEN, open: new Set() })],
       ["No folder", filesOf({ root: null })]],
     fileEdits: [["A new file", filesOf({ naming: typing("new-file", "src/lumen", "client.py") })],
       ["Renamed in its row", filesOf({ naming: typing("rename", "src/lumen/store.py", "storage.py") })],
@@ -1472,7 +1474,7 @@ export function guide(proto, cx) {
     ["Budget… pressed: a field an agent on an API key", usagePart(usageViewOf(REPORT, { budget: { rows: [
       { key: "codex", name: "Codex", input: budgetInput }], error: null, busy: false } }), "budgetForm"), 170, 340],
     ["What is no amount: said under the fields", usagePart(usageViewOf(REPORT, { budget: { rows: [{ key: "codex",
-      name: "Codex", input: oddInput }], error: "Codex's is not an amount", busy: false } }), "budgetForm"), 190,
+      name: "Codex", input: oddInput }], error: "Codex's budget is not an amount", busy: false } }), "budgetForm"), 190,
     340],
     ["One agent, with no budget kept: its month's line and pace alone; a narrow tab stacks the two charts and "
       + "scrolls a table sideways", agentsOf(null, { view: "usage", usage: usageViewOf(REPORT_CODEX,
@@ -2345,7 +2347,7 @@ function sections(g, t) {
   const stack = (shown, view) => fixed(TABS_H + 560, v_flex().size_full().child(head({ shown }))
     .child(div().flex_1().min_h(0).flex().flex_col().child(view)));
   const trees = (id, list, spec) => list.map(([name, view], i) => specimen(t, `${id}-${i}`, name,
-    fixed(320, view.draw(t)), { spec: i ? "" : spec }));
+    fixed(424, view.draw(t)), { spec: i ? "" : spec }));
   return [["Foundations", [["color", () => [colors(t)]], ["type", () => [type(t)]],
     ["shape", () => [spacing(t), shape(t)]], ["icons", () => [icons(t)[0]]],
     ["file-types", () => [icons(t)[1]]], ["network-marks", () => [icons(t)[2]]]]], ["Components", [
@@ -2419,7 +2421,7 @@ function sections(g, t) {
       String(name), v_flex().h(28 + PAD).justify_end().bg(t.canvas)          // the window's foot: its hairline 12 down
         .child(div().h(28).child(statusBar(t, /** @type {any} */ (state)))),
       { width: 2 * PANEL, spec: i ? "" : "h 28 · chrome, a hairline over it · 16 in, 16 apart · 12 muted · a dot 6: "
-        + "waiting ansi3, working the accent · an update's dot ansi2, the hover fill under the pointer" })))]],
+        + "waiting ansi3, working the accent · an update's dot the accent, the hover fill under the pointer" })))]],
     ["tabs", () => [group(t, "The dock's tabs", g.heads.map(([name, state], i) => specimen(t, `head-${i}`, name,
         fixed(TABS_H + PAD, head(state)), { width: state.px ?? PANEL,
           spec: i ? "" : `h ${TABS_H}, the card's top: 8 over and under the tabs, 6 at the sides, a hairline `
@@ -2484,9 +2486,9 @@ function sections(g, t) {
         spec: i ? "" : "the head 12 in, its line 12 muted, the problems' chips at its end; the bar 6 high by "
           + "share (rules the accent, skills ansi6, connectors ansi4), a hairline under it · a section's head h 28: "
           + "its chevron 14 dim, the title semibold, its count 11 muted, its cost 11 muted in 52 after its part's "
-          + "swatch 7 · a row h 26, 10 in: its mark in 12 (✕ red, a dot yellow or green), a connector's logo 16, the "
-          + "name, its note 11 muted; the states and the tags (raised, muted) each in one column · a group's head "
-          + "h 22, 11 muted" })))]],
+          + "swatch 7 · a row h 26, 10 in: its mark in 12 (✕ red, a dot yellow or green), the name, its logo 14 "
+          + "and both agents' icons 4 apart after it, its note 11 muted; the states and the tags (raised, muted) each "
+          + "in one column · a group's head h 22, 11 muted" })))]],
     ...halves("agents-graph", (keep) => [group(t, "The Agents tab: the graph", keep(g.agentsGraph.map(
       ([name, view, h, width], i) => specimen(t, `agents-graph-${i}`, String(name), fixed(Number(h),
         /** @type {any} */ (view).draw(t)), {
@@ -2556,7 +2558,7 @@ function sections(g, t) {
           + "tip · buttons h 26, 12 in, radius 8, the first raised" }))))]),
     ...halves("agent-connectors", (keep) => [group(t, "The Agent panel: Connectors", keep(g.agentConnectors.map(
       ([name, draw, h], i) => specimen(t, `agent-connectors-${i}`, String(name), fixed(Number(h),
-        /** @type {any} */ (draw)(t)), { spec: i ? "" : "a connector's logo 16 in its own colors, a one-color mark "
+        /** @type {any} */ (draw)(t)), { spec: i ? "" : "a connector's logo 14 in its own colors, a one-color mark "
           + "in the text's, an unknown one its letter 10 bold on a tile, radius 4 · signing in: a spinner 12 in the "
           + "accent, a turn in 0.9 s, before the state and before Finish in your browser · Connect h 26 bold on the "
           + "accent, else the first button raised, the rest muted; one that waits faint · + 22, radius 6, at the "
@@ -2737,7 +2739,7 @@ function sections(g, t) {
       `plus-${i}`, name, div().p(20).child(chat.plusPanel(t)), { width: PLUS + 40,
       spec: i ? "" : "connectors.html's + menü · upward "
         + "from the +, left-aligned · w 380 · rows 32, icons 16 muted, the keys as caps · Connectors 12 semibold "
-        + "muted, a problem's pill 16 high, Manage › in the accent · a logo 16, the switch 28 × 16" })))),
+        + "muted, a problem's pill 16 high, Manage › in the accent · a logo 14, the switch 28 × 16" })))),
     group(t, "Add context's list", keep(g.mentions.map(([name, chat], i) => specimen(t, `mention-${i}`, name,
       div().p(20).child(chat.mentionPanel(t)), { width: COMMANDS + 40, spec: i ? "" : "the / menu's form, over the "
         + "prompt · w 520 · a file's type's icon 16, its name, its folder 12 dim · Changed, Files, 5 of each" }))))]),
@@ -2783,7 +2785,7 @@ function sections(g, t) {
       { width: CHAT, spec: "a dot a step: done, failed ansi1, running accent, waiting ansi3 and fading" })])),
     group(t, "Connectors in the timeline", keep(g.connected.map(([name, chat], i) => specimen(t, `connected-${i}`,
       name, fixed(340, chat.timeline(t, CODE_FONT)), { width: CHAT, spec: i ? "" : "connectors.html's · a call: the "
-        + "brand's logo 16, its name bold, the tool in the code font 12 muted, its first words dim · a sign-in: the "
+        + "brand's logo 14, its name bold, the tool in the code font 12 muted, its first words dim · a sign-in: the "
         + "dot ansi3, Connect 24 high on the raised fill, radius 6 · signing in: a spinner 12 in the accent" }))))]),
     ["chat-new", () => [group(t, "A new chat", [
       specimen(t, "new-chat", "Nothing said yet: its agent's chip, the agent started by the first message",

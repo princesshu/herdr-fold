@@ -18,7 +18,7 @@ const OPEN = "herdr-fold.settings-open";          // shared: its dialog while it
 const FAILED = "GitHub did not answer";           // core/update.py's, for a look that did not answer at all
 const SWITCH = "Check for updates automatically";
 const OPENS = /** @type {[string, string][]} */ ([["chat", "Chat"], ["terminal", "Terminal"]]);
-const OPENS_NOTE = "+, Chats, Issues' To agent and the agent list open agents this way, and a space starts on one. "
+const OPENS_NOTE = "+, Chats, Issues' To the agent and the agent list open agents this way, and a space starts on one. "
   + "Codex has no chat yet and always opens in a terminal.";
 const NOTES = "herdr-fold.agent-notes";           // shared: false while An agent waits on you is off
 const SOUNDS_KEPT = "herdr-fold.sounds-kept";     // shared: the app's sounds as the switch found them, given back on

@@ -300,7 +300,7 @@ class UsageView(Loop):
         names = {one["key"]: one["name"] for one in self.keyed()}
         for agent, text in typed.items():
             if text and not report.AMOUNT.fullmatch(text):
-                self.form.update(error=f"{names.get(agent, agent)}'s is not an amount", at=agent)
+                self.form.update(error=f"{names.get(agent, agent)}'s budget is not an amount", at=agent)
                 return
         try:
             for agent, text in typed.items():

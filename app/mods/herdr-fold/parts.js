@@ -13,7 +13,7 @@ import { agentPicture, avatarFill, BADGE, badgeSpot, diffRows, lastLine, LIST, n
   shortCount } from "./logic.js";
 import { filePlace, RHYTHM as R } from "./timeline.js";
 
-export const GAP = 4;              // between two hover backgrounds side by side, everywhere: tabs, icon buttons
+export const GAP = 4;              // between two hover backgrounds side by side (tabs, icon buttons) or two icons
 // fixed-width text's one font, every view's and the styleguide's: the layout's terminals' (herdr-fold's own, which
 // fonts/ brings), else the person's
 export const CODE_FONT = "herdr-fold Mono";
@@ -50,11 +50,15 @@ export function ring(t, percent, color) {
     .when(Boolean(share), (e) => e.child(layer(share, color)));
 }
 
-/** A connector's mark, SIZE square (connectors.html's .tile.xs): its BRAND's logo (icons.js's BRANDS), a one-color
- * mark in the text's; else (no brand, or no logo its licence gives) NAME's letter on a tile in the avatars' colors.
- * @param {string | null | undefined} brand @param {string} name @param {number} [size] */
-export function brandMark(t, brand, name, size = 16) {
+/** A connector's mark, SIZE square (.tile.xs): its BRAND's logo (icons.js's BRANDS), a one-color mark in the text's (of
+ * INSET INSET_BY smaller, centred); else NAME's letter on a tile in the avatars' colors. @param {string | null |
+ * undefined} brand @param {string} name @param {number} [size] */
+export function brandMark(t, brand, name, size = 14) {
   const known = /** @type {Record<string, { logo: string | null, mono: boolean }>} */ (BRANDS)[brand ?? ""];
+  if (known?.logo && INSET.has(brand ?? "")) {
+    return div().size(size).flex_none().flex().items_center().justify_center()
+      .child(svg(known.logo).size(size - INSET_BY).flex_none().text_color(t.foreground));
+  }
   if (known?.logo) {
     return known.mono ? svg(known.logo).size(size).flex_none().text_color(t.foreground)
       : image(known.logo).size(size).flex_none();
@@ -80,6 +84,8 @@ export const spinner = (t) => icon("loader-circle", 12).text_color(t.accent).spi
 
 /** A file's icon (logic.js's fileIcon, a path), 16 square, in its own colors. @param {string} path */
 export const fileMark = (path) => image(path).size(16).flex_none();
+const INSET = new Set(["elevenlabs"]);    // brands whose tall mark at full size outgrows the text (two bars)
+const INSET_BY = 4;                       // px such a mark is drawn smaller, centred in its square
 
 export const BUTTON = 26;          // an icon button's square
 export const DOT = 7, RINGED = DOT + 4;  // an icon button's dot, ringed 2 round, its centre on the icon's corner

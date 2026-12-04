@@ -164,15 +164,16 @@ def gates(table, names, base, hooks=(), server=None, lone=True):
             found[one["behavior"]].append(tool if said is None else short(said) if lone else f"{tool} {short(said)}")
     base = next((behavior for behavior in ("deny", "ask", "allow") if behavior in bare), base)
 
-    def object_of(behavior):
+    def object_of(behavior, named=NAMED):
         some = found[behavior]
         return f"{len(some)} tool{'s' * (len(some) != 1)}" if server else \
-            ", ".join(some[:NAMED]) + (f" +{len(some) - NAMED}" if len(some) > NAMED else "")
+            ", ".join(some[:named]) + (f" +{len(some) - named}" if len(some) > named else "")
     made = [{"text": base, "tone": "allow" if base == "auto" else base}] if base else []
-    made += [{"text": f"{behavior} {object_of(behavior)}", "tone": behavior} for behavior in setup.BEHAVIORS
-             if found[behavior] and base not in (behavior, "deny")]
+    # each with its brief words too, for a canvas too narrow for them all (the app's briefed())
+    made += [{"text": f"{verb} {object_of(verb)}", "tone": verb, "brief": f"{verb} {object_of(verb, 1)}"}
+             for verb in setup.BEHAVIORS if found[verb] and base not in (verb, "deny")]
     asks = base == "ask" or found["ask"] and base != "deny"
-    return made + [{"text": f"hook {one['name']}", "tone": "hook"} for one in hooks       # one on every call: its chip
+    return made + [{"text": f"hook {one['name']}", "tone": "hook", "brief": "hook"} for one in hooks   # on every call
                    if one["matcher"] not in ALL and (asks or one["event"] != "PermissionRequest")], lines
 
 
