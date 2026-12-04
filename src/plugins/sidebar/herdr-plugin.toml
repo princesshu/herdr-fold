@@ -1,6 +1,6 @@
 id = "herdr-fold.sidebar"
 name = "Sidebar"
-version = "0.4.0"
+version = "0.4.1"
 min_herdr_version = "0.9.5"
 description = """\
   Your coding agents in one pane: the chats of Claude Code, Codex, OpenCode and GitHub Copilot CLI, each agent's \
