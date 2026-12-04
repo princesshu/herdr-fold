@@ -114,7 +114,7 @@ def sets_the_view(root):
             except (OSError, UnicodeDecodeError):
                 pass
     return False
-# FOLD_PLUGIN_IDS: the ids of herdr-fold
+# FOLD_PLUGIN_IDS and RETIRED_PLUGIN_IDS: the ids of herdr-fold, now and in an earlier release
 herdr_fold_ids = set(sys.argv[1:])
 valid = re.compile(r"[A-Za-z0-9._:-]+")             # the id characters herdr allows: no line or field break
 for p in plugins:
@@ -126,7 +126,8 @@ for p in plugins:
     does += ["agent.view.set"] if not of_herdr_fold and sets_the_view(p.get("plugin_root")) else []
     kind = str((p.get("source") or {}).get("kind") or "local").lower()
     version = str(p.get("version") or "")
-    print("%s|%s|%s|%s" % (pid, version if valid.fullmatch(version) else "", ",".join(does), kind))' $FOLD_PLUGIN_IDS
+    print("%s|%s|%s|%s" % (pid, version if valid.fullmatch(version) else "", ",".join(does), kind))' \
+    $FOLD_PLUGIN_IDS $RETIRED_PLUGIN_IDS
 }
 
 # take_over ID FOLDER — one of herdr-fold's installed alone from herdr's marketplace (herdr's own copy): this
@@ -571,10 +572,13 @@ if of_parts tui $parts; then
   else
     herdr plugin unlink herdr-fold.spaces >/dev/null 2>&1; skip "$(t install.plugin_declined herdr-fold.spaces)"
   fi
-  # an earlier release's plugins off herdr, linked or from its marketplace, and the empty folders herdr keeps of them:
-  # their own folders are gone with this update (a linked one would point at nothing)
+  # an earlier release's plugin herdr still has off it, linked or from its marketplace, and the empty folders herdr
+  # keeps of it: its own folder is gone with this update (a linked one would point at nothing)
   for id in $RETIRED_PLUGIN_IDS; do
-    herdr plugin unlink "$id" >/dev/null 2>&1 || herdr plugin uninstall "$id" >/dev/null 2>&1 || :
+    case $(printf '%s\n' "$facts" | awk -F'|' -v id="$id" '$1 == id { print $4 }') in
+      github) herdr plugin uninstall "$id" >/dev/null 2>&1 ;;
+      local) herdr plugin unlink "$id" >/dev/null 2>&1 ;;
+    esac
   done
   drop_plugin_folders $RETIRED_PLUGIN_IDS
   # herdr ↔ Claude / Codex: recorded (plugins.txt) when this installer put it there — not there before, or
