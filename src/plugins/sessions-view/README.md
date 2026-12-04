@@ -16,17 +16,20 @@ space's one chat, its name and its state, idle](../../../assets/screenshots/tui-
   it, so a tab you renamed yourself keeps your name until you rename the chat.
 - The list updates when an agent appears or changes state, and when a pane or tab gets the focus. Its action
   **AI Sessions: reapply** sets it again by hand.
-- A space where an agent waits on you, blocked or done and not seen yet, gets its `waiting` token: `waiting 12m`,
-  the longest wait there. herdr-fold's theme shows it in the Spaces list beside the name (`$waiting`); in your own
-  settings, put `"$waiting"` in a row of `[ui.sidebar.spaces]`. While an agent waits, one run of the plugin stays to
-  count the minutes, looking again every 20 seconds, and ends once none waits.
+- A space where an agent waits on you, blocked or done and not seen yet, gets its `waiting` token: `waiting 12m`, the
+  longest wait there. herdr-fold's theme shows it in the Spaces list beside the name (`$waiting`); in your own settings,
+  put `"$waiting"` in a row of `[ui.sidebar.spaces]`. The agent's pane gets `waiting_since`, since when it waits
+  (seconds since 1970): herdr-fold's Machines view on the Mac reads it to say how long an agent on this machine waits.
+  While an agent waits, one run of the plugin stays to count the minutes, looking again every 20 seconds, and ends once
+  none waits.
 - Its action **AI Sessions: mark unread** (herdr-fold's Cmd + Shift + U) marks the focused agent unread: it waits on
   you again, from then, until you come back to its pane after leaving it; again on a marked one takes the mark off.
 
 ## What it reads and writes
 
 - herdr, through its socket (`~/.config/herdr/herdr.sock`, or `HERDR_SOCKET_PATH`): it reads the agents, panes and
-  tabs, gives the panes and the chats' own tabs their names, and the spaces their `waiting` token.
+  tabs, gives the panes and the chats' own tabs their names, the spaces their `waiting` token and a waiting agent's
+  pane its `waiting_since`.
 - Claude's transcripts (`~/.claude/projects/*/<session>.jsonl`) and Codex's sessions (`~/.codex/sessions/`,
   `~/.codex/session_index.jsonl`): read only, to see whether a session has a chat and what its title is.
 - `names.json` in its herdr state folder (`~/.local/state/herdr/plugins/herdr-fold.sessions-view/`, or

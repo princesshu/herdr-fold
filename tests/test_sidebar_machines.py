@@ -25,9 +25,11 @@ NOW = 1_795_000_000             # the look's time, UTC
 KEYS = {"build-01": "SHA256:Qm9vZ0x1" + "b" * 31 + "a7Fk", "studio": "SHA256:Lb3sT0dI" + "m" * 31 + "9qXe"}
 LAN, GLOBE = "\U000f0317", ""         # the local network's and Public's Nerd Font marks (core/icons.py)
 SCRIPT = os.path.join(PACKAGE, "machines.sh")
+# Codex on build-01 waiting on you for 4 minutes, since when as its AI Sessions tells it (its pane's token)
+CODEX = {"agent": "codex", "agent_status": "blocked", "tokens": {"waiting_since": str(NOW - 4 * 60 - 10)}}
 # what runs there as graph.html's TUI frames say: two spaces and Claude working on lumen-api, Codex waiting on build-01
 FRAME_RUNS = {"spaces": {"lumen-api": 2}, "agents": {"lumen-api": [{"agent": "claude", "agent_status": "working"}],
-                                                     "build-01": [{"agent": "codex", "agent_status": "blocked"}]}}
+                                                     "build-01": [CODEX]}}
 
 
 def route(network, address, user="root", through=None):
@@ -79,7 +81,7 @@ class Herdr:
     def __init__(self, saved=("lumen-api", "build-01", "db-02", "harbor-web", "studio", "lab-pi", "tidepool",
                               "kelp-ci", "vps-edge"), agents=None, spaces=None):
         self.saved, self.calls, self.spaces = saved, [], spaces or {}
-        self.agents = {"build-01": [{"agent": "codex", "agent_status": "blocked"}]} if agents is None else agents
+        self.agents = {"build-01": [CODEX]} if agents is None else agents
 
     def text(self, *args):
         self.calls.append(args)
@@ -167,7 +169,7 @@ class View(unittest.TestCase):
             line((1, "T"), (4, "Tailscale"), right="4"),
             line((4, "●"), (6, "harbor-web"), (20, "linux"), right="relayed"),
             line((4, "●"), (6, "lumen-api"), (20, "linux"), right="direct"),
-            line((6, "└"), (8, "●"), (10, "build-01"), (20, "linux"), right="waiting"),
+            line((6, "└"), (8, "●"), (10, "build-01"), (20, "linux"), right="waiting 4m"),
             line((6, "└"), (8, "○"), (10, "db-02"), (20, "linux"), right="unreachable"),
             line((1, "N"), (4, "NetBird"), right="2"),
             line((4, "●"), (6, "kelp-ci"), (20, "linux"), right="relayed 61 ms"),
@@ -219,7 +221,7 @@ class View(unittest.TestCase):
             self.line((4, "User"), (14, "root")),
             self.line((4, "Path"), (14, "This computer › Tailscale › lumen-api › build-01")),
             self.line((4, "Key"), (14, "SHA256:Qm9vZ0x1…a7Fk")),
-            self.line((4, "Runs"), (14, "1 space, Codex waiting")),
+            self.line((4, "Runs"), (14, "1 space, Codex waiting 4m")),
             self.line((4, " Status   Set up again   Remove…   ⋯ "))])
         y, head = self.row(app, "Runs "), self.rows(app).index("", 1) + 1
         self.assertEqual(app.canvas.rows[y][27][1].fg, "modified")              # Codex waiting: yellow
@@ -405,7 +407,7 @@ class View(unittest.TestCase):
             line((0, "├ T"), (5, "Tailscale")),
             line((0, "│ ├ harbor-web"), (16, "linux"), (23, "relayed"), (38, "1 space")),
             line((0, "│ ├ lumen-api"), (16, "linux"), (23, "direct"), (38, "2 spaces, Claude working")),
-            line((0, "│ │ ├ build-01"), (16, "linux"), (38, "1 space, Codex waiting")),
+            line((0, "│ │ ├ build-01"), (16, "linux"), (38, "1 space, Codex waiting 4m")),
             line((0, "│ │ └ db-02"), (16, "linux"), (23, "unreachable")),
             line((0, "│ └ studio"), (16, "macos"), (23, "standby, in use: Local network")),
             line((0, "├ N"), (5, "NetBird")),
@@ -425,7 +427,7 @@ class View(unittest.TestCase):
         self.assertIn("\x1b[38;2;246;131;48mN\x1b[0m", written[10])
         self.assertIn("\x1b[31mdb-02\x1b[0m", written[8])
         self.assertIn("\x1b[31munreachable\x1b[0m", written[8])
-        self.assertIn("\x1b[33mCodex waiting\x1b[0m", written[7])
+        self.assertIn("\x1b[33mCodex waiting 4m\x1b[0m", written[7])
         self.assertIn("\x1b[90mstudio\x1b[0m", written[9])
         self.assertIn("\x1b[90mstandby, in use: Local network\x1b[0m", written[9])
         # in the preview tab of the workspace it was opened from, then out of the way
@@ -650,6 +652,17 @@ class InTheSidebar(unittest.TestCase):
         self.app.note_due(300.0)
         self.assertTrue(self.app.note_due(300.0 + sidebar.NOTE))
         self.assertIsNone(self.app.note)
+
+
+class WaitSince(unittest.TestCase):
+    def test_since_when_an_agent_waits_is_its_ai_sessions_token_of_a_times_shape(self):
+        # an older AI Sessions there tells none: the row and the graph then say waiting alone
+        for tokens, since in (({"waiting_since": "1794999750"}, 1794999750), ({}, None), (None, None), ("x", None),
+                              ({"waiting_since": "\u00b2"}, None), ({"waiting_since": "-5"}, None),
+                              ({"waiting_since": "1" * 12}, None), ({"waiting_since": 7}, None)):
+            with self.subTest(tokens):
+                self.assertEqual(machines_view.wait_since({"tokens": tokens}), since)
+
 
 if __name__ == "__main__":
     unittest.main()

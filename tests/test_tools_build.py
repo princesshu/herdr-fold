@@ -124,6 +124,12 @@ class Copies(unittest.TestCase):
             self.assertIn(f"  {json.dumps(key)}:", made)
         self.assertTrue(all(len(row) <= 120 for row in made.split("\n")))
 
+    def test_ai_sessions_gets_core_words_and_what_it_imports(self):
+        # a Space row's wait in core/words.py's words, as the Machines graph's in both clients
+        folder = os.path.join("src", "plugins", "sessions-view")
+        made = sorted(os.path.basename(rel) for rel in built() if os.path.dirname(rel) == folder)
+        self.assertEqual(made, sorted(["words.py"] + [module + ".py" for module in build.imports("words.py")]))
+
     def test_spaces_gets_core_git_and_what_it_imports(self):
         # its Spaces row's repository inside a folder is core/git.py's, as the Herdr app mod's Spaces list's is
         folder = os.path.join("src", "plugins", "spaces")

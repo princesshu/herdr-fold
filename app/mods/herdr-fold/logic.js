@@ -2,7 +2,7 @@
 // What the mod works out without the window: a diff's rows, the sync button's words, a long job run in the background
 // on the space's machine (exec stops a program after 30 s; an AI may take minutes), the commit message writer's answer.
 
-import { AGENT_BRANDS, CHATS_NOT_DELETED, GITHUB_FILTERS, JOB, MACHINE_WORDS, MEDIA_KINDS, MEDIA_WEB } from
+import { AGENT_BRANDS, CHATS_NOT_DELETED, GITHUB_FILTERS, JOB, MACHINE_WORDS, MEDIA_KINDS, MEDIA_WEB, WAIT } from
   "./helper.js";
 import { BRANDS, BY_EXTENSION, BY_NAME, FILE, FOLDER, LETTER, NETWORKS } from "./icons.js";
 import { format, written as timeIn } from "./timeline.js";
@@ -1237,13 +1237,12 @@ export function shortCount(count) {
 // herdr-fold's Spaces list, where the app's own was: the same rows, and how long an agent there waits on you, as the
 // TUI's Space rows say it
 
-/** A wait as a Space row says it, as the TUI's: under a minute, then minutes, hours or days. @param {number} ms */
+/** A wait as a Space row says it, core/words.py's WAIT, the TUI's: under a minute, then minutes, hours or days.
+ * @param {number} ms */
 export function waited(ms) {
   const minutes = Math.floor(ms / 60000);
-  if (minutes < 1) return "waiting <1m";
-  const units = /** @type {[string, number][]} */ ([["d", 1440], ["h", 60], ["m", 1]]);
-  const [unit, size] = /** @type {[string, number]} */ (units.find(([, n]) => minutes >= n));
-  return `waiting ${Math.floor(minutes / size)}${unit}`;
+  const unit = /** @type {[string, number][]} */ (WAIT.units).find(([, size]) => minutes >= size);
+  return `${WAIT.word} ${unit ? `${Math.floor(minutes / unit[1])}${unit[0]}` : WAIT.under}`;
 }
 
 const WAITING = ["blocked", "done"];         // waiting on you: a question, or an answer not seen yet
@@ -1760,11 +1759,11 @@ export function machineCommand(what, name, folder, list) {
     MACHINE_COMMANDS[key], name] }, list);
 }
 
-/** What runs on each remote machine as the app knows it (LIST its spaces, AGENTS herdr's): {name: {spaces: its spaces'
- * count, agents: [[agent, state]] working or waiting on you}}, core/machine_graph.py's runs. @param {any[]} list
- * @param {any[] | null} agents */
-export function machineRuns(list, agents) {
-  /** @type {Record<string, { spaces: number, agents: [string, string][] }>} */
+/** What runs on each remote machine as the app knows it (LIST its spaces, AGENTS herdr's, WAITS Spaces'): {name:
+ * {spaces: its spaces' count, agents: [[agent, state, since]] working or waiting on you, since in seconds or null}},
+ * core/machine_graph.py's runs. @param {any[]} list @param {any[] | null} agents @param {Record<string, any>} waits */
+export function machineRuns(list, agents, waits) {
+  /** @type {Record<string, { spaces: number, agents: [string, string, number | null][] }>} */
   const runs = {};
   const machineOf = new Map(listOf(list).filter((s) => isName(s?.machine)).map((s) => [s.id, s.machine]));
   for (const name of machineOf.values()) {
@@ -1773,8 +1772,9 @@ export function machineRuns(list, agents) {
   }
   for (const one of listOf(agents)) {
     const name = machineOf.get(one?.space), key = one?.program?.key;
+    const since = waits[one?.address]?.since;
     if (name && AGENT_WORD.test(key ?? "") && RUN_STATES.includes(one.status)) runs[name].agents.push([key,
-      one.status]);
+      one.status, typeof since === "number" ? Math.floor(since / 1000) : null]);
   }
   return runs;
 }

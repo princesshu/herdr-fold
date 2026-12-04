@@ -21,8 +21,11 @@ NOW = 1_795_000_000             # the look's time, UTC
 KEYS = {"build-01": "SHA256:Qm9vZ0x1" + "b" * 31 + "a7Fk", "studio": "SHA256:Lb3sT0dI" + "m" * 31 + "9qXe"}
 KEPT = {name: True for name in ("lumen-api", "build-01", "db-02", "harbor-web", "studio", "lab-pi", "tidepool",
                                 "kelp-ci", "vps-edge")}
-RUNS = {"lumen-api": {"spaces": 2, "agents": [["claude", "working"]]}, "build-01": {"spaces": 1, "agents": [
-    ["codex", "blocked"]]}, "studio": {"spaces": 1, "agents": []}}
+# what runs there: Claude working on lumen-api; Codex on build-01 waiting on you for 4 minutes (its AI Sessions told)
+RUNS = {"lumen-api": {"spaces": 2, "agents": [["claude", "working", None]]}, "build-01": {"spaces": 1, "agents": [
+    ["codex", "blocked", NOW - 4 * 60 - 10]]}, "studio": {"spaces": 1, "agents": []}}
+UNTOLD = {name: {**one, "agents": [[agent, state, None] for agent, state, _ in one["agents"]]}
+          for name, one in RUNS.items()}          # the same, no one told since when
 
 
 def route(network, address, user="root", through=None):
@@ -131,8 +134,9 @@ class Shape(unittest.TestCase):
     def test_what_runs_on_a_machine_and_one_that_is_away(self):
         shown = nodes(drawn())
         build_01, db_02 = shown["machine:build-01"], shown["machine:db-02"]
-        self.assertEqual((build_01["sub"], build_01["state"]), ("1 space, Codex waiting", "warn"))
-        self.assertEqual(build_01["parts"], [["1 space", "text"], [", ", "text"], ["Codex waiting", "warn"]])
+        self.assertEqual((build_01["sub"], build_01["state"]), ("1 space, Codex waiting 4m", "warn"))
+        self.assertEqual(build_01["parts"], [["1 space", "text"], [", ", "text"], ["Codex waiting 4m", "warn"]])
+        self.assertEqual(nodes(drawn(runs=UNTOLD))["machine:build-01"]["sub"], "1 space, Codex waiting")
         self.assertEqual((db_02["sub"], db_02["state"], db_02["dim"]), ("unreachable", "bad", False))
 
 
@@ -215,7 +219,7 @@ class Properties(unittest.TestCase):
             ["User", [["root", "text"]], [], None],
             ["Path", [["This computer › Tailscale › lumen-api › build-01", "text"]], [], None],
             ["Key", [["SHA256:Qm9vZ0x1…a7Fk", "text"]], [], None],
-            ["Runs", [["1 space", "text"], [", ", "text"], ["Codex waiting", "warn"]], [], None]])
+            ["Runs", [["1 space", "text"], [", ", "text"], ["Codex waiting 4m", "warn"]], [], None]])
         self.assertEqual([(one["id"], one["label"], one["primary"]) for one in props["actions"]], [
             ("status", "Status", True), ("again", "Set up again", False), ("remove", "Remove…", False),
             ("through", "Look around from here…", False)])
@@ -318,11 +322,11 @@ class Command(unittest.TestCase):
         set_env(self, TZ="UTC")
         time.tzset()
         self.addCleanup(time.tzset)
-        code, out = self.run_it(json.dumps(here()), json.dumps(build.machine_words()), f"--runs={json.dumps(RUNS)}",
+        code, out = self.run_it(json.dumps(here()), json.dumps(build.machine_words()), f"--runs={json.dumps(UNTOLD)}",
                                 f"--kept={json.dumps(KEPT)}")
         self.assertEqual(code, 0)
         made = json.loads(out)
-        self.assertEqual(made["nodes"][:2], json.loads(json.dumps(drawn()["nodes"][:2])))
+        self.assertEqual(made["nodes"][:2], json.loads(json.dumps(drawn(runs=UNTOLD)["nodes"][:2])))
         self.assertEqual(nodes(made)["machine:build-01"]["sub"], "1 space, Codex waiting")
         self.assertEqual(nodes(made)["network:zerotier"]["sub"], "none yet: add one by its address")
 
@@ -332,10 +336,10 @@ class Command(unittest.TestCase):
         time.tzset()
         self.addCleanup(time.tzset)
         set_attrs(self, sys, stdin=io.StringIO(json.dumps(here())))
-        code, out = self.run_it("-", json.dumps(build.machine_words()), f"--runs={json.dumps(RUNS)}",
+        code, out = self.run_it("-", json.dumps(build.machine_words()), f"--runs={json.dumps(UNTOLD)}",
                                 f"--kept={json.dumps(KEPT)}")
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(out)["nodes"], json.loads(json.dumps(drawn()["nodes"])))
+        self.assertEqual(json.loads(out)["nodes"], json.loads(json.dumps(drawn(runs=UNTOLD)["nodes"])))
         # more than it reads, or nothing: no look
         err = io.StringIO()
         set_attrs(self, machine_graph, LOOK_MOST=64)
@@ -346,14 +350,17 @@ class Command(unittest.TestCase):
         self.assertIn("usage: machine_graph.py LOOK WORDS", err.getvalue())
 
     def test_what_it_is_given_is_checked(self):
-        runs = {"lumen-api": {"spaces": 10 ** 9, "agents": [["evil\x1b]0;x\x07", "blocked"], "x"]},
-                "a;b": {"spaces": 1, "agents": []}, "kelp-ci": "many"}
+        runs = {"lumen-api": {"spaces": 10 ** 9, "agents": [["evil\x1b]0;x\x07", "blocked", None], "x"]},
+                "a;b": {"spaces": 1, "agents": []}, "kelp-ci": "many",
+                "build-01": {"spaces": 1, "agents": [["codex", "blocked", -5], ["codex", "blocked", "4m"],
+                                                     ["codex", "blocked"], ["claude", "working", None]]}}
         code, out = self.run_it(json.dumps(here()), json.dumps({"machines.network_local": "Local network",
                                                                 "machines.x": 7}),
                                 f"--runs={json.dumps(runs)}", "--kept=[1, 2]")
         self.assertEqual(code, 0)
         made = nodes(json.loads(out))
         self.assertIsNone(made["machine:lumen-api"]["sub"])      # a count past any herdr keeps, no agent: no runs
+        self.assertEqual(made["machine:build-01"]["sub"], "1 space, Claude working")     # no wait of a time's shape
         self.assertEqual(made["machine:lab-pi"]["properties"]["state"], None)       # herdr's list not of its shape
         self.assertEqual(made["network:local"]["title"], "Local network")
         self.assertEqual(made["network:tailscale"]["title"], "")              # a word it was not given says nothing

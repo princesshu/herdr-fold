@@ -30,6 +30,7 @@ from screen import (CONTENT, INSET, MAIN_BUTTON, SPIN, SPINNER, Canvas, Style, a
 from settings import CLOSE_CELLS  # noqa: E402
 from usage_view import Row  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
+from words import WAIT_SINCE  # noqa: E402
 from widgets import Confirm, Menu, wrap  # noqa: E402
 
 # two folders up from the plugin, where herdr-fold installs it: the package's record (install.sh's setup-folder) and
@@ -132,15 +133,22 @@ def kept(text):
 
 
 def machine_runs(call, label):
-    """On a job's thread: what runs on machine LABEL as herdr's own list tells (its workspaces, its agents' states);
-    None where herdr cannot tell."""
+    """On a job's thread: what runs on machine LABEL as herdr's own list tells (its workspaces, its agents' states and
+    since when each waits on you, its AI Sessions' WAIT_SINCE token); None where herdr cannot tell."""
     try:
         spaces = call("--machine", label, "workspace", "list").get("workspaces")
         agents = call("--machine", label, "agent", "list").get("agents")
     except RuntimeError:
         return None
-    return {"spaces": len(listed(spaces)), "agents": [(one.get("agent"), one.get("agent_status"))
+    return {"spaces": len(listed(spaces)), "agents": [(one.get("agent"), one.get("agent_status"), wait_since(one))
                                                       for one in listed(agents) if isinstance(one, dict)]}
+
+
+def wait_since(agent):
+    """Since when AGENT waits on you (seconds since 1970), as its machine's AI Sessions told; None where it did not."""
+    tokens = agent.get("tokens")
+    told = tokens.get(WAIT_SINCE) if isinstance(tokens, dict) else None
+    return int(told) if isinstance(told, str) and told.isascii() and told.isdigit() and len(told) <= 11 else None
 
 
 def run_names(found, held):
@@ -530,7 +538,7 @@ class MachinesView(Loop):
         at = self.stop_at(stops)
         x = INSET + 1 + len(after(self.icons))          # under a head's name: its machines' dots
         rows = [found for group in groups for found in group["machines"]]
-        rights = {found["name"]: right_words(found, self.runs.get(found["name"])) for found, _ in rows}
+        rights = {found["name"]: right_words(found, self.runs.get(found["name"]), self.now()) for found, _ in rows}
         system = max([width(found["os"]) for found, _ in rows] + [0])
         widest = max([width(words) for words, _ in rights.values()] + [0])
         natural = max([x + 4 * depth + 2 + width(found["name"]) for found, depth in rows] + [0]) + 2

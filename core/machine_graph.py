@@ -8,7 +8,7 @@ import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 from icons import NETWORKS  # noqa: E402
-from words import THIS_COMPUTER, counted  # noqa: E402
+from words import THIS_COMPUTER, WAIT, counted, waited  # noqa: E402
 
 MOST = 256                    # the machines, and a network's names to add, one look gives at most
 ROUTES = 8                    # a machine's routes, at most
@@ -32,7 +32,7 @@ OFFLINE = ("machines.why_offline", "machines.why_offline_unseen")         # sent
 
 OTHER, BETWEEN = "Other", " › "
 BY_ADDRESS = "none yet: add one by its address"          # ZeroTier and WireGuard name no machine to offer
-CONNECTED, NOT_CONNECTED, AWAY, WAITING = "connected", "not connected", "unreachable", "waiting"
+CONNECTED, NOT_CONNECTED, AWAY = "connected", "not connected", "unreachable"
 IN_USE, STANDBY = "in use", "standby"
 ACTIONS = {"status": "Status", "again": "Set up again", "remove": "Remove…", "through": "Look around from here…",
            "check": "Check again", "copy": "Copy command"}
@@ -127,15 +127,18 @@ def seen(said):
 
 
 def checked_runs(value):
-    """What runs on each machine as a client tells it ({name: {"spaces", "agents": [[agent, state]]}}), checked: a name
-    of its shape, a count within herdr's, each agent and its state a plain word; anything else dropped."""
+    """What runs on each machine as a client tells it ({name: {"spaces", "agents": [[agent, state, since]]}}), checked:
+    a name of its shape, a count within herdr's, each agent and its state a plain word, since when it waits on you a
+    time (None: not told); anything else dropped."""
     found = {}
     for name, one in list(value.items())[:MOST] if isinstance(value, dict) else ():
         spaces = number(one.get("spaces"), SPACES) if isinstance(one, dict) else None
         if name_ok(name) and spaces is not None:
             agents = listed(one.get("agents"), AGENTS_MOST)
-            found[name] = {"spaces": spaces, "agents": [pair for pair in agents if isinstance(pair, list) and len(
-                pair) == 2 and all(isinstance(word, str) and WORD.fullmatch(word) for word in pair)]}
+            found[name] = {"spaces": spaces, "agents": [one for one in agents if isinstance(one, list) and len(one) == 3
+                                                        and all(isinstance(word, str) and WORD.fullmatch(word)
+                                                                for word in one[:2])
+                                                        and (one[2] is None or number(one[2], 10 ** 11) is not None)]}
     return found
 
 
@@ -242,7 +245,12 @@ def first_command(why):
 
 
 def waiting(runs):
-    return any(status == "blocked" for _, status in (runs or {}).get("agents", ()))
+    return any(status == "blocked" for _, status, _ in (runs or {}).get("agents", ()))
+
+
+def wait_words(since, now):
+    """How long an agent waits on you, as a Space row says it: its word alone where no one told since when."""
+    return WAIT["word"] if since is None else waited(now - since)
 
 
 def way_words(figures):
@@ -251,24 +259,25 @@ def way_words(figures):
                                   else f"{figures['login_ms']} ms"]))
 
 
-def right_words(one, runs):
-    """What a machine's row says at its right, (words, tone): unreachable while away, waiting while an agent there
-    waits on you, else the way to it."""
+def right_words(one, runs, now):
+    """What a machine's row says at its right, (words, tone): unreachable while away, how long the agent there that
+    waits longest has waited on you, as its machine's head in Spaces says it, else the way to it."""
     if one["why"]:
         return AWAY, "muted"
     if waiting(runs):
-        return WAITING, "warn"
+        told = [since for _, status, since in runs["agents"] if status == "blocked" and since is not None]
+        return wait_words(min(told, default=None), now), "warn"
     return way_words(one["figures"]), "muted"
 
 
-def runs_parts(runs):
-    """What runs on a machine [[words, tone]]: its spaces, then each agent working or waiting on you."""
-    count = runs["spaces"]
-    parts = [[counted(count, "space"), "text"]]
-    for agent, status in runs["agents"]:
+def runs_parts(runs, now):
+    """What runs on a machine [[words, tone]]: its spaces, then each agent working or waiting on you, for how long."""
+    parts = [[counted(runs["spaces"], "space"), "text"]]
+    for agent, status, since in runs["agents"]:
         if agent in AGENTS and status in ("blocked", "working"):
-            parts += [[", ", "text"], [f"{AGENTS[agent]} {'waiting' if status == 'blocked' else 'working'}",
-                                       "warn" if status == "blocked" else "text"]]
+            blocked = status == "blocked"
+            parts += [[", ", "text"], [f"{AGENTS[agent]} {wait_words(since, now) if blocked else 'working'}",
+                                       "warn" if blocked else "text"]]
     return parts
 
 
@@ -335,6 +344,7 @@ def machine_properties(one, found, t, runs=None, kept=None, now=None):
     (FOUND: seen()'s; RUNS, KEPT: what runs, herdr's machines): why it is away, its address or routes, user, network,
     the way behind another, key, when seen, what runs; its actions."""
     machines, name, why = {other["name"]: other for other in found["machines"]}, one["name"], one["why"]
+    now = time.time() if now is None else now
     state = {"text": AWAY, "tone": "muted"} if why else {"text": CONNECTED, "tone": "ok"} if (kept or {}).get(name) \
         else {"text": NOT_CONNECTED, "tone": "muted"} if kept is not None else None
     lines, routes = [], one["routes"]
@@ -356,10 +366,10 @@ def machine_properties(one, found, t, runs=None, kept=None, now=None):
     if one["key"]:
         line("Key", short_key(one["key"]))
     if one["figures"]["seen"] and (why or {}).get("key") not in OFFLINE:
-        line("Last seen", seen_words(one["figures"]["seen"], time.time() if now is None else now))
+        line("Last seen", seen_words(one["figures"]["seen"], now))
     there = (runs or {}).get(name)
     if there and not why:
-        lines.append(["Runs", runs_parts(there), [], None])
+        lines.append(["Runs", runs_parts(there, now), [], None])
     return properties(name, state, lines, why_lines(why, t) if why else [], first_command(why), machine_actions(one))
 
 
@@ -432,7 +442,7 @@ def graph(found, t, runs=None, kept=None, now=None):
             name, why, there = one["name"], one["why"], runs.get(one["name"])
             jump = one["through"] if one["network"] == "through" and one["through"] in machines \
                 and one["through"] != name else None
-            parts = [[AWAY, "bad"]] if why else runs_parts(there) if there else [[NOT_CONNECTED, "muted"]] * (
+            parts = [[AWAY, "bad"]] if why else runs_parts(there, now) if there else [[NOT_CONNECTED, "muted"]] * (
                 kept is not None and not kept.get(name))
             nodes.append(node(machine_id(name), "through" if depth else "machines", "machine", name, parts,
                               icon="server", tag=one["os"] or None,

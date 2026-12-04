@@ -14,6 +14,9 @@ import sys
 import tempfile
 import time
 
+sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
+from words import WAIT_SINCE, waited  # noqa: E402  its copy of core/words.py (tools/build.py's): the wait's words
+
 SOCKET_PATH = os.environ.get("HERDR_SOCKET_PATH") or os.path.expanduser("~/.config/herdr/herdr.sock")
 PLUGIN_ID = os.environ.get("HERDR_PLUGIN_ID")
 SOURCE = f"plugin:{PLUGIN_ID}" if PLUGIN_ID else "herdr-fold"
@@ -305,16 +308,6 @@ def names_path():
     return state_path("names.json")
 
 
-def waited(seconds):
-    """A wait as its Space row says it: under a minute, then whole minutes, hours, days."""
-    minutes = int(seconds // 60)
-    if minutes < 1:
-        return "waiting <1m"
-    for unit, size in (("d", 1440), ("h", 60), ("m", 1)):
-        if minutes >= size:
-            return f"waiting {minutes // size}{unit}"
-
-
 def load_waits():
     """waits.json: each waiting agent's pane → its state change and since when; {} when missing or damaged (a wait
     recorded there then only starts again)."""
@@ -336,8 +329,8 @@ def still_unread(was, pane, focused):
 
 def report_waits(agents, now, focused=None):
     """Each agent waiting on you, since its last state change (herdr's state_change_seq) or since it was marked
-    unread, kept in waits.json; each workspace's $waiting token set to its longest wait, or cleared, where it changed.
-    FOCUSED: the pane a focus change went to. Whether any agent waits."""
+    unread, in waits.json and its pane's WAIT_SINCE token (the Mac's Machines view reads it); each workspace's $waiting
+    token its longest wait, or cleared, as it changed. FOCUSED: the pane the focus went to. Whether any waits."""
     with locked(state_path("waits.json.lock")):
         known, waits = load_waits(), {}
         for agent in agents:
@@ -355,9 +348,13 @@ def report_waits(agents, now, focused=None):
             write_json(state_path("waits.json"), waits)
     first = {}
     for agent in agents:
-        if agent["pane_id"] in waits:
-            space = agent["workspace_id"]
-            first[space] = min(first.get(space, now), waits[agent["pane_id"]]["since"])
+        pane, space = agent["pane_id"], agent["workspace_id"]
+        since = waits[pane]["since"] if pane in waits else None
+        if since is not None:
+            first[space] = min(first.get(space, now), since)
+        told = None if since is None else str(int(since))
+        if current_tokens(agent).get(WAIT_SINCE) != told:
+            call("pane.report_metadata", {"pane_id": pane, "source": SOURCE, "tokens": {WAIT_SINCE: told}})
     for space in call("workspace.list", {}).get("result", {}).get("workspaces", []):
         ws = space["workspace_id"]
         want = waited(now - first[ws]) if ws in first else None

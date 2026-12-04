@@ -16,6 +16,7 @@ import { appMachines, graphPipe, importCommand, lastLine, machineCommand, machin
 import { panelSurface } from "./menus.js";
 import { actButton, BUTTON, codeFont, icon, networkMark, PAD, viewId } from "./parts.js";
 import { addMachine, showInSpaces } from "./sidebar.js";
+import { agentWaits } from "./spaces.js";
 
 const POLL = 60000;                // ms between two looks while it shows a look with no login (none in the background)
 const LOOK_MS = 90000;             // ms a look takes at most: each network's client 5 s, a route 2 s a machine
@@ -112,8 +113,9 @@ export class MachinesView {
         const app = listed.code === 0 ? JSON.parse(listed.stdout) : null;
         const setup = setupFolder(await readTextFile(`${home()}/${SETUP_FILE}`));
         const folder = setup && await readTextFile(`${setup}/machines.sh`) ? setup : null;
+        const runs = machineRuns(spaces(), agents(), agentWaits());
         const given = /** @type {[string, string, string]} */ ([JSON.stringify(MACHINE_WORDS),
-          `--runs=${JSON.stringify(machineRuns(spaces(), agents()))}`, `--kept=${JSON.stringify(machinesKept(app))}`]);
+          `--runs=${JSON.stringify(runs)}`, `--kept=${JSON.stringify(machinesKept(app))}`]);
         const [name, args] = graphPipe(await this.here(), MACHINE_GRAPH, given, NETWORKS, [`${home()}/${LIST_FILE}`,
           ...(login ? ["--login"] : []), ...appMachines(app).flat()]);
         const done = await exec(name, args, { cwd: home(), timeout: login ? CHECK_MS : LOOK_MS });

@@ -124,27 +124,28 @@ Plain marks, a plain one), its name, its state while it is not on (`off` and `no
 `signed out`, `expired`, `needs approval`, `no management server` in yellow) and its machines' count (none while it has
 none of its own). A machine behind another stands under it after `└`; one on two routes is one row, under the route in
 use. A machine's row has its dot (green, dim while away), its name, its system in one column for all, and at its right
-the way to it as its network tells (`direct`, `relayed`, NetBird's own time), `waiting` in yellow while an agent there
-waits on you, or `unreachable`. A network with none of its machines added yet: Tailscale and NetBird offer theirs (`+
-Add 4 machines…`: a click, or ↓ onto it and Enter, asks about each in a terminal tab, then sets up the ones you took);
-ZeroTier and WireGuard, which name none, say one is added by its address. With no machine on the list it says so at its
-top (`No machine on the list yet.`, and `Ctrl+B, Shift+M adds one` where no network offers any), and nothing is chosen
-that would start those questions: Enter does nothing until you move onto a row.
+the way to it as its network tells (`direct`, `relayed`, NetBird's own time), `waiting 4m` in yellow while an agent
+there waits on you (the longest wait, as that machine's AI Sessions tells it; `waiting` alone where it tells none), or
+`unreachable`. A network with none of its machines added yet: Tailscale and NetBird offer theirs (`+ Add 4 machines…`: a
+click, or ↓ onto it and Enter, asks about each in a terminal tab, then sets up the ones you took); ZeroTier and
+WireGuard, which name none, say one is added by its address. With no machine on the list it says so at its top (`No
+machine on the list yet.`, and `Ctrl+B, Shift+M adds one` where no network offers any), and nothing is chosen that would
+start those questions: Enter does nothing until you move onto a row.
 
 The chosen machine's properties: its name with `connected`, `not connected` (herdr keeps no such machine) or
 `unreachable`, then, label left and value right, why it is away and what to do, in the sentences `./machines.sh` says
 ([When a machine is away](remote-machines.md#when-a-machine-is-away)); its address and user, or its routes, the one in
 use first; its network, the way to it behind another (`This computer › Tailscale › lumen-api › build-01`), its host key
 cut short, when it was last seen, and what runs there as herdr's own list tells (its spaces, an agent working or
-waiting). Its buttons run `./machines.sh` in a terminal tab on this Mac, so the questions and a fingerprint stay in a
-terminal: Status, Set up again (`add`), Remove (asked first: `Take build-01 off the list, and herdr-fold off it?`) and,
-on a Linux or macOS machine, ⋯'s Look around from here (`through`); an unreachable one has Check again and Copy command
-(its sentence's command) in their place. ↑ ↓ choose, ← → a button, Enter presses it, `r` Refresh, `s` Status, `g` the
-graph; Esc, `q`, its × or a click outside closes it. Its foot says `g Graph`, `r Refresh`, `s Status` and `Esc`, each a
-click away too (one it cannot do yet dim). It looks when it opens and once a minute while open, never in the
-background, with no login and nothing scanned: `core/networks.py`'s look, the app's, and herdr's own list of its
-machines. `r` is the app's Refresh: a login to each machine (`Checking…` meanwhile), and the look it gives stays till
-asked again.
+waiting, for how long). Its buttons run `./machines.sh` in a terminal tab on this Mac, so the questions and a
+fingerprint stay in a terminal: Status, Set up again (`add`), Remove (asked first: `Take build-01 off the list, and
+herdr-fold off it?`) and, on a Linux or macOS machine, ⋯'s Look around from here (`through`); an unreachable one has
+Check again and Copy command (its sentence's command) in their place. ↑ ↓ choose, ← → a button, Enter presses it, `r`
+Refresh, `s` Status, `g` the graph; Esc, `q`, its × or a click outside closes it. Its foot says `g Graph`, `r Refresh`,
+`s Status` and `Esc`, each a click away too (one it cannot do yet dim). It looks when it opens and once a minute while
+open, never in the background, with no login and nothing scanned: `core/networks.py`'s look, the app's, and herdr's own
+list of its machines. `r` is the app's Refresh: a login to each machine (`Checking…` meanwhile), and the look it gives
+stays till asked again.
 
 `g` shows how the machines connect, as a tree in the preview tab (as the Agent view's `g` shows the agent's graph), and
 the view closes; More's Machines graph, under Machines…, opens the same tree without the view (`Loading machines…` on

@@ -1,6 +1,6 @@
 """How both clients say a model, a figure and a time: a model's name (Opus 5.5, GPT-5 Codex), its family and its context
 window (the price table's, model_windows.py); a token count by the one number rule, a share as a percent; how long
-ago."""
+ago, and how long an agent waits on you."""
 import re
 import sys
 import time
@@ -13,6 +13,10 @@ ONE_M = "[1m]"                  # Claude's spelling of a model with its 1M-token
 THIS_COMPUTER = "This computer"  # the machine herdr-fold runs on, in both clients (a graph's column, a run's place)
 MAKERS = ("anthropic", "openai")                        # a model id's maker, before it
 FAMILIES = ("opus", "sonnet", "haiku")                  # Claude's families by name; every model of OpenAI's: codex
+# an agent's wait on you as both clients say it (a Space row, the Machines graph): its word, under a minute, its units
+# in minutes, the largest first (helper.js's WAIT, the app's); and the pane token AI Sessions keeps since when in
+WAIT = {"word": "waiting", "under": "<1m", "units": [["d", 1440], ["h", 60], ["m", 1]]}
+WAIT_SINCE = "waiting_since"    # seconds since 1970, which the Mac's Machines view reads on another machine
 
 
 def counted(n, one):
@@ -99,3 +103,10 @@ def since(then, now=None):
         if seconds >= size:
             return f"{int(seconds // size)}{unit}"
     return "now"
+
+
+def waited(seconds):
+    """A wait of SECONDS as WAIT says it: waiting <1m, then whole minutes, hours or days (waiting 4m, waiting 2h)."""
+    minutes = int(seconds // 60)
+    unit = next((one for one in WAIT["units"] if minutes >= one[1]), None)
+    return f"{WAIT['word']} {minutes // unit[1]}{unit[0]}" if unit else f"{WAIT['word']} {WAIT['under']}"

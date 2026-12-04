@@ -1,6 +1,6 @@
-"""Writes the copies of core/, the shared data layer: into the TUI sidebar (src/plugins/sidebar/), Spaces (git.py), the
-status line (usage.py, theme.py), the Herdr app mod (helper.js, the source it runs with Python's -c on the space's
-machine; icons.js, the icons); and the app's themes, from the TUI's. Edit those, run this; test_tools_build checks."""
+"""Writes the copies of core/, the shared data layer: into the TUI sidebar (src/plugins/sidebar/), Spaces (git.py), AI
+Sessions (words.py), the status line (usage.py, theme.py), the Herdr app mod (helper.js, the source it runs with -c on
+the space's machine; icons.js, the icons); the app's themes, from the TUI's. Edit those, run this; test_tools_build."""
 import ast
 import importlib.util
 import io
@@ -15,6 +15,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIDEBAR = os.path.join("src", "plugins", "sidebar")
 # Spaces' copies: core/git.py, its Spaces row's repository inside a folder (the app's list's too), and its imports
 SPACES, SPACES_CORE = os.path.join("src", "plugins", "spaces"), ["git.py"]
+# AI Sessions': core/words.py, how long an agent waits on you as a Space row says it, and its imports
+SESSIONS, SESSIONS_CORE = os.path.join("src", "plugins", "sessions-view"), ["words.py"]
 # the status line's (src/statusline.py, both clients'): the limits every chat told, the sidebar's colors, and their
 # imports
 STATUSLINE, STATUSLINE_CORE = "src", ["usage.py", "theme.py"]
@@ -161,8 +163,8 @@ def js_note():
     """helper.js's opening comment: where it comes from, and what it is for."""
     return ["// @ts-check",
             "// Generated from core/ by tools/build.py (change them there): each module's source, run with "
-            "Python's -c; its tables",
-            "// tables: MEDIA_*, AGENT_*, CHATS_*, RUN_*, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, GITHUB_FILTERS, "
+            "Python's -c; its tables:",
+            "// MEDIA_*, AGENT_*, CHATS_*, RUN_*, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, GITHUB_FILTERS, WAIT, "
             "MACHINE_WORDS."]
 
 
@@ -346,8 +348,8 @@ def outputs():
             for name in sorted(os.listdir(os.path.join(ROOT, "core")))
             if name.endswith(".py") and name not in MOD_ONLY | SCRIPTS_ONLY}
     made.update({os.path.join(folder, name): f"# {note(name)}\n" + core(name)
-                 for folder, names in ((SPACES, SPACES_CORE), (STATUSLINE, STATUSLINE_CORE),
-                                       (CONFIG, CONFIG_CORE))
+                 for folder, names in ((SPACES, SPACES_CORE), (SESSIONS, SESSIONS_CORE),
+                                       (STATUSLINE, STATUSLINE_CORE), (CONFIG, CONFIG_CORE))
                  for name in with_imports(names)})
     themes, own = tui_themes()
     for path, sources in HELPERS.items():
@@ -365,6 +367,7 @@ def outputs():
         lines.append(f"export const ISSUES_STALE = {module('github').STALE};")       # seconds: a list asked again
         lines.append(f"export const REVIEW_WORDS = {json.dumps(module('github').REVIEW_WORDS, indent=2)};")
         lines.append(f"export const GITHUB_FILTERS = {json.dumps(module('github').FILTERS, indent=2)};")
+        lines.append(f"export const WAIT = {json.dumps(module('words').WAIT)};")
         lines.append(f"export const MACHINE_WORDS = {words_js(machine_words())};")
         # the app's herdr-fold themes by the TUI's names, in its order (Cmd+Shift+T's list)
         names = {f"herdr-fold-{theme['id']}": theme["name"] for theme in themes}

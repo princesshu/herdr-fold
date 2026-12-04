@@ -75,9 +75,12 @@ export async function pickSpace() {
   if (folder) await newSpace({ machine: "", folder });
 }
 
+/** Each agent waiting on you: since when, and Cmd + Shift + U's mark (the Machines graph's waits too). */
+export const agentWaits = () => /** @type {Record<string, any>} */ (shared(WAITS) ?? {});
+
 /** The waits as the agents are now, written only when they changed; kept while the sidebar is folded too. */
 function trackWaits() {
-  const known = /** @type {Record<string, any>} */ (shared(WAITS) ?? {});
+  const known = agentWaits();
   const next = nextWaits(known, agents(), Date.now(), focused()?.pane ?? null);
   if (JSON.stringify(next) !== JSON.stringify(known)) setShared(WAITS, next);
 }
@@ -85,11 +88,11 @@ function trackWaits() {
 /** Cmd + Shift + U: the focused pane's agent marked unread, waiting on you again; marked already, unmarked. */
 export function markUnread() {
   const pane = focused()?.pane, agent = agents().find((a) => a.pane === pane);
-  if (agent) setShared(WAITS, toggleUnread(/** @type {any} */ (shared(WAITS) ?? {}), agent, Date.now()));
+  if (agent) setShared(WAITS, toggleUnread(agentWaits(), agent, Date.now()));
 }
 
 /** Since when an agent or a chat in each space waits on you. */
-export const waitsBySpace = () => spaceWaits(/** @type {any} */ (shared(WAITS) ?? {}), agents(), chatWaits().spaces);
+export const waitsBySpace = () => spaceWaits(agentWaits(), agents(), chatWaits().spaces);
 
 /** The spaces' colors as every app mod keeps them, one given to a new space. */
 export function spaceColorsKept() {

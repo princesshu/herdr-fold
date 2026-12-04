@@ -1,5 +1,5 @@
-"""Tests for core/words.py: how both clients say a model (its name, its family, its context window) and a figure (a
-token count by the number rule, a share as a percent)."""
+"""Tests for core/words.py: how both clients say a model (its name, its family, its context window), a figure (a
+token count by the number rule, a share as a percent) and an agent's wait on you."""
 import importlib.util
 import json
 import os
@@ -90,6 +90,16 @@ class Models(unittest.TestCase):
                                       prices),
                          {"claude-opus-5-5": 1000000, "gpt-5-codex": 272000})
         self.assertEqual(json.loads(json.dumps(model_windows.WINDOWS)), model_windows.WINDOWS)
+
+
+class Waits(unittest.TestCase):
+    def test_a_wait_reads_in_minutes_then_hours_then_days(self):
+        # a Space row's and the Machines graph's; the app's waited() reads the same table (helper.js's WAIT)
+        for seconds, said in ((-5, "waiting <1m"), (59, "waiting <1m"), (60, "waiting 1m"),
+                              (12 * 60 + 59, "waiting 12m"), (2 * 3600 + 59 * 60, "waiting 2h"),
+                              (3 * 86400 + 5, "waiting 3d")):
+            with self.subTest(seconds):
+                self.assertEqual(words.waited(seconds), said)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,8 @@ src/theme.py                                | .config/herdr-fold/theme.py | all 
 src/statefile.py                            | .config/herdr-fold/statefile.py | all | both
 src/plugins/sessions-view/herdr-plugin.toml | .config/herdr-fold/plugins/sessions-view/herdr-plugin.toml | all | tui
 src/plugins/sessions-view/sessions.py       | .config/herdr-fold/plugins/sessions-view/sessions.py | all | tui
+src/plugins/sessions-view/words.py          | .config/herdr-fold/plugins/sessions-view/words.py | all | tui
+src/plugins/sessions-view/model_windows.py  | .config/herdr-fold/plugins/sessions-view/model_windows.py | all | tui
 src/plugins/sessions-view/LICENSE           | .config/herdr-fold/plugins/sessions-view/LICENSE | all | tui
 src/plugins/spaces/herdr-plugin.toml        | .config/herdr-fold/plugins/spaces/herdr-plugin.toml | all | tui
 src/plugins/spaces/spaces.py                | .config/herdr-fold/plugins/spaces/spaces.py | all | tui

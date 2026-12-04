@@ -2021,9 +2021,9 @@ test("a panel's most urgent state, as the app orders a space's: blocked, done, w
   assert.equal(urgent([null, ""]), null);
 });
 
-test("a wait as a Space row says it, as the TUI's: under a minute, then minutes, hours, days", () => {
-  assert.deepEqual([30e3, 60e3, 12 * 60e3, 61 * 60e3, 25 * 3600e3].map(waited),
-    ["waiting <1m", "waiting 1m", "waiting 12m", "waiting 1h", "waiting 1d"]);
+test("a wait as a Space row says it, core's WAIT as the TUI's: under a minute, then minutes, hours, days", () => {
+  assert.deepEqual([-5e3, 30e3, 60e3, 12 * 60e3, 61 * 60e3, 25 * 3600e3].map(waited),
+    ["waiting <1m", "waiting <1m", "waiting 1m", "waiting 12m", "waiting 1h", "waiting 1d"]);
 });
 
 test("an agent waits on you since its last change while blocked or done, and no longer once it works or idles", () => {
@@ -2956,16 +2956,19 @@ test("a Spaces head's and the status bar's marks centre to the pixel in their 28
 import { graphPipe, machineCommand, machineRuns, machinesKept } from "../mods/herdr-fold/logic.js";
 
 test("what runs on each machine, as Spaces knows it: its spaces, each agent there working or waiting on you", () => {
+  // since when Codex waits, in seconds, as Spaces keeps it; none kept for Claude: null
   const list = [{ id: "s1", machine: null }, { id: "s2", machine: "lumen-api" }, { id: "s3", machine: "lumen-api" },
     { id: "s4", machine: "build-01" }, { id: "s5", machine: "-oProxyCommand=x" }, { id: "s6", machine: "studio" }];
   const running = [{ space: "s2", status: "working", program: { key: "claude" } },
-    { space: "s4", status: "blocked", program: { key: "codex" } },
+    { address: "t4", space: "s4", status: "blocked", program: { key: "codex" } },
     { space: "s1", status: "blocked", program: { key: "claude" } },
     { space: "s3", status: "idle", program: { key: "opencode" } },
     { space: "s3", status: "working", program: { key: "Evil\u001b[2J" } }, { space: "s6", status: "done" }];
-  assert.deepEqual(machineRuns(list, running), { "lumen-api": { spaces: 2, agents: [["claude", "working"]] },
-    "build-01": { spaces: 1, agents: [["codex", "blocked"]] }, studio: { spaces: 1, agents: [] } });
-  assert.deepEqual(machineRuns([], null), {});
+  const waits = { t4: { seq: 3, since: 1_794_999_750_400 } };
+  assert.deepEqual(machineRuns(list, running, waits), { "lumen-api": { spaces: 2, agents: [["claude", "working",
+    null]] }, "build-01": { spaces: 1, agents: [["codex", "blocked", 1_794_999_750]] }, studio: { spaces: 1,
+    agents: [] } });
+  assert.deepEqual(machineRuns([], null, {}), {});
 });
 
 test("the machines herdr keeps, connected or not; a temporary one, or one of no shape, none", () => {

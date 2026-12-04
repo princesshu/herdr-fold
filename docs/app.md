@@ -563,12 +563,12 @@ per day by model, December against Codex's $150 budget, and by project](../asset
 
 A tab of the main area, one a window, under Lucide's waypoints icon: how this Mac reaches each machine on herdr-fold's
 list ([Remote machines](remote-machines.md)), as a graph in four columns: This computer, the networks (each with its
-mark, its state while it is not on, its machines' count), the machines on them with what runs there
-(`2 spaces, Claude working`, `Codex waiting` in yellow), and the machines behind another, beside their jump host. Each
-edge goes the way a machine is reached: solid where the network says direct, dashed where it relays, dotted and faint
-for a machine's other route (`standby route`), red and dashed where it is away; its label says the way and the time a
-login took. The Spaces head's waypoints button opens it, and the status bar's machine opens it on that machine; opened
-again, the same tab is shown, in whichever space it is.
+mark, its state while it is not on, its machines' count), the machines on them with what runs there (`2 spaces, Claude
+working`, `Codex waiting 4m` in yellow), and the machines behind another, beside their jump host. Each edge goes the way
+a machine is reached: solid where the network says direct, dashed where it relays, dotted and faint for a machine's
+other route (`standby route`), red and dashed where it is away; its label says the way and the time a login took. The
+Spaces head's waypoints button opens it, and the status bar's machine opens it on that machine; opened again, the same
+tab is shown, in whichever space it is.
 
 A press on a node chooses it: its properties stand at the canvas's lower left, as on the Agents tab (dragged by their
 head anywhere on the canvas, where they stay; a double click on it puts them back), the same rows the TUI's Machines

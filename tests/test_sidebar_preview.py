@@ -631,8 +631,8 @@ class MachinesTree(unittest.TestCase):
     @staticmethod
     def spec(netbird="on"):
         runs = {name: {"spaces": 1, "agents": []} for name in ("harbor-web", "studio", "lab-pi", "vps-edge")}
-        runs.update({"lumen-api": {"spaces": 2, "agents": [["claude", "working"]]},
-                     "build-01": {"spaces": 1, "agents": [["codex", "blocked"]]}})
+        runs.update({"lumen-api": {"spaces": 2, "agents": [["claude", "working", None]]},
+                     "build-01": {"spaces": 1, "agents": [["codex", "blocked", LOOKED - 4 * 60 - 10]]}})
         made = machine_graph.graph(machine_graph.seen(machines_look(netbird)), machines_view.catalog(PACKAGE), runs,
                                    None, LOOKED)
         return preview.machines_spec(layers.tree_rows(made, icons=False, now=LOOKED))
@@ -659,16 +659,17 @@ class MachinesTree(unittest.TestCase):
             "├ T Tailscale",
             at((0, "│ ├ harbor-web"), (16, "linux"), (23, "relayed"), (38, "1 space")),
             at((0, "│ ├ lumen-api"), (16, "linux"), (23, "direct"), (38, "2 spaces, Claude working")),
-            at((0, "│ │ ├ build-01"), (16, "linux"), (38, "1 space, Codex waiting")),
+            at((0, "│ │ ├ build-01"), (16, "linux"), (38, "1 space, Codex waiting 4m")),
             at((0, "│ │ └ db-02"), (16, "linux"), (23, "unreachable")),
             at((0, "│ └ studio"), (16, "macos"), (23, "standby, in use: Local network"))])
         self.assertEqual(wide[13:18], ["├ Z ZeroTier  none yet: add one by its address", "└ ⊕ Public",
                                        at((0, "  └ vps-edge"), (16, "linux"), (38, "1 space")), "",
                                        "Checked today 11:06"])
         narrow = [pager.plain(row).rstrip() for row in shown.rows(60, 23)]
-        self.assertEqual(narrow[6], at((0, "│ ├ lumen-api"), (16, "linux"), (23, "direct"),
-                                       (38, "2 spaces, Claude worki")))
-        self.assertEqual(narrow[:6] + narrow[7:], wide[:6] + wide[7:])          # every other row whole
+        self.assertEqual(narrow[6:8], [at((0, "│ ├ lumen-api"), (16, "linux"), (23, "direct"),
+                                          (38, "2 spaces, Claude worki")),
+                                       at((0, "│ │ ├ build-01"), (16, "linux"), (38, "1 space, Codex waiting"))])
+        self.assertEqual(narrow[:6] + narrow[8:], wide[:6] + wide[8:])          # every other row whole
 
     def test_netbird_off_says_why_under_its_name_and_its_machines_are_unreachable(self):
         shown = pager.viewer(self.spec("off"))

@@ -271,13 +271,13 @@ class SyncNames(unittest.TestCase):
 
 class Waits(unittest.TestCase):
     """How long an agent waits on you (blocked, or done and not seen yet), as its workspace's $waiting token: the
-    theme's Space rows show it beside the name."""
+    theme's Space rows show it beside the name; since when, as its pane's token: the Mac's Machines view reads it."""
 
     def setUp(self):
         self.state = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.state)
         set_env(self, HERDR_PLUGIN_STATE_DIR=self.state)
-        self.tokens, self.reports, self.agents = {"w1": {}, "w2": {}}, [], []
+        self.tokens, self.reports, self.agents, self.since = {"w1": {}, "w2": {}}, [], [], []
 
         def call(method, params):
             if method == "agent.list":
@@ -285,6 +285,9 @@ class Waits(unittest.TestCase):
             if method == "workspace.list":
                 return {"result": {"workspaces": [{"workspace_id": ws, "tokens": dict(tokens)}
                                                   for ws, tokens in self.tokens.items()]}}
+            if method == "pane.report_metadata":
+                self.assertEqual(params["source"], sessions.SOURCE)
+                self.since.append((params["pane_id"], params["tokens"][sessions.WAIT_SINCE]))
             if method == "workspace.report_metadata":
                 self.reports.append((params["workspace_id"], params["tokens"]["waiting"]))
                 self.assertEqual(params["source"], sessions.SOURCE)
@@ -299,17 +302,20 @@ class Waits(unittest.TestCase):
     def agent(self, pane, status, seq=1):
         return {"pane_id": pane, "workspace_id": pane.split(":")[0], "agent_status": status, "state_change_seq": seq}
 
-    def test_a_wait_reads_in_minutes_then_hours_then_days(self):
-        self.assertEqual(sessions.waited(59), "waiting <1m")
-        self.assertEqual(sessions.waited(12 * 60 + 59), "waiting 12m")
-        self.assertEqual(sessions.waited(2 * 3600 + 59 * 60), "waiting 2h")
-        self.assertEqual(sessions.waited(3 * 86400 + 5), "waiting 3d")
-
     def test_a_blocked_agent_waits_from_its_state_change_on(self):
         self.agents = [self.agent("w1:p1", "blocked", seq=4)]
         self.assertTrue(sessions.report_waits(self.agents, 1000.0))
         self.assertTrue(sessions.report_waits(self.agents, 1000.0 + 12 * 60))
         self.assertEqual(self.reports, [("w1", "waiting <1m"), ("w1", "waiting 12m")])
+
+    def test_each_waiting_agent_tells_since_when_on_its_pane(self):
+        # in whole seconds, once (herdr keeps it), gone when the wait ends; a pane that never waited is told nothing
+        blocked, idle = self.agent("w1:p1", "blocked", seq=4), self.agent("w1:p2", "idle")
+        sessions.report_waits([blocked, idle], 1000.5)
+        blocked["tokens"] = {sessions.WAIT_SINCE: "1000"}
+        sessions.report_waits([blocked, idle], 1000.5 + 12 * 60)
+        sessions.report_waits([dict(blocked, agent_status="working", state_change_seq=5), idle], 1000.5 + 13 * 60)
+        self.assertEqual(self.since, [("w1:p1", "1000"), ("w1:p1", None)])
 
     def test_a_done_agent_not_seen_yet_waits_too(self):
         sessions.report_waits([self.agent("w1:p1", "done")], 1000.0)
