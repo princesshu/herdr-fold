@@ -162,9 +162,8 @@ if [ -n "$tui" ]; then
 fi
 # This Mac's state (the machine list and the private word list stay: written by you), and the sidebar plugin's (each
 # file with its lock): its own with the TUI (the colors, the column, the panels, handovers, previews, issues), with the
-# last part what the app shares (the settings and the linked issues; the chats' archived and index)
-[ -z "$tui" ] || rm -f "$HOME/.config/herdr-fold/setup-folder"
-[ -z "$last" ] || rm -f "$HOME/.config/herdr-fold/statusline.json"
+# last part what the app shares (the package's folder, the settings and the linked issues; the chats' archived, index)
+[ -z "$last" ] || rm -f "$HOME/.config/herdr-fold/setup-folder" "$HOME/.config/herdr-fold/statusline.json"
 remove_empty_dirs "$HOME/.config/herdr-fold"
 sidebar_state="$HOME/.local/state/herdr/plugins/herdr-fold.sidebar"
 [ -z "$tui" ] || rm -f "$sidebar_state/colors.json" "$sidebar_state/column.json" "$sidebar_state/dock.json" \
@@ -178,7 +177,8 @@ rmdir "$sidebar_state" 2>/dev/null                                  # only when 
 # the empty folders herdr keeps of the plugins taken off above (the chat names stay); with the last part, the whole
 # environment's marks once it is off (left on, it would offer the installer again on herdr's start)
 [ -z "$last" ] || [ -n "${whole_left:-}" ] || rm -f "$HOME/.local/state/herdr/plugins/herdr-fold"/offered-*
-drop_plugin_folders ${last:+herdr-fold} ${tui:+herdr-fold.sidebar herdr-fold.sessions-view herdr-fold.spaces}
+drop_plugin_folders ${last:+herdr-fold} \
+  ${tui:+herdr-fold.sidebar herdr-fold.sessions-view herdr-fold.spaces $RETIRED_PLUGIN_IDS}
 [ -z "$tui" ] || herdr server reload-config >/dev/null 2>&1         # a running herdr drops herdr-fold's keys
 
 if [ -n "$last" ]; then
@@ -191,7 +191,9 @@ if [ -n "$last" ]; then
     "$state"/.loading-colors.txt.*.tmp "$state/update.json" "$state/update.json.lock" "$state"/.update.json.*.tmp \
     "$state/time.json" "$state/usage-index.json" "$state/usage-index.json.lock" "$state"/.usage-index.json.*.tmp \
     "$state/prices.json" "$state/prices.json.lock" "$state"/.prices.json.*.tmp \
-    "$state/usage.json" "$state/usage.json.lock" "$state"/.usage.json.*.tmp   # Usage's counts, prices and budgets
+    "$state/usage.json" "$state/usage.json.lock" "$state"/.usage.json.*.tmp \
+    "$state/runs.json" "$state/runs.json.lock" "$state"/.runs.json.*.tmp   # Usage's counts, prices, budgets; Runs'
+  rm -rf "$state/drafts"                # the editor tab's drafts of changes not saved
   [ -d "$state/original" ] && find "$state/original" -depth -type d -empty -delete
   # herdr-fold's own Hosts: a machine moved to one goes back to its first route's address first, on the list and in
   # herdr (machines.sh's own remove, then add: herdr has no command that changes a saved machine's address); then the

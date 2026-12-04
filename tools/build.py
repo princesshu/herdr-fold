@@ -114,9 +114,10 @@ def imports(name):
     return found
 
 
-def slim(source):
+def slim(source, keep=False):
     """SOURCE without what Python never runs: the blank lines, those of a comment alone, a comment after code and the
-    docstrings, a body that was one alone left a pass (a string's own lines stay)."""
+    docstrings, a body that was one alone left a pass (a string's own lines stay); KEEP: each such line left blank, so
+    every statement stays on its own line number."""
     rows, rewritten = set(), {}
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
         if token.type == tokenize.COMMENT and token.line.lstrip().startswith("#") \
@@ -132,15 +133,15 @@ def slim(source):
             rows.update(range(body[0].lineno, body[0].end_lineno + 1))
             if len(body) == 1:
                 rewritten[body[0].lineno] = " " * body[0].col_offset + "pass"
-    return "\n".join(rewritten.get(n, line) for n, line in enumerate(source.split("\n"), 1)
-                     if n not in rows or n in rewritten).rstrip("\n")
+    return "\n".join(rewritten.get(n, line) if n not in rows or n in rewritten else "" for n, line in
+                     enumerate(source.split("\n"), 1) if keep or n not in rows or n in rewritten).rstrip("\n")
 
 
 def runnable(name):
     """core/NAME's source as the mod runs it, with Python's -c on the space's machine: the core modules it needs made
-    there first (imports()), each from its own source slimmed (slim(): a helper is one argument, 120 KiB at most; the
-    module itself stays whole, its lines counted from its own first), so it runs alone."""
-    source, needed = core(name), imports(name)
+    there first (imports()), each slimmed (a helper is one argument of 120 KiB, on Windows a command line of 32767
+    characters with the job's), the module itself slimmed in place (each line where it was), so it runs alone."""
+    source, needed = slim(core(name), keep=True), imports(name)
     made = "".join(f"_sys.modules[{m!r}] = _types.ModuleType({m!r})\nexec('\\n'.join([\n"
                    + "".join(f"{line!r},\n" for line in slim(core(m + ".py")).split("\n"))
                    + f"]), _sys.modules[{m!r}].__dict__)\n" for m in needed)      # its lines kept, one per line

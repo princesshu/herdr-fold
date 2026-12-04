@@ -14,7 +14,7 @@ import time
 import unittest
 
 from support import (DEFAULTS_STUB, GH_STUB, HERDR_STUB, PACKAGE, PackageHome, catalog_text,
-                     copy_package, from_homebrew, run_in_terminal, stubs)
+                     copy_package, from_homebrew, painted_model, run_in_terminal, stubs)
 
 with open(os.path.join(PACKAGE, "herdr-plugin.toml"), encoding="utf-8") as _f:
     VERSION = re.search(r'^version = "(.*)"$', _f.read(), re.M).group(1)      # the package's, its last line names it
@@ -137,14 +137,14 @@ class InstallCleanup(PackageHome, unittest.TestCase):
             return f.read().splitlines(), out
 
     def test_homebrew_does_not_run_when_every_program_is_on_the_mac(self):
-        self.on_the_mac("starship", "bat", "git-delta", "ripgrep", "ghostty")
+        self.on_the_mac("starship", "bat", "git-delta", "ripgrep", "micro", "ghostty")
         calls, out = self.homebrew_run()
         self.assertEqual(calls, [])
         self.assertIn(catalog_text("install.apps_there"), out)
 
     def test_what_is_missing_homebrew_installs_and_nothing_else(self):
         # auto-update stays on: Homebrew needs it to find current versions
-        self.on_the_mac("starship", "bat", "git-delta", "ghostty")
+        self.on_the_mac("starship", "bat", "git-delta", "micro", "ghostty")
         calls, out = self.homebrew_run()
         self.assertEqual(calls, ["1111-1 install ripgrep"])
         self.assertIn(catalog_text("install.apps_missing", "ripgrep"), out)
@@ -153,7 +153,7 @@ class InstallCleanup(PackageHome, unittest.TestCase):
         # e.g. Ghostty from its website, ripgrep from cargo
         self.on_the_mac("ghostty", "ripgrep")
         calls, _ = self.homebrew_run()
-        self.assertEqual(calls, ["1111-1 install starship bat git-delta"])
+        self.assertEqual(calls, ["1111-1 install starship bat git-delta micro"])
 
     def test_a_herdr_not_from_homebrew_gets_no_second_one(self):
         self.herdr_of_its_own()
@@ -164,12 +164,12 @@ class InstallCleanup(PackageHome, unittest.TestCase):
     def test_no_leaves_homebrew_alone_and_names_what_to_run(self):
         calls, shown = self.homebrew_run({catalog_text("install.apps_ask").strip(): "n"})
         self.assertEqual(calls, [])
-        self.assertIn(catalog_text("install.apps_later", "brew install starship bat git-delta ripgrep && "
+        self.assertIn(catalog_text("install.apps_later", "brew install starship bat git-delta ripgrep micro && "
                                    "brew install --cask ghostty"), shown)
         self.assertNotIn("== " + catalog_text("install.step_theme"), shown)
 
     def test_a_herdr_older_than_herdr_fold_needs_is_upgraded_after_the_same_yes(self):
-        self.on_the_mac("starship", "bat", "git-delta", "ripgrep", "ghostty")
+        self.on_the_mac("starship", "bat", "git-delta", "ripgrep", "micro", "ghostty")
         calls, out = self.homebrew_run(herdr="0.9.4")
         self.assertEqual(calls, ["1111-1 upgrade herdr"])
         self.assertIn(catalog_text("install.herdr_old", "0.9.5"), out)
@@ -424,7 +424,7 @@ class InstallCleanup(PackageHome, unittest.TestCase):
         calls, shown = self.homebrew_run({})
         self.assertIn(catalog_text("install.update_ask"), shown)
         self.assertIn(catalog_text("install.apps_ask"), shown)
-        self.assertIn("1111-1 install starship bat git-delta ripgrep", calls)
+        self.assertIn("1111-1 install starship bat git-delta ripgrep micro", calls)
 
     def test_from_herdrs_copy_the_update_keeps_its_choices_past_the_move(self):
         self.install()
@@ -596,7 +596,7 @@ class InstallCleanup(PackageHome, unittest.TestCase):
         self.assertIn('next_agent = ["ctrl+n"]', config)
         self.assertIn('command = "my-finder"', config)
         self.assertNotIn("toggle_column.py", config)                        # their prefix+f stays theirs
-        self.assertIn("close_tab.py", config)
+        self.assertIn("cmd_keys.py w", config)                             # Cmd+W: closes a tab, quits an editor
         self.assertIn("[!] prefix+f is yours already", out)
         self.assertNotIn(".config/herdr/config.toml", self.read(".local/state/herdr-fold/installed.txt").split())
 
@@ -786,7 +786,7 @@ class InstallCleanup(PackageHome, unittest.TestCase):
         done = subprocess.run(["/bin/sh", "-c", command], input='{"model": {"display_name": "Opus 5.5"}}',
                               env={"HOME": self.home, "PATH": "/usr/bin:/bin"}, capture_output=True, text=True,
                               timeout=20)
-        self.assertEqual((done.stdout, done.stderr), ("\x1b[38;2;78;201;212mOpus 5.5\x1b[0m", ""))
+        self.assertEqual((done.stdout, done.stderr), (painted_model(self.home), ""))
 
     def test_the_status_line_outcome_is_said(self):
         # the paths under ~, as ~/…: what the installer shows may be pasted into an issue

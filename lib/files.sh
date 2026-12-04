@@ -22,6 +22,8 @@ remove_marked() {
 
 # FOLD_PLUGIN_IDS — herdr-fold's plugins in herdr: the whole environment's entry and its three
 FOLD_PLUGIN_IDS="herdr-fold herdr-fold.sidebar herdr-fold.sessions-view herdr-fold.spaces"
+# RETIRED_PLUGIN_IDS — an earlier release's plugins: Workspaces (Spaces now) and Tab Layout (in its place before that)
+RETIRED_PLUGIN_IDS="herdr-fold.workspaces herdr-fold.tab-layout"
 
 # drop_plugin_folders ID… — the empty folders herdr keeps of a plugin after `plugin unlink` (its config folder, its
 # state folder once nothing of the plugin's is left in it, Spaces' and AI Sessions' records gone first, the chat names

@@ -1,6 +1,7 @@
 """Shared test helpers: package paths, fake programs, a package copy to run in, per-test environment variables and
 running a script in a pty. Tests import only from here, never from each other; src/ is on the import path.
 """
+import importlib.util
 import json
 import os
 import pty
@@ -20,6 +21,16 @@ from unittest import mock
 
 PACKAGE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 SRC = os.path.join(PACKAGE, "src")
+
+
+def painted_model(home, words="Opus 5.5"):
+    """WORDS as the status line paints the model for the user whose home is HOME: the theme's done role from its
+    colors.json (the sidebar's state), else the terminal's own color (src/theme.py, the status line's copy)."""
+    spec = importlib.util.spec_from_file_location("package_theme", os.path.join(SRC, "theme.py"))
+    theme = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(theme)
+    state = os.path.join(home, ".local", "state", "herdr", "plugins", "herdr-fold.sidebar")
+    return f"\x1b[{theme.Theme.load(state).color('done', 'fg')}m{words}\x1b[0m"
 # No test reaches the live herdr: its socket (the code's, and a real herdr command's a test may start) is looked for
 # where there is none, unless a test sets up a fake of its own (FakeHerdrSocket, set_env)
 os.environ["HERDR_SOCKET_PATH"] = os.path.join("/tmp", f"herdr-fold-tests-{os.getpid()}-none.sock")

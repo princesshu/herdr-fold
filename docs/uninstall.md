@@ -29,10 +29,11 @@ One part goes and the other keeps working: what both use goes with the last.
   on, the answers, the bar's numbers; the chats stay), and the machines herdr-fold added there, as below. An
   update of the TUI does not offer it again; choosing it in the installer brings it back.
 - **The last part**, or both: also the files both use (the status line, its `time.json` and the limits it keeps, Usage's
-  token counts, prices and budgets, the update check's last answer, the themes, the texts), Claude's earlier status
-  line, the sidebar's settings (which keep the issue linked to each repository's next commit), the archived chats and
-  the chat list's index, the records, what was made on first use (`~/.cache/herdr-fold`, the preview's helpers),
-  herdr-fold's plugin from herdr's marketplace and the package folder.
+  token counts, prices and budgets, Runs' last list, the editor tab's drafts, the update check's last answer, the record
+  of where the package is, the themes, the texts), Claude's earlier status line, the sidebar's settings (which keep the
+  issue linked to each repository's next commit), the archived chats and the chat list's index, the records, what was
+  made on first use (`~/.cache/herdr-fold`, the preview's helpers), herdr-fold's plugin from herdr's marketplace and the
+  package folder.
 
 ## What goes, and what stays
 

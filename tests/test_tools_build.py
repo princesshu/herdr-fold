@@ -26,6 +26,8 @@ def built():
     return build.outputs()
 HELPER_LARGEST = 120 * 1024     # bytes of a helper's source: Linux's MAX_ARG_STRLEN (128 KiB) with room to grow
 HELPER_ROOM = 8 * 1024          # bytes each helper keeps free of that: the next lines its modules gain fit
+WINDOWS_LINE = 32767            # characters of one command line on Windows (CreateProcess), the job's prepare with it
+LINE_ROOM = 4 * 1024            # characters that line keeps free: a release's growth of the commit message helper fits
 
 
 class Copies(unittest.TestCase):
@@ -214,8 +216,14 @@ class Runnable(unittest.TestCase):
         # it sees there (a decorator after an escaped new line looked like an e-mail address)
         self.assertIn("'@contextlib.contextmanager',", build.runnable("chat.py").split("\n"))
 
-    def test_a_module_that_imports_none_is_its_source(self):
-        self.assertEqual(build.runnable("statefile.py"), build.core("statefile.py"))
+    def test_a_module_that_imports_none_is_its_source_slimmed_in_place(self):
+        # its comments and docstrings blank lines: each statement on the line it has in core/, as a traceback says it
+        source, made = build.core("statefile.py"), build.runnable("statefile.py")
+        self.assertEqual(made, build.slim(source, keep=True))
+        self.assertEqual([(type(n).__name__, n.lineno) for n in ast.walk(ast.parse(made)) if isinstance(n, ast.stmt)],
+                         [(type(n).__name__, n.lineno) for n in ast.walk(undocumented(ast.parse(source)))
+                          if isinstance(n, ast.stmt) and hasattr(n, "lineno")])
+        self.assertFalse([line for line in made.split("\n") if line.lstrip().startswith("#")])
 
     def test_a_made_module_leaves_its_blank_and_comment_lines_out(self):
         # a helper is one argument of 120 KiB at most: what Python never runs of a module made first stays in core/;
@@ -229,7 +237,7 @@ class Runnable(unittest.TestCase):
                     self.assertEqual(ast.dump(ast.parse(slim)), ast.dump(undocumented(ast.parse(build.core(name)))))
                     self.assertFalse([line for line in slim.split("\n") if line.lstrip().startswith("# ")])
         made = build.runnable("graph.py")
-        self.assertTrue(made.endswith(build.core("graph.py")), "the module itself as its source: its own lines count")
+        self.assertTrue(made.endswith(build.slim(build.core("graph.py"), keep=True)), "the module itself in place")
         self.assertIn('"""', build.core("graph.py").split("\n")[0])
         self.assertNotIn(repr(build.core("agent_setup.py").split("\n")[0]), made)    # a made one's docstrings out
         alone = next(line for line in build.core("agent_setup.py").split("\n") if line.startswith("# "))
@@ -243,6 +251,14 @@ class Runnable(unittest.TestCase):
                   '    return x\n')
         self.assertEqual(build.slim(source), 'import os\ndef f():\n    return 1\nclass C:\n    pass\ndef g():\n'
                                              '    x = """not a docstring"""\n    return x')
+
+    def test_a_background_jobs_prepare_fits_one_command_line_on_windows(self):
+        # the mod's star writes through job.py on any machine: prepare carries job.py and the commit message helper in
+        # one command line, quoted as Windows quotes it (lab/walk.py runs it so), LINE_ROOM of it kept free
+        argv = ["C:\\Program Files\\herdr-core\\bin\\hc.exe", "exec", "--on", "build-01", "--cwd",
+                "D:\\a\\herdr-fold\\herdr-fold\\work\\lumen-api", "C:\\Python312\\python.exe", "-X", "utf8",
+                "-I", "-c", build.runnable("job.py"), "prepare", build.runnable("commit_message.py")]
+        self.assertLess(len(subprocess.list2cmdline(argv)), WINDOWS_LINE - LINE_ROOM)
 
     def test_the_graphs_helper_has_room_to_grow(self):
         # agent_setup.py is most of it, and grows with the Agent panel: a few KiB at least stay free

@@ -361,7 +361,8 @@ if of_parts tui $parts && [ -f "$herdr_config" ] && ! grep -qxF .config/herdr/co
   else
     section "$(t install.existing_herdr)"
     note "$(t install.existing_config)"
-    theirs=$(printf '%s\n' "$facts" | cut -d'|' -f1 | grep -vxF -e '' $(printf -- '-e %s ' $FOLD_PLUGIN_IDS) \
+    theirs=$(printf '%s\n' "$facts" | cut -d'|' -f1 \
+      | grep -vxF -e '' $(printf -- '-e %s ' $FOLD_PLUGIN_IDS $RETIRED_PLUGIN_IDS) \
       | paste -sd, - | sed 's/,/, /g')
     [ -z "$theirs" ] || note "$(t install.existing_plugins "$theirs")"
     case "${HERDR_FOLD_CONFIG:-}" in
@@ -531,7 +532,7 @@ if of_parts tui $parts; then
   # herdr-fold's plugins: one of someone's own that does the same is named first; with herdr set up already, each is a
   # question — its default the last answer, so one said no to stays unlinked unless you say yes
   doing() {   # doing tab.created|agent.view.set: the ids of the plugins not herdr-fold's that do it
-    printf '%s\n' "$facts" | awk -F'|' -v does="$1" -v folds=" $FOLD_PLUGIN_IDS " \
+    printf '%s\n' "$facts" | awk -F'|' -v does="$1" -v folds=" $FOLD_PLUGIN_IDS $RETIRED_PLUGIN_IDS " \
       'index(folds, " " $1 " ") == 0 && index($3, does) { print $1 }'
   }
   wanted() {   # wanted <id> <question>
@@ -570,6 +571,12 @@ if of_parts tui $parts; then
   else
     herdr plugin unlink herdr-fold.spaces >/dev/null 2>&1; skip "$(t install.plugin_declined herdr-fold.spaces)"
   fi
+  # an earlier release's plugins off herdr, linked or from its marketplace, and the empty folders herdr keeps of them:
+  # their own folders are gone with this update (a linked one would point at nothing)
+  for id in $RETIRED_PLUGIN_IDS; do
+    herdr plugin unlink "$id" >/dev/null 2>&1 || herdr plugin uninstall "$id" >/dev/null 2>&1 || :
+  done
+  drop_plugin_folders $RETIRED_PLUGIN_IDS
   # herdr ↔ Claude / Codex: recorded (plugins.txt) when this installer put it there — not there before, or
   # herdr-fold's already
   integration() {

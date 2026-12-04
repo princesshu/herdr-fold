@@ -310,6 +310,8 @@ and `herdr-fold.spaces 0.4.0` (in Tab Layout's place), with herdr-fold's mod for
 
 ### Fixed
 
+- On a Windows machine the Herdr app's Write message writes the commit message again: its job's command line had grown
+  past Windows' 32767 characters; each core helper now leaves its comments and docstrings out, every line where it was.
 - The TUI's Files: Open in Player, in a clip's or a sound's right click, plays it; it did nothing. The note says where
   a file opened: the browser, Preview or the player.
 - An install of the Herdr app alone records where the package is, so the app's Machines tab can show a machine's

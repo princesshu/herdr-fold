@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 from support import (FAILING_SCP, FAKE_PYTHON, FAKE_SSH, FORGET_PLUGIN, PACKAGE, PWSH, SRC, catalog_text, copy_package,
-                     logged, run_in_terminal, stubs)
+                     logged, painted_model, run_in_terminal, stubs)
 
 
 THEIRS = {"type": "command", "command": "printf 'root@server:/srv/app'"}
@@ -578,7 +578,7 @@ class WindowsPrepare(Prepared, unittest.TestCase):
         for shell in (["bash", "-c", command], [PWSH, "-NoProfile", "-Command", command]):
             done = subprocess.run(shell, input='{"model": {"display_name": "Opus 5.5"}}', env=env, capture_output=True,
                                   text=True, timeout=60)
-            self.assertEqual(done.stdout, "\x1b[38;2;78;201;212mOpus 5.5\x1b[0m", (shell[0], done.stderr))
+            self.assertEqual(done.stdout, painted_model(self.profile), (shell[0], done.stderr))
 
     def test_settings_land_in_the_profile(self):
         # ~/Documents untouched

@@ -483,6 +483,13 @@ class Switches(Home):
 class Codex(Home):
     agent = "codex"
 
+    def setUp(self):
+        # a stand-in Codex, whether one is installed here or not (the lab's machines have none), listing no server
+        found = agent_setup.find
+        set_attrs(self, agent_setup, find=lambda name: "/stand-in/codex" if name == "codex" else found(name),
+                  codex_servers=lambda binary, folder, home: [])
+        super().setUp()
+
     def test_the_sandbox_and_the_approval_are_choices_saved_in_codexs_file_with_its_warning(self):
         self.choose(SANDBOX)
         self.assertIn("Read only  Workspace write  Full access", self.under("Sandbox Workspace write", 4))

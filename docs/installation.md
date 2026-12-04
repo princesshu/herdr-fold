@@ -262,10 +262,11 @@ install. Its license, the SIL Open Font License 1.1, is beside each copy.
 
 ## Run it again
 
-Run `./install.sh` again any time, for example after getting a newer `herdr-fold` folder, to add a machine or to add
-the other part ([above](#the-tui-the-herdr-app-or-both)). What is done is skipped, what changed is updated, and what an
-earlier version left behind is listed and removed once you say yes (one you changed is saved first). Your parts,
-theme, status line choices and machine list stay.
+Run `./install.sh` again any time, for example after getting a newer `herdr-fold` folder, to add a machine or to add the
+other part ([above](#the-tui-the-herdr-app-or-both)). What is done is skipped, what changed is updated, and what an
+earlier version left behind is listed and removed once you say yes (one you changed is saved first); an earlier
+release's plugin, Workspaces or Tab Layout, comes off herdr. Your parts, theme, status line choices and machine list
+stay.
 
 What runs takes the new version at once. In a running herdr every sidebar starts it in place, on the folder it
 shows. A running Herdr app closes for the update and opens again behind the installer, so it loads the new mod and
