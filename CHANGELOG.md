@@ -6,6 +6,29 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-04
+
+The whole environment `herdr-fold 0.4.2` and its plugins `herdr-fold.sidebar 0.4.2`, `herdr-fold.sessions-view 0.4.2`
+and `herdr-fold.spaces 0.4.2`, with herdr-fold's mod for herdr's desktop app.
+
+### Changed
+
+- The status check (`./machines.sh status`, the Herdr app's Refresh, the TUI's `r`) checks a machine on the list
+  against the key the list keeps and never writes `~/.ssh/known_hosts`: one that shows another key says so, and to take
+  it off the list and add it again once the new key is checked; one with no key on the list is checked against the
+  keys `~/.ssh/known_hosts` trusts, and a key new to it is taken for that one login alone. Refresh looks at eight
+  machines at a time.
+- About's way to update follows where herdr-fold was installed from: `herdr plugin update herdr-fold` from herdr's
+  marketplace, `git pull` in a checkout, the newer folder in a zip's place.
+
+### Fixed
+
+- The installer says why the tabs' right column could not come back, where it said nothing; it stays quiet while
+  herdr is not running.
+- Claude's 5-hour and weekly limits show a use the plan reset within its window with the next answer, where the
+  status line, the app's bar and Usage kept the higher one until the window ended; an idle chat's older reading still
+  never takes it back. A model's own week (`Fable: 66%`) is left out once a reset shows, until Claude reads it again.
+
 ## [0.4.1] - 2026-12-04
 
 The whole environment `herdr-fold 0.4.1` and its plugins `herdr-fold.sidebar 0.4.1`, `herdr-fold.sessions-view 0.4.1`
@@ -581,7 +604,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.4.2
 [0.4.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.4.1
 [0.4.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.4.0
 [0.3.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.3.0

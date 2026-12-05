@@ -1,6 +1,6 @@
 id = "herdr-fold.sessions-view"
 name = "AI Sessions"
-version = "0.4.1"
+version = "0.4.2"
 min_herdr_version = "0.9.5"
 description = """\
   herdr's Agents panel as AI sessions: the current space's coding agents' chats with their state and names, and \
