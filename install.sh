@@ -642,9 +642,11 @@ mv "$plugins.new" "$plugins"
 [ ${#linked[@]} = 0 ] || ok "$(t install.plugins "$(joined "${linked[@]}")")"
 [ ${#hooked[@]} = 0 ] || ok "$(t install.integrations "$(joined "${hooked[@]}")")"
 
-# Tabs left without the right-hand column (e.g. a space's first tab) get it now, if herdr is running; the remote
-# machines' tabs in step 8
-! of_parts tui $parts || python3 "$HOME/.config/herdr-fold/restore_panes.py" 2>/dev/null
+# Tabs left without the right-hand column (e.g. a space's first tab) get it now, while herdr answers; a failure says
+# its own line; the remote machines' tabs in step 8
+if of_parts tui $parts && herdr workspace list >/dev/null 2>&1; then
+  python3 "$HOME/.config/herdr-fold/restore_panes.py"
+fi
 
 step "$(t install.step_github)"
 # To push (the sidebar's Sync / push, Cmd+Shift+C) the machine has to be signed in to GitHub. The installer never asks
