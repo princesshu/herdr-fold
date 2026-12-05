@@ -406,6 +406,8 @@ machines.why_do_ssh_on = Turn SSH on there: on Linux, install openssh-server; on
   Sharing → Remote Login; on Windows, Settings → System → Optional features → OpenSSH Server, then start the sshd \
   service.
 machines.why_do_host_key = If it was set up again, check the new key on it, then: %s
+machines.why_do_list_key = If it was set up again, check the new key on it, then take it off the list and add \
+  it again: %s
 machines.why_do_login = Try it by hand (a key with a passphrase: ssh-add --apple-use-keychain first): %s
 machines.why_do_once = Sign in once in a terminal: %s
 machines.why_do_route_on = On %s it answers.

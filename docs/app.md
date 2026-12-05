@@ -591,9 +591,9 @@ Refresh stands at the canvas's top left (`Checking…` while it runs, its tip sa
 edges' legend at its top right (direct, relayed, standby route, away), and each column's head over it (This computer,
 Networks, Machines, Through). The tab looks at the networks as it opens and every minute while it shows, as the status
 bar does: the networks' own status, the list and the app's own machines, never a login. Refresh is the status check: a
-login to each machine whose network lets it through, with `./machines.sh`'s own ssh options, two minutes at most, only
-on your press; its times label the edges, and a machine that does not answer says so. Its result stays until the next
-Refresh.
+login to each machine whose network lets it through, eight at a time, with `./machines.sh`'s own ssh options, two
+minutes at most, only on your press; its times label the edges, and a machine that does not answer says so. Its result
+stays until the next Refresh.
 
 ## The status bar
 
@@ -723,10 +723,10 @@ Without the layout, herdr-fold also opens beside a terminal, as a pane of that t
   [What it reads and writes](harness.md#what-it-reads-and-writes).
 - An SVG or a page is drawn with nothing asked of the network and none of its scripts run, so a file cannot learn who
   opened it.
-- The Machines tab reads this Mac's network clients and the machine list on this Mac, as the status bar's look does,
-  and checks what they say before it shows; it logs in to the machines only on Refresh (a key `~/.ssh/known_hosts` does
-  not hold yet is then trusted as it is: [Remote machines](../SECURITY.md#remote-machines)), and adds, changes or
-  removes nothing itself: its buttons run `./machines.sh` in a terminal tab, where you answer its questions.
+- The Machines tab reads this Mac's network clients and the machine list on this Mac, as the status bar's look does, and
+  checks what they say before it shows; it logs in to the machines only on Refresh (each against the key on the list,
+  never writing `~/.ssh/known_hosts`: [Remote machines](../SECURITY.md#remote-machines)), and adds, changes or removes
+  nothing itself: its buttons run `./machines.sh` in a terminal tab, where you answer its questions.
 - The mod itself sends nothing anywhere but two daily looks, each the request alone: for a newer herdr-fold
   (api.github.com) and for the model prices Usage's costs are counted with (LiteLLM's public table,
   raw.githubusercontent.com), both switched in herdr-fold's Settings, under About. The sync talks to the

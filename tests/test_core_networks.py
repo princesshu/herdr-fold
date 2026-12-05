@@ -15,6 +15,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 from support import (DNS_SD_FOUND, FAKE_DNS_SD, FAKE_NETBIRD, FAKE_SCUTIL, PACKAGE, dns_sd_name, fake_dns_sd, host_key,
                      netbird_status, set_attrs, set_env, stubs, tailscale_json)
@@ -291,6 +292,14 @@ def runner(tailscale=tailscale_json(TAILNET), netbird=netbird_status(), zerotier
             return 0, ssh_config
         raise AssertionError(f"no check runs {argv}")
     return run
+
+
+def said_after_bound(logged):
+    """Each login's ssh options as LOGGED (a stand-in ssh's "$*" a line), after the status check's own known_hosts
+    (StatusLogin's): what machines.sh's options and the target are."""
+    lines = logged.splitlines()
+    assert all(line.startswith("-o UserKnownHostsFile=") and " -o HashKnownHosts=no " in line for line in lines), lines
+    return [line.split(" -o HashKnownHosts=no ", 1)[1] for line in lines]
 
 
 def talking(answers=None, calls=None):
@@ -570,7 +579,8 @@ class Figures(unittest.TestCase):
         self.assertEqual((lumen["why"], lumen["figures"]["path"], type(lumen["figures"]["login_ms"])),
                          (None, "direct", int))
         with open(logins) as f:
-            self.assertEqual(f.read(), f"-o BatchMode=yes -- root{AT}lumen-api.tail0000.ts.net exit\n")
+            self.assertEqual(said_after_bound(f.read()),
+                             [f"-o BatchMode=yes -- root{AT}lumen-api.tail0000.ts.net exit"])
 
 
 class ForTheApp(unittest.TestCase):
@@ -663,9 +673,10 @@ class ForTheApp(unittest.TestCase):
         self.assertFalse(os.path.exists(logins))
         found = look("--login", *vps)
         options = " ".join(networks.LOGIN_OPTIONS)
-        with open(logins) as f:            # harbor-web is offline on Tailscale: no login
-            self.assertEqual(f.read().splitlines(), [f"{options} -- root{AT}lumen-api.tail0000.ts.net exit",
-                                                     f"{options} -- root{AT}vps-edge.tail0000.ts.net exit"])
+        with open(logins) as f:            # harbor-web is offline on Tailscale: no login; the others at once
+            self.assertEqual(sorted(said_after_bound(f.read())),
+                             [f"{options} -- root{AT}lumen-api.tail0000.ts.net exit",
+                              f"{options} -- root{AT}vps-edge.tail0000.ts.net exit"])
         self.assertEqual((found["lumen-api"]["why"], type(found["lumen-api"]["figures"]["login_ms"])), (None, int))
         self.assertEqual(found["harbor-web"]["why"]["key"], "machines.why_offline")
         # the options are src/remote.sh's SSH_OPTS: nothing forwarded, no question asked
@@ -703,6 +714,79 @@ class ForTheApp(unittest.TestCase):
         self.assertEqual(networks.offered("netbird", clients(netbird=None)["netbird"], LISTED), [])
         self.assertEqual(networks.offered("zerotier", on["zerotier"], LISTED), [])
         self.assertEqual(networks.offered("local", None, LISTED), [])
+
+
+class StatusLogin(unittest.TestCase):
+    """The status check's login (machines.sh status, the app's and the TUI's Refresh): never into ~/.ssh/known_hosts;
+    a machine with a key on the list checked against that key alone."""
+
+    def login(self, one, shows=None, code=0):
+        """ONE's login where the machine SHOWS a key (ssh records it in the known_hosts it was given): the login and
+        ssh's own arguments."""
+        seen = []
+
+        def talk(argv, seconds):
+            seen.append(argv)
+            known = next(option.split("=", 1)[1].split()[0] for option in argv
+                         if option.startswith("UserKnownHostsFile="))
+            if shows:
+                with open(known, "a") as f:
+                    f.write(f"{machines.PREFIX}{one['name']} {shows}\n")
+            return code, "" if code == 0 else "Permission denied (publickey)."
+        found = networks.Probe([one], ["-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new"], talk=talk,
+                               now=NOW).login(one)
+        return found, seen[0]
+
+    def test_a_listed_machine_is_checked_against_the_lists_key_alone(self):
+        key, listed = host_key("build-01")
+        found, argv = self.login(machine("build-01", "herdr-fold.build-01", key=listed), shows=key)
+        self.assertTrue(found["ok"])
+        known = next(option.split("=", 1)[1] for option in argv if option.startswith("UserKnownHostsFile="))
+        for option in ("HostKeyAlias=herdr-fold.build-01", "GlobalKnownHostsFile=/dev/null",
+                       "HostKeyAlgorithms=ssh-ed25519", "HashKnownHosts=no"):
+            self.assertLess(argv.index(option), argv.index("StrictHostKeyChecking=accept-new"))     # ssh's first wins
+        self.assertNotIn("~/.ssh/known_hosts", known)
+        self.assertFalse(os.path.exists(os.path.dirname(known)))                       # its own file, gone after
+
+    def test_another_key_than_the_lists_is_refused_though_ssh_let_it_in(self):
+        _, listed = host_key("build-01")
+        found, _ = self.login(machine("build-01", "herdr-fold.build-01", key=listed), shows=host_key("other")[0])
+        self.assertEqual(found, {"ok": False, "said": networks.LIST_KEY, "ms": None})
+        said = networks.said("build-01", "herdr-fold.build-01", found["said"])
+        self.assertEqual((said["key"], said["action"]["key"], said["action"]["command"]),
+                         ("machines.why_host_key", "machines.why_do_list_key", "./machines.sh remove build-01"))
+
+    def test_one_with_no_key_on_the_list_reads_known_hosts_and_keeps_a_new_key_for_that_login(self):
+        # an app-added machine: the keys known_hosts trusts check it; a key it shows first goes into the login's file
+        found, argv = self.login(machine("pi", "pi.local"), shows=host_key("pi")[0])
+        self.assertTrue(found["ok"])
+        known = next(option.split("=", 1)[1] for option in argv if option.startswith("UserKnownHostsFile="))
+        self.assertEqual(known.split()[1:], ["~/.ssh/known_hosts"])
+        self.assertFalse(any(option.startswith("HostKeyAlias=") for option in argv))
+        self.assertFalse(os.path.exists(os.path.dirname(known.split()[0])))
+
+    def test_a_failed_login_keeps_ssh_s_words(self):
+        key, listed = host_key("build-01")
+        found, _ = self.login(machine("build-01", "herdr-fold.build-01", key=listed), shows=key, code=255)
+        self.assertEqual((found["ok"], found["said"], found["ms"]), (False, "Permission denied (publickey).", None))
+
+    def test_the_machines_are_looked_at_eight_at_a_time_in_their_order(self):
+        import threading
+        lock, now, most = threading.Lock(), [0], [0]
+
+        def ladder(one, clients, probe):
+            with lock:
+                now[0] += 1
+                most[0] = max(most[0], now[0])
+            time.sleep(0.02)
+            with lock:
+                now[0] -= 1
+            return one["name"]
+        names = [f"m{n}" for n in range(20)]
+        with mock.patch.object(networks, "ladder", ladder):
+            found = networks.ladders([machine(name, name) for name in names], {}, None)
+        self.assertEqual(found, names)
+        self.assertTrue(1 < most[0] <= networks.AT_ONCE, most[0])
 
 
 if __name__ == "__main__":

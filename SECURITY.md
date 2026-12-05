@@ -42,7 +42,16 @@ argument.
 
 herdr-fold reaches remote machines over SSH with keys. A machine is its ED25519 host key: the machine list keeps each
 one's fingerprint, and a machine offered again under another address that shows a listed key is that machine, a route
-of it, never a second one. What each source of a machine proves, and how its key comes to be trusted:
+of it, never a second one.
+
+The connection is the system OpenSSH's, with its own defaults: herdr-fold never narrows its key exchange, so a session
+takes the post-quantum one, against traffic recorded now to be decrypted later, wherever the machine's sshd offers it:
+`mlkem768x25519-sha256` (OpenSSH 10's default) or `sntrup761x25519-sha512` (OpenSSH 9.0 and later). A machine with an
+older OpenSSH, or one set to classical key exchange alone, does not, and OpenSSH 10.1 and later warns of it as it
+connects. The keys, ED25519 like the one the installer makes, are not post-quantum (OpenSSH has no such key yet): a key
+is at risk only from a quantum computer at hand during a login, never afterwards.
+
+What each source of a machine proves, and how its key comes to be trusted:
 
 | Source | What it proves | Its host key |
 |---|---|---|
@@ -70,14 +79,15 @@ agent. A jump host taken off the list but kept for the machines behind it keeps 
 `~/.ssh/known_hosts` at the address they now jump by, and where its key is not trusted here or that address holds
 another key, it is not kept.
 
-The status check (`./machines.sh`, the Herdr app's Refresh) logs in to each machine with herdr-fold's own ssh
-options, which take a key on the first connection (`StrictHostKeyChecking=accept-new`, as for `~/.ssh/config`): a
-machine whose key `~/.ssh/known_hosts` does not hold yet, such as one added in the app's own Settings → Machines (which
-Refresh logs in to as well) or one whose entry was removed, gets the key it shows then trusted, unasked and not compared
-with the one on the list. Besides that login, the Herdr app (Spaces, the status bar, the Machines tab) and the TUI's
-Machines view only read: this Mac's network clients (5 seconds each at most), the list and, in the TUI, herdr's own
-list of what runs on its machines, once a minute while they show a machine, never a login; what they read is checked
-again before it is shown, and their buttons run `./machines.sh` in a terminal tab, where its questions are asked.
+The status check (`./machines.sh`, the Herdr app's Refresh, the TUI's `r`) logs in to each machine with herdr-fold's own
+ssh options and never writes `~/.ssh/known_hosts`: a machine with a key on the list is checked against that key alone,
+and one that shows another counts as away (it says so, and to take it off the list and add it again once you have
+checked the new key on it); one with none on the list (one added in the app's own Settings → Machines) against the keys
+`~/.ssh/known_hosts` trusts, and a key that file does not hold yet is taken for that one login alone. Refresh looks at
+eight machines at a time. Besides that login, the Herdr app (Spaces, the status bar, the Machines tab) and the TUI's
+Machines view only read: this Mac's network clients (5 seconds each at most), the list and, in the TUI, herdr's own list
+of what runs on its machines, once a minute while they show a machine, never a login; what they read is checked again
+before it is shown, and their buttons run `./machines.sh` in a terminal tab, where its questions are asked.
 
 To list what it sees (`./machines.sh through`), a machine on the list runs herdr-fold's `remote/look-around.py`, sent
 over its own SSH as Python's input: it only reads its Tailscale and NetBird status, what announces SSH next to it and
