@@ -642,7 +642,7 @@ class TwoRoutes(unittest.TestCase):
         self.assertEqual(self.read(".ssh/known_hosts").splitlines()[-1], f"herdr-fold.studio {STUDIO_KEY}")
 
 
-_, BUILD = host_key("FakeHostKeyOfBuild01")
+BUILD_KEY, BUILD = host_key("FakeHostKeyOfBuild01")
 _, DB = host_key("FakeHostKeyOfDb02")
 # the mockup's machines: build-01 and db-02 behind lumen-api, studio on two routes, one on each network
 STATUS_LIST = (f"lumen-api  | root{AT}lumen-api.tail0000.ts.net | linux\n"
@@ -654,20 +654,26 @@ STATUS_LIST = (f"lumen-api  | root{AT}lumen-api.tail0000.ts.net | linux\n"
                f"tidepool   | root{AT}tidepool.netbird.cloud | linux\n"
                f"lab-pi     | pi{AT}lab-pi.local | linux\n"
                f"vps-edge   | root{AT}203.0.113.5 | linux\n")
-# ssh as the mockup's machines answer: db-02 silent behind lumen-api, studio.local another machine; the tools of each
+# ssh as the mockup's machines answer: db-02 silent behind lumen-api, studio.local another machine, build-01's key
+# recorded in the known_hosts its login was given, as ssh records a key it takes; the tools of each
 STATUS_SSH = """#!/bin/sh
 [ "$1" = -G ] && exit 0
-while [ $# -gt 0 ]; do case "$1" in -o) shift 2 ;; --) shift; break ;; *) shift ;; esac; done
+known= alias=
+while [ $# -gt 0 ]; do case "$1" in
+  -o) case "$2" in UserKnownHostsFile=*) known=${2#UserKnownHostsFile=}; known=${known%% *} ;;
+        HostKeyAlias=*) alias=${2#HostKeyAlias=} ;; esac; shift 2 ;;
+  --) shift; break ;; *) shift ;; esac; done
 target=$1; shift
 if [ "$*" = exit ]; then
   case "$target" in
     herdr-fold.db-02) echo "ssh: connect to host db-02.local port 22: Operation timed out" >&2; exit 255 ;;
     herdr-fold.studio) echo "Host key verification failed." >&2; exit 255 ;;
   esac
+  [ "$alias" = herdr-fold.build-01 ] && [ -n "$known" ] && echo "$alias BUILD_KEY" >> "$known"
   exit 0
 fi
 echo '✓herdr ✓claude ✓codex ✓git ✓starship ✓python3'
-"""
+""".replace("BUILD_KEY", BUILD_KEY)
 STATUS_HERDR = ("#!/bin/sh\n[ \"$*\" = \"machine list --json\" ] && echo '[{\"label\": \"lumen-api\", \"id\": \"m1\"}, "
                 "{\"label\": \"build-01\", \"id\": \"m2\"}, {\"label\": \"vps-edge\", \"id\": \"m3\"}]'\nexit 0\n")
 TOOLS = "      ✓herdr ✓claude ✓codex ✓git ✓starship ✓python3\n"
