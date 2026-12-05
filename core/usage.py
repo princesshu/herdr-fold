@@ -24,6 +24,7 @@ SETTINGS = "usage.json"         # in herdr-fold's state folder, both clients': r
 LARGEST = 32 << 20              # bytes of ~/.claude.json read: more is not a file Claude keeps
 TAIL = 4 << 20                  # bytes from a Codex chat's end looked through for its last reading
 NEWEST = 5                      # Codex chats looked through, the newest first, for one with a reading (a new one: none)
+CHATS = 32                      # the chats whose last reading is kept: a use that changed since is a new answer's
 NAMES = {"claude": "Claude", "codex": "Codex"}         # an agent's name where the agents' list does not tell it
 SAID = {"five_hour": ("five", "5h", "5h"), "week": ("week", "wk", "Week")}   # a window's key, label and name
 PLAN = re.compile(r"[A-Za-z][A-Za-z ]{0,23}")           # a plan's word: letters alone, so never an e-mail or an id
@@ -135,42 +136,67 @@ def told(data):
                for name, key in (("five_hour", "five_hour"), ("week", "seven_day"))}, "models": []}
 
 
-def fresher(mine, kept, now, own=None):
-    """MINE (a chat's reading of a window) against KEPT at NOW: while OWN (Claude's /usage, the account's) is open, the
-    highest use told of that window alone; else in one window the higher use, KEPT where MINE's is past its reset and
-    KEPT's not, else MINE: two open windows (a chat may tell another weekly limit), or no reset, never mixed."""
+def fresher(mine, kept, now, own=None, at=(0, 0, 0)):
+    """MINE (a chat's reading), KEPT and OWN (Claude's /usage) of a window at NOW, AT their times (a chat's: its use's
+    last change; None: the higher alone): (the window, its time), the newest in one window, the higher at once; while
+    OWN is open, its window's alone; else KEPT where MINE's is past its reset and KEPT's not, else MINE, never mixed."""
+    readings = [(one, when or 0) for one, when in zip((mine, kept, own), at) if one]
+    newest = (lambda pair: pair[0]["used"]) if at[0] is None else (lambda pair: (pair[1], pair[0]["used"]))
     if own and own["resets"] is not None and own["resets"] > now:
-        return max((one for one in (own, mine, kept) if one and one["resets"] is not None
-                    and abs(one["resets"] - own["resets"]) < SAME), key=lambda one: one["used"])
+        return max(((one, when) for one, when in readings if one["resets"] is not None
+                    and abs(one["resets"] - own["resets"]) < SAME), key=newest)
     if not mine or not kept or mine["resets"] is None or kept["resets"] is None:
-        return mine
+        return mine, at[0] or 0
     if abs(mine["resets"] - kept["resets"]) < SAME:
-        return mine if mine["used"] >= kept["used"] else kept
-    return kept if mine["resets"] <= now < kept["resets"] else mine
+        return max(readings[:2], key=newest)
+    return (kept, at[1]) if mine["resets"] <= now < kept["resets"] else (mine, at[0] or 0)
 
 
-def keep(agent, windows, at):
-    """WINDOWS ({"five_hour", "week"}) read at AT kept as AGENT's newest reading, each the fresher() of it, the one kept
-    and Claude's own, the models' weeks Claude's cache's (no chat tells them), else the ones kept; its owner's only. The
-    windows kept; None for a reading that tells neither week nor 5 hours (an API key's), which is not kept."""
+def keep(agent, windows, at, chat=None):
+    """WINDOWS ({"five_hour", "week"}) read at AT by CHAT (its session id, kept as a mark) kept as AGENT's: each the
+    fresher() of it, the one kept and Claude's own; the models' weeks Claude's, none while a reset since shows; its
+    owner's only. The windows kept; None for a reading with neither week nor 5 hours (an API key's), not kept."""
     if agent not in AGENTS:
         raise ValueError(f"not an agent: {agent!r}")
     found = {name: window(obj(windows).get(name)) for name in WINDOWS}
     if not any(found.values()):
         return None
     home = os.path.expanduser("~")
-    before, own = kept(home, agent) or {}, (claude_cached(home) if agent == "claude" else None) or {}
-    found = {name: fresher(found[name], before.get(name), int(at), own.get(name)) for name in WINDOWS}
-    found["models"] = own["models"] if own else before.get("models", [])
-    statefile.write(kept_path(home, agent), {**found, "at": int(at)})
-    return found
+    own = (claude_cached(home) if agent == "claude" else None) or {}
+    mark = hashlib.sha256(chat.encode()).hexdigest()[:12] if isinstance(chat, str) and chat else None   # never its id
+
+    def change(raw):
+        before, taken, chats = kept_of(raw) or {}, obj(raw.get("taken")), obj(raw.get("chats"))
+        last = obj(chats.get(mark)) if mark else {}
+        changed = {name: None if not mark else int(at) if last and last.get(name) != (
+            found[name] or {}).get("used") else obj(last.get("changed")).get(name, 0) for name in WINDOWS}
+        picked = {name: fresher(found[name], before.get(name), int(at), own.get(name),
+                                (changed[name], taken.get(name, 0), own.get("at", 0))) for name in WINDOWS}
+        kept_now = {name: picked[name][0] for name in WINDOWS}
+        week, theirs = kept_now["week"], own.get("week")
+        reset = bool(week and theirs and week["resets"] is not None and theirs["resets"] is not None
+                     and picked["week"][1] > own["at"] and abs(week["resets"] - theirs["resets"]) < SAME
+                     and week["used"] < theirs["used"])
+        kept_now["models"] = [] if reset else own["models"] if own else before.get("models", [])
+        if mark:
+            chats[mark] = {**{name: (found[name] or {}).get("used") for name in WINDOWS}, "changed": changed,
+                           "seen": int(at)}
+            chats = dict(sorted(chats.items(), key=lambda item: obj(item[1]).get("seen", 0))[-CHATS:])
+        return {**kept_now, "at": int(at), "taken": {name: picked[name][1] for name in WINDOWS}, "chats": chats}
+
+    found = statefile.update(kept_path(home, agent), change)
+    return {name: found[name] for name in (*WINDOWS, "models")}
+
+
+def kept_of(found):
+    """A reading as kept in FOUND (its file's JSON), or None."""
+    return {**{name: window(found.get(name)) for name in WINDOWS}, "models": model_windows(found.get("models")),
+            "at": int(found["at"]), "source": "status"} if number(found.get("at")) else None
 
 
 def kept(home, agent):
     """AGENT's reading as herdr-fold's status lines kept it, or None."""
-    found = read_json(kept_path(home, agent))
-    return {**{name: window(found.get(name)) for name in WINDOWS}, "models": model_windows(found.get("models")),
-            "at": int(found["at"]), "source": "status"} if number(found.get("at")) else None
+    return kept_of(read_json(kept_path(home, agent)))
 
 
 def claude_cached(home):

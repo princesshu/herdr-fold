@@ -209,6 +209,8 @@ class Status(unittest.TestCase):
         chat_hook.write_status(data)
         kept = statefile.read(os.path.join(self.home, ".local", "state", "herdr-fold", "limits", "claude.json"))
         self.assertEqual(kept.pop("at"), chat.status(SESSION)["at"])
+        self.assertNotIn(SESSION, json.dumps(kept.pop("chats")))       # the chat by a mark, never its id
+        kept.pop("taken")
         self.assertEqual(kept, {"five_hour": {"used": 12, "resets": 1794581160},
                                 "week": {"used": 41, "resets": 1794848400}, "models": []})
 

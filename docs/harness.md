@@ -124,14 +124,16 @@ The panel's first section: a row an agent, the agent shown first.
 Every dollar figure herdr-fold computes wears `~`: an estimate from the chats' token counts at list prices. The
 budget you set wears none.
 
-The limits are Claude's and Codex's own numbers. For Claude the windows are the ones its `/usage` reading names
-(cached in `~/.claude.json`, and read only while it is the signed-in account's), each at the highest use it or any
-chat's status line told since: use only grows in a window, so an idle chat's older reading never takes it back, and
-another weekly limit one chat tells is left out. Without that reading (a remote machine, before Claude's first look)
-a chat's own reading stands. A model's own week is Claude's reading's alone (its `weekly_scoped` rows, every one it
-lists), as no chat's status line tells it. Codex's are its newest chat's. A limit past its reset is left out. What
-the status line keeps for this is in [The status line](usage.md#the-status-line). A second Claude account in its own
-`CLAUDE_CONFIG_DIR` keeps its own reading, for its own status lines; Usage shows the account the app runs with.
+The limits are Claude's and Codex's own numbers. For Claude the windows are the ones its `/usage` reading names (cached
+in `~/.claude.json`, and read only while it is the signed-in account's), each at the newest use it or a chat's status
+line told: a chat's as new as its last answer that changed it, so an idle chat's older reading never takes it back,
+while a use the plan reset within the window shows with the next answer (or Claude's next reading); another weekly limit
+one chat tells is left out. Without that reading (a remote machine, before Claude's first look) a chat's own reading
+stands. A model's own week is Claude's reading's alone (its `weekly_scoped` rows, every one it lists), as no chat's
+status line tells it; once a chat tells a week reset since that reading, it is left out until Claude reads it again.
+Codex's are its newest chat's. A limit past its reset is left out. What the status line keeps for this is in [The status
+line](usage.md#the-status-line). A second Claude account in its own `CLAUDE_CONFIG_DIR` keeps its own reading, for its
+own status lines; Usage shows the account the app runs with.
 
 ### A row and its properties
 

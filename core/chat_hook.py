@@ -107,7 +107,7 @@ def write_status(data):
     window = field(data, "context_window", "context_window_size")
     limits, at = usage.told(data), int(time.time())
     try:
-        limits = usage.keep("claude", limits, at) or limits
+        limits = usage.keep("claude", limits, at, text(data.get("session_id"))) or limits
     except OSError:
         pass                    # the bar and the line go on with the chat's own
     statefile.write(chat.status_path(text(data.get("session_id"))), {

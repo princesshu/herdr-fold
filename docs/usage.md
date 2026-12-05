@@ -155,14 +155,16 @@ The weekly reset is written as the machine writes hours: `Monday 13:00`, or `Mon
 Language & Region, Windows' short time, else the locale's). The line asks once a day and keeps the answer in
 `~/.local/state/herdr-fold/time.json`.
 
-On every answer Claude's line, and a chat's in the Herdr app, keeps the 5-hour and weekly limits it was told, with
-their reset times and when, in `~/.local/state/herdr-fold/limits/claude.json`, readable by you alone: nothing else of
-the session, its folder or its model. A model's own week, which Claude tells its status line nothing of, is kept
-beside them from Claude's own `/usage` reading (cached in `~/.claude.json`); one past its reset is left off the line.
-A second Claude account on the machine (its own `CLAUDE_CONFIG_DIR`) keeps its own beside it and reads its own
-`.claude.json`, so neither account's limits show on the other's line. It writes neither agent's files, and without a
-subscription's limits (an API key) nothing is kept. Every status line and the Agent panel's Usage show the same
-reading, whichever chat answered last: how it is put together is in [Usage](harness.md#usage).
+On every answer Claude's line, and a chat's in the Herdr app, keeps the 5-hour and weekly limits it was told, with their
+reset times and when, in `~/.local/state/herdr-fold/limits/claude.json`, readable by you alone, and for each of the last
+32 chats a mark made from its session (never the session itself) with the use it last told, which tells a new answer
+from an idle chat's line drawn again: nothing else of the session, its folder or its model. A model's own week, which
+Claude tells its status line nothing of, is kept beside them from Claude's own `/usage` reading (cached in
+`~/.claude.json`); one past its reset is left off the line. A second Claude account on the machine (its own
+`CLAUDE_CONFIG_DIR`) keeps its own beside it and reads its own `.claude.json`, so neither account's limits show on the
+other's line. It writes neither agent's files, and without a subscription's limits (an API key) nothing is kept. Every
+status line and the Agent panel's Usage show the same reading, whichever chat answered last: how it is put together is
+in [Usage](harness.md#usage).
 
 Your own status line: Space on the group's title (Claude Code or Codex) turns herdr-fold's off. Claude gets back the
 status line it had before, or none; Codex keeps your own items, or shows its default line. No install or update puts

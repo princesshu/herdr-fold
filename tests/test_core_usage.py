@@ -195,6 +195,34 @@ class Freshest(Home):
         self.assertEqual(usage.keep("claude", windows(week=(95, WEEK)), NOW), windows((10, FIVE), (95, WEEK)))
         self.assertEqual(usage.keep("claude", windows((51, FIVE), (94, WEEK)), NOW), windows((51, FIVE), (95, WEEK)))
 
+    def test_a_use_reset_in_its_window_shows_with_the_chats_next_answer(self):
+        # the plan's use reset, its reset time the same: the busy chat's next answer tells less, newer than the one
+        # kept, and an idle chat's unchanged older reading never takes it back (each chat kept by a mark, never its id)
+        usage.keep("claude", windows((74, FIVE), (100, WEEK)), NOW - 300, "busy")
+        usage.keep("claude", windows((70, FIVE), (98, WEEK)), NOW - 290, "idle")
+        self.assertEqual(usage.keep("claude", windows((74, FIVE), (100, WEEK)), NOW - 200, "busy"),
+                         windows((74, FIVE), (100, WEEK)))
+        self.assertEqual(usage.keep("claude", windows((3, FIVE), (1, WEEK)), NOW - 100, "busy"),
+                         windows((3, FIVE), (1, WEEK)))
+        self.assertEqual(usage.keep("claude", windows((70, FIVE), (98, WEEK)), NOW, "idle"),
+                         windows((3, FIVE), (1, WEEK)))
+        self.assertEqual(self.limits()[0]["week"]["used"], 1)
+
+    def test_claudes_own_reading_fetched_since_the_one_kept_lowers_it(self):
+        usage.keep("claude", windows((74, FIVE), (100, WEEK)), NOW - HOUR, "busy")
+        self.claude(five=(5, "2026-11-13T14:46:00Z"), week=(2, "2026-11-16T17:00:00Z"), fetched=NOW - 60)
+        self.assertEqual(usage.keep("claude", windows((74, FIVE), (100, WEEK)), NOW, "idle"),
+                         windows((5, FIVE), (2, WEEK)))
+
+    def test_a_models_week_is_not_known_once_a_reset_shows_since_claudes_reading(self):
+        # Claude's cache said Fable 66% before the reset; the week a chat tells since is lower: Fable's not known yet
+        self.claude(five=(31, "2026-11-13T14:46:00Z"), week=(93, "2026-11-16T17:00:00Z"), fetched=NOW - HOUR,
+                    meters=[scoped("Fable", 66, "2026-11-16T17:00:00Z")])
+        self.assertEqual(usage.keep("claude", windows((31, FIVE), (93, WEEK)), NOW - 600, "busy")["models"],
+                         [{"name": "Fable", "used": 66, "resets": WEEK}])
+        self.assertEqual(usage.keep("claude", windows((2, FIVE), (1, WEEK)), NOW, "busy"),
+                         windows((2, FIVE), (1, WEEK)))
+
     def test_a_reading_with_no_reset_is_its_own(self):
         usage.keep("claude", windows((90, FIVE)), NOW - 60)
         self.assertEqual(usage.keep("claude", windows((20, None)), NOW)["five_hour"], {"used": 20, "resets": None})
@@ -323,8 +351,10 @@ class Keep(Home):
         self.assertEqual(stat.S_IMODE(os.stat(folder).st_mode), 0o700)
         self.assertEqual(stat.S_IMODE(os.stat(os.path.join(folder, "codex.json")).st_mode), 0o600)
         with open(os.path.join(folder, "codex.json"), encoding="utf-8") as f:
-            self.assertEqual(json.load(f), {**windows((62, FIVE), (23, WEEK)), "at": NOW})
-        self.assertEqual(os.listdir(folder), ["codex.json"])
+            self.assertEqual(json.load(f), {**windows((62, FIVE), (23, WEEK)), "at": NOW,
+                                            "taken": {"five_hour": 0, "week": 0}, "chats": {}})
+        self.assertEqual(sorted(os.listdir(folder)), ["codex.json", "codex.json.lock"])     # its writers one at a time
+        self.assertEqual(stat.S_IMODE(os.stat(os.path.join(folder, "codex.json.lock")).st_mode), 0o600)
 
     def test_only_an_agent_is_kept(self):
         for agent in ("gemini", "../claude", "", "claude/x"):
@@ -618,6 +648,8 @@ class Writers(unittest.TestCase):
         found = {writer: json.loads(text) for writer, text in texts.items()}
         for writer, one in found.items():
             self.assertIsInstance(one.pop("at"), int, writer)
+            one.pop("taken")
+            self.assertEqual([len(mark) for mark in one.pop("chats")], [12], writer)    # the chat by a mark, no id
             self.assertLess(abs(json.loads(texts[writer])["at"] - time.time()), 60, writer)
             for word in ("/work", "lumen", "Opus", "5f0c6d9e", "context"):
                 self.assertNotIn(word, texts[writer], writer)

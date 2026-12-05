@@ -238,7 +238,7 @@ def main():
         data = None
     now = int(time.time())
     try:
-        limits = usage.keep("claude", usage.told(data), now)
+        limits = usage.keep("claude", usage.told(data), now, usage.obj(data).get("session_id"))
     except OSError:
         limits = None           # the line is drawn all the same, with the chat's own
     # bytes, not text: a Windows console's code page would not take every model name

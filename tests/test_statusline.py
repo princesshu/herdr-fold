@@ -197,6 +197,8 @@ class Statusline(unittest.TestCase):
         kept = []
         self.assertEqual(run(FULL, kept=kept), run(FULL, blocked=True))
         self.assertIsInstance(kept[0].pop("at"), int)
+        self.assertEqual(sorted(kept[0].pop("taken")), ["five_hour", "week"])      # when each was told, by which chat
+        kept[0].pop("chats")
         self.assertEqual(kept, [{"five_hour": {"used": 64, "resets": 1000}, "week": {"used": 91, "resets": MONDAY},
                                  "models": []}])
 
