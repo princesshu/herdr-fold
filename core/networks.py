@@ -20,8 +20,8 @@ import tempfile
 import threading
 import time
 
-from machines import (NAME, PREFIX, address_ok, address_text, clean, guess_network, host_ok, parse_address, port_ok,
-                      reachable_at, read, target_route, user_ok)
+from machines import (NAME, PREFIX, address_ok, address_text, alias_line, clean, fingerprint, guess_network, host_ok,
+                      parse_address, port_ok, reachable_at, read, target_route, trusted_alias, trusted_key, user_ok)
 
 NETBIRD_SECONDS = 5             # netbird status's own limit: with its daemon down, a dial alone can take 10 s
 TAILSCALE_SECONDS = 5           # tailscale status's, and zerotier-cli's
@@ -564,14 +564,20 @@ class Probe:
         return self.logins[machine["name"]]
 
     def logged_in(self, machine):
-        """A login to MACHINE that never writes ~/.ssh/known_hosts: one with a key on the list takes that key alone
-        (another: LIST_KEY, refused), one without the keys known_hosts trusts, and a new key for this login alone."""
+        """A login to MACHINE that never writes ~/.ssh/known_hosts: one with a key on the list takes that key alone,
+        checked before it logs in where known_hosts holds it (another, or none shown: LIST_KEY, refused); one without
+        the keys known_hosts trusts, and a new key for this login alone."""
         folder = tempfile.mkdtemp()
         known, listed = os.path.join(folder, "known_hosts"), machine.get("key")
+        line = listed and listed_line(machine, os.path.expanduser("~/.ssh/known_hosts"))
         bound = (["-o", f"HostKeyAlias={PREFIX}{machine['name']}", "-o", f"UserKnownHostsFile={known}", "-o",
-                  "GlobalKnownHostsFile=/dev/null", "-o", "HostKeyAlgorithms=ssh-ed25519", "-o", "CheckHostIP=no"]
+                  "GlobalKnownHostsFile=/dev/null", "-o", f"StrictHostKeyChecking={'yes' if line else 'accept-new'}",
+                  "-o", "HostKeyAlgorithms=ssh-ed25519", "-o", "CheckHostIP=no"]
                  if listed else ["-o", f"UserKnownHostsFile={known} ~/.ssh/known_hosts"])
         try:
+            if line:
+                with open(known, "w", encoding="utf-8") as f:
+                    f.write(line + "\n")
             start = time.monotonic()
             code, text = self.talk(["ssh", *bound, "-o", "HashKnownHosts=no", *self.options, "--", machine["target"],
                                     "exit"], LOGIN_SECONDS)
@@ -580,7 +586,8 @@ class Probe:
                 shown = next(filter(None, map(key_fingerprint, f.read().splitlines()[:8])), None)
         finally:
             shutil.rmtree(folder, ignore_errors=True)
-        if listed and shown not in (None, listed):
+        refused = line and code != 0 and "Host key verification failed" in (text or "")
+        if listed and (refused or shown not in (None, listed) or code == 0 and shown is None):
             return {"ok": False, "said": LIST_KEY, "ms": None}
         return {"ok": code == 0, "said": text, "ms": ms if code == 0 else None}
 
@@ -782,6 +789,16 @@ def ladder(machine, clients, probe, seen=frozenset()):
     if not found["action"] and not found["then"]:
         found["action"] = other_route(machine, clients, probe)
     return found
+
+
+def listed_line(machine, known_hosts):
+    """MACHINE's key as a known_hosts line under its own Host's name, from the key KNOWN_HOSTS trusts at one of its
+    routes or under that name whose fingerprint is the list's; None where it holds none."""
+    found = trusted_alias(machine, known_hosts)
+    if found:
+        return found
+    key = trusted_key(PREFIX + machine["name"], known_hosts)
+    return alias_line(machine["name"], key) if key and fingerprint(key) == machine["key"] else None
 
 
 def ladders(machines, clients, probe):

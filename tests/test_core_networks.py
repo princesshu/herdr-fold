@@ -720,19 +720,31 @@ class StatusLogin(unittest.TestCase):
     """The status check's login (machines.sh status, the app's and the TUI's Refresh): never into ~/.ssh/known_hosts;
     a machine with a key on the list checked against that key alone."""
 
-    def login(self, one, shows=None, code=0):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        set_env(self, HOME=self.tmp)                    # its ~/.ssh/known_hosts: none, or what a test writes there
+
+    def trusts(self, line):
+        os.makedirs(os.path.join(self.tmp, ".ssh"), exist_ok=True)
+        with open(os.path.join(self.tmp, ".ssh", "known_hosts"), "w") as f:
+            f.write(line + "\n")
+
+    def login(self, one, shows=None, code=0, said=None):
         """ONE's login where the machine SHOWS a key (ssh records it in the known_hosts it was given): the login and
-        ssh's own arguments."""
+        ssh's own arguments, and what that file held as ssh began."""
         seen = []
 
         def talk(argv, seconds):
-            seen.append(argv)
             known = next(option.split("=", 1)[1].split()[0] for option in argv
                          if option.startswith("UserKnownHostsFile="))
+            with contextlib.suppress(OSError), open(known) as f:
+                self.given = f.read()
+            seen.append(argv)
             if shows:
                 with open(known, "a") as f:
                     f.write(f"{machines.PREFIX}{one['name']} {shows}\n")
-            return code, "" if code == 0 else "Permission denied (publickey)."
+            return code, "" if code == 0 else said or "Permission denied (publickey)."
         found = networks.Probe([one], ["-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new"], talk=talk,
                                now=NOW).login(one)
         return found, seen[0]
@@ -743,10 +755,28 @@ class StatusLogin(unittest.TestCase):
         self.assertTrue(found["ok"])
         known = next(option.split("=", 1)[1] for option in argv if option.startswith("UserKnownHostsFile="))
         for option in ("HostKeyAlias=herdr-fold.build-01", "GlobalKnownHostsFile=/dev/null",
-                       "HostKeyAlgorithms=ssh-ed25519", "HashKnownHosts=no"):
-            self.assertLess(argv.index(option), argv.index("StrictHostKeyChecking=accept-new"))     # ssh's first wins
+                       "StrictHostKeyChecking=accept-new", "HostKeyAlgorithms=ssh-ed25519", "HashKnownHosts=no"):
+            self.assertLess(argv.index(option), argv.index("BatchMode=yes"))         # before machines.sh's: first wins
         self.assertNotIn("~/.ssh/known_hosts", known)
         self.assertFalse(os.path.exists(os.path.dirname(known)))                       # its own file, gone after
+
+    def test_a_listed_key_known_hosts_trusts_is_checked_before_the_login(self):
+        # the key on the list as its own Host's line, ssh strict: another key never gets as far as a login
+        key, listed = host_key("build-01")
+        self.trusts(f"198.51.100.30 {key}")
+        one = machine("build-01", "herdr-fold.build-01", [route("tailscale", "198.51.100.30")], key=listed)
+        found, argv = self.login(one, shows=None)
+        self.assertTrue(found["ok"])
+        self.assertEqual(self.given, f"herdr-fold.build-01 {key}\n")
+        self.assertLess(argv.index("StrictHostKeyChecking=yes"), argv.index("BatchMode=yes"))
+        found, _ = self.login(one, code=255, said="Host key verification failed.")
+        self.assertEqual(found, {"ok": False, "said": networks.LIST_KEY, "ms": None})
+
+    def test_a_login_that_shows_no_key_to_check_is_refused(self):
+        # ssh told nothing it took (a KnownHostsCommand of one's own, say): the list's key unchecked, not a login
+        _, listed = host_key("build-01")
+        found, _ = self.login(machine("build-01", "herdr-fold.build-01", key=listed))
+        self.assertEqual(found, {"ok": False, "said": networks.LIST_KEY, "ms": None})
 
     def test_another_key_than_the_lists_is_refused_though_ssh_let_it_in(self):
         _, listed = host_key("build-01")
