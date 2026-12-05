@@ -6,6 +6,55 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-05
+
+The whole environment `herdr-fold 0.5.0` and its plugins `herdr-fold.sidebar 0.5.0`, `herdr-fold.sessions-view 0.5.0`
+and `herdr-fold.spaces 0.5.0`, with herdr-fold's mod for herdr's desktop app.
+
+### Added
+
+- The Herdr app's chat walks your earlier messages: ↑ in an empty prompt brings back the last one in the chat and
+  the ones before it, ↓ the next, the prompt empty again after the last; once you change it, the arrows move the
+  cursor.
+- The preview zooms and moves a picture, an SVG and a PDF in both clients: − level + in its bar (the TUI's status row),
+  Fit then 25 to 800%, the level's menu Fit, 100%, 200%, 400%, 800%; + or =, −, 0 and 1, the arrows and h j k l, ⌘ or
+  Ctrl + wheel and a pinch about the pointer, a drag; once the level stays, what shows is drawn again sharp.
+- Waiting for you: every agent waiting on you (blocked, done and not seen yet, marked unread), on this computer and
+  on your machines, in one list, blocked first, the oldest wait first; Enter or a click goes to it. The TUI opens it
+  with Cmd + Shift + A (Ctrl + B, d) or More › Waiting for you…; the app from its status bar's agents item, Cmd + Shift
+  + A or the palette.
+- The Agent panel shows on each rule and skill which other installed agents read it, and its properties a Read by
+  block: how each agent gets the file, with a switch where herdr-fold can change it (Claude through an `@AGENTS.md`
+  line, OpenCode through its project's `instructions`, Codex or Claude through a relative skill link), shown as a plan,
+  then Save and Undo; never a copy, never a link for a rules file. OpenCode's and Copilot's panels list their skills.
+- Usage tells a second Claude account (its own `CLAUDE_CONFIG_DIR`) apart: a row in the Agent panel, a segment and a
+  summary cell in the Usage view, its chats' costs and its own budget, named from its folder (`~/.claude-work`: Claude
+  work); Open Usage on one of an agent's accounts opens the view on it.
+- A remote machine's restart and system updates (security ones apart), read over herdr-fold's own SSH, never as root:
+  in the machine's properties in both clients (Restart, Updates, the names folded), a sign elsewhere (the TUI row's
+  word, the Spaces machine head, the graph node's corner mark), Update… (`./machines.sh update`) and Check now. An SSH
+  line where the machine's server offers no post-quantum key exchange (`OpenSSH 8.4 · classical key exchange`).
+
+### Changed
+
+- A machine's buttons are Update…, Status and Check now; Set up again, Remove… and Look around from here… are under
+  ⋯, in both clients.
+- The TUI preview's 100% is a pixel (a PDF's point) per point of the screen, as the app's: a PDF's pages at Fit are at
+  most their own size, centred, and a small picture shows at its size in points. The app's PDF preview has thin
+  scrollbars of its own, which a drag moves.
+- The app's status bar counts the agents waiting on you as Waiting for you lists them: done and not seen yet, and
+  marked unread, count too. The Machines view and graph in both clients say waiting for them as for a blocked one, and
+  in the app a chat tab whose agent is done and not seen yet waits on you until you bring it to the front.
+
+### Fixed
+
+- Usage, Chats and the chat list read Codex from its `CODEX_HOME`, as the Agent panel did; a limit past its reset no
+  longer reads another account's chats to tell 0% from not known.
+- Claude no longer counts an AGENTS.md beside a CLAUDE.md that does not import it: the file stays a dim `not read`
+  row on Claude's panel. A skill's "On here" switch is its Read by's Claude line, from any agent's panel.
+- A trackpad's sideways swipe no longer scrolls the TUI's views up or down (a PDF in the preview tab, a list):
+  it is a wheel of its own.
+
 ## [0.4.2] - 2026-12-04
 
 The whole environment `herdr-fold 0.4.2` and its plugins `herdr-fold.sidebar 0.4.2`, `herdr-fold.sessions-view 0.4.2`
@@ -604,7 +653,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.5.0
 [0.4.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.4.2
 [0.4.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.4.1
 [0.4.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.4.0

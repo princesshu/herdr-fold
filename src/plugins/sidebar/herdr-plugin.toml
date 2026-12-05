@@ -1,6 +1,6 @@
 id = "herdr-fold.sidebar"
 name = "Sidebar"
-version = "0.4.2"
+version = "0.5.0"
 min_herdr_version = "0.9.5"
 description = """\
   Your coding agents in one pane: the chats of Claude Code, Codex, OpenCode and GitHub Copilot CLI, each agent's \
@@ -48,6 +48,18 @@ placement = "popup"
 width = 67
 height = 15
 command = ["/usr/bin/python3", "settings.py"]
+
+# Waiting for you (waiting_view.py): every agent waiting on you, this computer's and the machines' herdr keeps, the
+# blocked first; More's first window line and Cmd+Shift+A open it, framed as Settings, closed by its ×, Esc or a click
+# outside it; Enter or a click on an agent goes to it
+[[panes]]
+id = "waiting"
+platforms = ["macos", "linux"]
+title = "Waiting for you"
+placement = "popup"
+width = 67
+height = 15
+command = ["/usr/bin/python3", "waiting_view.py"]
 
 # Add a machine (add_machine.py, beside the plugin's folder): Ctrl+B, Shift+M and New space's Add machine… open it;
 # framed as Settings, its close button, Esc or Ctrl+C end it at any question, a click outside closes it too
@@ -151,6 +163,13 @@ id = "toggle-dock-windows"
 title = "Sidebar: fold or open the dock"
 command = ["python", "actions.py", "toggle-dock"]
 platforms = ["windows"]
+
+# Waiting for you opened over the space in front, as More's line opens it (Cmd+Shift+A)
+[[actions]]
+id = "waiting"
+title = "Waiting for you"
+command = ["/usr/bin/python3", "waiting_view.py", "--open"]
+platforms = ["macos", "linux"]
 
 # The sidebar's Chats found: the ✦'s list open, its filter empty and the keys going to it (F7)
 [[actions]]
