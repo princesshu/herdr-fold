@@ -2,8 +2,8 @@
 // What the mod works out without the window: a diff's rows, the sync button's words, a long job run in the background
 // on the space's machine (exec stops a program after 30 s; an AI may take minutes), the commit message writer's answer.
 
-import { AGENT_BRANDS, CHATS_NOT_DELETED, GITHUB_FILTERS, JOB, MACHINE_WORDS, MEDIA_KINDS, MEDIA_WEB, WAIT } from
-  "./helper.js";
+import { AGENT_BRANDS, CHATS_NOT_DELETED, GENERIC_TITLES, GITHUB_FILTERS, JOB, MACHINE_WORDS, MEDIA_KINDS, MEDIA_WEB,
+  THIS_COMPUTER, WAIT, WAITING, WAITS_ON_YOU } from "./helper.js";
 import { BRANDS, BY_EXTENSION, BY_NAME, FILE, FOLDER, LETTER, NETWORKS } from "./icons.js";
 import { format, written as timeIn } from "./timeline.js";
 
@@ -674,12 +674,13 @@ export const aboutHeight = (state) => ABOUT.head + ABOUT.gap + ABOUT.state
   + ABOUT.legal;
 
 /** The status bar's agents (AGENTS' statuses) in words, as the mockups' bar says them, and their dot's role: those
- * waiting on you first, else those working, else how many. @param {(string | null)[]} statuses */
-export function agentsSaid(statuses) {
-  const all = statuses.length, count = (/** @type {number} */ n) => `${n} agent${n === 1 ? "" : "s"}`;
+ * WAITING on you first (Waiting for you's rows), else those working, else how many.
+ * @param {(string | null)[]} statuses @param {number} [waiting] */
+export function agentsSaid(statuses, waiting = 0) {
+  const all = Math.max(statuses.length, waiting);
+  const count = (/** @type {number} */ n) => `${n} agent${n === 1 ? "" : "s"}`;
   const some = (/** @type {number} */ n, /** @type {string} */ doing) => n === all ? `${count(n)} ${doing}`
     : `${n} of ${count(all)} ${doing}`;
-  const waiting = statuses.filter((s) => s === "blocked").length;
   const working = statuses.filter((s) => s === "working").length;
   if (waiting) return { words: some(waiting, "waiting for you"), role: "waiting" };
   if (working) return { words: some(working, "working"), role: "working" };
@@ -844,6 +845,7 @@ export const PALETTE_OWNED = [
   ["herdr-fold.open-file", "Open file from output…", "path line traceback terminal preview"],
   ["herdr-fold.theme", "Color theme…", "colors look picker"],
   ["herdr-fold.styleguide", "Styleguide", "parts components design"],
+  ["herdr-fold.waiting", "Waiting for you…", "agents blocked done unread needs attention list machines"],
   ["herdr-fold.unread", "Mark agent unread", "waiting"],
   ["herdr-fold.commit-push", "Commit and push", "git changes"],
   ["herdr-fold.write", "Write commit message", "git changes"]];
@@ -1173,9 +1175,29 @@ export const floatTop = (root) => (find(root, "title")?.size?.px ?? 0) + (find(r
  * the sidebar's rail and divider, a view FLOAT_GAP left of the dock's rail, whichever icon was pressed: on the centre
  * card's edges. @param {string} panel @param {any} root @param {number} width @param {number} wide */
 export function floatX(panel, root, width, wide) {
-  if (panel === "spaces") return (sidebarPx(root) ?? RAIL) + (find(root, "workspace")?.divider?.width ?? 0) + FLOAT_GAP;
+  if (panel === "spaces") return workLeft(root) + FLOAT_GAP;
   const rail = (find(root, "work-body")?.padding ?? 0) + (panelPx(root) ?? RAIL);      // the rail, from the edge
   return Math.max(FLOAT_GAP, width - rail - FLOAT_GAP - wide);
+}
+
+/** Where layout ROOT's work column starts, the tab bar's and the status bar's left: past the sidebar (its rail) and
+ * the divider. @param {any} root */
+const workLeft = (root) => (sidebarPx(root) ?? RAIL) + (find(root, "workspace")?.divider?.width ?? 0);
+
+// the status bar (status.js's): its height, its sides' padding, between its items, an item's press fill (its height,
+// past its words at each side)
+export const STATUS = { high: CENTRED.barMark[0], pad: 16, gap: 16, item: 20, press: 6 };
+const WAITING_OFF = 8;             // px: Waiting for you over the status bar's agents item
+
+/** Where Waiting for you opens in window ROOM (layout ROOT's), HIGH and WIDE at most: up from the status bar's agents
+ * item, GAP over it, its left on the item's fill (LEAD px: the machine and branch before it). @param {any} root
+ * @param {{ width: number, height: number }} room @param {number} lead @param {number} high @param {number} wide */
+export function waitingPlace(root, room, lead, high, wide) {
+  const x = Math.max(MENU_EDGE, workLeft(root) + STATUS.pad + lead + STATUS.gap - STATUS.press);
+  const top = room.height - STATUS.high + (STATUS.high - STATUS.item) / 2 - WAITING_OFF;
+  const height = Math.max(0, Math.min(high, top - MENU_EDGE));
+  return { x, y: top - height, width: Math.max(0, Math.min(wide, room.width - MENU_EDGE - x)), height,
+    gap: WAITING_OFF };
 }
 
 /** A height clamped to MIN..MAX (MAX never under MIN). @param {number} px @param {number} min @param {number} max */
@@ -1245,8 +1267,6 @@ export function waited(ms) {
   return `${WAIT.word} ${unit ? `${Math.floor(minutes / unit[1])}${unit[0]}` : WAIT.under}`;
 }
 
-const WAITING = ["blocked", "done"];         // waiting on you: a question, or an answer not seen yet
-
 /** @typedef {{ address: string, pane: string, space: string, status: string, seq: number }} Waiter */
 
 /** The waits after a look at AGENTS at NOW, FOCUSED the pane in focus, KNOWN the ones before: each agent blocked
@@ -1263,7 +1283,7 @@ export function nextWaits(known, agents, now, focused) {
       if (waits[address]) continue;
       was = null;                                 // read: back on it after leaving it
     }
-    if (WAITING.includes(status)) waits[address] = { seq, since: was?.seq === seq ? was.since : now };
+    if (WAITS_ON_YOU.includes(status)) waits[address] = { seq, since: was?.seq === seq ? was.since : now };
   }
   return waits;
 }
@@ -1288,6 +1308,56 @@ export function spaceWaits(waits, agents, chats = {}) {
   }
   return first;
 }
+
+// Waiting for you (navigation.html's): every agent waiting on you, here and on the machines, one list; the status
+// bar's agents item opens it upward, the palette's Waiting for you… and Cmd+Shift+A too
+
+/** Why an agent in herdr's STATUS waits on you (a WAITING why, core/words.py's why_waits): blocked, done (not seen
+ * yet), else unread where a wait is kept for it (SINCE: Cmd+Shift+U's mark); null for one that does not wait.
+ * @param {string | null | undefined} status @param {unknown} since @returns {string | null} */
+export const whyWaits = (status, since) => (status && WAITS_ON_YOU.includes(status) ? status
+  : since !== null && since !== undefined ? "unread" : null);
+
+/** AGENT's chat's name (the app's): its pane's name, else its terminal's title without the mark before it; null for
+ * a fresh agent's (GENERIC_TITLES, its program's own name), whose agent's name stands there. @param {any} agent */
+export function agentTitle(agent) {
+  const named = String(agent?.pane_name ?? "").trim();
+  if (named && named.toLowerCase() !== agent?.program?.key) return named;
+  const title = String(agent?.title ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
+  return [...GENERIC_TITLES, String(agent?.program?.name ?? "").toLowerCase()].includes(title.toLowerCase()) ? null
+    : title;
+}
+
+/** @typedef {{ key: string, why: string, state: string, since: number | null, program: any, title: string | null,
+ *   space: string, machine: string | null, tab: string | null }} Waiting a row of Waiting for you: KEY its agent's
+ *   address, STATE herdr's (its mark), TAB a chat tab's (the row goes there), SINCE in ms or null */
+
+/** Waiting for you's rows: the chat tabs waiting (CHATS: waiting()'s list, TERMINALS their agents), then AGENTS in
+ * panes as WAITS keeps them, each once, by SPACES; blocked first, the oldest first (core's wait_order). @param {any[]}
+ * agents @param {Record<string, any>} waits @param {any[]} chats @param {any[]} terminals @param {any[]} spaces */
+export function waitingList(agents, waits, chats, terminals, spaces) {
+  const of = new Map(spaces.map((s) => [s.id, s]));
+  const place = (/** @type {string} */ id) => ({ space: String(of.get(id)?.name ?? ""),
+    machine: of.get(id)?.machine ?? null });
+  /** @type {Waiting[]} */
+  const rows = chats.map((w) => ({ key: w.address, why: w.done ? "done" : "blocked",
+    state: w.done ? "done" : "blocked", since: w.since ?? null,
+    program: terminals.find((t) => t.address === w.address)?.program ?? null,
+    title: of.get(w.space)?.tabs?.find((/** @type {any} */ c) => c.id === w.tab)?.name ?? null, ...place(w.space),
+    tab: w.tab }));
+  for (const one of agents) {
+    const since = waits[one.address]?.since ?? null, why = whyWaits(one.status, since);
+    if (why && !rows.some((row) => row.key === one.address)) rows.push({ key: one.address, why, state: one.status,
+      since, program: one.program ?? null, title: agentTitle(one), ...place(one.space), tab: null });
+  }
+  const rank = (/** @type {Waiting} */ row) => (row.why === "blocked" ? 0 : 1);
+  return rows.sort((a, b) => rank(a) - rank(b) || (a.since ?? Infinity) - (b.since ?? Infinity) || 0);
+}
+
+/** What ROW of Waiting for you says under its title (core/words.py's why_words): why it waits, its space, its
+ * machine. @param {Waiting} row */
+export const waitWords = (row) => [WAITING.why[/** @type {"blocked"} */ (row.why)], row.space,
+  row.machine ?? THIS_COMPUTER].join(" · ");
 
 /** What a Space row says after its NAME: its PLACE's branch, main too, as the TUI's, and its repository where that
  * is not the name; neither when it is the name again; a worktree's (TREE, under its checkout) never its repository.
@@ -1536,8 +1606,8 @@ const routesOf = (routes) => listOf(routes).slice(0, 8).flatMap((one) => {
 });
 
 /** What core/networks.py's here answered (SAID), checked as everything a network or a machine says is: a name, an
- * address, a network and a state of their shapes, a sentence by its catalog key with its arguments cleaned, each list
- * capped; anything else dropped. @param {any} said */
+ * address, a network and a state of their shapes, a sentence by its catalog key with its arguments cleaned, a restart
+ * required a yes alone, each list capped; anything else dropped. @param {any} said */
 export function networksSeen(said) {
   /** @type {Record<string, any>} */
   const machines = {}, networks = {};
@@ -1545,7 +1615,7 @@ export function networksSeen(said) {
     if (!isName(one?.name) || Object.hasOwn(machines, one.name)) continue;
     const network = kindOf(one.network);
     machines[one.name] = { network, through: network === "through" && isName(one.through) ? one.through : null,
-      routes: routesOf(one.routes), why: whyOf(one.why) };
+      routes: routesOf(one.routes), why: whyOf(one.why), restart: !one.why && one.updates?.restart === true };
   }
   const told = said?.networks && typeof said.networks === "object" ? said.networks : {};
   for (const kind of Object.keys(NETWORKS).filter((kind) => Object.hasOwn(told, kind))) {
@@ -1581,7 +1651,8 @@ const networkName = (network) => /** @type {Record<string, string>} */ (MACHINE_
 
 /** @typedef {{ network: string | null, address: string, through: string | null }} Route */
 /** @typedef {{ name: string, network: string | null, mark: string | null, through: string | null,
- *   route: Route | null, also: Route[], behind: Machine[] }} Machine a machine Spaces shows, as the networks told it */
+ *   route: Route | null, also: Route[], behind: Machine[], restart: boolean }} Machine a machine Spaces shows, as the
+ *   networks told it (its restart required: its head's word) */
 /** @typedef {{ network: string | null, state: string | null, installed: boolean | null, why: any, count: number,
  *   toAdd: string[], machines: Machine[] }} NetworkGroup */
 
@@ -1597,7 +1668,7 @@ export function byNetwork(names, seen = null, { min = GROUPED_FROM } = {}) {
   const entries = new Map(names.map((name) => {
     const one = known(name), [route = null, ...also] = one?.routes ?? [];
     return [name, { name, network: one?.network ?? null, mark: marked(one?.network), through: one?.through ?? null,
-      route, also, behind: [] }];
+      route, also, behind: [], restart: one?.restart === true }];
   }));
   const parentOf = (/** @type {Machine | undefined} */ e) => (e?.network === "through" && e.through !== e.name
     && shown.has(e.through ?? "") ? e.through : null);
@@ -1690,7 +1761,7 @@ export function spacesItems(groups, seen = null, folded = []) {
     const g = remote.get(e.name), indent = base + LIST.behind * depth;
     const lead = depth || e.network === "through" ? "corner" : base ? null : e.mark ? "mark" : "server";
     items.push({ kind: "machine", group: g, lead, network: lead === "mark" ? e.mark : null, indent, gap,
-      tip: machineTip(e) });
+      tip: machineTip(e), restart: e.restart });
     body(g, indent);
     for (const one of e.behind) machine(one, base, depth + 1);
   };
@@ -1746,14 +1817,14 @@ function onThisMac(tab, list) {
 }
 
 // a machine's actions in the Machines tab: machines.sh's command for each, and its tab's name, the TUI view's
-const MACHINE_COMMANDS = { status: "status", again: "add", remove: "remove", through: "through" };
-const MACHINE_TABS = { status: "Status", again: "Set up again", remove: "Remove", through: "Look around from" };
+const MACHINE_COMMANDS = { status: "status", again: "add", remove: "remove", through: "through", update: "update" };
+const MACHINE_TABS = { status: "Status", again: "Set up again", remove: "Remove", through: "Look around from",
+  update: "Update" };
 const AGENT_WORD = /^[a-z_]{1,32}$/;              // an agent's key, core/machine_graph.py's WORD
-const RUN_STATES = ["working", "blocked"];          // what an agent there does that its node says
 
-/** Machine NAME's action WHAT (core's id: status, again, remove, through) asked by the package's machines.sh (FOLDER)
- * in a terminal tab on this Mac, the name its one argument; null for another action or a name of no shape.
- * @param {string} what @param {string} name @param {string} folder @param {any[]} list @returns {any[] | null} */
+/** Machine NAME's action WHAT (core's id: status, again, remove, through, update) by the package's machines.sh (FOLDER)
+ * in a terminal tab on this Mac, the name its one argument; null for another action or a name of no shape. @param
+ * {string} what @param {string} name @param {string} folder @param {any[]} list @returns {any[] | null} */
 export function machineCommand(what, name, folder, list) {
   if (!Object.hasOwn(MACHINE_COMMANDS, what) || !isName(name)) return null;
   const key = /** @type {keyof typeof MACHINE_COMMANDS} */ (what);
@@ -1762,8 +1833,8 @@ export function machineCommand(what, name, folder, list) {
 }
 
 /** What runs on each remote machine as the app knows it (LIST its spaces, AGENTS herdr's, WAITS Spaces'): {name:
- * {spaces: its spaces' count, agents: [[agent, state, since]] working or waiting on you, since in seconds or null}},
- * core/machine_graph.py's runs. @param {any[]} list @param {any[] | null} agents @param {Record<string, any>} waits */
+ * {spaces, agents: [[agent, state, since (s) or null]] working or waiting (whyWaits')}}, core/machine_graph.py's runs.
+ * @param {any[]} list @param {any[] | null} agents @param {Record<string, any>} waits */
 export function machineRuns(list, agents, waits) {
   /** @type {Record<string, { spaces: number, agents: [string, string, number | null][] }>} */
   const runs = {};
@@ -1774,9 +1845,9 @@ export function machineRuns(list, agents, waits) {
   }
   for (const one of listOf(agents)) {
     const name = machineOf.get(one?.space), key = one?.program?.key;
-    const since = waits[one?.address]?.since;
-    if (name && AGENT_WORD.test(key ?? "") && RUN_STATES.includes(one.status)) runs[name].agents.push([key,
-      one.status, typeof since === "number" ? Math.floor(since / 1000) : null]);
+    const since = waits[one?.address]?.since, told = typeof since === "number" ? Math.floor(since / 1000) : null;
+    if (name && AGENT_WORD.test(key ?? "") && AGENT_WORD.test(one.status ?? "")
+      && (one.status === "working" || whyWaits(one.status, told))) runs[name].agents.push([key, one.status, told]);
   }
   return runs;
 }
@@ -1787,6 +1858,15 @@ export function machinesKept(listed) {
   if (!Array.isArray(listed?.machines)) return null;
   return Object.fromEntries(listOf(listed.machines).filter((one) => one && !one.temporary && isName(one.name))
     .map((one) => [one.name, one.state === "connected"]));
+}
+
+/** networks.py here's flags: LOGIN a login to each, NOW Check now's machine, those herdr is connected to (KEPT:
+ * machinesKept()'s: their updates looked at when due); a name of no shape left out. @param {Record<string, boolean> |
+ * null} kept @param {boolean} [login] @param {string | null} [now] @returns {string[]} */
+export function lookFlags(kept, login = false, now = null) {
+  const connected = Object.entries(kept ?? {}).filter(([name, on]) => on && isName(name)).map(([name]) => name);
+  return [...(login ? ["--login"] : []), ...(isName(now) ? [`--now=${now}`] : []),
+    ...(connected.length ? [`--connected=${connected.join(",")}`] : [])];
 }
 
 // core/networks.py's here piped into core/machine_graph.py (LOOK -): the look, a long list, never one argument; every
@@ -2170,15 +2250,18 @@ export function keepWait(kept, tab, wait, live) {
   return wait ? { ...next, [tab]: wait } : next;
 }
 
-/** The chats waiting in KEPT (CHAT_WAITS) whose agent still runs among TERMINALS (the app's): their tabs, each space's
- * longest wait (since when), their agents. @param {any} kept @param {any[]} terminals */
+/** The chats waiting in KEPT (CHAT_WAITS) whose agent still runs among TERMINALS (the app's): the tabs of those that
+ * ask you (blocked) and their agents, each space's longest wait (since when; one done and not seen yet too), and every
+ * one with its tab (Waiting for you's LIST). @param {any} kept @param {any[]} terminals */
 export function waiting(kept, terminals) {
   const live = new Set(terminals.filter((t) => t.state === "live").map((t) => t.address));
   const found = Object.entries(kept ?? {}).filter(([, w]) => live.has(w?.address));
+  const asks = found.filter(([, w]) => !w.done);
   /** @type {Record<string, number>} */
   const spaces = {};
   for (const [, w] of found) spaces[w.space] = Math.min(spaces[w.space] ?? Infinity, w.since);
-  return { tabs: new Set(found.map(([tab]) => tab)), spaces, agents: new Set(found.map(([, w]) => w.address)) };
+  return { tabs: new Set(asks.map(([tab]) => tab)), spaces, agents: new Set(asks.map(([, w]) => w.address)),
+    list: found.map(([tab, w]) => ({ ...w, tab })) };
 }
 
 /** The chat tabs' agents among TERMINALS as core/chats.py takes herdr's (coreAgents'): each by its session and its

@@ -7,7 +7,6 @@ export const GAP = 2;              // px of the surface between two segments of 
 export const STEPS = 4;            // steps an axis has at most
 const DAY_STEPS = [1, 2, 5, 10, 15];        // days between two of a month's named days: the smallest that fits
 export const LOOKS = 200;          // looks at the index a read makes at most (core reads 256 MB a look)
-const API_KEY = "API key";         // the agents' list's word for an agent on an API key, as core's
 const ABOUT = "~";                 // before a dollar figure herdr-fold computes, an estimate (core's prices.ABOUT)
 
 /** @typedef {{ name: string, color: string, cost: number }} Part a model's share of a day */
@@ -137,20 +136,20 @@ export function modelCells(row) {
     kind: row.cost === null ? "" : String(row.kind), priced: row.cost !== null };
 }
 
-/** report.py's arguments for COMMAND (report, csv): the period, the agent and the folder ("" for every one), the
- * agents' plans and, for a report, the THEME's card and text. @param {string} command @param {{ period: string,
- * agent: string | null, folder: string | null, agents: unknown, theme: Record<string, string> | null }} asked */
+/** report.py's arguments for COMMAND (report, csv): the period, the account's key and the folder ("" for all), the
+ * agents' plans, a report's THEME card and text. @param {string} command @param {{ period: string, agent: string |
+ * null, folder: string | null, agents: unknown, theme: Record<string, string> | null }} asked */
 export const reportArgs = (command, { period, agent, folder, agents, theme }) => [command, period, agent ?? "",
   folder ?? "", `--agents=${JSON.stringify(Array.isArray(agents) ? agents : [])}`,
   ...(theme ? [`--surface=${theme.surface}`, `--text=${theme.foreground}`] : [])];
 
-/** The budget's fields: one for each of AGENTS (core's list) on an API key, with what BUDGETS (core's) keeps for
- * it as it is typed. @param {unknown} agents @param {Record<string, number>} budgets */
-export const budgetRows = (agents, budgets) => (Array.isArray(agents) ? agents : [])
-  .filter((one) => one?.plan === API_KEY && typeof one.key === "string")
+/** The budget's fields: one for each of BUDGETS (core's report's: the accounts on an API key, each its key, name and
+ * budget) with its budget as it is typed. @param {unknown} budgets */
+export const budgetRows = (budgets) => (Array.isArray(budgets) ? budgets : [])
+  .filter((one) => typeof one?.key === "string")
   .map((one) => ({ key: String(one.key), name: String(one.name ?? one.key),
-    value: !budgets?.[one.key] ? "" : Number.isInteger(budgets[one.key]) ? String(budgets[one.key])
-      : budgets[one.key].toFixed(2) }));
+    value: typeof one.budget !== "number" || !one.budget ? "" : Number.isInteger(one.budget) ? String(one.budget)
+      : one.budget.toFixed(2) }));
 
 /** Where SESSION's row is among CHATS (core's); -1 for none. @param {any[] | null | undefined} chats
  * @param {string | null | undefined} session */

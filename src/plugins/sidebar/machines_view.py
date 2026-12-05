@@ -22,15 +22,15 @@ import theme  # noqa: E402
 from icons import glyphs, network_mark  # noqa: E402
 from layers import GRAPH_KEY, tree_rows  # noqa: E402
 from loop import Loop  # noqa: E402
-from machine_graph import (ACTIONS, BY_ADDRESS, CONTROLS, MOST, OTHER, clean, first_command, graph,  # noqa: E402
-                           grouped, listed, machine_actions, machine_properties, name_ok, right_words, seen,
-                           seen_words, state_words, to_add)
+from machine_graph import (BY_ADDRESS, CONTROLS, MOST, OTHER, clean, first_command, graph, grouped,  # noqa: E402
+                           listed, machine_actions, machine_properties, name_ok, right_words, seen, seen_words,
+                           state_words, to_add, update_sign)
 from screen import (CONTENT, INSET, MAIN_BUTTON, SPIN, SPINNER, Canvas, Style, after, icons_on, truncate,  # noqa: E402
                     width)
 from settings import CLOSE_CELLS  # noqa: E402
 from usage_view import Row  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
-from words import WAIT_SINCE  # noqa: E402
+from words import wait_since  # noqa: E402
 from widgets import Confirm, Menu, wrap  # noqa: E402
 
 # two folders up from the plugin, where herdr-fold installs it: the package's record (install.sh's setup-folder) and
@@ -50,14 +50,16 @@ MACHINES_GRAPH = "Machines graph"     # the ⋯ line under it: the tree in the p
 LOADING, FAILED = "Loading machines…", "Couldn't read the machines"
 NO_PACKAGE = "herdr-fold's package is not found here: the Machines view comes with herdr-fold's installer"
 ADD_ONE = "Ctrl+B, Shift+M adds one"  # under the list's empty state where no network offers a machine
-# its foot: each key and its word, a click does it; r the app's Refresh (a login to each), s the chosen one's Status
-HINTS = ((GRAPH_KEY, "Graph"), ("r", "Refresh"), ("s", "Status"), ("Esc", ""))
-CHECKING = "Checking…"        # r's word while its logins run
-LOOK_AROUND, MORE = ACTIONS["through"], "⋯"              # Look around from here, under ⋯ on its own row
+# its foot: each key and its word, a click does it; r the app's Refresh (a login to each), s the chosen one's Status,
+# u its Update… (while it offers one)
+HINTS = ((GRAPH_KEY, "Graph"), ("r", "Refresh"), ("s", "Status"), ("u", "Update"), ("Esc", ""))
+CHECKING = "Checking…"        # r's word while its logins run, Check now's while its look runs
+MORE = "⋯"                    # the chosen machine's menu: Set up again, Remove…, Look around from here…
 OPENED, COPIED = "Opened in a new tab", "Copied"
 NO_TAB = "It opens in a herdr tab: open Machines in herdr"
-COMMANDS = {"status": "status", "again": "add", "remove": "remove", "through": "through"}     # machines.sh's
-TABS = {"status": "Status", "again": "Set up again", "remove": "Remove", "through": "Look around from"}
+COMMANDS = {"status": "status", "again": "add", "remove": "remove", "through": "through", "update": "update"}
+TABS = {"status": "Status", "again": "Set up again", "remove": "Remove", "through": "Look around from",
+        "update": "Update"}           # machines.sh's commands and their tabs' names, the app's MACHINE_COMMANDS
 
 
 # --- what it reads
@@ -89,16 +91,18 @@ def last_line(text):
     return clean(lines[-1]) if lines else ""
 
 
-def read_look(folder, listed, login=False, run=subprocess.run):
-    """On a job's thread: core/networks.py's here over the machine list LISTED (LOGIN: a login to each, as the app's
-    Refresh), its JSON (its arguments alone, no shell; PATH as a shell has it, for route and ifconfig); RuntimeError
-    with what it said last."""
+def read_look(folder, listed, login=False, run=subprocess.run, now=None, connected=()):
+    """On a job's thread: core/networks.py's here over the machine list LISTED (LOGIN, NOW, CONNECTED: its flags, the
+    app's lookFlags()), its JSON (its arguments alone, no shell; PATH as a shell has it, for route and ifconfig);
+    RuntimeError with what it said last."""
     path = os.pathsep.join([os.environ.get("PATH", ""), "/usr/bin", "/bin", "/usr/sbin", "/sbin", "/opt/homebrew/bin",
                             "/usr/local/bin"])
+    flags = [*(["--login"] if login else []), *([f"--now={now}"] if now else []),
+             *([f"--connected={','.join(connected)}"] if connected else [])]
     try:
-        done = run([sys.executable, os.path.join(folder, "core", "networks.py"), "here", listed,
-                    *(["--login"] if login else [])], capture_output=True, text=True,
-                   timeout=CHECK_SECONDS if login else LOOK_SECONDS, env=dict(os.environ, PATH=path))
+        done = run([sys.executable, os.path.join(folder, "core", "networks.py"), "here", listed, *flags],
+                   capture_output=True, text=True, timeout=CHECK_SECONDS if login or now else LOOK_SECONDS,
+                   env=dict(os.environ, PATH=path))
     except (OSError, subprocess.TimeoutExpired) as err:
         raise RuntimeError(str(err)) from err
     if done.returncode != 0:
@@ -109,15 +113,17 @@ def read_look(folder, listed, login=False, run=subprocess.run):
         raise RuntimeError("its answer is no JSON") from err
 
 
-def look(folder, listed, login=False):
-    return read_look(folder, listed, login)
+def look(folder, listed, login=False, now=None, connected=()):
+    return read_look(folder, listed, login, now=now, connected=connected)
 
 
-def read_machines(folder, beside, herdr, login=False):
-    """On a job's thread: core's look over the machine list BESIDE the plugin (LOGIN: logged in to each), checked, and
-    the machines herdr keeps."""
-    return {"found": seen(look(folder, os.path.join(beside, "machines.txt"), login)),
-            "kept": kept(herdr.text("machine", "list", "--json")), "login": login}
+def read_machines(folder, beside, herdr, login=False, now=None):
+    """On a job's thread: the machines herdr keeps, then core's look over the machine list BESIDE the plugin (LOGIN:
+    logged in to each; NOW: Check now's machine), the updates of those herdr is connected to looked at when due."""
+    held = kept(herdr.text("machine", "list", "--json"))
+    connected = [name for name, on in (held or {}).items() if on]
+    return {"found": seen(look(folder, os.path.join(beside, "machines.txt"), login, now, connected)), "kept": held,
+            "login": login}
 
 
 def kept(text):
@@ -134,7 +140,7 @@ def kept(text):
 
 def machine_runs(call, label):
     """On a job's thread: what runs on machine LABEL as herdr's own list tells (its workspaces, its agents' states and
-    since when each waits on you, its AI Sessions' WAIT_SINCE token); None where herdr cannot tell."""
+    since when each waits on you, its AI Sessions' token: wait_since()); None where herdr cannot tell."""
     try:
         spaces = call("--machine", label, "workspace", "list").get("workspaces")
         agents = call("--machine", label, "agent", "list").get("agents")
@@ -142,13 +148,6 @@ def machine_runs(call, label):
         return None
     return {"spaces": len(listed(spaces)), "agents": [(one.get("agent"), one.get("agent_status"), wait_since(one))
                                                       for one in listed(agents) if isinstance(one, dict)]}
-
-
-def wait_since(agent):
-    """Since when AGENT waits on you (seconds since 1970), as its machine's AI Sessions told; None where it did not."""
-    tokens = agent.get("tokens")
-    told = tokens.get(WAIT_SINCE) if isinstance(tokens, dict) else None
-    return int(told) if isinstance(told, str) and told.isascii() and told.isdigit() and len(told) <= 11 else None
 
 
 def run_names(found, held):
@@ -180,9 +179,21 @@ def machines_tree(folder, herdr, icons, beside=None, now=time.time):
 # --- how it says it (core/machine_graph.py's words, the graph's too)
 
 def actions(one):
-    """The buttons a machine's properties offer, [(id, words)]: core's (machine_actions()), Look around from here under
-    ⋯, its menu."""
-    return [("more", MORE) if act["id"] == "through" else (act["id"], act["label"]) for act in machine_actions(one)]
+    """The buttons a machine's properties offer, [(id, words)]: core's (machine_actions()), ⋯ after them where it has a
+    menu (menu_actions())."""
+    made = machine_actions(one)
+    return [(act["id"], act["label"]) for act in made if not act["menu"]] + [("more", MORE)] * any(
+        act["menu"] for act in made)
+
+
+def updates_offered(one):
+    """Whether machine ONE's properties offer Update… (its updates wait, a command installs them)."""
+    return any(act["id"] == "update" for act in machine_actions(one))
+
+
+def menu_actions(one):
+    """What ⋯ offers of a machine, [(id, words)]: Set up again, Remove…, Look around from here…."""
+    return [(act["id"], act["label"]) for act in machine_actions(one) if act["menu"]]
 
 
 def in_tab(herdr, workspace, folder, name, argv):
@@ -209,6 +220,8 @@ class MachinesView(Loop):
         self.runs = {}                         # what runs on each machine herdr keeps, as its list tells
         self.failed = None                     # why the last look gave nothing
         self.checking = self.logged = False    # Refresh's logins running; the look shown logged in (no polling then)
+        self.asked = self.next_now = None      # the machine Check now looks at, while it does; one asked meanwhile
+        self.unfolded = set()                  # the machines whose updates' names show whole
         self.read_at = clock()
         self.at = None                         # the stop the keys are on: ("machine", name) or ("add", network)
         self.button = 0                        # the chosen machine's button the keys are on
@@ -221,27 +234,29 @@ class MachinesView(Loop):
 
     # --- reading
 
-    def ask(self, login=False):
-        """The networks looked at on a job's thread, with the machines herdr keeps (LOGIN: Refresh's, a login to each);
-        once more when asked while that runs."""
+    def ask(self, login=False, now=None):
+        """The networks looked at on a job's thread, with the machines herdr keeps (LOGIN: Refresh's, a login to each;
+        NOW: Check now's machine, its updates asked of the network); once more when asked while that runs."""
         self.read_at = self.clock()
         if not self.folder:
             return
         if "look" in self.running:
             self.again.add("look")
+            self.next_now = now or self.next_now
             return
-        folder, beside, herdr, self.checking = self.folder, self.beside, self.herdr, login
-        self.job("look", lambda: read_machines(folder, beside, herdr, login), self.got)
+        folder, beside, herdr, self.checking, self.asked = self.folder, self.beside, self.herdr, login, now
+        self.job("look", lambda: read_machines(folder, beside, herdr, login, now), self.got)
 
     def got(self, answer):
-        self.checking = False
+        self.checking, self.asked = False, None
         if answer:
             self.found, self.herdr_kept, self.failed, self.reveal = answer["found"], answer["kept"], None, True
             self.logged = answer["login"]
             self.ask_runs()
         if "look" in self.again:
             self.again.discard("look")
-            self.ask()
+            now, self.next_now = self.next_now, None
+            self.ask(now=now)
 
     def ask_runs(self):
         """What runs on each machine herdr keeps that nothing keeps away, herdr asked about AT_ONCE at a time."""
@@ -250,9 +265,12 @@ class MachinesView(Loop):
             self.job("runs", lambda: runs_on(call, names), lambda found: setattr(self, "runs", found))
 
     def collect(self):
-        """A look that failed says so in the list's place; an action's failure under its buttons."""
+        """A look that failed says so in the list's place (Refresh and Check now done with it); an action's failure
+        under its buttons."""
         answered = super().collect()
         if self.error:
+            if "look" not in self.running:
+                self.checking, self.asked = False, None
             if self.found is None:
                 self.failed = self.error
             else:
@@ -306,8 +324,7 @@ class MachinesView(Loop):
             choice = self.menu[0].handle(key)
             if choice is not None:
                 self.menu = None
-                if choice == LOOK_AROUND:
-                    self.launch("through", self.chosen())
+                self.chose(choice)
             return
         name = key.char if key.name == "char" and not (key.ctrl or key.alt) else key.name
         stops, one = self.stops(), self.chosen()
@@ -323,7 +340,7 @@ class MachinesView(Loop):
             self.act(actions(one)[min(self.button, len(actions(one)) - 1)][0], one)
         elif name == "enter" and at and at[0] == "add":
             self.add(at[1])
-        elif name in ("s", "r", GRAPH_KEY):
+        elif name in ("s", "r", "u", GRAPH_KEY):
             self.hint(name)
         elif name in ("pageup", "pagedown"):
             self.scroll(self.height if name == "pagedown" else -self.height)
@@ -338,8 +355,7 @@ class MachinesView(Loop):
         if self.menu:
             choice = self.menu[0].choices[int(target[5:])] if str(target).startswith("menu:") else None
             self.menu = None
-            if choice == LOOK_AROUND:
-                self.launch("through", self.chosen())
+            self.chose(choice)
             return
         if self.confirm:
             if target in ("confirm:yes", "confirm:no"):
@@ -355,13 +371,22 @@ class MachinesView(Loop):
             self.add(value)
         elif kind == "hint":
             self.hint(value)
+        elif kind == "packages":
+            self.unfolded ^= {value}
         elif kind == "button" and self.chosen():
             self.button = next((n for n, (id, _) in enumerate(actions(self.chosen())) if id == value), 0)
             self.act(value, self.chosen())
 
+    def chose(self, words):
+        """⋯'s line WORDS chosen: its action done to the chosen machine (act())."""
+        one = self.chosen()
+        found = next((id for id, label in menu_actions(one) if label == words), None) if one else None
+        if found:
+            self.act(found, one)
+
     def hint(self, key):
         """What KEY does, from the keys or its hint at the foot: g the tree once there is a look, r Refresh (a login to
-        each), s the chosen machine's Status, Esc closes."""
+        each), s the chosen machine's Status, u its Update… where it offers one, Esc closes."""
         one = self.chosen()
         if key == GRAPH_KEY and self.found is not None:
             self.show_tree()
@@ -369,6 +394,8 @@ class MachinesView(Loop):
             self.ask(login=True)
         elif key == "s" and one:
             self.launch("status", one)
+        elif key == "u" and one and updates_offered(one):
+            self.launch("update", one)
         elif key == "Esc":
             self.quit = True
 
@@ -395,11 +422,14 @@ class MachinesView(Loop):
         """WHAT done to machine ONE from its properties: ⋯'s menu, a look again, its command copied, Remove asked
         first, the others ./machines.sh in a terminal tab."""
         if what == "more":                              # under ⋯, its right edge with the button's
-            menu, (y, right) = Menu([LOOK_AROUND]), self.more_at
+            menu, (y, right) = Menu([label for _, label in menu_actions(one)]), self.more_at
             self.menu = (menu, y, right - menu.width())
         elif what == "check":
             self.said = None
             self.ask()
+        elif what == "now" and one["name"] not in (self.asked, self.next_now):
+            self.said = None
+            self.ask(now=one["name"])
         elif what == "copy":
             words = first_command(one["why"])
             if words and not self.clipboard(words):        # no clipboard program: the terminal's own
@@ -492,10 +522,11 @@ class MachinesView(Loop):
 
     def foot(self, canvas, y):
         """Its keys at its foot, each the key bold and its word, a click doing it (hint()): g Graph once there is a
-        look, r Refresh (Checking… while it runs), s Status while a machine is chosen, Esc; one it cannot do muted."""
-        x = INSET
+        look, r Refresh (Checking… while it runs), s Status while a machine is chosen, u Update while it offers one,
+        Esc; one it cannot do muted."""
+        x, one = INSET, self.chosen()
         for key, words in HINTS:
-            able = {GRAPH_KEY: self.found is not None, "s": self.chosen() is not None,
+            able = {GRAPH_KEY: self.found is not None, "s": one is not None, "u": bool(one) and updates_offered(one),
                     "r": bool(self.folder) and not self.checking}.get(key, True)
             words = CHECKING if key == "r" and self.checking else words
             lit, start = able and self.pointed == ("hint", key), x
@@ -539,8 +570,10 @@ class MachinesView(Loop):
         x = INSET + 1 + len(after(self.icons))          # under a head's name: its machines' dots
         rows = [found for group in groups for found in group["machines"]]
         rights = {found["name"]: right_words(found, self.runs.get(found["name"]), self.now()) for found, _ in rows}
+        signs = {found["name"]: None if found["why"] else update_sign(found) for found, _ in rows}
         system = max([width(found["os"]) for found, _ in rows] + [0])
-        widest = max([width(words) for words, _ in rights.values()] + [0])
+        widest = max([width(words) + (width(signs[name][0]) + 2 if signs[name] else 0)
+                      for name, (words, _) in rights.items()] + [0])
         natural = max([x + 4 * depth + 2 + width(found["name"]) for found, depth in rows] + [0]) + 2
         column = max(x + 4, min(natural, end - widest - 2 - system))     # the systems' column, the same for all
         lines = empty
@@ -552,7 +585,7 @@ class MachinesView(Loop):
                 lines.append(self.words_row(cells, BY_ADDRESS, "muted", x))
             for found, depth in group["machines"]:
                 lines.append(self.machine_row(found, depth, x, column, end, cells, rights[found["name"]],
-                                              at == ("machine", found["name"])))
+                                              at == ("machine", found["name"]), signs[found["name"]]))
         if one:
             lines += [Row()] + self.properties(one, x, end, cells)
         elif self.said:
@@ -586,9 +619,10 @@ class MachinesView(Loop):
         row.regions.append((0, cells, stop))
         return row
 
-    def machine_row(self, one, depth, x, column, end, cells, right, chosen):
+    def machine_row(self, one, depth, x, column, end, cells, right, chosen, sign=None):
         """A machine's row: └ behind another, its dot (● green, ○ away), its name, its system in one column for all,
-        at its right its state or the way to it; on its highlight while chosen, a cell in from each side."""
+        at its right its state or the way to it, its updates' SIGN before that (restart red, 4 updates muted); on its
+        highlight while chosen, a cell in from each side."""
         row = Row()
         row.chosen = chosen
         row.band = bg = "selection" if chosen else "hover" if self.pointed == ("machine", one["name"]) else None
@@ -601,6 +635,9 @@ class MachinesView(Loop):
         row.put(column, one["os"], Style(fg=faint, bg=bg))
         words, tone = right
         row.right(end, words, Style(fg=faint if tone == "muted" else ROLES[tone], bg=bg))
+        if sign:
+            row.right(end - width(words) - 2 * bool(words), sign[0], Style(
+                fg=faint if sign[1] == "muted" else ROLES[sign[1]], bg=bg))
         row.regions.append((0, cells, ("machine", one["name"])))
         return row
 
@@ -623,12 +660,33 @@ class MachinesView(Loop):
                 lines.append(self.property_row("", parts, [], None, x, x, end))
         if props["why"]:
             lines.append(Row())
-        for label, parts, right, mark in props["lines"]:
-            lines.append(self.property_row(label, parts, right, mark, x, value, end))
+        folded = props["packages"] or {}
+        for n, (label, parts, right, mark) in enumerate(props["lines"]):
+            if n == folded.get("at"):
+                lines += self.packages_rows(one["name"], parts, folded["names"], value, end, cells)
+            else:
+                lines.append(self.property_row(label, parts, right, mark, x, value, end))
         lines.append(self.buttons(one, x, cells))
         if self.said:
             lines.append(self.words_row(cells, self.said[0], "deleted" if self.said[1] else "muted", x))
         return lines
+
+    def packages_rows(self, name, parts, names, value, end, cells):
+        """The names of machine NAME's updates under its Updates line: folded, its chevron and the first of them (core's
+        PARTS: openssl, libssl3t64 and 21 more); unfolded, every one of NAMES, wrapped. A click folds or unfolds."""
+        unfolded = name in self.unfolded
+        glyph = glyphs(self.icons)["open" if unfolded else "closed"]
+        words = ", ".join(names)
+        pieces = [[words[start:stop].strip(), "text"] for start, stop in wrap(words, max(1, end - value - 2))] \
+            if unfolded else None
+        rows = []
+        for n, shown in enumerate([[piece] for piece in pieces] if unfolded else [parts]):
+            row = self.property_row("", shown, [], None, value + 2, value + 2, end)
+            if not n:
+                row.put(value, glyph, Style(fg="muted"))
+            row.regions.append((0, cells, ("packages", name)))
+            rows.append(row)
+        return rows
 
     def property_row(self, label, parts, right, mark, x, value, end):
         """A property's row: its label, a route's network mark (MARK None: no mark's column), its words from VALUE on,
@@ -652,6 +710,7 @@ class MachinesView(Loop):
         """Its buttons: the first the one Enter presses (the accent), the one the keys or the mouse are on lit."""
         row, at = Row(), x
         for n, (id, words) in enumerate(actions(one)):
+            words = CHECKING if id == "now" and one["name"] in (self.asked, self.next_now) else words
             lit = n and (n == self.button or self.pointed == ("button", id))
             style = MAIN_BUTTON if not n else Style(
                 fg="text" if lit else "subtext", bg="hover" if lit else "input")

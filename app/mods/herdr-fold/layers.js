@@ -20,7 +20,8 @@ export const SIGNING_MS = 600000;                       // ms a sign-in waits fo
 export const ASK_MS = 10000;      // ms an ask waits for its panel (a view's copy starts once it first shows)
 export const SERVER = "connector:";                     // a server's row id: this, then its name, as core's
 const CONFLICT = "conflict:";                           // a conflict's row id starts so, as core's
-const USAGE = "usage:";                                 // a Usage row's id: this, then its agent's key
+const USAGE = "usage:";                                 // a Usage row's id: this, then its account's key
+const ACCOUNT = /^claude:[0-9a-f]{12}$/;                // another Claude account's key, as core's (usage.py's KEY)
 export const MODEL = "model", RULE = "rule", HOOKS = "hooks";    // the forms no row has: the head's, +'s, Hooks' head's
 const OWN = ["Global", "Project", "Local", "Managed"];  // core's layers: a subagent from one is no plugin's
 const UNAPPROVED = "not approved";                      // core's state of a project's server nobody answered for yet
@@ -38,8 +39,9 @@ export const NARROW = 300;        // px: a panel under it drops its tags; the st
 export const HEAD_H = 28, ROW_H = 26, WARN_H = 40, MORE_H = 24, GROUP_H = 22;
 export const USAGE_LINE = 20;     // px: a line under a Usage row (a yellow or red window's reset, a pace too high)
 export const MODEL_W = 90;        // px: a model's own week's column in a Usage row ("Fable", its bar, "100%")
-// px: a panel whose Usage rows hold a model's column beside the agents' names, and beside their plans' words too
-const MODELS_AT = 364, PLANS_AT = 392;
+// px: a panel whose Usage rows hold a model's column beside the agents' names, and beside their plans' words too;
+// those names' characters (Claude), and a character more's px (an account's longer name, Claude work)
+const MODELS_AT = 364, PLANS_AT = 392, NAMED = 6, NAME_CHAR = 7;
 const RANK = /** @type {Record<string, number>} */ ({ ok: 1, warn: 2, bad: 3 });   // how near its end a level is
 export const LABEL = 64;          // px: the properties' labels' column ("Imported by"), connectors.html's .ikv.w
 // under the home folder, what each agent's setup is read from: a change there is a new read
@@ -54,9 +56,12 @@ const TAG_CHAR = 6, TAG_PAD = 12;     // px: a tag's character at 11 at most, an
 /** A row's action, as core offers it: open PATH, or Claude's command on SERVER. @typedef {{ id: string, label: string,
  * path: string | null, server: string | null, primary: boolean }} Action */
 /** A state or a summary's part in core's words and tone. @typedef {{ text: string, tone: string }} Said */
-/** A row's properties: lines [label, value, third], a text, an error (its files the TIP); WORDS while signing in.
- * @typedef {{ title: string, state: Said | null, lines: [string, string, string | null][], text: string | null,
- * error: string | null, tip?: string | null, actions: Action[], words?: string }} Properties */
+/** A Read by line in core's words (readers.py's): how its agent gets the file, its switch's state and ASK (null: none),
+ * dim with a HINT where it cannot read it here. @typedef {{ agent: string, name: string, how: string, reads: boolean,
+ * on: boolean, ask: Ask | null, dim: boolean, hint: string | null }} Reader */
+/** A row's properties: lines [label, value, third], text, error (its files the TIP), WORDS signing in, Read by READERS.
+ * @typedef {{ title: string, state: Said | null, lines: [string, string, string | null][], text: string | null, error:
+ * string | null, tip?: string | null, actions: Action[], words?: string, readers?: Reader[] }} Properties */
 /** A row, MARK bad, warn or ok. @typedef {{ id: string, icon: string | null, name: string, note: string | null,
  * dim: boolean, tag: string | null, mark: string | null, state: Said | null, cost: string | null, agents: string[],
  * brand?: string | null, names?: string[], tokens?: number | null, properties?: Properties }} Row */
@@ -237,9 +242,9 @@ export function chosenRow(sections, id) {
 export const doable = (row, agent = "claude") => (row.properties?.actions ?? []).filter((one) =>
   [...WORKS, ...WAITS].includes(one.id) && (agent === "claude" || !CLAUDES.includes(one.id)));
 
-/** What ROW's form (by its ID, as core makes it; MODEL, RULE and HOOKS have none) asks core for as it opens, or null;
- * NAME: the built-in subagent picked. Codex: its model, approval and sandbox; the others none (EDITED). @param {string}
- * agent @param {string | null} id @param {Row | null} row @param {any} head @param {string | null} [name] */
+/** What ROW's form (by its ID; MODEL, RULE, HOOKS have none; a skill's is its Read by) asks core as it opens, or null;
+ * NAME: the built-in subagent picked; Codex: model, approval, sandbox; others none (EDITED). @param {string} agent
+ * @param {string | null} id @param {Row | null} row @param {any} head @param {string | null} [name] */
 export function formAsk(agent, id, row, head, name = null) {
   if (!EDITED.includes(agent)) return null;
   if (id === MODEL) return { action: "model", ...(head?.runs ? { runs: head.runs } : {}),
@@ -250,13 +255,22 @@ export function formAsk(agent, id, row, head, name = null) {
   const [kind, second, ...more] = id.split(":"), rest = more.join(":");
   if (kind === "permission") return { action: "rule", was: { rule: rest, behavior: second, layer: row?.tag } };
   if (kind === "conflict") return { action: "conflict", behavior: second, rule: rest };
-  if (kind === "skill" && row) return { action: "skill", name: row.name };
   if (kind === "subagent" && row?.names) return name && row.names.includes(name) ? { action: "subagent", name } : null;
   if (kind === "subagent" && row) return OWN.includes(second) ? { action: "subagent", name: row.name } : null;
   if (kind !== "connector" || !row || !(approves(row) || turnedOff(row) !== null)) return null;
   return { action: "connector", name: id.slice(SERVER.length), ...(typeof head?.starts === "number"
     ? { starts: head.starts } : {}), ...(typeof row.tokens === "number" ? { tokens: row.tokens } : {}) };
 }
+
+/** ROW's readers' column (a rule's, a skill's): a slot for each of OTHERS in their order (core's: the installed
+ * agents but the panel's), its agent where that one reads the row's file, else null; none for a row with no Read by.
+ * @param {string[]} others @param {Row} row @returns {(string | null)[]} */
+export const readerSlots = (others, row) => (row.properties?.readers ? others.map((key) => (row.agents.includes(key)
+  ? key : null)) : []);
+
+/** What a Read by LINE's switch shows: what was asked while the open form (EDIT) is that line's, else core's.
+ * @param {Reader} line @param {{ line?: string | null, ask: Ask } | null} edit */
+export const readerOn = (line, edit) => (edit?.line === line.agent ? edit.ask.on === true : line.on);
 
 /** Whether core's ROW is turned off in this folder (it offers Turn on), or on (Turn off); null: neither is offered.
  * @param {Row | null} row */
@@ -531,38 +545,43 @@ export function signInTab(agent, { space, folder = null }) {
  * past or heading past it. @typedef {{ figure: string, of: string, level: string | null, used: number | null,
  * pace: { text: string, narrow: string } | null, budget: number | null }} Month */
 /** A Usage row with no reading: core's words in its place, and why. @typedef {{ text: string, why: string }} Untold */
-/** A Usage row: a plan's (section()) or an API key's (MONTH). @typedef {{ key: string, name: string, plan: string |
- * null, current: boolean, five: Meter | null, week: Meter | null, models: Meter[], tight: Meter | null, reset: Resets |
- * null, age: string | null, month: Month | null, untold?: Untold }} Usage */
+/** A plan's windows as a Usage row tells them. @typedef {{ five: Meter | null, week: Meter | null, models: Meter[],
+ * tight: Meter | null, reset: Resets | null, age: string | null, untold?: Untold }} Windows */
+/** An account's Usage row (KEY: claude, claude:<sha12>, codex): a plan's Windows or an API key's MONTH. @typedef
+ * {{ key: string, agent: string, name: string, plan: string | null, own: boolean, current: boolean,
+ * folder: string | null, month: Month | null } & Windows} Usage */
 
-/** Usage's rows: SECTION's (core's), then each agent on an API key with a month in REPORT (core's report, in the
- * place of a row with no reading), named as AGENTS tell it; the CURRENT agent's first. @param {any} section
- * @param {any} report @param {unknown} agents @param {string | null} current @returns {Usage[]} */
-export function usageRows(section, report, agents, current) {
-  const plans = Array.isArray(section?.rows) ? section.rows : [], told = Array.isArray(agents) ? agents : [];
+/** Usage's rows: SECTION's (core's), then each account on an API key with a month in REPORT (core's report) in place
+ * of one with no reading; the CURRENT agent's own first, its others, then each other agent's, its own first.
+ * @param {any} section @param {any} report @param {string | null} current @returns {Usage[]} */
+export function usageRows(section, report, current) {
+  const plans = Array.isArray(section?.rows) ? section.rows : [];
   const months = (Array.isArray(report?.months) ? report.months : []).filter((/** @type {any} */ one) =>
-    !plans.some((/** @type {any} */ row) => row.key === one.agent && !row.untold))
-    .map((/** @type {any} */ one) => {
-    const known = told.find((agent) => agent?.key === one.agent);
-    return { key: String(one.agent), name: String(known?.name ?? one.name), plan: known?.plan ?? null,
-      current: one.agent === current, five: null, week: null, models: [], tight: null, reset: null, age: null,
+    !plans.some((/** @type {any} */ row) => row.key === one.account && !row.untold))
+    .map((/** @type {any} */ one) => ({ key: String(one.account), agent: String(one.agent), name: String(one.name),
+      plan: one.plan ?? null, own: one.own === true, current: one.agent === current && one.own === true,
+      folder: one.folder ?? null, five: null, week: null, models: [], tight: null, reset: null, age: null,
       month: { figure: String(one.words?.spent ?? ""), of: String(one.words?.of ?? ""), level: one.level ?? null,
         used: one.budget ? one.today / one.budget * 100 : null, pace: one.pace_line ?? null,
-        budget: one.budget ?? null } };
-  });
-  const rows = [...plans.filter((/** @type {any} */ row) => !months.some((/** @type {any} */ one) =>
-    one.key === row.key)).map((/** @type {any} */ row) => ({ ...row, month: null })), ...months];
-  return [...rows.filter((row) => row.current), ...rows.filter((row) => !row.current)];
+        budget: one.budget ?? null } }));
+  /** @type {Usage[]} */
+  const rows = [...plans.filter((/** @type {any} */ row) => !months.some((one) => one.key === row.key))
+    .map((/** @type {any} */ row) => ({ ...row, month: null })), ...months];
+  const agents = [...new Set(rows.map((row) => row.agent))];
+  const rank = (/** @type {Usage} */ row) => [row.agent === current ? 0 : 1, agents.indexOf(row.agent),
+    row.own ? 0 : 1];
+  return rows.sort((a, b) => rank(a).reduce((by, n, i) => by || n - rank(b)[i], 0));
 }
 
-/** How Usage's ROWS lie in a panel PX wide: the models' own weeks' columns that fit, the first parts to go (a row
- * with fewer keeps their room, so the columns stand under each other), and whether the plans' words fit beside them.
- * @param {Usage[]} rows @param {number} px @returns {{ models: number, plans: boolean }} */
+/** How Usage's ROWS lie in a panel PX wide beside their longest name: the models' own weeks' columns that fit, the
+ * first parts to go (a row with fewer keeps their room, the columns under each other), and whether the plans' words
+ * fit beside them. @param {Usage[]} rows @param {number} px @returns {{ models: number, plans: boolean }} */
 export function usageColumns(rows, px) {
   const most = Math.max(0, ...rows.filter((row) => row.five || row.week).map((row) => row.models.length));
   const room = MODEL_W + 6;                     // a column and the row's gap before it
-  const models = px < MODELS_AT ? 0 : Math.min(most, 1 + Math.floor((px - MODELS_AT) / room));
-  return { models, plans: !models || px >= PLANS_AT + (models - 1) * room };
+  const named = Math.max(0, ...rows.map((row) => row.name.length - NAMED)) * NAME_CHAR;
+  const models = px < MODELS_AT + named ? 0 : Math.min(most, 1 + Math.floor((px - MODELS_AT - named) / room));
+  return { models, plans: !models || px >= PLANS_AT + named + (models - 1) * room };
 }
 
 /** Whether ROW has a line under it: a yellow or red window's reset, or its month's pace past its budget.
@@ -586,8 +605,8 @@ export function usageFigure(row) {
 const standing = (row) => (row.tight ? [RANK[row.tight.level ?? ""] ?? 0, row.tight.used ?? 0]
   : [RANK[row.month?.level ?? ""] ?? 0, row.month?.used ?? 0]);
 
-/** The row whose figure Usage's head shows folded: the current agent's, or another's that is yellow or red and stands
- * worse; null with neither. @param {Usage[]} rows */
+/** The row whose figure Usage's head shows folded: the current agent's own account's, or another's that is yellow or
+ * red and stands worse; null with neither. @param {Usage[]} rows */
 export function headline(rows) {
   const mine = rows.find((row) => row.current && usageFigure(row)) ?? null;
   const worse = (/** @type {Usage} */ a, /** @type {Usage} */ b) => standing(a)[0] - standing(b)[0]
@@ -599,8 +618,17 @@ export function headline(rows) {
   return worst && (!mine || worse(worst, mine) > 0) ? worst : mine;
 }
 
-/** ROW chosen (id usage:KEY): the plan, each reset in SAID's words, the age, an API key's budget, why its limits are
- * not told; Open Usage. A line's label is the words' first ("5h resets 14:46": 5h, resets 14:46). @param {Usage} row
+/** ROW's name beside its mark in Usage's head folded: where another of ROWS is its agent's too (the mark tells them
+ * not apart) and it is not the current one; "" else. @param {Usage[]} rows @param {Usage} row */
+export const headName = (rows, row) => (!row.current && rows.some((one) => one !== row && one.agent === row.agent)
+  ? row.name : "");
+
+/** The account Open Usage on the chosen row (id usage:KEY) filters to: one of ROWS whose agent has several (its
+ * folder told); null for another row, as for an agent's one account. @param {Usage[]} rows @param {string | null} id */
+export const usageAccount = (rows, id) => rows.find((row) => `${USAGE}${row.key}` === id && row.folder)?.key ?? null;
+
+/** ROW chosen (id usage:KEY): its folder (several accounts), plan, each reset in SAID's words ("5h resets 14:46": 5h,
+ * resets 14:46), the age, an API key's budget, why its limits are not told; Open Usage. @param {Usage} row
  * @param {(resets: { at: number, words: string }) => string} said @returns {Row} */
 export function usageRow(row, said) {
   const parted = (/** @type {string} */ words) => {
@@ -609,13 +637,14 @@ export function usageRow(row, said) {
   };
   const budget = row.month?.budget;
   const resets = [row.five, row.week, ...row.models].map((one) => one?.resets).filter((one) => one != null);
-  const lines = [...(row.plan ? [/** @type {[string, string, null]} */ (["Plan", row.plan, null])] : []),
+  const lines = [...(row.folder ? [/** @type {[string, string, null]} */ (["Folder", row.folder, null])] : []),
+    ...(row.plan ? [/** @type {[string, string, null]} */ (["Plan", row.plan, null])] : []),
     ...resets.map((one) => parted(said(/** @type {{ at: number, words: string }} */ (one)))),
     ...(row.month ? [/** @type {[string, string, null]} */ (["Budget", !budget ? "none" : Number.isInteger(budget)
       ? whole(budget) : money(budget), null])] : []),
     ...(row.age ? [parted(row.age)] : [])];
   return { id: `${USAGE}${row.key}`, icon: null, name: row.name, note: null, dim: false, tag: null, mark: null,
-    state: null, cost: null, agents: [row.key], properties: { title: row.name, state: null, lines,
+    state: null, cost: null, agents: [row.agent], properties: { title: row.name, state: null, lines,
       text: row.untold?.why ?? null,
       error: null, tip: null, actions: [{ id: "usage", label: "Open Usage", path: null, server: null,
         primary: true }] } };
@@ -651,8 +680,14 @@ export function levelFill(t, level) {
   return t.foreground;
 }
 
-/** AGENTS (core's) as Usage's read tells them to core: each key, name and plan's word alone. @param {unknown} agents */
+/** AGENTS (core's) as Usage's read tells them to core: each key, name and plan's word alone, and its other accounts'
+ * plans' words by their keys where it has any (Claude's). @param {unknown} agents */
 export const usageAgents = (agents) => (Array.isArray(agents) ? agents : [])
   .filter((a) => typeof a?.key === "string")
-  .map((a) => ({ key: a.key, name: String(a.name ?? a.key), plan: typeof a.plan === "string" && PLAN.test(a.plan)
-    ? a.plan : null }));
+  .map((a) => {
+    const plan = (/** @type {unknown} */ word) => (typeof word === "string" && PLAN.test(word) ? word : null);
+    const others = a.accounts && typeof a.accounts === "object" ? Object.entries(a.accounts)
+      .filter(([key]) => ACCOUNT.test(key)).map(([key, word]) => [key, plan(word)]) : [];
+    return { key: a.key, name: String(a.name ?? a.key), plan: plan(a.plan),
+      ...(others.length ? { accounts: Object.fromEntries(others) } : {}) };
+  });

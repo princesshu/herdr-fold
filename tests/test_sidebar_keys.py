@@ -65,6 +65,11 @@ class Mice(unittest.TestCase):
                          [Mouse("press", 4, 2, 0), Mouse("release", 4, 2, 0), Mouse("move", 6, 3, 3),
                           Mouse("wheel_up", 0, 0, 0), Mouse("wheel_down", 0, 0, 0), Mouse("press", 1, 1, 2)])
 
+    def test_a_sideways_swipe_is_its_own_never_up_or_down(self):
+        # a trackpad's sideways wheel (SGR 66, 67): a PDF never scrolls up or down for it
+        self.assertEqual(decode(b"\x1b[<66;1;1M\x1b[<67;1;1M"),
+                         [Mouse("wheel_left", 0, 0, 0), Mouse("wheel_right", 0, 0, 0)])
+
     def test_modifiers_on_a_click(self):
         self.assertEqual(decode(b"\x1b[<16;3;3M"), [Mouse("press", 2, 2, 0, ctrl=True)])
 

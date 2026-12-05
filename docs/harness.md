@@ -55,25 +55,31 @@ An agent whose setup herdr-fold does not read (Gemini CLI, signed in) has its he
 
 OpenCode's setup is read as far as OpenCode tells it (`core/opencode_setup.py`, V2's): Rules, the instructions it
 reads (its config folder's `AGENTS.md`, else `~/.claude/CLAUDE.md`; then each folder's `AGENTS.md`, else its
-`CLAUDE.md`, from the folder up to the home folder, the nearest first), and Connectors, the MCP servers of your own
-config files (`opencode debug config`, run in the home folder) and the project's `opencode.json` and `.opencode/`,
-read as text and never run: a project's config can load its plugins, code. Each `off` where its config says so, else
-`not checked`; the head's model
-and effort are its config's. It has no Subagents, Skills or Permissions here, nothing of it is changed from the panel
-(no form, no +), it has no graph, and Usage says its limits are not told: it keeps no plan's limits on the machine.
+`CLAUDE.md`, from the folder up to the home folder, the nearest first; and the files its config files' `instructions`
+list, `listed in opencode.json`), Skills (its config folder's and `~/.claude/skills`, then each folder's
+`.opencode/skill` and `.claude/skills` up to the repository's top; `OPENCODE_DISABLE_CLAUDE_CODE` leaves the `.claude`
+ones out), and Connectors, the MCP servers of your own config files (`opencode debug config`, run in the home folder)
+and the project's `opencode.json` and `.opencode/`, read as text and never run: a project's config can load its
+plugins, code. Each `off` where its config says so, else `not checked`; the head's model and effort are its config's.
+It has no Subagents or Permissions here, no form of its own and no +; of its config only the project's `instructions`
+are changed, by a Read by switch ([Who reads a rule or a skill](#who-reads-a-rule-or-a-skill)). It has no graph, and
+Usage says its limits are not told: it keeps no plan's limits on the machine.
 
 Copilot's setup is read the same way (`core/copilot_setup.py`, Copilot CLI 1.0's): Rules, the instructions it reads in
 the order `copilot instruction list` gives them (your `~/.copilot/copilot-instructions.md` and
 `~/.copilot/instructions/`; then in the repository's top, and in the folder below it, `.github/copilot-instructions.md`,
 then `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md` and `GEMINI.md`, then `.github/instructions/` and `.claude/rules/`),
-an `.instructions.md` file's `applyTo` read as the files it is for; and Connectors, your servers as `copilot mcp list`
+an `.instructions.md` file's `applyTo` read as the files it is for; Skills, as GitHub's docs place them (yours in
+`~/.copilot/skills` and `~/.claude/skills`, then the repository's top's and the folder's `.github/skills` and
+`.claude/skills`); and Connectors, your servers as `copilot mcp list`
 gives them, run in the home folder (yours, your plugins', its built-in plugins'), and the project's `.mcp.json` (else
 `.github/mcp.json`), read as text from the folder up to the repository's top, the nearest winning, as Copilot merges
 them. Each `off` where Copilot or a settings file's `disabledMcpServers` says so, else `not checked`: Copilot starts a
 project's servers only in a folder you trusted, which herdr-fold does not read. The head's model and effort are its
 settings' (`~/.copilot/settings.json`, then the repository's `.github/copilot/settings.json` and `settings.local.json`
-over it). The rest is as OpenCode's: no Subagents, Skills, Permissions, form, + or graph, and Usage says its limits
-are not told: Copilot asks GitHub for its plan's use when its `/usage` shows it, and keeps none of it on the machine.
+over it). The rest is as OpenCode's: no Subagents, Permissions, form of its own, + or graph (nothing of Copilot's is
+written: it reads every rules file it knows itself), and Usage says its limits are not told: Copilot asks GitHub for
+its plan's use when its `/usage` shows it, and keeps none of it on the machine.
 `COPILOT_HOME` moves its own folder, as it does Copilot's.
 
 ### The sections
@@ -87,8 +93,8 @@ five rows, its problems and what the open chat used, then `N more`, which opens 
 |---|---|
 | Usage | a row an agent, with its limits or its month's cost: [Usage](#usage) |
 | Subagents | your own, the project's and the plugins', each with its model and tools (`Opus · 4 tools`, `Haiku · read-only`); Claude's own in one row tagged `Built-in` |
-| Rules | the rule files the agent reads, each with when it loads (`when src/lumen/** is read`, `imported by CLAUDE.md`); the count is what always loads |
-| Skills | the skills, yours, the project's and the enabled plugins' |
+| Rules | the rule files the agent reads, each with when it loads (`when src/lumen/** is read`, `imported by CLAUDE.md`); the count is what always loads; on Claude's, an `AGENTS.md` of its folders it does not read stays a dim row, `not read`, loading nothing |
+| Skills | the skills, yours, the project's and the enabled plugins'; one another agent's reached through a link, `linked` |
 | Permissions | `Mode` (Codex: `Approval`), then `Sandbox` (Claude's Bash sandbox and its hosts, `Bash · 2 hosts`; Codex's `Workspace write`), the conflicts, the rules, and under `Hooks` every hook of every settings layer, the ones that decide a call first (`guard.sh on PreToolUse · Bash`) |
 | Connectors | the MCP servers, with their state as the agent's newest chat told it |
 
@@ -100,7 +106,12 @@ the app per space.
 
 ### Usage
 
-The panel's first section: a row an agent, the agent shown first.
+The panel's first section: a row an account, the agent shown first. An account is the agent's own folder: Claude's
+`~/.claude`, or a `CLAUDE_CONFIG_DIR` of its own, known once its status line ran there; Codex's `CODEX_HOME` (else
+`~/.codex`), the one the app runs with alone. Its name comes from the folder, never from an e-mail and never set by
+hand: the default folder keeps the agent's name, `~/.claude-work` is `Claude work` (its dot and the agent's name left
+out). The account the app runs with stands first (the TUI's: herdr's), its agent's other accounts under it, then the
+other agents'. With one account an agent's row is as it always was.
 
 - On a plan: the plan's word and each window's bar and percent in its level's color, green under 50, yellow from 50,
   red from 80 (`Claude Max   5h ▰▰▰▰▱ 72%  wk ▰▱▱▱▱ 16%`); where the account has a model's own weekly limit, a third
@@ -110,12 +121,16 @@ The panel's first section: a row an agent, the agent shown first.
 - On an API key: the month spent against the budget you set (`Codex  API key   ~$56.60 of $150`), yellow on pace
   past it, red once spent; the pace under it only then (`on pace for ~$58 by November 30`). A pace is told from the
   month's seventh day: two days say nothing of a month.
-- The chosen row's properties say each window's reset, the reading's age and Open Usage.
+- The chosen row's properties say its folder where its agent has more than one account (`Folder  ~/.claude-work`),
+  each window's reset, the reading's age and Open Usage, which opens the Usage view on that account (on an agent's
+  one account: on every agent).
 - Folded, the head shows one figure: the agent shown's tighter limit (`Claude 5h 72%`) or its month, or another
-  agent's where that one is yellow or red and stands worse.
-- A narrow panel drops a model's own week first (the app under 364 px, the plans' words making room for it under 392;
-  the TUI keeps it while it is the tightest), then the bars (the app under 300 px), then the looser windows. Before
-  any reading: `Not known yet`.
+  account's where that one is yellow or red and stands worse (the app names it beside its agent's mark where that
+  agent has more than one account).
+- A narrow panel drops a model's own week first (the app under 364 px, the plans' words making room for it under 392,
+  each 7 px more for a character the longest name has past `Claude`'s, as `Claude work`'s; the TUI keeps it while it
+  is the tightest), then the bars (the app under 300 px), then the looser windows. Before any reading: `Not known
+  yet`.
 - The agent shown always has its row: with no reading of its limits it says `limits not told`, and its properties
   say why (an agent on an API key has no such limit, so no such row).
 - What could not be read is said in its place, never left out: where Codex gives no list of its servers
@@ -132,8 +147,10 @@ one chat tells is left out. Without that reading (a remote machine, before Claud
 stands. A model's own week is Claude's reading's alone (its `weekly_scoped` rows, every one it lists), as no chat's
 status line tells it; once a chat tells a week reset since that reading, it is left out until Claude reads it again.
 Codex's are its newest chat's. A limit past its reset is left out. What the status line keeps for this is in [The status
-line](usage.md#the-status-line). A second Claude account in its own `CLAUDE_CONFIG_DIR` keeps its own reading, for its
-own status lines; Usage shows the account the app runs with.
+line](usage.md#the-status-line). Each account keeps its own reading: a Claude account in its own `CLAUDE_CONFIG_DIR`
+has its own file in herdr-fold's `limits` folder (named by its folder's hash, the folder kept in it), its own Claude
+cache (its folder's `.claude.json`) and its own chats, which tell when it last ran. Its plan is what `claude auth
+status` says run with that `CLAUDE_CONFIG_DIR`, as the app's own account's is told without it.
 
 ### A row and its properties
 
@@ -144,7 +161,9 @@ Local, Managed, claude.ai, Built-in, a plugin's name) and what it loads (`1.8k`)
 costs are muted, never a hue. In a narrow pane the tags go first, then the costs; the states stay. A known
 service's connector is named as its maker writes it (Sentry, ElevenLabs, fal, FLUX), its name in the agent's config
 in its properties (`Name`), and wears its logo after its name where the maker's licence gives one (SVG Logos'; FLUX and
-Meshy their letter; the TUI: its glyph or its letter). A file both agents read carries both agents' icons in the app.
+Meshy their letter; the TUI: its glyph or its letter). A connector both Claude and Codex have carries both agents'
+icons after its name in the app; a rule's and a skill's other readers stand before its tag ([Who reads a rule or a
+skill](#who-reads-a-rule-or-a-skill)).
 
 A conflict is a permission a deny or an ask hides: a yellow dot, the rule, and its sentence under it (`deny in
 Project hides allow in Global`).
@@ -164,6 +183,65 @@ under the layers. Then its buttons:
 | Retry | on a Claude server that failed or was never checked: Claude checks it (`claude mcp get`), the mark a spinner meanwhile |
 | Connect | on a server to sign in: the agent's own login (`claude mcp login <name>`, `codex mcp login <name>`) in a terminal, which opens your browser; the row says `signing in` with `Open the page again` and Cancel, ten minutes at most |
 | Sign out | on a claude.ai connector and a Codex server signed in through Codex: the agent's own `mcp logout <name>`; for a Claude server added by its address the properties name the command instead |
+
+### Who reads a rule or a skill
+
+A rule's or a skill's row ends, before its tag, with the other agents installed here that read that file
+(`core/readers.py`). The app keeps a slot for each of them in the agents' order (Claude, Codex, OpenCode, Copilot; the
+panel's own agent has none), its mark 12 px where it reads the file and empty where not, so one agent's column reads
+down the section. The TUI names them, right-aligned (`OpenCode Copilot`), and where the row's words leave no room, the
+first and the rest counted (`Codex +2`).
+
+The properties hold `Read by`: every installed agent a line, in the same order on every agent's panel, with its mark,
+its name, how it gets the file, and its switch where herdr-fold can change that:
+
+| It says | What it means |
+|---|---|
+| `its own` | the file is in the agent's own place (Claude's `CLAUDE.md` and `.claude/`, Codex's `AGENTS.md` and `.agents/skills`, OpenCode's config folder and `.opencode/`, Copilot's `.github/` and `~/.copilot/`) |
+| `imported by CLAUDE.md` | Claude reads it through an `@` line of that file |
+| `reads it itself` | the agent reads another one's file by its own rule (OpenCode and Copilot read `CLAUDE.md` and `.claude/skills`) |
+| `linked` | the agent finds it through a link in its own place |
+| `listed in opencode.json` | OpenCode's `instructions` name it |
+| `reads AGENTS.md here` | the agent reads the folder's other rules file in its place |
+| `not read` | none of these |
+
+A line where the agent cannot read the file here and no switch changes that is dim, and a line under the block says
+where to share it instead (`Codex reads only AGENTS.md here: share through it`). Claude's line on a skill of its own is
+that skill's switch for the folder (`skillOverrides`, as before: [What each edit writes](#what-each-edit-writes)); a
+plugin's skill has none (`from its plugin`) and goes to another agent with its plugin alone.
+
+Each agent is read by its own convention:
+
+- Claude reads each folder's `CLAUDE.md` (or `.claude/CLAUDE.md`) from the top down, and a folder's `AGENTS.md` only
+  where it has no `CLAUDE.md`, else as an `@AGENTS.md` line imports it. An `AGENTS.md` it does not read stays a dim row
+  on Claude's panel, `not read`, so it is turned on there.
+- Codex reads one rules file a folder, `AGENTS.override.md`, else `AGENTS.md`, from the repository's top down, and its
+  skills from `.agents/skills` (yours from `~/.agents/skills` and `$CODEX_HOME/skills`).
+- OpenCode reads `AGENTS.md`, else `CLAUDE.md`, and what its `instructions` list; its skills from `.opencode/skill`,
+  its config folder's and `.claude/skills`.
+- Copilot reads every rules file it knows in the repository's top and the folder, and `.github/skills` and
+  `.claude/skills`; it has no switch for one file, so its line has none.
+
+A switch is a form like any other ([Changing the setup](#changing-the-setup)): turned, it shows under the block the
+file, the line or the link it puts in or takes out, from when (`from Codex's next session`) and, in a repository, `In
+git: your team gets it with your next commit`; Save writes it, and the foot says `Saved in Project, from Codex's next
+session` with Undo. In the TUI → or Enter puts the keys in the block, ↑ ↓ step through the agents' switches, ← → or
+Space turn one, Enter saves.
+
+| Switch | What it writes |
+|---|---|
+| Claude reads an `AGENTS.md` | an `@AGENTS.md` line at the top of that folder's `CLAUDE.md` (`@../AGENTS.md` in a `.claude/CLAUDE.md`); off takes that one line out |
+| OpenCode reads a project's rules file | its path in `instructions` in the project's `opencode.json`, in the repository's top, made where there is none; never in an `opencode.jsonc` (its line says so) |
+| Codex reads a skill of Claude's | a relative link, `.agents/skills/<name>` → `../../.claude/skills/<name>` in the folder; a Global one in `~/.agents/skills` |
+| Claude reads a skill of Codex's | a relative link, `.claude/skills/<name>` to that skill's folder |
+
+A rules file is never shared by a link (a Windows checkout without `core.symlinks` makes it a text file), and nothing
+is ever copied: one source, one edit, every agent reads it. An Undo takes back only what its save wrote: the line it
+added (put back at its place where it took one out), the link it made and the folders it made for it (each while
+empty), the key it added, the file it created. Turning a link off takes out the link alone, never a real folder or
+file. A link that reads otherwise than the plan expects, a folder on its way that is a link, a skill's folder that is
+itself a link, a name another skill already has, a `CLAUDE.md` that is a link or holds the line twice: each is refused
+in its own words, and nothing is written.
 
 ### Adding a connector
 
@@ -234,7 +312,7 @@ Claude's:
 | A sandbox host added or removed | an item of `sandbox.network.allowedDomains` | Global, Project, Local (Project) | now |
 | A rule added, changed, moved or removed | an item of `permissions.allow`, `.ask` or `.deny` | Global, Project, Local (Project) | now |
 | A conflict resolved | the hiding rule in `permissions.deny` or `.ask`, removed or narrowed, where it is | none to choose | now |
-| A skill off | `skillOverrides.<name>: "off"` | Project, Local (Local) | from the next session |
+| A skill off (its Read by's Claude line, on any agent's panel) | `skillOverrides.<name>: "off"` | Project, Local (Local) | from the next session |
 | A subagent off | `Agent(<name>)` in `permissions.deny` | Project, Local (Local) | from the next session |
 | A connector off | `{"serverName": <name>}` in `deniedMcpServers`; a project's `.mcp.json` server: its name in `disabledMcpjsonServers` | Project, Local (Local) | from the next session |
 | A project's server approved | its name in `enabledMcpjsonServers` (and out of `disabledMcpjsonServers`) | Project, Local (Local) | from the next session |
@@ -249,7 +327,9 @@ Codex's, at the top of `config.toml`:
 | Approval | `approval_policy` (Ask on request, Never ask) | Global, Project (Global) | from the next session |
 | Sandbox | `sandbox_mode` (Read only, Workspace write, Full access) | Global, Project (Global) | from the next session |
 
-A form opens on the strongest layer that already sets the value, else on the one first offered.
+A form opens on the strongest layer that already sets the value, else on the one first offered. A Read by switch
+writes a line, a link or OpenCode's `instructions`, in no layer: [Who reads a rule or a
+skill](#who-reads-a-rule-or-a-skill).
 
 Notes on single edits:
 
@@ -278,7 +358,10 @@ Notes on single edits:
 ### What a save keeps
 
 - Only the keys above are ever written, each with its own kind of value. The file is found by its layer's name,
-  never by a path.
+  never by a path. A Read by switch's own edits are checked as strictly: the `@AGENTS.md` line alone, in a
+  `CLAUDE.md` of a folder Claude reads, beside its `AGENTS.md`; a link alone, named as its skill, in `.claude/skills`
+  or `.agents/skills` of the folder or your home, to a skill's own folder in those places, never through a link;
+  OpenCode's `instructions` alone, a rules file's path in the project.
 - A JSON file keeps every other key, the key order, its indentation and its line ends. `config.toml` is changed by
   line: the value inside its quotes, its spacing and its comment kept.
 - An edit says what it expects to find. A file changed since the form opened is refused: `.claude/settings.json
@@ -291,7 +374,8 @@ Each save gives back the edit that undoes it. The line at the panel's foot holds
 until Esc): Undo in the app, `u` or a press in the TUI. It puts the key back as it was, the rule at its place in its
 list, and takes away what the save itself added. A file written the way Claude writes it comes back byte for byte.
 One formatted by hand is rewritten in its own indentation on the first change, so Undo restores its content, not its
-formatting. A file the save created goes with its Undo.
+formatting. A file the save created goes with its Undo; so do a link it made and the folders it made for that link,
+while they hold nothing else, and a line it added (one it took out goes back at its place).
 
 ### What cannot be changed here
 
@@ -302,6 +386,10 @@ formatting. A file the save created goes with its Undo.
 | A plugin's subagent | how a deny rule names one is not verified | no switch |
 | Codex's rules | they live in `.rules` files, which herdr-fold does not write | `Codex keeps its rules in a file of their own: change it there` |
 | A skill, subagent, hook or connector switch for Codex | its files have no per-folder off | no switch |
+| Codex reading a `CLAUDE.md` | a rules file is shared by an import line or a config key, never a link; Codex has neither | `Codex reads only AGENTS.md here: share through it` |
+| A plugin's skill for another agent | it comes with its plugin | `Comes with a plugin: not shared from here` |
+| A skill whose name another agent's skill has | no link over another's skill | `Codex has another skill of that name` |
+| Copilot reading one file or not | it reads every rules file it knows, with no switch for one | its line has no switch |
 | Codex's granular approval | a table in the file, not one word | `Granular is set in the file` |
 | Codex's trust of a folder | left to Codex | the form says when a folder is not trusted |
 | A single hook, a rules file, a subagent's own file | not built yet | Open shows the file |
@@ -351,15 +439,17 @@ prices (`core/report.py`). The TUI opens it over the tab's panes from the ↗ on
 Usage (macOS and Linux); in the app it is the Agents tab's Usage, opened by the panel's Open Usage, the palette's
 Usage or a chat's `Usage`.
 
-An agent on a plan reads `API value`: what the same use would cost on the API, nothing you pay. One on an API key
-reads `spent`.
+An account on a plan reads `API value`: what the same use would cost on the API, nothing you pay. One on an API key
+reads `spent`. Each [account](#usage) is told apart: its chats are read from its own folder (a second Claude
+account's `projects` too), and a plan's value is never added to an API key's spend.
 
-- On top the period (`Today`, `7 days`, `30 days`, the month) and the agent (`All agents`, `Claude`, `Codex`). The
-  app's head also picks the spaces it covers.
-- The summary: an agent a cell (`~$130.90 API value`, `no charge on the plan`; `~$46.08 spent in 7 days`), then the
-  tokens with the share read from the cache.
+- On top the period (`Today`, `7 days`, `30 days`, the month) and the account (`All agents`, `Claude`, then each
+  other account of an agent, `Claude work`, then `Codex`). An account picked narrows the summary, the chart, `By
+  project`, `Chats`, `Models` and the month to its own. The app's head also picks the spaces it covers.
+- The summary: an account a cell, its name and plan its key (`Claude work · Team plan  ~$0.83 API value`, `no charge
+  on the plan`; `Codex · API key  ~$46.08 spent in 7 days`), then the tokens with the share read from the cache.
 - `Per day, by model`: a day a column, its models stacked in their colors.
-- For each agent on an API key, its month against its budget, with the pace it is on from the month's seventh day
+- For each account on an API key, its month against its budget, with the pace it is on from the month's seventh day
   (`~$18.40 of $50 · on pace for ~$46`; before it, what was spent alone).
 - `By project`, a bar a folder.
 - `Chats` by cost: its space, turns, tokens, the cache's share and its cost.
@@ -370,14 +460,17 @@ reads `spent`.
 
 The summary's and the charts' dollar figures wear `~`; the tables' cells do not.
 
-`Budget…` on a month (the TUI: Enter too) sets the monthly budget of an agent on an API key; an empty field takes it
-away. It is kept in herdr-fold's own `~/.local/state/herdr-fold/usage.json`, one for both clients. From 80% of it
-spent, or on a pace past it, a chat of that agent says so once a month over its prompt; an agent on a plan says its
-usage windows there instead, from 80% of one, and one herdr-fold reads neither of says nothing.
+`Budget…` on a month (the TUI: Enter too) sets the monthly budget of an account on an API key, its field named as the
+account; an empty field takes it away. It is kept in herdr-fold's own `~/.local/state/herdr-fold/usage.json`, one for
+both clients: a default account's under its agent's key (`claude`, `codex`), another Claude account's as
+`claude:<12 characters of its folder's hash>`. From 80% of it spent, or on a pace past it, a chat of that agent says so
+once a month over its prompt (the app's chats run on its own accounts: another account's month says it in Usage
+alone); an agent on a plan says its usage windows there instead, from 80% of one, and one herdr-fold reads neither of
+says nothing.
 
 The differences: the app has `Export CSV` (the period where macOS's save panel says, a row for each day, agent,
 model and chat) and shows a day's or a row's figures under the pointer; the TUI has neither, steps the periods with
-Tab and the agents with `a`, and scrolls with ↑ ↓.
+Tab and the accounts with `a`, and scrolls with ↑ ↓.
 
 The chats are read into herdr-fold's token index first (`core/tokens.py`): a first read of many sessions takes a
 while, and the view says `Reading chats…` until the figures are whole. It reads again every minute while open.
@@ -421,13 +514,15 @@ seconds while open, every 5 while a run works.
 ## What it reads and writes
 
 - It reads the agent's own files as text: the folder's and the home's rules, settings, skills and subagents
-  (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.mcp.json`, `~/.claude`, `~/.claude.json`, `~/.codex`), and the agent's
-  session files for the servers' state, what a chat used and its token counts. OpenCode's config is what `opencode debug
+  (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.mcp.json`, `~/.claude`, `~/.claude.json`, Codex's `CODEX_HOME`, else
+  `~/.codex`), and the agent's session files for the servers' state, what a chat used and its token counts (Usage's,
+  of each Claude account's folder too). OpenCode's config is what `opencode debug
   config` lists, run in the home folder, and a project's `opencode.json` and `.opencode/` read as text, never run.
   Copilot's servers are what `copilot mcp list` lists, run in the home folder, and a project's `.mcp.json` read as text;
   its settings and instructions are read as text. A server's command line and address show; its environment, its
   headers' values and an address's query never leave the reader.
-- It writes an agent's settings file only on a form's Save, one key of the list above.
+- It writes only on a form's Save: one key of an agent's settings file of the list above, or a Read by switch's
+  `@AGENTS.md` line in a `CLAUDE.md`, entry in the project's `opencode.json` or skill's link.
 - Every other change is the agent's own command, run on your press: a server checked, a sign-in, a sign-out, a
   connector added, `/mcp enable`, a run started, stopped, removed or applied.
 - It keeps no token and reads none. Its own state (the token index, the budgets, the limits it was told) is in

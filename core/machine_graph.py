@@ -8,7 +8,8 @@ import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 from icons import NETWORKS  # noqa: E402
-from words import THIS_COMPUTER, WAIT, counted, waited  # noqa: E402
+from machine_updates import COMMANDS, PENDING, checked, checked_ssh, post_quantum  # noqa: E402
+from words import THIS_COMPUTER, WAIT, counted, waited, why_waits  # noqa: E402
 
 MOST = 256                    # the machines, and a network's names to add, one look gives at most
 ROUTES = 8                    # a machine's routes, at most
@@ -35,11 +36,22 @@ BY_ADDRESS = "none yet: add one by its address"          # ZeroTier and WireGuar
 CONNECTED, NOT_CONNECTED, AWAY = "connected", "not connected", "unreachable"
 IN_USE, STANDBY = "in use", "standby"
 ACTIONS = {"status": "Status", "again": "Set up again", "remove": "Remove…", "through": "Look around from here…",
-           "check": "Check again", "copy": "Copy command"}
+           "check": "Check again", "copy": "Copy command", "update": "Update…", "now": "Check now"}
+# a machine's restart and updates (machine_updates.py's look): its row's word and the graph's corner mark, its
+# properties' words
+RESTART, REQUIRED = "restart", "Required"
+MARKS = {"bad": "restart required", "warn": "security updates"}
+KERNEL = re.compile(r"linux-image-(\d+\.\d+\.\d+-\d+)\S*|kernel(?:-core)?")       # apt's kernel, dnf's
+SHOWN = 2                     # names a folded list of updates shows before "and 21 more"
+# a machine's SSH server without a post-quantum key exchange: its row's words, the app's tip saying why it matters
+CLASSICAL = "classical key exchange"
+SSH_TIP = ("Its key exchange is not post-quantum: traffic recorded now could be decrypted later.\n"
+           "OpenSSH 9.0 or newer on the machine offers one.")
 MAC = "mac"                   # this Mac's node
 COLUMNS = ["mac", "networks", "machines", "through"]
 WORDS = {"columns": {"mac": THIS_COMPUTER, "networks": "Networks", "machines": "Machines", "through": "Through"},
-         "legend": [["always", "direct"], ["demand", "relayed"], ["standby", "standby route"], ["failed", "away"]]}
+         "legend": [["always", "direct"], ["demand", "relayed"], ["standby", "standby route"], ["failed", "away"]],
+         "marks": [[tone, words] for tone, words in MARKS.items()]}
 USAGE = "usage: machine_graph.py LOOK WORDS [--runs=JSON] [--kept=JSON] (LOOK -: read from its input)"
 LOOK_MOST = 1 << 22           # bytes of a look read from its input: 256 machines' take some hundred KB
 
@@ -114,7 +126,8 @@ def seen(said):
                          "why": checked_why(one.get("why")), "routes": checked_routes(one.get("routes")),
                          "figures": {"path": figures.get("path") if figures.get("path") in PATHS else None,
                                      "login_ms": number(figures.get("login_ms"), 10 ** 6),
-                                     "seen": number(figures.get("seen"), 10 ** 11)}})
+                                     "seen": number(figures.get("seen"), 10 ** 11)},
+                         "ssh": checked_ssh(one.get("ssh")), "updates": checked(one.get("updates"))})
     told = said.get("networks") if isinstance(said.get("networks"), dict) else {}
     networks = {}
     for kind in (kind for kind in NETWORKS if isinstance(told.get(kind), dict)):
@@ -245,7 +258,8 @@ def first_command(why):
 
 
 def waiting(runs):
-    return any(status == "blocked" for _, status, _ in (runs or {}).get("agents", ()))
+    """Whether an agent of RUNS waits on you, by Waiting for you's one rule (why_waits)."""
+    return any(why_waits(status, since) for _, status, since in (runs or {}).get("agents", ()))
 
 
 def wait_words(since, now):
@@ -265,19 +279,36 @@ def right_words(one, runs, now):
     if one["why"]:
         return AWAY, "muted"
     if waiting(runs):
-        told = [since for _, status, since in runs["agents"] if status == "blocked" and since is not None]
+        told = [since for _, status, since in runs["agents"] if why_waits(status, since) and since is not None]
         return wait_words(min(told, default=None), now), "warn"
     return way_words(one["figures"]), "muted"
 
 
+def update_sign(one):
+    """What a machine's row says of its updates before its right words, (words, tone): restart while one is required,
+    else how many updates wait (muted: no color for them); None for none."""
+    updates = one["updates"] or {}
+    if updates.get("restart"):
+        return RESTART, "bad"
+    return (counted(updates["count"], "update"), "muted") if updates.get("count") else None
+
+
+def update_mark(one):
+    """The graph node's corner mark of a machine: bad while a restart is required, warn while security updates wait;
+    None for none (plain updates color nothing)."""
+    updates = one["updates"] or {}
+    return "bad" if updates.get("restart") else "warn" if updates.get("security") else None
+
+
 def runs_parts(runs, now):
-    """What runs on a machine [[words, tone]]: its spaces, then each agent working or waiting on you, for how long."""
+    """What runs on a machine [[words, tone]]: its spaces, then each agent working or waiting on you (blocked, done
+    and not seen yet, marked unread: all say waiting), for how long."""
     parts = [[counted(runs["spaces"], "space"), "text"]]
     for agent, status, since in runs["agents"]:
-        if agent in AGENTS and status in ("blocked", "working"):
-            blocked = status == "blocked"
-            parts += [[", ", "text"], [f"{AGENTS[agent]} {wait_words(since, now) if blocked else 'working'}",
-                                       "warn" if blocked else "text"]]
+        waits = why_waits(status, since)
+        if agent in AGENTS and (waits or status == "working"):
+            parts += [[", ", "text"], [f"{AGENTS[agent]} {wait_words(since, now) if waits else 'working'}",
+                                       "warn" if waits else "text"]]
     return parts
 
 
@@ -306,26 +337,89 @@ def seen_words(when, now, local=time.localtime):
     return f"{MONTHS[then.tm_mon - 1]} {then.tm_mday} {clock}"
 
 
-def actions(made):
-    """MADE ([(id, label)]) as a node's actions, graph.py's shape, the first one primary."""
-    return [{"id": kind, "label": label, "path": None, "server": None, "primary": not n}
+def actions(made, menu=False):
+    """MADE ([(id, label)]) as a node's actions, graph.py's shape, the first one primary; MENU: under ⋯ instead."""
+    return [{"id": kind, "label": label, "path": None, "server": None, "primary": not n and not menu, "menu": menu}
             for n, (kind, label) in enumerate(made)]
 
 
 def machine_actions(one):
-    """What a machine's properties offer: away, looking again and its sentence's command; else Status, Set up again,
-    Remove, and Look around from here on a machine that can look around."""
+    """What a machine's properties offer: away, looking again and its sentence's command; else Update… while updates
+    wait that a command installs, Status, Check now, and under ⋯ Set up again, Remove, Look around from here (on a
+    machine that can look around)."""
     if one["why"]:
         return actions([("check", ACTIONS["check"])] + [("copy", ACTIONS["copy"])] * bool(first_command(one["why"])))
-    return actions([(kind, ACTIONS[kind]) for kind in ("status", "again", "remove")]
-                   + [("through", ACTIONS["through"])] * (one["os"] in LOOKS_AROUND))
+    updates = one["updates"] or {}
+    first = [("update", ACTIONS["update"])] * bool(updates.get("count") and updates.get("system") in COMMANDS)
+    return (actions(first + [(kind, ACTIONS[kind]) for kind in ("status", "now")])
+            + actions([(kind, ACTIONS[kind]) for kind in ("again", "remove")]
+                      + [("through", ACTIONS["through"])] * (one["os"] in LOOKS_AROUND), menu=True))
 
 
-def properties(title, state=None, lines=(), why=(), command=None, made=()):
+def properties(title, state=None, lines=(), why=(), command=None, made=(), packages=None, tips=None):
     """A node's properties: its title and state ({text, tone}), why it is away and the first command to run, its
-    lines [label, [[words, tone]], what it says at its right, a route's network mark or None], its actions."""
+    lines [label, [[words, tone]], what it says at its right, a route's network mark or None], its actions; a line
+    that folds a machine's updates away ({at: its index, names: all of them}), a tip by a line's label."""
     return {"title": title, "state": state, "why": list(why), "command": command, "lines": list(lines), "text": None,
-            "error": None, "tip": None, "actions": list(made)}
+            "error": None, "tip": None, "actions": list(made), "packages": packages, "tips": tips or {}}
+
+
+def names_words(names, count):
+    """The first SHOWN of NAMES, then how many more of COUNT wait, [[words, tone]]: openssl, libssl3t64 and 21 more."""
+    shown, more = names[:SHOWN], max(count, len(names)) - min(SHOWN, len(names))
+    parts = []
+    for n, name in enumerate(shown):
+        parts += [[", " if n and (more or n < len(shown) - 1) else " and " if n else "", "muted"], [name, "text"]]
+    return [part for part in parts if part[0]] + [[f" and {more} more", "muted"]] * bool(more)
+
+
+def restart_why(updates):
+    """Why a machine's restart is required, as its system tells (machine_updates.py's reasons): a new kernel, an update
+    to install (macOS), Windows' marks, else the packages updated; None where it tells none."""
+    because, system = updates["because"], updates["system"]
+    if system == "windows":
+        return ", ".join(PENDING[one] for one in because) or None
+    if system == "softwareupdate":
+        return f"to install {because[0]}" if because else None
+    kernel = next(filter(None, map(KERNEL.fullmatch, because)), None)
+    if kernel:
+        return f"new kernel {kernel.group(1)}" if kernel.group(1) else "new kernel"
+    return "updated " + "".join(words for words, _ in names_words(because, len(because))) if because else None
+
+
+def update_lines(one, now):
+    """Machine ONE's Restart line while one is required (why, muted), its Updates line while some wait (how many, the
+    security ones warn, when they were looked at) and the line of their names, folded; the names' line's index in
+    them, else None."""
+    updates, lines = one["updates"] or {}, []
+    if updates.get("restart"):
+        why = restart_why(updates)
+        lines.append(["Restart", [[REQUIRED, "bad"]] + [[" · ", "muted"], [why, "muted"]] * bool(why), [], None])
+    if updates.get("count"):
+        security = [[" · ", "muted"], [f"{updates['security']} security", "warn"]] * bool(updates.get("security"))
+        checked_at = [[" · ", "muted"], [f"checked {seen_words(updates['checked'], now)}", "muted"]] * bool(
+            updates.get("checked"))
+        lines.append(["Updates", [[str(updates["count"]), "text"]] + security + checked_at, [], None])
+        if updates["packages"]:
+            lines.append(["", names_words(updates["packages"], updates["count"]), [], None])
+            return lines, len(lines) - 1
+    return lines, None
+
+
+def version_words(software):
+    """An SSH server's version banner as a person reads it: OpenSSH 8.4 (Windows' too), Dropbear 2022.83."""
+    found = re.match(r"OpenSSH(?:_for_Windows)?_(\d+\.\d+)", software or "")
+    return f"OpenSSH {found.group(1)}" if found else (software or "").replace("_", " ") or None
+
+
+def ssh_line(one):
+    """Machine ONE's SSH line, only where its server agreed no post-quantum key exchange at the last login: its
+    version, classical key exchange (warn); None where it did, or no login told."""
+    ssh = one["ssh"] or {}
+    if not ssh.get("kex") or post_quantum(ssh["kex"]):
+        return None
+    version = version_words(ssh.get("software"))
+    return ["SSH", [[version, "text"], [" · ", "muted"]] * bool(version) + [[CLASSICAL, "warn"]], [], None]
 
 
 def route_line(one, route, n, t):
@@ -340,9 +434,9 @@ def route_line(one, route, n, t):
 
 
 def machine_properties(one, found, t, runs=None, kept=None, now=None):
-    """Machine ONE's properties as the Machines view lists them under its list and the graph's inspector shows them
-    (FOUND: seen()'s; RUNS, KEPT: what runs, herdr's machines): why it is away, its address or routes, user, network,
-    the way behind another, key, when seen, what runs; its actions."""
+    """Machine ONE's properties as the Machines view lists them and the graph's inspector shows them (FOUND: seen()'s;
+    RUNS, KEPT: what runs, herdr's machines): why it is away, its address or routes, user, network, the way behind
+    another, key, a classical key exchange, when seen, a restart required, its updates, what runs; its actions."""
     machines, name, why = {other["name"]: other for other in found["machines"]}, one["name"], one["why"]
     now = time.time() if now is None else now
     state = {"text": AWAY, "tone": "muted"} if why else {"text": CONNECTED, "tone": "ok"} if (kept or {}).get(name) \
@@ -365,12 +459,19 @@ def machine_properties(one, found, t, runs=None, kept=None, now=None):
         line("Network", t(f"machines.network_{one['network']}"))
     if one["key"]:
         line("Key", short_key(one["key"]))
+    ssh = None if why else ssh_line(one)
+    lines += [ssh] * bool(ssh)
     if one["figures"]["seen"] and (why or {}).get("key") not in OFFLINE:
         line("Last seen", seen_words(one["figures"]["seen"], now))
+    updated, folded = update_lines(one, now) if not why else ([], None)
+    folded = None if folded is None else len(lines) + folded
+    lines += updated
     there = (runs or {}).get(name)
     if there and not why:
         lines.append(["Runs", runs_parts(there, now), [], None])
-    return properties(name, state, lines, why_lines(why, t) if why else [], first_command(why), machine_actions(one))
+    packages = {"at": folded, "names": one["updates"]["packages"]} if folded is not None else None
+    return properties(name, state, lines, why_lines(why, t) if why else [], first_command(why), machine_actions(one),
+                      packages, {"SSH": SSH_TIP} if ssh else {})
 
 
 def network_properties(kind, title, said, net, names, offered, t, checked, now):
@@ -388,13 +489,14 @@ def network_properties(kind, title, said, net, names, offered, t, checked, now):
 # --- the graph
 
 def node(key, column, kind, title, parts=(), icon=None, tag=None, state=None, dim=False, parent=None, network=None,
-         props=None):
+         props=None, corner=None):
     """A node in core/graph.py's shape: SUB its PARTS' words ([[words, tone]], kept for their tones), NETWORK the mark
-    of a network's node, PROPS its properties (properties()'s)."""
+    of a network's node, PROPS its properties (properties()'s), CORNER a machine's mark there (update_mark()'s)."""
     parts = [list(one) for one in parts]
     return {"id": key, "column": column, "kind": kind, "title": title, "icon": icon, "brand": None, "tag": tag,
             "sub": "".join(words for words, _ in parts) or None, "parts": parts, "state": state, "dim": dim,
-            "chips": [], "parent": parent, "network": network, "properties": props or properties(title), "run": None}
+            "chips": [], "parent": parent, "network": network, "properties": props or properties(title), "run": None,
+            "corner": corner}
 
 
 def edge(start, end, style, label=None):
@@ -449,7 +551,8 @@ def graph(found, t, runs=None, kept=None, now=None):
                               state="bad" if why else "warn" if waiting(there) else None,
                               dim=network_id(group["network"]) in failing,
                               parent=machine_id(jump) if depth else network_id(group["network"]),
-                              props=machine_properties(one, found, t, runs, kept, now)))
+                              props=machine_properties(one, found, t, runs, kept, now),
+                              corner=None if why else update_mark(one)))
             style = "failed" if why else "demand" if one["figures"]["path"] == "relayed" else "always"
             edges.append(edge(machine_id(jump) if jump else network_id(group["network"]), machine_id(name), style,
                               None if why else way_words(one["figures"]) or None))

@@ -451,7 +451,7 @@ test("the palette's own group: herdr-fold's commands after the app's groups, in 
     ["New chat", "herdr-fold.new-agent"], ["New space in a folder…", "herdr-fold.new-space"],
     ["Add machine…", "herdr-fold.add-machine"], ["Open file from output…", "herdr-fold.open-file"],
     ["Color theme…", "herdr-fold.theme"],
-    ["Styleguide", "herdr-fold.styleguide"],
+    ["Styleguide", "herdr-fold.styleguide"], ["Waiting for you…", "herdr-fold.waiting"],
     ["Mark agent unread", "herdr-fold.unread"], ["Commit and push", "herdr-fold.commit-push"],
     ["Write commit message", "herdr-fold.write"]]);
   assert.ok(!paletteEntries(commands, [], true).some((e) => e.group === "herdr-fold"));      // asked for, else none
@@ -2280,6 +2280,12 @@ test("the chats waiting mark their tabs and spaces (the longest wait) while thei
   assert.deepEqual(found.spaces, { s1: 100 });
   assert.deepEqual([...found.agents], ["t1", "t2"]);
   assert.deepEqual(waiting(undefined, []).spaces, {});
+  // one done and not seen yet waits too (its space, Waiting for you's list), but asks nothing: no blocked tab
+  const done = waiting({ ...kept, tb4: { space: "s3", address: "t4", since: 70, done: true } },
+    [chatAgent("t1", "tb1", "a"), chatAgent("t4", "tb4", "d", { status: "done" })]);
+  assert.deepEqual([[...done.tabs], [...done.agents], done.spaces], [["tb1"], ["t1"], { s1: 300, s3: 70 }]);
+  assert.deepEqual(done.list, [{ space: "s1", address: "t1", since: 300, tab: "tb1" },
+    { space: "s3", address: "t4", since: 70, done: true, tab: "tb4" }]);
 });
 
 test("a waiting chat's tab shows blocked, not its agent's spinner, as a waiting agent's tab does", () => {
@@ -2327,10 +2333,15 @@ test("the status bar says the agents as the mockups' bar does: those waiting fir
     assert.deepEqual(agentsSaid(["idle", "done"]), { words: "2 agents", role: null });
     assert.deepEqual(agentsSaid(["working"]), { words: "1 agent working", role: "working" });
     assert.deepEqual(agentsSaid(["working", "idle"]), { words: "1 of 2 agents working", role: "working" });
-    assert.deepEqual(agentsSaid(["blocked"]), { words: "1 agent waiting for you", role: "waiting" });
-    assert.deepEqual(agentsSaid(["blocked", "blocked"]), { words: "2 agents waiting for you", role: "waiting" });
-    assert.deepEqual(agentsSaid(["working", "blocked", "idle"]),
+    // those waiting: Waiting for you's rows (blocked, done and not seen yet, marked unread), never a status alone
+    assert.deepEqual(agentsSaid(["blocked"], 1), { words: "1 agent waiting for you", role: "waiting" });
+    assert.deepEqual(agentsSaid(["blocked", "done"], 2), { words: "2 agents waiting for you", role: "waiting" });
+    assert.deepEqual(agentsSaid(["working", "blocked", "idle"], 1),
       { words: "1 of 3 agents waiting for you", role: "waiting" });
+    assert.deepEqual(agentsSaid(["blocked", "done", "idle", "working"], 3),          // navigation.html's bar
+      { words: "3 of 4 agents waiting for you", role: "waiting" });
+    assert.deepEqual(agentsSaid(["working", "working", "idle", "idle"], 0),          // and its empty list's
+      { words: "2 of 4 agents working", role: "working" });
   });
 
 test("every element a view measures has an id of that view's own: the app keeps a size by its id alone", () => {
@@ -2366,7 +2377,7 @@ test("the status bar counts the chat tabs' agents with those in panes: a chat's 
     labels: { [CHAT_TAB]: "tab-2", [CHAT_LABEL]: "aaaa-1" } };
   const pane = { address: "t1", status: "idle" };
   assert.deepEqual(agentsSaid(barStatuses([], [chat], new Set())), { words: "1 agent working", role: "working" });
-  assert.deepEqual(agentsSaid(barStatuses([pane], [chat], new Set(["t7"]))),
+  assert.deepEqual(agentsSaid(barStatuses([pane], [chat], new Set(["t7"])), 1),
     { words: "1 of 2 agents waiting for you", role: "waiting" });                // its card asks: it waits on you
   assert.deepEqual(agentsSaid(barStatuses([], [{ ...chat, state: "dead" }], new Set())),
     { words: "No agents", role: null });                                         // ended: none left
@@ -2710,7 +2721,7 @@ const flat = (entries) => entries.flatMap((e) => [e.name, ...flat(e.behind)]);
 test("what networks.py said is checked before it shows: known shapes kept, anything else dropped", () => {
   const seen = networksSeen(answered({ netbird: { installed: true, state: "off", why: OFF, offered: [] } }));
   assert.deepEqual(seen.machines["build-01"], { network: "through", through: "lumen-api",
-    routes: [{ network: "through", address: "198.51.100.30", through: "lumen-api" }], why: null });
+    routes: [{ network: "through", address: "198.51.100.30", through: "lumen-api" }], why: null, restart: false });
   assert.deepEqual(seen.networks.netbird, { installed: true, state: "off", why: OFF, offered: [] });
   // a network's or a machine's own words: control characters gone, cut; a sentence only by a catalog key; a name,
   // an address, a network and a state of their shapes; a name no object's own property; each list capped
@@ -2730,7 +2741,7 @@ test("what networks.py said is checked before it shows: known shapes kept, anyth
     routes: [{ network: null, address: "198.51.100.9", through: null },
       { network: "through", address: "2001:db8::7", through: null }],
     why: { key: "machines.why_offline", args: ["evil]0;owned", "x".repeat(300)],
-      action: { key: "machines.why_do_start", args: [], command: "netbird uprm -rf" }, then: null } });
+      action: { key: "machines.why_do_start", args: [], command: "netbird uprm -rf" }, then: null }, restart: false });
   assert.equal(crafted.machines.constructor.network, "tailscale");
   assert.deepEqual(["m251", "m252"].map((name) => Object.hasOwn(crafted.machines, name)), [true, false]);  // 256 read
   assert.deepEqual(crafted.networks, { netbird: { installed: false, state: null, why: null, offered: ["tidepool"] } });
@@ -2846,7 +2857,21 @@ test("one machine on two routes is one head under the route in use; one behind a
   const unknown = byNetwork([...NAMES, "mini"], seen);
   assert.deepEqual(unknown.groups.at(-1), { network: null, state: null, installed: null, why: null, count: 1,
     toAdd: [], machines: [{ name: "mini", network: null, mark: null, through: null, route: null, also: [],
-      behind: [] }] });
+      behind: [], restart: false }] });
+});
+
+test("a machine's head in Spaces says restart while one is required, a yes alone, never while it is away", () => {
+  const said = (/** @type {any} */ updates, why = null) => networksSeen({ machines: [{ name: "lumen-api",
+    network: "tailscale", routes: [], why, updates }, { name: "harbor-web", network: "tailscale", routes: [] }] });
+  assert.equal(said({ restart: true, count: 23 }).machines["lumen-api"].restart, true);
+  assert.equal(said({ restart: "yes" }).machines["lumen-api"].restart, false);
+  assert.equal(said({ restart: true }, { key: "machines.why_no_answer", args: ["lumen-api"] })
+    .machines["lumen-api"].restart, false);
+  const groups = [{ machine: null, rows: [] }, { machine: "lumen-api", rows: [] }, { machine: "harbor-web", rows: [] }];
+  const heads = spacesItems(groups, said({ restart: true })).filter((item) => item.kind === "machine" && item.group
+    .machine);
+  assert.deepEqual(heads.map((item) => [item.group.machine, item.restart]), [["lumen-api", true],
+    ["harbor-web", false]]);
 });
 
 test("the Spaces list's items: this computer first, a network's head 8 under what is above it, its machines 8 in, "
@@ -2953,7 +2978,7 @@ test("a Spaces head's and the status bar's marks centre to the pixel in their 28
 
 // --- the Machines tab (remote-machines-mockups/graph.html): what runs on each machine, the machines herdr keeps, the
 // look piped into core's graph, a machine's actions in a terminal tab on this Mac
-import { graphPipe, machineCommand, machineRuns, machinesKept } from "../mods/herdr-fold/logic.js";
+import { graphPipe, lookFlags, machineCommand, machineRuns, machinesKept } from "../mods/herdr-fold/logic.js";
 
 test("what runs on each machine, as Spaces knows it: its spaces, each agent there working or waiting on you", () => {
   // since when Codex waits, in seconds, as Spaces keeps it; none kept for Claude: null
@@ -3019,8 +3044,115 @@ test("a machine's action asks through the package's machines.sh in a terminal ta
       ["tab.new", tab("Remove lumen-api", "remove")]);
     assert.deepEqual(machineCommand("through", "lumen-api", "/work/herdr-fold", list),
       ["tab.new", tab("Look around from lumen-api", "through")]);
+    assert.deepEqual(machineCommand("update", "lumen-api", "/work/herdr-fold", list),       // sudo asks in its tab
+      ["tab.new", tab("Update lumen-api", "update")]);
     assert.equal(machineCommand("status", "-oProxyCommand=x", "/work/herdr-fold", list), null);
     assert.equal(machineCommand("format", "lumen-api", "/work/herdr-fold", list), null);
     assert.equal(machineCommand("constructor", "lumen-api", "/work/herdr-fold", list), null);
     assert.deepEqual(machineCommand("status", "lumen-api", "/work/herdr-fold", [list[0]])?.[0], "space.new");
   });
+
+test("networks.py here's flags: the status check's login, Check now's machine, the machines herdr is connected to",
+  () => {
+    const kept = { "lumen-api": true, "harbor-web": false, "build-01": true, "-oProxyCommand=x": true };
+    assert.deepEqual(lookFlags(kept), ["--connected=lumen-api,build-01"]);
+    assert.deepEqual(lookFlags(kept, true, "lumen-api"), ["--login", "--now=lumen-api",
+      "--connected=lumen-api,build-01"]);
+    assert.deepEqual(lookFlags(null, false, "-oX"), []);                   // herdr told nothing; a name of no shape
+  });
+
+// --- Waiting for you (navigation.html's #waiting): every agent waiting on you, here and on the machines, one list
+import { agentTitle, STATUS, waitingList, waitingPlace, waitWords, whyWaits } from "../mods/herdr-fold/logic.js";
+
+test("one rule for waiting on you, core's: blocked, done and not seen yet, or a wait kept for it (marked unread)",
+  () => {
+    assert.deepEqual([["blocked", null], ["done", null], ["idle", 500], ["working", 500], ["idle", null],
+      ["working", undefined], [null, null]].map(([status, since]) => whyWaits(status, since)),
+    ["blocked", "done", "unread", "unread", null, null, null]);
+  });
+
+test("what runs on a machine counts a done agent and one marked unread as waiting, as core's graph says them", () => {
+  const list = [{ id: "s2", machine: "build-01" }];
+  const running = [{ address: "t1", space: "s2", status: "done", program: { key: "claude" } },
+    { address: "t2", space: "s2", status: "idle", program: { key: "opencode" } },
+    { address: "t3", space: "s2", status: "idle", program: { key: "codex" } },
+    { address: "t4", space: "s2", status: "Evil\u001b[2J", program: { key: "codex" } }];
+  const waits = { t1: { seq: 4, since: 1_794_999_000_000 }, t2: { seq: 1, since: 1_794_999_900_000, unread: true },
+    t4: { seq: 2, since: 1_794_999_000_000, unread: true } };
+  assert.deepEqual(machineRuns(list, running, waits), { "build-01": { spaces: 1, agents: [["claude", "done",
+    1_794_999_000], ["opencode", "idle", 1_794_999_900]] } });                   // the idle one no one waits on: out
+});
+
+test("a row's title is its chat's name: its pane's, else its terminal's title past its mark; a fresh one's none",
+  () => {
+  const claude = { key: "claude", name: "Claude Code" };
+  assert.equal(agentTitle({ pane_name: "Login fix", title: "✳ Other", program: claude }), "Login fix");
+  assert.equal(agentTitle({ pane_name: "claude", title: "✳ Empty page past the last one", program: claude }),
+    "Empty page past the last one");
+  assert.equal(agentTitle({ pane_name: null, title: "⠂ Claude Code", program: claude }), null);
+  assert.equal(agentTitle({ pane_name: null, title: "codex", program: { key: "codex", name: "Codex" } }), null);
+  assert.equal(agentTitle({ title: "", program: claude }), null);
+});
+
+test("Waiting for you lists the chat tabs waiting and the agents in panes, each once, the blocked first, oldest first",
+  () => {
+    // navigation.html's story: tidepool's Claude blocked 1h, build-01's Codex blocked 4m, lumen-api's chat tab done
+    // 4m (a minute later); an idle agent on harbor-web waits on no one, a working one marked unread does
+    const now = 1_795_000_000_000, min = 60000;
+    const spaces = [{ id: "s1", name: "lumen-api", machine: null,
+      tabs: [{ id: "tb1", name: "Empty page past the last one" }] }, { id: "s2", name: "tidepool", machine: null,
+      tabs: [] }, { id: "b1", name: "home", machine: "build-01", tabs: [] },
+    { id: "s3", name: "harbor-web", machine: null, tabs: [] }];
+    const claude = { key: "claude", name: "Claude Code" }, codex = { key: "codex", name: "Codex" };
+    const agents = [{ address: "t2", space: "s2", status: "blocked", title: "Claude Code", program: claude },
+      { address: "b1/t1", space: "b1", status: "blocked", title: "", program: codex },
+      { address: "t3", space: "s3", status: "idle", title: "Notes", program: claude },
+      { address: "t4", space: "s3", status: "working", title: "✳ Book tests", program: claude },
+      { address: "t1", space: "s1", status: "done", title: "", program: claude }];       // the chat's, in a pane too
+    const waits = { t2: { since: now - 60 * min }, "b1/t1": { since: now - 4 * min - 10000 },
+      t4: { since: now - 2 * min, unread: true }, t1: { since: now - 3 * min } };
+    const chats = [{ space: "s1", address: "t1", since: now - 3 * min - 30000, done: true, tab: "tb1" }];
+    const rows = waitingList(agents, waits, chats, [{ address: "t1", program: claude }], spaces);
+    assert.deepEqual(rows.map((row) => [row.key, row.why, row.state, row.title, row.tab]), [
+      ["t2", "blocked", "blocked", null, null], ["b1/t1", "blocked", "blocked", null, null],
+      ["t1", "done", "done", "Empty page past the last one", "tb1"], ["t4", "unread", "working", "Book tests", null]]);
+    assert.deepEqual(rows.map(waitWords), ["Blocked · tidepool · This computer", "Blocked · home · build-01",
+      "Done · lumen-api · This computer", "Unread · harbor-web · This computer"]);
+    assert.deepEqual(waitingList([], {}, [], [], []), []);
+  });
+
+test("Waiting for you opens upward from the status bar's agents item, 8 over it, its left on the item's fill", () => {
+  const root = JSON.parse(readFileSync(new URL("../layouts/herdr-fold.json", import.meta.url), "utf8"));
+  const room = { width: 1280, height: 820 };
+  // the sidebar 268 and its divider, the bar's 16, the machine and the branch 150, 16 between, the fill's 6
+  assert.deepEqual(waitingPlace(root, room, 150, 440, 560), { x: 445, y: 348, width: 560, height: 440, gap: 8 });
+  assert.equal(348 + 440 + 8, room.height - STATUS.high + (STATUS.high - STATUS.item) / 2);    // the item's top
+  assert.deepEqual(waitingPlace(root, { width: 600, height: 200 }, 150, 440, 560),           // a small window
+    { x: 445, y: 8, width: 147, height: 160, gap: 8 });
+});
+
+test("the status bar's agents item opens Waiting for you, as Cmd+Shift+A and the palette do; the bar counts its rows",
+  () => {
+    const source = (/** @type {string} */ name) => readFileSync(new URL(`../mods/herdr-fold/${name}`,
+      import.meta.url), "utf8");
+    const status = source("status.js"), main = source("main.js");
+    assert.match(status, /press\("status-agents"\)\.tooltip\(WAITING\.title\)\.on_click\(toggleWaiting\)/);
+    assert.match(status, /agentsSaid\(barStatuses\(agents\(\), terminals\(\), chatWaits\(\)\.agents\),\s*/.source
+      ? /chatWaits\(\)\.agents\), waitingNow\(\)\.length\)/ : /never/);
+    assert.match(main, /else if \(asked === "waiting"\) toggleWaiting\(\);/);
+    assert.match(main, /part === "waiting"/);
+    const keys = JSON.parse(readFileSync(new URL("../keys.json", import.meta.url), "utf8"))["layout:herdr-fold"];
+    assert.equal(keys["cmd-shift-a"], "herdr-fold.waiting");
+  });
+
+test("a mod file reading the window's viewport_size() never takes herdr's window by that name: it hides it", () => {
+  // waiting.js did: its list never opened ("not a function"); title.js and sidebar.js name herdr's appWindow
+  const folder = new URL("../mods/herdr-fold/", import.meta.url);
+  for (const name of readdirSync(folder).filter((file) => file.endsWith(".js"))) {
+    const text = readFileSync(new URL(name, folder), "utf8");
+    if (!text.includes("window.viewport_size(")) continue;
+    for (const found of text.matchAll(/import\s*\{([^}]*)\}\s*from\s*"herdr"/g)) {
+      assert.ok(!/(^|[\s,])window(\s*,|\s*$)/.test(found[1]), `${name} imports window from herdr`);
+    }
+  }
+});

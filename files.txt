@@ -24,6 +24,7 @@ src/statusline.py      | .config/herdr-fold/statusline.py | both
 src/usage.py           | .config/herdr-fold/usage.py | both
 src/theme.py           | .config/herdr-fold/theme.py | both
 src/statefile.py       | .config/herdr-fold/statefile.py | both
+src/jsonl.py           | .config/herdr-fold/jsonl.py | both
 src/claude_trust.py    | .config/herdr-fold/claude_trust.py | tui
 src/i18n.py            | .config/herdr-fold/i18n.py | both
 src/parts.py           | .config/herdr-fold/parts.py | both

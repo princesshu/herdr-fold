@@ -126,7 +126,7 @@ States are named alike throughout: Default, Hover, Selected, Busy, Asking (a sec
 
 Commit is the one solid button; it keeps its color while it cannot commit yet. A secondary button dims its words when
 it cannot be pressed. A row's buttons show only with the mouse on the row. Every icon button is `iconButton`: 26
-square, radius 6.
+square, radius 6; at an end it cannot pass (the zoom's − at Fit, + at 800%) `off`: its icon `dim`, no hover, no press.
 
 ### Files
 
@@ -216,17 +216,23 @@ out](../assets/styleguide/status-bar.webp)
 The window's foot, herdr-fold's own in place of the app's, as the mockups' `.status`: 28 high on the side's level
 (`chrome`) under a hairline, 16 in and its items 16 apart, 12 in the captions' tone. The machine (This computer; another
 machine its network's mark 14 before it, 6 apart, none for one behind another), the branch, then the agents behind a 6
-px dot: those waiting on you in ansi3 (`1 of 3 agents waiting for you`), else those working in the accent
-(`1 agent working`), else how many (`2 agents`) with a dim dot. The machine is a press's too: 20 high, 6 inside (its
-words where they were), rounded 4, the hover fill under the pointer, opening the Machines tab on it. While a run works
-in the background, `1 run working` after them in the text's color, 20 high, 6 inside, rounded 4, the hover fill under
-the pointer, a press opening the Agents tab on Runs. At its end, only while Herdr has one ready, its update: an accent
-dot (the TUI's More dot's) and `Update ready: herdr-core 0.1.21` or `Update ready: Herdr 0.1.16`, 20 high, 6 inside,
-rounded 4, on the hover fill in the text's color under the pointer, its tip saying what a press does (herdr-core
-updated, the terminals running; Herdr restarted into it); while herdr-core updates, a spinner in the dot's place and no
-press. With neither ready, a newer herdr-fold is the same item, `herdr-fold 0.5.0 is out`: its words say what is true (a
-press updates nothing, it opens Settings at About), so they are not Update ready. One item at a time: Herdr, herdr-core,
-herdr-fold. It is the mod's one sign of an update.
+px dot: those waiting on you in ansi3, as many as Waiting for you lists (`1 of 3 agents waiting for you`), else those
+working in the accent (`1 agent working`), else how many (`2 agents`) with a dim dot. The machine and the agents are
+presses: 20 high, 6 inside (their words where they were), rounded 4, the hover fill under the pointer; the machine opens
+the Machines tab on it, the agents Waiting for you, the item on the hover fill in the text's color while it is open.
+Waiting for you stands 8 over the item, its left edge on the item's fill, as wide as its rows (240 at least): the
+panels' surface, 4 inside, its name as a list's part (11, `muted`), then its rows as the panels' list has them, 32 high
+(8 over and under a 16 line, 12 in, rounded 6, the first on the hover fill for the keys): the state's mark (yellow
+blocked, teal done), the agent's icon 16, the chat's name, why, the space and the machine 12 in `muted` after it, and
+the wait 12 in ansi3 at the end, 16 after the words; with none, `No agents waiting for you` 12 in `muted` in their
+place. While a run works in the background, `1 run working` after them in the text's color, 20 high, 6 inside,
+rounded 4, the hover fill under the pointer, a press opening the Agents tab on Runs. At its end, only while Herdr has
+one ready, its update: an accent dot (the TUI's More dot's) and `Update ready: herdr-core 0.1.21` or `Update ready:
+Herdr 0.1.16`, 20 high, 6 inside, rounded 4, on the hover fill in the text's color under the pointer, its tip saying
+what a press does (herdr-core updated, the terminals running; Herdr restarted into it); while herdr-core updates, a
+spinner in the dot's place and no press. With neither ready, a newer herdr-fold is the same item, `herdr-fold 0.5.0 is
+out`: its words say what is true (a press updates nothing, it opens Settings at About), so they are not Update ready.
+One item at a time: Herdr, herdr-core, herdr-fold. It is the mod's one sign of an update.
 
 ### The dock's tabs and the search field
 
@@ -344,13 +350,13 @@ The dock's fifth view, as center-chat.html's Agent panel: an agent's setup as la
 | Head | 12 in and over it, 6 under: the agent's icon 14, its name 13 semibold, `in lumen-api` in `muted`, 6 apart; the filter's icon button at its end; under it the head's line 12 in `muted` (`Opus 5.5 · High · starts at 34.2k of 1M`), its model and effort a press (4 in, rounded 4, the hover fill, `selected` while their form is open), the problems' chips 18 high at its end, a press choosing its row; a file it could not read 12 in `ansi1` under it, the file its tip |
 | Bar | 12 in, 8 under, a hairline under it: 6 high on `canvas`, its parts 2 apart, each as long as its share, rules the accent, skills `ansi6`, connectors `ansi4` (`partColor`, the Context panel's too); no legend |
 | Section head | 28 high, 6 in, rounded 6, the hover fill under the pointer: the chevron 14 in `dim` (`fold`; none on an empty section, its room kept), its title 12 semibold, its count 11 in `muted`, 6 apart; at its end Permissions' summary 11 in its tones, Connectors' +, and the cost 11 in `muted` in a column 52 wide after its part's swatch 7 square, rounded 2 |
-| Row | 26 high, 10 in, 12: its mark in a column 12 (✕ 12 in `ansi1` failed, a 6 dot in `ansi3` to sign in or a conflict, in `ansi2` used), its name (one that does not run here in `muted`), 6 after it its marks 4 apart (a connector's logo 14, no other row an icon; both agents' icons 12 where both read it), its note 11 in `muted` (a subagent's model and tools in the states' column); then its state 11 in its tone, its tag (`scopeTag`: 11, 16 high, 6 in, rounded 4, `muted` on `raised`, never a hue) in the section's one column, its cost 11 in `muted`, right-aligned in 52; a group's head (Hooks) 22 high, 11 in `muted`, from the names' column, rounded 6, its state (`off here`) at its end; Claude's a press choosing it, as a row |
+| Row | 26 high, 10 in, 12: its mark in a column 12 (✕ 12 in `ansi1` failed, a 6 dot in `ansi3` to sign in or a conflict, in `ansi2` used), its name (one that does not run here in `muted`), 6 after it its marks 4 apart (a connector's logo 14, no other row an icon; both agents' icons 12 where Claude and Codex both have the connector), its note 11 in `muted` (a subagent's model and tools in the states' column); then its state 11 in its tone, a rule's or a skill's readers (`readerColumn`: a slot 12 for each other installed agent in the agents' order, 4 apart, its mark where it reads the file, else empty), its tag (`scopeTag`: 11, 16 high, 6 in, rounded 4, `muted` on `raised`, never a hue) in the section's one column, its cost 11 in `muted`, right-aligned in 52; a group's head (Hooks) 22 high, 11 in `muted`, from the names' column, rounded 6, its state (`off here`) at its end; Claude's a press choosing it, as a row |
 | Conflict | 40 high: its yellow dot, the rule, and its sentence under it, 11 in `ansi3` |
 | `11 more` | 24 high, 11 in `muted`, from the names' column (28 in); the hover fill, rounded 6 |
 | Usage | the first section, its head a section's with no count; folded, its figure before Open Usage, 4 apart: the agent's icon 14, 6, then its words 11 in `muted` and its figure semibold in its level's color; a row 26 high, 10 in, a press choosing it: its mark's room 12, the agent's icon 14, its name, its plan 11 in `muted`; at its end each window in a column 74 wide, right-aligned: `5h` or `wk` 11 in `muted`, its bar 22 × 4 on `raised` in its level (`levelFill`, 3:1), its percent 11 semibold in its level's color (`levelInk`, 4.5:1), `–` in `muted`; a model's own week after them in a column 90 wide, its name in the label's place, the first part to go: from 364 px, the plans' words beside it from 392, a row without one keeping its room so the columns stand under each other; an API key its month's figure semibold in its level, `of $150` in `muted`; under a row only while yellow or red, 20 high, 11 in `muted` from the names' column: its reset, or the pace; under 300 px the bars go |
 | Open Usage | at Usage's head's end: 22 square, rounded 6, Lucide's external-link 14 in `muted`, `raised` under the pointer, its tip `Open Usage` |
 | Chosen row | a press chooses a row: the hover fill under the pointer, the chosen one on `selected`, as every list's, its state's word read on that |
-| Properties | under the layers, on the side's level (`chrome`) with a hairline over it, 12 in, its parts 6 apart, 12: the title 20 high (a connector's logo 14, its name semibold, its state 11 at the end, 8 apart); a line 20 high: its label in `muted` in a column 64 wide, cut, 8, its value in the code font 11 (a phrase, `Used`, `On`, `Plan`, `Read`, in the text's), a third column in `muted` at the end; the built-in subagents' a list, each name and its model and tools in `muted`; the error 8 and 6 in, rounded 6, the code font 11, `ansi1` on its 8% of the level (`errorColors`), the files it named its tip; a rule's first lines in the code font 11, `muted`, a line 16, each cut; a description 11, `muted`, three lines at most |
+| Properties | under the layers, on the side's level (`chrome`) with a hairline over it, 12 in, its parts 6 apart, 12: the title 20 high (a connector's logo 14, its name semibold, its state 11 at the end, 8 apart); a line 20 high: its label in `muted` in a column 64 wide, cut, 8, its value in the code font 11 (a phrase, `Used`, `On`, `Plan`, `Read`, in the text's), a third column in `muted` at the end; the built-in subagents' a list, each name and its model and tools in `muted`; the error 8 and 6 in, rounded 6, the code font 11, `ansi1` on its 8% of the level (`errorColors`), the files it named its tip; a rule's first lines in the code font 11, `muted`, a line 16, each cut; a description 11, `muted`, three lines at most; a rule's or a skill's `Read by` (`readers`): its label in the labels' column, each agent a line 24 high, its mark 12, its name in a column 64, how it gets the file 11 in `muted`, cut, its switch (`toggle`, the line's) at the end where core can change it; a line it cannot read here in `dim`, its hint under the block 11 in `muted` |
 | Actions | 8 under the rest, 6 apart, wrapping: 26 high, 12 in, rounded 8, 12; the first on `raised`, the others plain in `muted`, the hover fill under the pointer; while Claude checks a server, `Checking…` faint and the state a spinner 12 in the accent, on its row too |
 | Connector | its row's and its properties' mark is 16 square in the icon's place: the service's logo, or for one of no known brand, or one whose maker gives no logo (FLUX, Meshy), its letter 10 bold in white on a tile rounded 4, in a space's avatar's colors by its name (`tile`); a known service's row named as its maker writes it (`fal`, `ElevenLabs`), its config's name a `Name` line |
 | Media service | its note what it makes (`voice`, `image, video`), its state its calls today in `muted` in place of its tools (`7 calls today`, `no calls today`), no cost in the costs' column; `Loads` in its properties |
@@ -516,20 +522,20 @@ properties and every word are core's (`machine_graph.py` over `networks.py`'s lo
 direct, relayed, a standby route or away; NetBird off; a machine on two routes; the minute's look; the empty list;
 loading and a failed look](../assets/styleguide/machines-graph.webp)
 
-![A node's properties: a machine behind another with Status, Set up again, Remove… and its More; one away; NetBird off
-with its command to copy; a network with machines to add; a machine on two
-routes](../assets/styleguide/machines-inspector.webp)
+![A node's properties: a machine behind another with Status, Check now and its More; one away; NetBird off with its
+command to copy; a network with machines to add; a machine on two routes; a restart required and its updates, their
+names folded and unfolded; an SSH server with a classical key exchange](../assets/styleguide/machines-inspector.webp)
 
 | Part | Measures |
 |---|---|
 | Canvas | the tab's whole card, on `surface`, dots as the Agents tab's; Refresh at its top left, 12 in: a properties button (`actButton`) raised, 26 high, `Checking…` and faint while the status check runs, its tip what it does and when the graph was looked at; a look that failed while a graph shows says why 12 in red beside it, 12 apart |
-| Legend | the Agents tab's, at the top right: direct (solid), relayed (dashed), standby route (three dots 2 wide, 4 apart, at 55%), away (dashed red) |
+| Legend | the Agents tab's, at the top right: direct (solid), relayed (dashed), standby route (three dots 2 wide, 4 apart, at 55%), away (dashed red); then each corner mark a node shows, its dot 8 and its words (`restart required` `ansi1`, `security updates` `ansi3`) |
 | Columns | their names 11 in `muted`, 48 down, each over its column's left edge: This computer, Networks, Machines, Through (only while a machine is behind another); the first node 80 down, 24 from the left; each column's left edges in one line; two columns as far apart as the widest label between them needs to stand 8 clear of both (96 at least), spread to 180 where the canvas has room, then the canvas scrolls; the machines in core's order 12 apart, a network's 32 from the next one's; a machine behind another from its jump host's height, 12 under the one above; a network beside its machines' middle, one with none after those with some; This computer beside the networks' middle |
-| Node | the Agents tab's: on `chrome`, rounded 10, 8 and 12 in, 190 wide at least, 300 at most; its mark 14 (This computer's monitor, a network's mark, a machine's server in `muted`), its title 12 semibold, its tag 11 in `muted` at its top right (a system; a network's state, `signed out` in `ansi3`); its line 11 in `muted` in core's tones (`Codex waiting` `ansi3`, `unreachable` `ansi1` with its edge); This computer on the accent's 6%, its edge the accent at 60%; a node at half strength while its network is not on; chosen, ringed 2 in the accent, a border, so a node at half strength shows no fill through it |
+| Node | the Agents tab's: on `chrome`, rounded 10, 8 and 12 in, 190 wide at least, 300 at most; its mark 14 (This computer's monitor, a network's mark, a machine's server in `muted`), its title 12 semibold, its tag 11 in `muted` at its top right (a system; a network's state, `signed out` in `ansi3`); its line 11 in `muted` in core's tones (`Codex waiting` `ansi3`, `unreachable` `ansi1` with its edge); a machine's corner mark (core's `update_mark()`), a dot 10 ringed 2 in `surface`, its middle 1 inside the corner: `ansi1` while a restart is required, `ansi3` while security updates wait, none for plain ones; This computer on the accent's 6%, its edge the accent at 60%; a node at half strength while its network is not on; chosen, ringed 2 in the accent, a border, so a node at half strength shows no fill through it |
 | Edge | the Agents tab's (1.5 wide, a node's edges leaving it 4 apart); direct solid, relayed dashed 5 and 5, away dashed in `ansi1`, a machine's other route dotted 2 and 4 in the faint line at 55% (`#8c`), no label; a chosen machine on two routes or more, its route in use 2 wide in the accent, over the others (graph.html's Két út) |
 | Label | at its edge's middle (graph.html's `.lab`), as a gate: 18 high, 6 in, rounded 4, a hairline, on `canvas`, 11 in `muted`: the way and the time (`direct 12 ms`, `relayed`, `19 ms`) |
-| Properties | at the canvas's lower left, 12 in, as the Agents tab's (graph.html's `.insp`), or where its head was let go: a popover 300 wide (a hairline, rounded 10, `shadow_lg`), 12 inside, its parts 6 apart, 12: the title 20 high (the node's mark, its name semibold, its state 11 in its tone: `connected` `ansi2`, `unreachable` and `off` in `muted`, × 16); why it is away in `ansi3`, wrapping; what to do in `muted`, a command in a box 26 high, 8 in, rounded 6, a hairline, on `canvas`: its words, the command in the code font 11, `Copy` in `muted` at its end (`Copied` a moment); a line 20 high, its label in `muted` in 70, a route's network mark 12 before its value, a fingerprint in the code font 11, the way behind another with `›` in `dim` and its network's mark 12, what it says at its right 11 (`in use`, `3 ms` in `muted`, `standby` in `muted`) |
-| Buttons | properties buttons (`actButton`) 26 high, 6 apart, one row (the TUI view's): Status, Set up again, Check again and a network's `Add 3 machines…` raised, Remove… plain, then a machine's ⋯ 26 square, its menu (`panelSurface`, 220) over it with Show in Spaces and, on a Linux or macOS machine, Look around from here…; Remove… asks first in their place (`Take build-01 off the list, and herdr-fold off it?` 12 in red, Remove raised, Cancel plain); without the package's `machines.sh` the actions that need it faint, their tip saying why |
+| Properties | at the canvas's lower left, 12 in, as the Agents tab's (graph.html's `.insp`), or where its head was let go: a popover 300 wide (a hairline, rounded 10, `shadow_lg`), 12 inside, its parts 6 apart, 12: the title 20 high (the node's mark, its name semibold, its state 11 in its tone: `connected` `ansi2`, `unreachable` and `off` in `muted`, × 16); why it is away in `ansi3`, wrapping; what to do in `muted`, a command in a box 26 high, 8 in, rounded 6, a hairline, on `canvas`: its words, the command in the code font 11, `Copy` in `muted` at its end (`Copied` a moment); a line 20 high, its label in `muted` in 70, a route's network mark 12 before its value, a fingerprint in the code font 11, the way behind another with `›` in `dim` and its network's mark 12, what it says at its right 11 (`in use`, `3 ms` in `muted`, `standby` in `muted`); `Restart` `Required` in `ansi1` and why in `muted`, `Updates` with `5 security` in `ansi3` and `checked today 9:14` in `muted`, ` · ` between them in `muted`; under it the names of its updates (`.upkg`), 18 high, 78 in, 11 in `muted`, the names in the text's color, a chevron 12 before them, 8 apart: folded the first two and `and 21 more`, unfolded every one, wrapping, a click either way; the SSH line's `classical key exchange` in `ansi3`, its tip why it matters and what to do |
+| Buttons | properties buttons (`actButton`) 26 high, 6 apart, one row (the TUI view's): the first raised (Update… while updates wait, else Status; Check again, a network's `Add 3 machines…`), the others plain (Status, Check now, `Checking…` and faint while it looks), then a machine's ⋯ 26 square, its menu (`panelSurface`, 220) over it with Show in Spaces, Set up again, Remove… and, on a Linux or macOS machine, Look around from here…; Remove… asks first in the buttons' place (`Take build-01 off the list, and herdr-fold off it?` 12 in red, Remove raised, Cancel plain); without the package's `machines.sh` the actions that need it faint, their tip saying why |
 
 What it says instead of a graph (`Loading machines…`, the look's failure in red) stands 12 in, 48 down, under Refresh.
 
@@ -578,6 +584,13 @@ picture alone](../assets/styleguide/preview-page.webp)
 
 Code, Split and Picture are a choice of a few, as Issues' Open and Closed: side by side, the chosen one raised.
 With Split chosen, an icon button after them turns the two the other way, its icon the way they turn to.
+
+The zoom (`zoomControl`), at the bar's end before Open in Browser (an image's: after `from the chat …`), 4 before it, 2
+apart: − (Zoom Out (−)) and + (Zoom In (+)) icon buttons, between them the level, 64 wide and 26 high, 6 in, radius 6,
+12: `Fit` or the percent, its chevron 12 in `dim` at the end, the hover fill; while its menu is open (128 wide: Fit
+with its key 0, 100% with 1, 200%, 400%, 800%, the level shown checked) ringed in the accent on `raised`. The picture in
+its room (`zoomed`) on the canvas, a PDF's pages with their shadow; while it is larger than the room its thumbs, 6
+thick, 3 from the edge, 24 long at least, round ends, in `dim` at 85%, and the hand over it, closed while it drags.
 
 An image, audio or a video (`mediaView`): a bar 40 high, 16 in, 12: its path semibold, its pixels and length in
 `muted` (`1920×1080 · 0:05`), at the end `from the chat “Landing hero”` in `muted`, cut first; the picture or a video's

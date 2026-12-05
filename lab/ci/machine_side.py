@@ -65,6 +65,18 @@ class MachineSide(unittest.TestCase):
         print(self.run_here(argv, cwd=HOME, env=fresh))
         return listed
 
+    def test_a_look_at_its_restart_and_updates_reads_as_core_reads_it(self):
+        # machine_updates.py's look, as a status login runs it on this machine: never as root, nothing changed here;
+        # Linux's with the network asked, Windows' from Windows Update's own cache
+        sys.path.insert(0, os.path.join(PACKAGE, "core"))
+        import machine_updates
+        command, script = machine_updates.probe("windows" if WINDOWS else "linux", not WINDOWS)
+        out = subprocess.run(command if WINDOWS else ["/bin/sh", "-c", command], input=script, shell=WINDOWS,
+                             capture_output=True, encoding="utf-8", errors="replace", timeout=600)
+        found = machine_updates.read(out.stdout)
+        self.assertIsNotNone(found, out.stdout[-3000:] + out.stderr[-3000:])
+        self.assertEqual(found["system"], "windows" if WINDOWS else "apt")
+
     def test_a_machine_is_prepared_commits_and_pushes_and_is_taken_off(self):
         listed = self.prepare()
         with self.subTest("every file listed for it is in place"):

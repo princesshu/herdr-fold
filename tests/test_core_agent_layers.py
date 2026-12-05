@@ -30,7 +30,7 @@ class AgentLayers(AgentHome, unittest.TestCase):
             "global": self.put(os.path.join(self.home, ".claude", "CLAUDE.md"), "x" * 9600),
             "project": self.put(os.path.join(self.folder, "CLAUDE.md"), (
                 "# lumen-api\n\nRoutes live in src/lumen/routes.\nEvery route answers JSON.\nKeep tests close.\n"
-            ).ljust(7200, "y")),
+                "@AGENTS.md\n").ljust(7200, "y")),
             "agents": self.put(os.path.join(self.folder, "AGENTS.md"), "z" * 4800),
             "api": self.put(os.path.join(self.folder, ".claude", "rules", "api.md"), (
                 '---\npaths:\n  - "src/lumen/**"\n---\n\n# Routes\x1b[31m\n\nEach route answers JSON.\n'
@@ -102,8 +102,8 @@ class AgentLayers(AgentHome, unittest.TestCase):
              "Global", None, 2400, "2.4k", False, None, ["claude"]),
             ("rule:" + self.rule_files["project"], "file", "CLAUDE.md", None, "Project", None, 1800, "1.8k", False,
              None, ["claude"]),
-            ("rule:" + self.rule_files["agents"], "file", "AGENTS.md", None, "Project", None, 1200, "1.2k", False,
-             None, ["claude"]),
+            ("rule:" + self.rule_files["agents"], "file", "AGENTS.md", "imported by CLAUDE.md", "Project", None, 1200,
+             "1.2k", False, None, ["claude"]),
             # read only with the files it names: dim, its cost not loaded at start
             ("rule:" + self.rule_files["api"], "file", "api.md", "when src/lumen/** is read", "Project", None, 700,
              "700", True, None, ["claude"])])
@@ -385,7 +385,7 @@ class AgentLayers(AgentHome, unittest.TestCase):
         self.assertEqual([(r["name"], r["tag"], r["agents"], r["properties"]["lines"])
                           for r in self.section(found, "rules")["rows"]], [
             ("~/.codex/AGENTS.md", "Global", ["codex"], [["From", "~/.codex/AGENTS.md", "Global"]]),   # not two
-            ("AGENTS.md", "Project", ["claude", "codex"], [["From", "AGENTS.md", "Project"]])])
+            ("AGENTS.md", "Project", ["codex"], [["From", "AGENTS.md", "Project"]])])   # its readers: readers.py
         self.assertEqual(self.section(found, "rules")["rows"][0]["properties"]["actions"][0]["path"], mine)
         self.assertEqual(self.section(found, "rules")["rows"][1]["properties"]["actions"][0]["path"], here)
         # a behavior with no rule is not counted aloud
@@ -563,7 +563,8 @@ class AgentLayers(AgentHome, unittest.TestCase):
             self.assertEqual(agent_layers_cli.main(["agent_layers_cli.py", "claude", self.folder, session]), 0)
             self.assertEqual(agent_layers_cli.main(["agent_layers_cli.py", "codex", self.folder]), 0)
         claude, codex = [json.loads(line) for line in out.getvalue().splitlines()]
-        self.assertEqual(sorted(claude), ["agent", "bar", "connect", "error", "folder", "head", "sections", "states"])
+        self.assertEqual(sorted(claude), ["agent", "bar", "connect", "error", "folder", "head", "others", "sections",
+                                          "states"])
         self.assertEqual((claude["agent"], claude["folder"]), ("claude", self.folder))
         self.assertEqual([r["mark"] for r in self.section(claude, "skills")["rows"]], [None, "ok"])
         self.assertIsNone(codex)                    # no Codex here

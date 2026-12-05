@@ -1187,6 +1187,23 @@ cmd_remove() {
   esac
 }
 
+# cmd_update NAME — machine NAME's system updates installed in this terminal on it, by the command its last look found
+# (core/machine_updates.py: apt's, dnf's, softwareupdate's; Windows has none): sudo asks there, herdr-fold itself never
+# installs anything; then its updates looked at again (core/networks.py here --now), for the Machines views
+cmd_update() {
+  local name=${1:-} target command
+  IFS='|' read -r _ target _ < <(machines "$name")
+  if [ -z "$name" ] || [ -z "${target:-}" ]; then fail "$(t machines.not_listed "$name")"; return 1; fi
+  if ! command=$(python3 "$DOT/core/machine_updates.py" command "$name"); then
+    fail "$(t machines.update_none "$name")"; return 1
+  fi
+  step "$(t machines.update_on "$name")"
+  note "$command"
+  ssh -t "${SSH_OPTS[@]}" -- "$target" "$command"
+  LOADING_PLAIN=1 loading "$(t machines.update_looking "$name")" \
+    python3 "$DOT/core/networks.py" here "$MACHINE_LIST" "--now=$name" >/dev/null
+}
+
 # sourced (the tests): only the functions above
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 case "${1:-status}" in
@@ -1205,6 +1222,7 @@ case "${1:-status}" in
   add)     shift; cmd_add "$@" ;;
   prepare) shift; cmd_prepare "$@" ;;
   remove)  shift; cmd_remove "$@" ;;
+  update)  shift; cmd_update "$@" ;;
   include) cmd_include ;;
   -h|--help|help) echo "$(t machines.help)" ;;
   *) echo "$(t machines.unknown_command "$1")" >&2; exit 1 ;;

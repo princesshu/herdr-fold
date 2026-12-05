@@ -18,7 +18,9 @@ a dot while its setup has a problem. Without a Nerd Font (Settings' Icons, or `i
 - More opens the pane's own menu: the shown view's own lines first (the Agent view's Open Usage, Open Runs, Show graph,
   its ways to add a connector and Refresh; the open Chats list's Show archived), then the views, each checked while
   shown (one unchecked leaves the row in every tab: `hidden_panels` in `settings.json`; one always stays), the tab's
-  other panes, and on the Mac where herdr-fold's package is Machines… and Machines graph, then Settings…
+  other panes, then Waiting for you… (`waiting_view.py`, herdr's popup, Cmd + Shift + A too: every agent waiting on
+  you here and on the machines, Enter goes to one), on the Mac where herdr-fold's package is Machines… and Machines
+  graph, then Settings…
   (`settings.py`, herdr's popup: General with the icons, Notifications with the note when an agent waits on you, About
   with the version, the update check and its switch, What's new). More has a dot while a newer version is out.
 - Narrower than the names need (80 cells, 69 without Issues), the row shows its icons alone, each name in its tip.
@@ -37,12 +39,19 @@ the issue it fixes and the Graph, Issues by priority](../../../assets/screenshot
   Folders and an eye that hides or shows hidden files. A click or Enter opens a text file in your editor (`$VISUAL`,
   `$EDITOR`, else micro, nano or vim) in a tab of its own, a new file too; anything drawn in a preview tab: an image
   (any macOS reads: PNG, JPEG, HEIC, AVIF, WebP, PSD, EXR, a camera's raw file…) or a PDF drawn there (Ghostty shows
-  pictures in herdr), an image fitted and never larger than it is, a PDF's pages one under another, a row apart,
-  scrolled as the pager scrolls its lines, a video as a frame of it and audio as its waveform, each with its length (`o`
-  opening either in the player), an SVG or a page drawn beside its code as VS Code's preview to the side, or under it in
-  a pane taller than wide (macOS's WebKit draws it, offline): the divider between them drags and the page is drawn for
-  its side as a browser that size shows it, once the divider is let go (an SVG at its own size, never larger, what it
-  leaves empty clear); the status row starts with Code, Split and Picture (a click, or `c` for the next) and in Split
+  pictures in herdr), an image fitted and never larger than it is (a pixel a point of the screen: its 100%, as the
+  Herdr app's), a PDF's pages one under another, a row apart, each as wide as the pane allows and never larger than
+  its own size (a point a point), scrolled as the pager scrolls its lines; an image, an SVG and a PDF zoom from Fit to
+  800% and move (the status row's − level + first, the end reached faint, a click on the level listing Fit, 100%, 200%,
+  400% and 800% over it, as the right click does; the keys below; Ctrl + wheel about the pointer; a drag in whole
+  cells), a file opening at Fit, a resized pane keeping the level and the middle, and once the zoom stays a quarter
+  second what shows is drawn again sharp: an image's part cut from the original (never past its pixels), a PDF page's
+  part or an SVG's drawn at the screen's pixels; a video as a frame of it and audio as its waveform, each with its
+  length (`o` opening either in the player), an SVG or a page drawn beside its code as VS Code's preview to the side,
+  or under it in a pane taller than wide (macOS's WebKit draws it, offline): the divider between them drags and the
+  page is drawn for its side as a browser that size shows it, once the divider is let go (an SVG at its own size, never
+  larger, what it leaves empty clear, zoomed as an image beside its code too); the status row starts with Code, Split
+  and Picture (a click, or `c` for the next), after an SVG's zoom where its picture shows, and in Split
   the turn between side by side and one under the other (a click, or `v`), a narrow row keeping them whole, and a right
   click in the preview offers them, Open in Browser and Close Preview; `o` there, or the right click's Open in Browser,
   opens a page, a PDF or an image in the default browser (a picture no browser shows, as a PSD or an EXR, in Preview:
@@ -127,7 +136,8 @@ the issue it fixes and the Graph, Issues by priority](../../../assets/screenshot
 - **Agent:** what the agent in the tab starts with in the folder: its model, effort and start-up context, then Usage (a
   plan's limits or an API key's month against its budget), Subagents, Rules, Skills, Permissions (Mode, Sandbox, the
   rules, every hook) and Connectors. The chosen row has its properties, its buttons and, where it can be changed, its
-  form: saved in the layer you choose, the lines it writes shown first, Undo after. `U` opens the Usage view over the
+  form: saved in the layer you choose, the lines it writes shown first, Undo after; a rule's and a skill's, `Read by`:
+  who reads its file, a switch where one can be made to read it or no longer. `U` opens the Usage view over the
   tab, `r` the Runs view (what the agents ran in the background), `g` the agent's graph as a tree in the preview tab.
   All of it: [The agent's harness](../../../docs/harness.md).
 
@@ -152,8 +162,8 @@ a pane taller than wide, the status row's turn, `v` or the right click turning t
 | Chats | every key goes to the list while it is open: type to filter; ↑ ↓ PgUp PgDn Home End; ← closes a group, → or Enter opens it; on a chat → lists its plan's done steps, ← folds them again; on a Claude chat → once more (or its right click's Checkpoints…) shows its checkpoints: Enter asks Claude what `Restore files to here…` would change, Enter again restores, Esc gives it up, `u` undoes the last restore, ← goes back; Enter goes to a running chat or reopens a closed one in a new tab; Space or Shift + ↑ ↓ marks closed ones (closing the list unmarks them); a right click: Open, Copy chat, Rename (Enter keeps the new name, Esc the old one), Archive, or with several marked, all of them at once, and Delete… for a closed one; Delete (fn + ⌫ on a Mac's own keyboard), while nothing is typed, asks the same of the chosen closed chat: Move the chat to the Trash? ← → or Tab choose, Enter presses the chosen button (Cancel at first), y moves it, n or Esc keeps it; its lit button, Esc or a click outside closes it |
 | Settings | herdr's popup, from More: ↑ ↓ choose the section; in General ← → switch the icons; in Notifications Space or Enter switches its box; in About Tab, Shift + Tab or ← → choose a button or a link, Enter presses it, Space switches Check for updates automatically; Esc, `q` or Ctrl + C closes it |
 | Machines | herdr's overlay, from More where herdr-fold's package is (this Mac): ↑ ↓ choose a machine, or a network's machines to add (never chosen before a key or a click); ← → a button, Enter presses it (on machines to add, asks about them in a terminal tab), `r` Refresh (a login to each, as the app's), `s` Status, `g` how they connect as a tree in the preview tab (More's Machines graph too); Esc or `q` closes it; its foot's `g Graph`, `r Refresh`, `s Status` and `Esc` take a click |
-| Agent | ↑ ↓ PgUp PgDn Home End choose a section or a row; → opens a section (on an open one, to its first row), ← folds it (on a row, up to its section); Enter opens or folds a section, opens "N more", on the head's first row opens its list of agents, on a row does its server's Connect or Retry, else puts the keys in its form, else does its first action (Open, Open Usage); → on a row, the head's line or Hooks puts the keys in its form: ↑ ↓ step through it, ← → or Space choose, Tab changes the layer, Enter saves, Esc leaves; `a` on Permissions adds a rule, `x` on a rule removes it (it asks once), `u` undoes the last save while the foot shows it; `U` opens the Usage view (Tab steps the periods, `a` the agents, Enter edits the budget, Esc closes), `r` the Runs view (↑ ↓ a run, Enter its properties, ← → a button, Enter presses it, Tab steps the agents, `n` New run, `o` opens what it made, Esc closes), `g` shows the graph as a tree; `a` adds a connector by URL (Tab or ↓ steps through the form, ← → choose For, Enter adds, Esc leaves); a click chooses, on a section opens or folds it, on Usage's ↗ opens its view, on a problem at the top chooses its server; a right click on a row: its actions |
-| Preview | ↑ ↓ or `j` `k`, PgUp PgDn or `b` Space, Home End or `g` `G`, `/` search, `n` `N` the next and previous hit, `c` turns an SVG or a page to its next view (Code, Split, Picture: the status row's, a click there chooses one), `v` sets them side by side or one under the other (the status row's turn; a right click: those, Open in Browser, Close Preview), `e` edits the page or the SVG in your editor (the status row's Edit), `o` opens it in the browser (or Preview, or audio and video in the player); in an agent's graph `w` Wiring and `c` This chat (the status row's); `q`, Esc or Ctrl + C closes the whole tab |
+| Agent | ↑ ↓ PgUp PgDn Home End choose a section or a row; → opens a section (on an open one, to its first row), ← folds it (on a row, up to its section); Enter opens or folds a section, opens "N more", on the head's first row opens its list of agents, on a row does its server's Connect or Retry, else puts the keys in its form, else does its first action (Open, Open Usage); → on a row, the head's line or Hooks puts the keys in its form (a rule's or a skill's: its Read by): ↑ ↓ step through it (the agents' switches), ← → or Space choose, Tab changes the layer, Enter saves, Esc leaves; `a` on Permissions adds a rule, `x` on a rule removes it (it asks once), `u` undoes the last save while the foot shows it; `U` opens the Usage view (Tab steps the periods, `a` the agents, Enter edits the budget, Esc closes), `r` the Runs view (↑ ↓ a run, Enter its properties, ← → a button, Enter presses it, Tab steps the agents, `n` New run, `o` opens what it made, Esc closes), `g` shows the graph as a tree; `a` adds a connector by URL (Tab or ↓ steps through the form, ← → choose For, Enter adds, Esc leaves); a click chooses, on a section opens or folds it, on Usage's ↗ opens its view, on a problem at the top chooses its server; a right click on a row: its actions |
+| Preview | ↑ ↓ or `j` `k`, PgUp PgDn or `b` Space, Home End or `g` `G`, `/` search, `n` `N` the next and previous hit, `c` turns an SVG or a page to its next view (Code, Split, Picture: the status row's, a click there chooses one), `v` sets them side by side or one under the other (the status row's turn; a right click: those, Open in Browser, Close Preview), `e` edits the page or the SVG in your editor (the status row's Edit), `o` opens it in the browser (or Preview, or audio and video in the player); on an image, an SVG's picture or a PDF `+` or `=` zooms in, `-` out, `0` Fit, `1` 100% (the status row's − level +; in Split the arrows stay the code's), the arrows and `h` `j` `k` `l` move a zoomed picture (a PDF's ↑ ↓ and `j` `k` a row, ← → and `h` `l` across), Space and the page keys a screen, the wheel moves it (Shift or a sideways swipe: across), Ctrl + wheel zooms about the pointer, a drag moves it in whole cells; in an agent's graph `w` Wiring and `c` This chat (the status row's); `q`, Esc or Ctrl + C closes the whole tab |
 
 Everything works with the mouse too: a click, a right click for the menu, the wheel, and the row icons on hover. A
 control shown by an icon alone (the message's ✦, ↻, », a row's icons, the row's when narrow…) says what it does once the
@@ -237,7 +247,7 @@ Alt + Enter commits from the message there too.
   files and servers through `opencode debug config --standalone` in the home folder (a private server, never its
   background service), a project's `opencode.json` read as text, never run (its plugins are code); Copilot's
   instructions and settings files, and its servers through `copilot mcp list --json` in the home folder, a project's
-  `.mcp.json` read as text.
+  `.mcp.json` read as text; each agent's skills folders, for who reads a rule or a skill.
   herdr's command line names the tab's agent (`herdr pane list`,
   `herdr agent list`). Retry runs `claude mcp get <name>` in the folder, which checks only a server Claude approved.
   On your press it runs the agent's own commands, each one argv with the server's name as one argument: `claude mcp
@@ -246,7 +256,10 @@ Alt + Enter commits from the message there too.
   <url>`; `/mcp enable|disable <name>` is typed into the tab's Claude, not sent. A form's Save writes one key of the
   agent's own settings file in the layer you choose (Claude's `settings.json` or `settings.local.json`, Codex's
   `config.toml`; never your organization's), and its Undo puts it back:
-  [What each edit writes](../../../docs/harness.md#what-each-edit-writes). It reads and keeps no token.
+  [What each edit writes](../../../docs/harness.md#what-each-edit-writes); a Read by switch's Save writes an
+  `@AGENTS.md` line at the top of a `CLAUDE.md`, an entry in the project's `opencode.json` or a skill's relative link,
+  and its Undo takes back only that: [Who reads a rule or a
+  skill](../../../docs/harness.md#who-reads-a-rule-or-a-skill). It reads and keeps no token.
 - For Usage's costs and the graph's, every message's token counts in Claude's sessions and Codex's chats (no message's
   text), kept by the hour, model and session in `~/.local/state/herdr-fold/usage-index.json`, each file read once and
   then where it grew. A monthly budget you set in the Usage view is kept in `usage.json` there. The prices are fetched

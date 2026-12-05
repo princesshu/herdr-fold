@@ -48,7 +48,10 @@ The connection is the system OpenSSH's, with its own defaults: herdr-fold never 
 takes the post-quantum one, against traffic recorded now to be decrypted later, wherever the machine's sshd offers it:
 `mlkem768x25519-sha256` (OpenSSH 10's default) or `sntrup761x25519-sha512` (OpenSSH 9.0 and later). A machine with an
 older OpenSSH, or one set to classical key exchange alone, does not, and OpenSSH 10.1 and later warns of it as it
-connects. The keys, ED25519 like the one the installer makes, are not post-quantum (OpenSSH has no such key yet): a key
+connects. The status check's own login (`ssh -v`) tells which key exchange the machine agreed: where it is a classical
+one, the machine's properties in both clients say so (`OpenSSH 8.4 · classical key exchange`), read from that login's
+words alone, never another connection, the version and the exchange's name each checked against a strict pattern. The
+keys, ED25519 like the one the installer makes, are not post-quantum (OpenSSH has no such key yet): a key
 is at risk only from a quantum computer at hand during a login, never afterwards.
 
 What each source of a machine proves, and how its key comes to be trusted:
@@ -87,8 +90,23 @@ list (one added in the app's own Settings → Machines) against the keys `~/.ssh
 does not hold yet is taken for that one login alone. Refresh looks at eight machines at a time. Besides that login, the
 Herdr app (Spaces, the status bar, the Machines tab) and the TUI's Machines view only read: this Mac's network clients
 (5 seconds each at most), the list and, in the TUI, herdr's own list of what runs on its machines, once a minute while
-they show a machine, never a login; what they read is checked again before it is shown, and their buttons run
-`./machines.sh` in a terminal tab, where its questions are asked.
+they show a machine, never a login but one: a machine herdr is connected to whose updates were looked at over half a day
+ago gets a login of its own for them, made as the status check's; what they read is checked again before it is shown,
+and their buttons run `./machines.sh` in a terminal tab, where its questions are asked.
+
+A login of the status check (and Check now, and that one) also looks at the machine's restart and system updates, over
+a second ssh on the same host key options: a fixed script of herdr-fold's own, `sh` reading it as its input on Linux and
+macOS (`/run/reboot-required`, apt-check, `apt list --upgradable`, `dnf needs-restarting` and `check-update` from the
+system's cache, `softwareupdate -l` on Check now alone), PowerShell with `-EncodedCommand` on Windows (three registry
+keys, the Windows Update Agent's own search). It never runs as root and changes nothing there: no `sudo`, no
+`apt update`, nothing installed; dnf's `--refresh` on Check now fills only that user's own cache. Its answer is read for
+45 seconds (90 with the network) and 1 MB at most, then stopped; every value in it is checked against a strict pattern
+(a package's name, an update's title, a count, a registry mark of three) before it is kept or shown, and none of it
+reaches a command. Update… runs `./machines.sh update <name>` in a terminal tab: the command it runs on the machine is
+one of herdr-fold's own three (`sudo apt update && sudo apt upgrade`, `sudo dnf upgrade`,
+`sudo softwareupdate --install --all`), chosen by the system word the last look kept, never words of the machine's;
+sudo asks for its password there, in that terminal. What a look found is kept on this Mac, its owner's alone
+(`~/.local/state/herdr-fold/machine-checks.json`).
 
 To list what it sees (`./machines.sh through`), a machine on the list runs herdr-fold's `remote/look-around.py`, sent
 over its own SSH as Python's input: it only reads its Tailscale and NetBird status, what announces SSH next to it and

@@ -10,7 +10,8 @@ import { join } from "node:path";
 import { budgetNotice, costBlock, limitsOf } from "../mods/herdr-fold/agents.js";
 import { ADAPTERS, agentChoices, agentsOpen, barFolds, cardFor, claudeArgv, claudeSettings, contextColor,
   contextLine, contextParts, DRAWABLE, effortAt, effortLabel, exportName, limitNotice, menuSkills, modelName,
-  defaultRan, modelOf, modelRows, modeOf, modeRows, nearEffort, newAgent, nextScope, opensAs, panelStep, promptText,
+  defaultRan, historyStep, modelOf, modelRows, modeOf, modeRows, nearEffort, newAgent, nextScope, opensAs, panelStep,
+  promptText,
   rememberAgent, reopensAs, replyFor, ringArc, screenChoices, screenMode, shellQuote, skillCommand, skillOf,
   shellsOnly, slashMenu, slashQuery, slashRank, SLIDER, switchCommand, switchRefused, terminalSpace, terminalTab,
   usedSkills,
@@ -121,6 +122,17 @@ test("the mode Claude's session file names: Manual is default there", () => {
 test("a prompt goes to the terminal without its control codes: an escape sequence and a bell out, lines kept", () => {
   assert.equal(promptText("Fix it\x1b[31m now\x07\n\tthe pager  \r\n"), "Fix it now\n\tthe pager");
   assert.equal(promptText("\x1b]0;title\x07plain"), "plain");
+});
+
+test("↑ and ↓ walk the person's messages in the chat, the prompt empty again past the last", () => {
+  const sent = ["Fix #42", "Add a test", "Add a test", "Run it"];
+  assert.deepEqual(historyStep(sent, null, -1), ["Run it", 2]);              // the same message twice in a row once
+  assert.deepEqual(historyStep(sent, 2, -1), ["Add a test", 1]);
+  assert.deepEqual(historyStep(sent, 0, -1), null);                           // none before the first
+  assert.deepEqual(historyStep(sent, 1, 1), ["Run it", 2]);
+  assert.deepEqual(historyStep(sent, 2, 1), ["", null]);                      // past the last: the prompt empty
+  assert.deepEqual(historyStep(sent, null, 1), null);
+  assert.deepEqual(historyStep([], null, -1), null);
 });
 
 test("the context ring's color: the status line's own thresholds", () => {
@@ -688,9 +700,11 @@ test("Add context lists the changed files first, then the folder's; typed, what 
 test("a chat on a plan says its own agent's usage windows as core read them where no status line tells them", () => {
   // the owner, 2026-12-02: on a plan the week's use, for every agent herdr-fold reads it of (Codex too); else nothing
   const codex = { five_hour: { used: 23, resets: 1 }, week: { used: 86, resets: 2 } };
-  const answer = { notices: [], limits: [{ agent: "codex", ...codex, at: 9, source: "codex" },
-    { agent: "claude", five_hour: { used: 64, resets: 3 }, week: { used: 38, resets: 4 } }] };
+  const answer = { notices: [], limits: [{ agent: "codex", key: "codex", own: true, ...codex, at: 9, source: "codex" },
+    { agent: "claude", key: "claude:0123456789ab", own: false, five_hour: { used: 8, resets: 5 }, week: null },
+    { agent: "claude", key: "claude", own: true, five_hour: { used: 64, resets: 3 }, week: { used: 38, resets: 4 } }] };
   assert.deepEqual(limitsOf(answer, "codex"), { limits: codex });
+  assert.equal(limitsOf(answer, "claude")?.limits.five_hour?.used, 64);       // the app's own account: its chats'
   assert.equal(limitsOf(answer, "gemini"), null);                             // one with no reading: nothing
   for (const odd of [null, {}, { limits: "x" }, { limits: [{ agent: "codex" }] }]) {
     assert.equal(limitsOf(odd, "codex"), null);

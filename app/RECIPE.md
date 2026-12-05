@@ -57,7 +57,10 @@ view, and twelve themes.
   move it, Esc, a press beside or the key again closes it. Narrow, the field narrows, and under 160 px it is its mark
   alone, the key in its tip.
 - The status bar says the agents in words, those waiting on you first (`1 of 3 agents waiting for you`, the dot yellow),
-  else those working (the dot in the accent), else how many (`1 agent`, `2 agents`, `No agents`). While Herdr has an
+  else those working (the dot in the accent), else how many (`1 agent`, `2 agents`, `No agents`). Its press (or Cmd +
+  Shift + A, or the palette's `Waiting for you…`) opens Waiting for you upward from it: every agent waiting on you on
+  every machine (blocked, done and not seen yet, marked unread; a chat tab asking or done), the blocked first, the
+  oldest wait first; Enter or a click goes to one, the count on the bar the list's rows. While Herdr has an
   update ready (`updates()`: herdr-core's, unless a package manager owns it, or the app's), its item's press runs
   `app.update_core` (the terminals keep running; a spinner meanwhile) or `app.update` (a restart), its tip saying which;
   with neither, a newer herdr-fold stands there (`herdr-fold 0.5.0 is out`), its press opening Settings at About; one at
@@ -165,8 +168,9 @@ view, and twelve themes.
   `changes`, `search`, `issues`, `agent`), `chats` (the list in the view's place), `terminal` (the terminals' stack's
   header), `none`, `rail`, `status` (the window's status bar); as overlays `float`, `menu` (every menu, a find field on
   top where its list is long: Cmd + Shift + L's files, the filters' labels), `palette` (a popup with no frame at the
-  window's top), `settings` (a dialog); as tabs `preview`, `editor`, `chat`, `start`, `agents`, `machines` and
-  `styleguide`. Herdr's mark from the app's own `frame/welcome/herdr.png`.
+  window's top), `waiting` (Waiting for you, a popup with no frame over the status bar), `settings` (a dialog); as
+  tabs `preview`, `editor`, `chat`, `start`, `agents`, `machines` and `styleguide`. Herdr's mark from the app's own
+  `frame/welcome/herdr.png`.
 - herdr functions: `spaces`, `panes`, `agents`, `knownAgents`, `focused`, `machines`, `terminals`, `layout`,
   `settings`, `theme`, `themes`, `props`, `shared` / `setShared`, `readTextFile` / `writeTextFile`, `watchFolder`,
   `pickFolder`, `exec`, `hc`, `home`, `appHome`, `run`, `nextCommand`, `openOverlay` / `closeOverlay`, `notify`,

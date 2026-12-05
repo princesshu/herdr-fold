@@ -1,6 +1,6 @@
-"""herdr-fold's Usage view in the TUI (the Agent view's Usage head opens it over the tab), as usage.html's TUI usage
-pane: core's report (report.py) in cells: the period's and the agents' chips, the summary, each day by model, a month
-against its budget (Enter edits the budget), the projects, chats and models. ↑ ↓ scroll, Esc closes."""
+"""herdr-fold's Usage view in the TUI, opened over the tab from the Agent view's Usage (on an account's row filtered to
+it): core's report in cells: the periods' and accounts' chips, the summary, each day by model, a month against its
+budget (Enter edits it), the projects, chats and models. ↑ ↓ scroll, Esc closes."""
 import os
 import sys
 import time
@@ -26,8 +26,8 @@ from widgets import TextInput, wrap  # noqa: E402
 
 PERIODS, PERIOD = tuple(report.PERIODS), "7d"   # the periods' chips, and the one it opens on (the app's too)
 POLL = 60.0                   # seconds between two reads while open
-AGENTS = (None, *usage.AGENTS)                # the agents' chips: every one, then each
-ALL = "All agents"
+ALL = "All agents"            # the first account chip's words before core's report tells them
+ACCOUNT = "HERDR_FOLD_USAGE_ACCOUNT"          # the account the view opens filtered to (agent_panel.py's Open Usage)
 LOADING, FAILED, READING = "Loading usage…", "Couldn't read the usage", "Reading chats…"
 CHART = 5                     # rows of a day's column, an eighth of a row its least step
 SPARK = " ▁▂▃▄▅▆▇█"           # a cell of a day's column by the eighths of it filled
@@ -42,13 +42,13 @@ AMOUNT = 12                   # cells of a budget's field
 TEXTS = ("Space", "Agent")    # core's columns of names, left-aligned: every other is a figure
 
 
-def figures(period, agents, theme, home, agent=None, state=None):
-    """On a job's thread: what the agents cost in PERIOD (AGENT's alone), {"report": core's, "left": the bytes of
+def figures(period, agents, theme, home, account=None, state=None):
+    """On a job's thread: what the accounts cost in PERIOD (ACCOUNT's alone), {"report": core's, "left": the bytes of
     chats still to read}: the token index brought on by one look (core bounds it), then the report from it;
     AGENTS the agents' list (their plans), THEME the pane's ground and text (the models' colors)."""
     state = state or statefile.folder()
     left = tokens.index(state, home)["left"]
-    return {"report": report.report(state, home, period, agent, agents=agents, theme=theme), "left": left}
+    return {"report": report.report(state, home, period, account, agents=agents, theme=theme), "left": left}
 
 
 def period_said(period, short=False):
@@ -150,16 +150,16 @@ class UsageView(Loop):
     def __init__(self, terminal, herdr, state_dir, clock=time.monotonic, home=None, state=None):
         super().__init__(terminal, herdr, state_dir, clock)
         self.period = PERIOD
-        self.agent = None                 # the agent it is narrowed to: None for every one
+        asked = os.environ.get(ACCOUNT, "")
+        self.agent = asked if usage.KEY.fullmatch(asked) else None     # the account it is narrowed to: None for all
         self.home, self.state = home or os.path.expanduser("~"), state or statefile.folder()
         self.icons = icons_on(state_dir)
         self.report = self.agents = None  # core's report and agents' list, as last read
-        self.budgets = {}                 # each agent's budget, as core keeps it
         self.reading = False              # chats still being read
         self.failed = None                # why the last read gave nothing
         self.read_at = None
         self.top = 0                      # the first line shown under the chips
-        self.form = None                  # the budget's form: {"fields": {agent: TextInput}, "at", "error"}
+        self.form = None                  # the budget's form: {"fields": {account: TextInput}, "at", "error"}
         self.pointed = None
         self.over, self.tip = None, False      # since when the mouse rests on the close button; its tip drawn
         self.height, self.count = 1, 0    # the body's rows and its lines, as last drawn
@@ -180,8 +180,7 @@ class UsageView(Loop):
 
         def work():
             told = agents or agent_state.machine_agents(home)
-            return {**figures(period, told, theme, home, agent, state), "agents": told,
-                    "budgets": report.budget(state), "asked": (period, agent)}
+            return {**figures(period, told, theme, home, agent, state), "agents": told, "asked": (period, agent)}
 
         self.job("report", work, self.got)
 
@@ -189,7 +188,7 @@ class UsageView(Loop):
         again = "report" in self.again
         self.again.discard("report")
         if found and found["asked"] == (self.period, self.agent):
-            self.report, self.agents, self.budgets = found["report"], found["agents"], found["budgets"]
+            self.report, self.agents = found["report"], found["agents"]
             self.reading, self.failed = bool(found["left"]), None
         if again or found and found["left"]:
             self.ask()
@@ -202,8 +201,16 @@ class UsageView(Loop):
         return answered
 
     def keyed(self):
-        """The agents a budget can be set for: the ones on an API key, as the agents' list tells them."""
-        return [one for one in self.agents or () if one.get("plan") == report.API_KEY and one["key"] in usage.AGENTS]
+        """The accounts a budget can be set for, as core's report tells them: those on an API key, each its key, name
+        and budget."""
+        return (self.report or {}).get("budgets") or []
+
+    def accounts(self):
+        """The accounts' chips, [(key, name)], as core's report names them: every one, then each; before a report, the
+        default ones."""
+        told = (self.report or {}).get("filters", {}).get("agents")
+        return [(one["id"], one["label"]) for one in told] if told else [(None, ALL)] + [
+            (agent, usage.NAMES[agent]) for agent in usage.AGENTS]
 
     # --- what it does
 
@@ -233,7 +240,8 @@ class UsageView(Loop):
             step = -1 if name == "backtab" else 1
             self.choose(period=PERIODS[(PERIODS.index(self.period) + step) % len(PERIODS)])
         elif name == "a":
-            self.choose(agent=AGENTS[(AGENTS.index(self.agent) + 1) % len(AGENTS)])
+            keys = [key for key, _ in self.accounts()]
+            self.choose(agent=keys[(keys.index(self.agent) + 1) % len(keys) if self.agent in keys else 0])
         elif name in ("up", "down", "pageup", "pagedown", "home", "end"):
             self.scroll({"up": -1, "down": 1, "pageup": -self.height, "pagedown": self.height,
                          "home": -self.count, "end": self.count}[name])
@@ -271,10 +279,10 @@ class UsageView(Loop):
     # --- the budget (kept in herdr-fold's own state: nothing of an agent's is written)
 
     def open_form(self):
-        """The budget's form in the month's place: a field for each agent on an API key, with what core keeps."""
+        """The budget's form in the month's place: a field for each account on an API key, with what core keeps."""
         fields = {}
         for one in self.keyed():
-            kept, fields[one["key"]] = self.budgets.get(one["key"]), TextInput()
+            kept, fields[one["key"]] = one["budget"], TextInput()
             fields[one["key"]].insert("" if not kept else str(kept) if kept == int(kept) else f"{kept:.2f}")
         if fields:
             self.form = {"fields": fields, "at": next(iter(fields)), "error": None, "shown": False}
@@ -304,7 +312,7 @@ class UsageView(Loop):
                 return
         try:
             for agent, text in typed.items():
-                self.budgets = report.set_budget(self.state, agent, text)
+                report.set_budget(self.state, agent, text)
         except (OSError, ValueError) as err:
             self.form["error"] = str(err) if isinstance(err, OSError) else f"{names.get(agent, agent)}'s is not an " \
                 "amount"
@@ -362,8 +370,8 @@ class UsageView(Loop):
         return x + width(words) + 2
 
     def chips(self, canvas):
-        """The periods' chips (the month as Nov where November leaves no room), then the agents' (under them where one
-        row has no room for both), the close button at the right; the rows they take."""
+        """The periods' chips (the month as Nov where November leaves no room), then the accounts' (under them where
+        one row has no room for both), the close button at the right; the rows they take."""
         cells, corner = canvas.width, canvas.width - CLOSE_CELLS
         lit = self.pointed == "close"
         canvas.put(0, corner, f" {glyphs(self.icons)['close']} ", Style(fg="text" if lit else "subtext",
@@ -372,8 +380,7 @@ class UsageView(Loop):
         x, short = INSET, INSET + sum(width(period_said(one)) + 3 for one in PERIODS) - 1 > corner
         for period in PERIODS:
             x = self.chip(canvas, 0, x, period_said(period, short), ("period", period), period == self.period) + 1
-        told = {one["id"]: one["label"] for one in (self.report or {}).get("filters", {}).get("agents", ())}
-        names = [(agent, told.get(agent) or (usage.NAMES[agent] if agent else ALL)) for agent in AGENTS]
+        names = self.accounts()
         y = 0 if x + 2 + sum(width(name) + 3 for _, name in names) - 1 <= corner else 1
         x = x + 2 if y == 0 else INSET
         for agent, name in names:
@@ -499,7 +506,7 @@ class UsageView(Loop):
         return lines + [row]
 
     def budget_form(self, cells):
-        """The budget's form, as the Herdr app's: its title, each agent's field ("Codex  $ 50  a month"), why it was
+        """The budget's form, as the Herdr app's: its title, each account's field ("Codex  $ 50  a month"), why it was
         not taken, Save lit and Cancel."""
         form, at, names = self.form, self.form["at"], {one["key"]: one["name"] for one in self.keyed()}
         lines, label = [Row()], INSET + max([width(name) for name in names.values()] or [0]) + 2

@@ -6,6 +6,7 @@
     "cmd-shift-c": "herdr-fold.commit-push",
     "cmd-shift-r": "herdr-fold.chats",
     "cmd-shift-u": "herdr-fold.unread",
+    "cmd-shift-a": "herdr-fold.waiting",
     "cmd-n": "herdr-fold.new-agent",
     "cmd-,": "herdr-fold.settings",
     "cmd-shift-p": "herdr-fold.palette",

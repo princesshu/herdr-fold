@@ -29,12 +29,24 @@ class AgentSetup(AgentHome, unittest.TestCase):
         style = self.put(os.path.join(self.folder, ".claude", "rules", "style.md"), "---\npaths: \"**/*.css\"\n---\n")
         local = self.put(os.path.join(self.folder, "CLAUDE.local.md"), "Mine")
         found = self.setup()["rules"]
+        # AGENTS.md beside a CLAUDE.md is Codex's: Claude reads it only as that one imports it
         self.assertEqual([(r["path"], r["scope"]) for r in found],
-                         [(personal, "Global"), (above, "Project"), (project, "Project"), (agents, "Project"),
-                          (api, "Project"), (style, "Project"), (local, "Local")])
+                         [(personal, "Global"), (above, "Project"), (project, "Project"), (api, "Project"),
+                          (style, "Project"), (local, "Local")])
         self.assertEqual(found[0]["tokens"], 100)
         self.assertEqual({r["path"]: r["paths"] for r in found if r["paths"]},
                          {api: ["src/lumen/**", "tests/**"], style: ["**/*.css"]})
+
+    def test_claude_reads_an_agents_md_where_its_folder_has_no_claude_md_else_only_through_an_import(self):
+        above = os.path.dirname(self.folder)
+        theirs = self.put(os.path.join(above, "AGENTS.md"), "Above, and no CLAUDE.md there")
+        agents = self.put(os.path.join(self.folder, "AGENTS.md"), "Agents")
+        self.assertEqual([r["path"] for r in self.setup()["rules"]], [theirs, agents])
+        own = self.put(os.path.join(self.folder, ".claude", "CLAUDE.md"), "Claude's, in .claude")
+        self.assertEqual([r["path"] for r in self.setup()["rules"]], [theirs, own])
+        self.put(own, "@../AGENTS.md\nClaude's, in .claude")
+        self.assertEqual([(r["path"], r["via"]) for r in self.setup()["rules"]],
+                         [(theirs, None), (own, None), (agents, own)])
 
     def test_a_rule_reached_twice_is_listed_once(self):
         self.put(os.path.join(self.folder, "CLAUDE.md"), "Project")
@@ -631,7 +643,7 @@ class AgentSetup(AgentHome, unittest.TestCase):
                 found = agent_setup.codex_setup(self.folder, self.home)
                 self.assertEqual((found["servers"], found["unlisted"]), ([], True))
 
-    def test_what_both_read_carries_both_agents(self):
+    def test_a_server_both_have_carries_both_agents(self):
         log = self.programs({"claude": {}, "codex": {"mcp list --json": [json.dumps([
             {"name": "sentry", "enabled": True, "transport": {"type": "stdio", "command": "npx",
                                                               "args": ["-y", "@sentry/mcp-server"]}},
@@ -642,21 +654,12 @@ class AgentSetup(AgentHome, unittest.TestCase):
         self.claude_json(mcpServers={"sentry": {"command": "npx", "args": ["-y", "@sentry/mcp-server"]},
                                      "Dropbox": {"type": "http", "url": "https://mcp.dropbox.com/mcp"},
                                      "Notion": {"type": "http", "url": "https://mcp.notion.com/mcp"}})
-        mine = self.put(os.path.join(self.home, ".claude", "CLAUDE.md"), "Mine")
-        os.makedirs(self.codex_home())
-        os.symlink(mine, self.codex_home("AGENTS.md"))               # one file for both, as many keep it
-        agents_md = self.put(os.path.join(self.folder, "AGENTS.md"), "lumen-api")
-        claude_md = self.put(os.path.join(self.folder, "CLAUDE.md"), "Claude's alone")
         before = self.files()
         both = ["claude", "codex"]
         claude = agent_setup.setup("claude", self.folder, self.home)
-        self.assertEqual([(r["path"], r["agents"]) for r in claude["rules"]],
-                         [(mine, both), (claude_md, ["claude"]), (agents_md, both)])
         self.assertEqual({s["name"]: s["agents"] for s in claude["servers"]},
                          {"sentry": both, "Dropbox": both, "Notion": ["claude"]})
         codex = agent_setup.setup("codex", self.folder, self.home)
-        self.assertEqual([(r["path"], r["agents"]) for r in codex["rules"]],
-                         [(self.codex_home("AGENTS.md"), both), (agents_md, both)])
         self.assertEqual({s["name"]: s["agents"] for s in codex["servers"]},
                          {"sentry": both, "dropbox": both, "linear": ["codex"]})
         self.assertEqual({k: v for k, v in self.files().items() if k != log}, before)
@@ -669,17 +672,17 @@ class AgentSetup(AgentHome, unittest.TestCase):
         self.put(self.codex_home("AGENTS.md"), "Mine")
         self.assertIsNone(agent_setup.codex_setup(self.folder, self.home))
         self.assertIsNone(agent_setup.setup("codex", self.folder, self.home))
-        self.assertEqual([r["agents"] for r in agent_setup.setup("claude", self.folder, self.home)["rules"]],
-                         [["claude"]])
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(agent_setup.main(["agent_setup.py", "codex", self.folder]), 0)
         self.assertIsNone(json.loads(out.getvalue()))
         # Codex here and Claude not: nothing of Codex's is marked Claude's
         os.remove(os.path.join(self.bin, "claude"))
-        self.programs({"codex": {"mcp list --json": ["[]", "", 0]}})
-        self.assertEqual([r["agents"] for r in agent_setup.setup("codex", self.folder, self.home)["rules"]],
-                         [["codex"], ["codex"]])
+        self.claude_json(mcpServers={"linear": {"type": "http", "url": "https://mcp.linear.app/mcp"}})
+        self.programs({"codex": {"mcp list --json": [json.dumps([{"name": "linear", "enabled": True, "transport": {
+            "type": "streamable_http", "url": "https://mcp.linear.app/mcp"}}]), "", 0]}})
+        self.assertEqual([r["agents"] for r in agent_setup.setup("codex", self.folder, self.home)["servers"]],
+                         [["codex"]])
 
     def test_the_cli_answers_for_codex(self):
         self.programs({"claude": {}, "codex": {"mcp list --json": ["[]", "", 0]}})
@@ -691,8 +694,8 @@ class AgentSetup(AgentHome, unittest.TestCase):
         codex, claude = [json.loads(line) for line in out.getvalue().splitlines()]
         self.assertEqual(sorted(codex), ["agents", "effort", "hooks", "model", "permissions", "rules", "sandbox",
                                          "servers", "skills", "start", "unlisted", "unread", "use"])
-        self.assertEqual([(r["scope"], r["agents"]) for r in codex["rules"]], [("Project", ["claude", "codex"])])
-        self.assertEqual([r["agents"] for r in claude["rules"]], [["claude", "codex"]])
+        self.assertEqual([r["scope"] for r in codex["rules"]], ["Project"])
+        self.assertEqual([r["path"] for r in claude["rules"]], [r["path"] for r in codex["rules"]])   # no CLAUDE.md
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(agent_setup.main(["agent_setup.py", "codex", self.folder, "a0.jsonl"]), 2)
 

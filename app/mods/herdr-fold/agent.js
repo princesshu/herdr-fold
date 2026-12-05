@@ -9,12 +9,13 @@ import { panelStep, RECENT_AGENTS } from "./agents.js";
 import { AGENT_LAYERS, AGENT_STATE, CONNECTORS, HARNESS, REPORT, TOKENS, USAGE } from "./helper.js";
 import { actionLook, afterSave, AGENT_ASK, AGENT_CHOSEN, AGENT_OPEN, AGENT_PROBLEMS, agentList, agentOf, approves,
   asked, asking, bodyHeight, changeLine, CHIP_LIFT, chipColors, chosenAgent, chosenRow, claudeIn,
-  conflicted, DEFAULT, doable, errorColors, filePath, formAsk, GROUP_H, HEAD_H, headline, headParts,
+  conflicted, DEFAULT, doable, errorColors, filePath, formAsk, GROUP_H, HEAD_H, headline, headName, headParts,
   keepAgent, keepOpen, keepProblems, LABEL, layersShown, levelFill, levelInk, loginRun, MODEL, MODEL_W, MORE_H, NAMES,
-  NARROW, overdue, partColor, printedAddress, propertyLines, READ, removable, resetWords, ROW_H, rowless, RULE,
+  NARROW, overdue, partColor, printedAddress, propertyLines, READ, readerOn, readerSlots, removable, resetWords, ROW_H,
+  rowless, RULE,
   sayOnly, sectionOpen, sentence, SERVER, serverOf, shown, signingRow, signIns, signInTab, switchShown, tabAgent,
-  tagRoom, tagWord, toneInk, touches, USAGE_LINE, usageAgents, usageColumns, usageFigure, usageHeight, usageLine,
-  usageRow, usageRows, WARN_H, WATCHED }
+  tagRoom, tagWord, toneInk, touches, USAGE_LINE, usageAccount, usageAgents, usageColumns, usageFigure, usageHeight,
+  usageLine, usageRow, usageRows, WARN_H, WATCHED }
   from "./layers.js";
 import { indexed, reportArgs } from "./report.js";
 import { CHAT_LABEL, CHAT_TAB, DOCK, find, lastLine, PANEL_PX, panelPx, panelRailed, panelShown,
@@ -188,9 +189,9 @@ function setupChanged(reader, cx) {
 /** How an open form stands: touched, saving, what was refused or noted, its button's last word, the asks counted
  * (PLANNED: the one its plan answers). @typedef {{ touched: boolean, busy: boolean, error: string | null,
  * note: string | null, submit: string | null, serial: number, planned: number }} Standing */
-/** A row's form as core plans it (harness.py): what it opened with and asks now, a built-in subagent's NAME, the
- * newest PLAN, its text fields' INPUTS. @typedef {{ base: Ask, ask: Ask, name: string | null, plan: Plan | null,
- * inputs: Record<string, any>, typed: Record<string, string>, focus: string | null } & Standing} Edit */
+/** A row's form (harness.py's plan): what it opened with and asks, a subagent's NAME, its PLAN, INPUTS; LINE: the agent
+ * whose Read by switch it is. @typedef {{ base: Ask, ask: Ask, name: string | null, plan: Plan | null, line: string |
+ * null, inputs: Record<string, any>, typed: Record<string, string>, focus: string | null } & Standing} Edit */
 /** The last save: core's words for it, its way back and its word, a way back refused.
  * @typedef {{ text: string, undo: any[], word: string, error: string | null, busy: boolean }} Foot */
 /** What draw() takes besides the view's own state: the agent, the app's programs, each section's fold, the panel's
@@ -510,8 +511,20 @@ export class AgentView {
   /** A form begun on ASK (null: none), its plan asked for. @param {Ask | null} ask @param {string | null} name */
   start(ask, name, cx) {
     this.edit = ask && { base: ask, ask, name, plan: null, inputs: {}, typed: {}, focus: null, touched: false,
-      busy: false, error: null, note: null, submit: null, serial: 0, planned: 0 };
+      busy: false, error: null, note: null, submit: null, serial: 0, planned: 0, line: null };
     if (ask) this.plan(cx);
+  }
+
+  /** A Read by LINE's switch turned ON (readers.py's: its ask), planned as a touched form under the block; turned
+   * back to what core says, none. @param {import("./layers.js").Reader} line @param {boolean} on */
+  readBy(line, on, cx) {
+    if (!line.ask || this.edit?.busy) return;
+    this.foot = null;
+    this.edit = on === line.on ? null : { base: line.ask, ask: { ...line.ask, on }, name: null, plan: null, inputs: {},
+      typed: {}, focus: null, touched: true, busy: false, error: null, note: null, submit: null, serial: 0, planned: 0,
+      line: line.agent };
+    if (this.edit) this.plan(cx);
+    cx.notify();
   }
 
   /** The form's plan asked of core (harness.py plan: it writes nothing), the newest ask's answer alone kept; its text
@@ -574,7 +587,8 @@ export class AgentView {
 
   /** Cancel: a removal's question back to its form, a row's form as it opened, one with no row shut. */
   drop(cx) {
-    if (this.edit?.ask.remove === true) this.change({ remove: undefined }, cx);
+    if (this.edit?.line) this.edit = null;
+    else if (this.edit?.ask.remove === true) this.change({ remove: undefined }, cx);
     else if (this.chosen && rowless(this.chosen)) this.choose(this.chosen, cx);
     else this.start(this.edit?.base ?? null, this.edit?.name ?? null, cx);
     cx.notify();
@@ -599,7 +613,8 @@ export class AgentView {
         if (key !== this.key) return;
         if (!done.applied) return void (edit.error = done.error);
         this.foot = { text: plan.done ?? "", undo: done.undo, word: plan.undo, error: null, busy: false };
-        if (this.edit === edit) {
+        if (this.edit === edit && edit.line) this.edit = null;          // the read shows its line as it is now
+        else if (this.edit === edit) {
           const next = afterSave(edit.base, edit.ask, plan);
           this.chosen = next ? next.chosen ?? this.chosen : null;
           this.start(next?.ask ?? null, edit.name, cx);
@@ -671,7 +686,9 @@ export class AgentView {
   /** ACTION of the chosen row done: a file in the preview tab, its node in the Agents tab's graph, else the agent's
    * own command on its server (core's words for each: connectors.py). @param {import("./layers.js").Action} action */
   act(action, cx) {
-    if (action.id === "usage") return void this.graph?.({ view: "usage" });
+    if (action.id === "usage") {
+      return void this.graph?.({ view: "usage", account: usageAccount(this.usageRows(), this.chosen) });
+    }
     if (action.id === "graph") {
       return void (this.chosen && this.graph?.({ node: this.chosen, session: this.session ?? null }));
     }
@@ -992,9 +1009,10 @@ export class AgentView {
         && this.edit?.touched && this.drop(cx))));  // Esc goes on: a float takes the keys back
   }
 
-  /** Usage's rows (usageRows()): the agents on a plan as core read them, those on an API key from today's report. */
+  /** Usage's rows (usageRows()), an account each: those on a plan as core read them, those on an API key from today's
+   * report. */
   usageRows() {
-    return usageRows(this.usage, this.report, usageAgents(this.agents), this.agent ?? null);
+    return usageRows(this.usage, this.report, this.agent ?? null);
   }
 
   /** RESETS' words with this Mac's time and day in them (resetWords()).
@@ -1173,7 +1191,7 @@ export class AgentView {
   }
 
   /** Usage, the first section (usage-agents.html; core's words): its head with Open Usage at its end, folded with one
-   * figure before it (headline()); a row an agent (USAGE), a press choosing it (its properties under the layers);
+   * figure before it (headline()); a row an account (USAGE), a press choosing it (its properties under the layers);
    * none known, or the read failed: said in their place. @param {Usage[]} usage @param {Look} look */
   limits(t, usage, look) {
     const open = look.open("usage"), shown = open ? null : headline(usage), columns = usageColumns(usage, look.px);
@@ -1186,7 +1204,8 @@ export class AgentView {
         this.graph?.({ view: "usage" });
       })).child(icon("external-link", 14));
     const end = h_flex().flex_none().gap(4).items_center()
-      .when(Boolean(shown), (e) => e.child(this.headFigure(t, /** @type {Usage} */ (shown), look))).child(opens);
+      .when(Boolean(shown), (e) => e.child(this.headFigure(t, /** @type {Usage} */ (shown),
+        headName(usage, /** @type {Usage} */ (shown)), look))).child(opens);
     return [this.section(t, { id: "usage", title: "Usage", count: null, cost: null, swatch: null, summary: [],
       rows: [], groups: [] }, open, null, end),
     v_flex().id(`agent-usage-${this.slides}`).flex_none().overflow_hidden().h(open ? usageHeight(usage) : 0)
@@ -1196,14 +1215,16 @@ export class AgentView {
       .children(usage.flatMap((row, n) => this.meter(t, row, n, look, columns)))];
   }
 
-  /** Usage's head folded (usage-agents.html's .hfig): ROW's agent's mark, then its figure, its words muted and the
-   * figure semibold in its level's color; a press opens the section. @param {Usage} row @param {Look} look */
-  headFigure(t, row, look) {
+  /** Usage's head folded (usage-agents.html's .hfig): ROW's agent's mark, its NAME where the mark does not tell it
+   * (headName()), then its figure, its words muted and the figure semibold in its level's color; a press opens the
+   * section. @param {Usage} row @param {string} name @param {Look} look */
+  headFigure(t, row, name, look) {
     const one = usageFigure(row);
     return h_flex().id(`agent-usage-head-${this.slides}`).flex_none().gap(6).items_center().text_size(11)
       .text_color(t.muted).when(!this.still, (e) => e.cursor_pointer()
         .on_click((/** @type {any} */ _e, /** @type {any} */ cx) => this.toggle("usage", cx)))
-      .child(agentMark(look.programs[row.key], 14) ?? icon("bot", 14).text_color(t.muted))
+      .child(agentMark(look.programs[row.agent], 14) ?? icon("bot", 14).text_color(t.muted))
+      .when(Boolean(name), (e) => e.child(div().child(name)))
       .child(this.figure(t, one?.label ?? "", one?.figure ?? "", one?.level ?? null, one?.after ?? "", t.surface));
   }
 
@@ -1240,7 +1261,7 @@ export class AgentView {
       .when(!this.still, (e) => e.cursor_pointer().when(!chosen, (e) => e.hover((/** @type {any} */ s) =>
         s.bg(t.hover))).on_click((/** @type {any} */ _e, /** @type {any} */ cx) => this.choose(id, cx)))
       .child(div().w(MARKS).flex_none())
-      .child(agentMark(look.programs[row.key], 14) ?? icon("bot", 14).text_color(t.muted))
+      .child(agentMark(look.programs[row.agent], 14) ?? icon("bot", 14).text_color(t.muted))
       .child(h_flex().flex_1().min_w(0).gap(6).items_center()
         .child(div().flex_none().child(row.name))
         .when(Boolean(row.plan) && (columns.plans || !windows), (e) => e.child(div().min_w(0).truncate()
@@ -1350,20 +1371,20 @@ export class AgentView {
   }
 
   /** ROW of SECTION (KEY: its place): mark, a connector's logo, name and note (a subagent's at the states'), state or
-   * spinner, tag (TAGS px; 0: none), cost; a conflict's sentence under its name. A press chooses it.
-   * @param {Section} section @param {Row} row @param {string} key @param {number} tags @param {Look} look */
+   * spinner, readers (readerColumn()), tag (TAGS px; 0: none), cost; a conflict's sentence under it; a press chooses
+   * it. @param {Section} section @param {Row} row @param {string} key @param {number} tags @param {Look} look */
   row(t, section, row, key, tags, look) {
     const conflict = conflicted(row), tone = row.state?.tone ?? "", chosen = row.id === this.chosen;
     const checking = this.checking.has(serverOf(row) ?? ""), signing = Boolean(row.properties?.words);
     const ground = chosen ? t.selected : t.surface, aside = section.id === "subagents" && !row.names;
     const name = div().min_w(0).truncate().text_color(row.dim ? t.muted : t.foreground).child(row.name);
     const note = div().min_w(0).flex_shrink(NOTE_SHRINK).truncate().text_size(11);
-    const both = row.agents.length > 1 ? row.agents.map((one) => agentMark(look.programs[one], 12)).filter(Boolean)
-      : [];
-    // after the name its marks, GAP apart: a connector's logo, the agents' icons where both read it
+    const both = row.icon === "plug" && row.agents.length > 1 ? row.agents.map((one) => agentMark(look.programs[one],
+      12)).filter(Boolean) : [], slots = readerSlots(this.found?.others ?? [], row);
+    // after the name its marks, GAP apart: a connector's logo, the agents' icons where both have it
     const marks = [...(row.icon === "plug" ? [brandMark(t, row.brand, row.name)] : []),
       ...(both.length > 1 ? [h_flex().id(`agent-both-${key}`).flex_none().gap(GAP).items_center().text_color(t.muted)
-        .children(both).tooltip(`${row.agents.map((one) => NAMES[one] ?? one).join(" and ")} both read it`)] : [])];
+        .children(both).tooltip(`${row.agents.map((one) => NAMES[one] ?? one).join(" and ")} both have it`)] : [])];
     const named = marks.length ? h_flex().min_w(0).gap(6).items_center().child(name)
       .child(h_flex().flex_none().gap(GAP).items_center().children(marks)) : name;
     const words = conflict ? v_flex().flex_1().min_w(0).child(named)
@@ -1382,15 +1403,48 @@ export class AgentView {
         .child(row.note ?? "")))
       .when(Boolean(row.state) && !checking, (e) => e.child(div().flex_none().text_size(11)
         .text_color(toneInk(t, tone, ground)).child(row.state?.text ?? "")))
+      .when(slots.length > 0, (e) => e.child(this.readerColumn(t, slots, key, look)))
       .when(tags > 0 && !conflict, (e) => e.child(h_flex().w(tags).flex_none().justify_end()
         .when(Boolean(row.tag), (e) => e.child(this.tag(t, row.tag ?? "", `agent-tag-${key}`)))))
       .when(section.cost !== null && !conflict, (e) => e.child(div().w(COST).flex_none().text_right().text_size(11)
         .text_color(t.muted).child(row.cost ?? "")));
   }
 
+  /** A rule's or a skill's readers (agent.html#per-agent's .rd): a slot 12 for each other installed agent in their
+   * order, 4 apart, its mark where it reads the row's file, else empty, so one agent's column reads down the section.
+   * @param {(string | null)[]} slots @param {string} key @param {Look} look */
+  readerColumn(t, slots, key, look) {
+    const named = slots.flatMap((one) => (one ? [NAMES[one] ?? one] : []));
+    return h_flex().id(`agent-readers-${key}`).flex_none().gap(4).items_center()
+      .children(slots.map((one) => (one && agentMark(look.programs[one], 12)) || div().size(12).flex_none()))
+      .when(named.length > 0, (e) => e.tooltip(`Also read by ${named.join(", ")}`));
+  }
+
+  /** ROW's Read by (agent.html#per-agent's .rb): the label in LABEL's column, then each installed agent a line 24
+   * high: its mark, its name, how it gets the file 11 muted, its switch at the end where core can change it (readBy());
+   * one that cannot read it here dim, its hint under the block. @param {Row} row @param {Look} look */
+  readers(t, row, look) {
+    const lines = row.properties?.readers ?? [], busy = Boolean(this.edit?.busy), key = `agent-reader-${this.slides}`;
+    if (!lines.length) return [];
+    return [h_flex().flex_none().gap(8).items_start()
+      .child(div().w(LABEL).h(24).flex_none().flex().items_center().text_color(t.muted).child("Read by"))
+      .child(v_flex().flex_1().min_w(0).children(lines.map((line) => {
+        const on = readerOn(line, this.edit);
+        return h_flex().h(24).flex_none().gap(6).items_center()
+          .child(agentMark(look.programs[line.agent], 12) ?? div().size(12).flex_none())
+          .child(div().w(LABEL).flex_none().truncate().text_color(line.dim ? t.dim : t.foreground).child(line.name))
+          .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(line.dim ? t.dim : t.muted)
+            .child(line.how))
+          .when(Boolean(line.ask), (e) => e.child(toggle(t, `${key}${line.agent}`, on, !busy,
+            (/** @type {any} */ cx) => this.readBy(line, !on, cx), true)));
+      }))),
+    ...lines.flatMap((line) => (line.hint ? [div().flex_none().text_size(11).line_height("16px")
+      .text_color(t.muted).child(sentence(line.hint))] : []))];
+  }
+
   /** The chosen ROW's properties (connectors.html's .insp): title, lines (LABEL px; the built-in subagents' a list),
-   * a sign-in's words, its error (the files it named its tip), a rule's first lines or a description, its form
-   * (editing()), what can be done (buttons()). @param {Row} row */
+   * a sign-in's words, its error (the files it named its tip), a rule's first lines or a description, a rule's or a
+   * skill's Read by (readers()), its form (editing()), what can be done (buttons()). @param {Row} row */
   properties(t, row, look) {
     const props = row.properties, ground = t.chrome;
     const lines = propertyLines(row), acts = doable(row, look.agent), error = errorColors(t, ground);
@@ -1417,6 +1471,7 @@ export class AgentView {
         .text_color(t.muted).children(excerpt.map((line) => div().h(16).truncate().child(line)))))
       .when(Boolean(props?.text) && !excerpt.length, (e) => e.child(div().flex_none().max_h(48).overflow_hidden()
         .text_size(11).line_height("16px").text_color(t.muted).child(props?.text ?? "")))
+      .children(this.readers(t, row, look))
       .children(this.editing(t, row))
       .when(Boolean(this.failed), (e) => e.child(div().flex_none().text_size(11)
         .text_color(toneInk(t, "bad", ground)).child(this.failed ?? "")))
@@ -1437,8 +1492,8 @@ export class AgentView {
   }
 
   /** The open form's parts in core's words, under ROW's lines (null: a form with no row): one it cannot change says
-   * why, alone; a removal its question; else its controls, the layers (layersShown()), what a save changes, the
-   * warnings in yellow, a refusal in red. @param {Row | null} row */
+   * why, alone; a removal its question; else its controls (a Read by switch's none: its line is), the layers
+   * (layersShown()), what a save changes, the warnings in yellow, a refusal in red. @param {Row | null} row */
   editing(t, row) {
     const edit = this.edit, plan = edit?.plan, ground = t.chrome;
     const words = (/** @type {string} */ text, /** @type {string | null} */ tone = null) => div().flex_none()
@@ -1449,7 +1504,7 @@ export class AgentView {
     if (plan.error && !edit.touched) return [words(plan.error)];
     const named = plan.fields.length > 1;
     return [...(plan.ask ? [div().flex_none().font_semibold().child(plan.ask)]
-      : plan.fields.flatMap((field) => this.control(t, field, row, named))),
+      : edit.line ? [] : plan.fields.flatMap((field) => this.control(t, field, row, named))),
     ...(plan.layers.length && !plan.ask && layersShown(edit.ask, edit.touched) ? [this.saved(t, plan)] : []),
     ...(plan.changes.length ? [this.changes(t, plan)] : []),
     ...plan.warns.map((one) => words(one, "warn")),

@@ -178,8 +178,8 @@ def js_note():
     return ["// @ts-check",
             "// Generated from core/ by tools/build.py (change them there): each module's source, run with "
             "Python's -c; its tables:",
-            "// MEDIA_*, AGENT_*, CHATS_*, RUN_*, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, GITHUB_FILTERS, WAIT, "
-            "MACHINE_WORDS."]
+            "// MEDIA_*, AGENT_*, CHATS_*, RUN_*, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, GITHUB_FILTERS, "
+            "words.py's, MACHINE_*"]
 
 
 def pieces(line):
@@ -371,6 +371,10 @@ def outputs():
         lines += [f"export const {const} = {literal(runnable(name))};" for const, name in sources.items()]
         lines.append(f"export const MEDIA_KINDS = {json.dumps(module('filekinds').KINDS, indent=2)};")
         lines.append(f"export const MEDIA_WEB = {json.dumps(module('media').WEB, indent=2)};")
+        lines.append(f"export const MEDIA_ZOOMS = {json.dumps(module('media').ZOOMS)};")      # the preview's zoom
+        lines.append(f"export const MEDIA_ZOOM_MENU = {json.dumps(module('media').ZOOM_MENU)};")
+        lines.append(f"export const MEDIA_LARGEST = {module('media').LARGEST};")
+        lines.append(f"export const MEDIA_DENSITY = {module('media').DENSITY};")    # a drawn picture's px a point
         lines.append(f"export const MEDIA_SERVICES = {json.dumps(module('calls').MEDIA, indent=2)};")
         lines.append(f"export const AGENT_BRANDS = {json.dumps(module('agent_state').BRANDED, indent=2)};")
         lines.append(f"export const AGENT_FOLDED = {json.dumps(module('agent_layers').FOLDED)};")
@@ -382,7 +386,11 @@ def outputs():
         lines.append(f"export const REVIEW_WORDS = {json.dumps(module('github').REVIEW_WORDS, indent=2)};")
         lines.append(f"export const GITHUB_FILTERS = {json.dumps(module('github').FILTERS, indent=2)};")
         lines.append(f"export const WAIT = {json.dumps(module('words').WAIT)};")
+        for name in ("WAITING", "WAITS_ON_YOU", "GENERIC_TITLES", "THIS_COMPUTER"):     # words.py's: Waiting for you's
+            lines.append(f"export const {name} = {json.dumps(getattr(module('words'), name), indent=2)};")
         lines.append(f"export const MACHINE_WORDS = {words_js(machine_words())};")
+        # a machine's head in Spaces says a restart required in machine_graph.py's word (its row's in the TUI)
+        lines.append(f"export const MACHINE_RESTART = {json.dumps(module('machine_graph').RESTART)};")
         # the app's herdr-fold themes by the TUI's names, in its order (Cmd+Shift+T's list)
         names = {f"herdr-fold-{theme['id']}": theme["name"] for theme in themes}
         lines.append(f"export const THEME_NAMES = {json.dumps(names, indent=2)};")

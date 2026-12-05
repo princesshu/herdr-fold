@@ -51,7 +51,7 @@ export class UsageView {
     this.core = core;
     this.text = text;
     this.period = PERIOD;
-    /** @type {string | null} the agent filtered to; null: all */
+    /** @type {string | null} the account filtered to (its key: claude, claude:<sha12>, codex); null: all */
     this.agent = null;
     /** @type {string | null} the space's folder filtered to; null: all spaces */
     this.folder = null;
@@ -76,8 +76,8 @@ export class UsageView {
     this.marked = null;
     this.widened = false;                         // the period made longer once to find that row
     this.reveal = false; this.revealed = false;   // its table to scroll to at the next draw; done once an ask
-    /** @type {{ agent: string, rows: { key: string, name: string, input: any }[], error: string | null,
-     * busy: boolean } | null} the budget's popover while open, under its agent's month card */
+    /** @type {{ account: string, rows: { key: string, name: string, input: any }[], error: string | null,
+     * busy: boolean } | null} the budget's popover while open, under its account's month card */
     this.budget = null;
     this.listing = false;                         // the scope's list open
     /** @type {number | null} */
@@ -105,10 +105,11 @@ export class UsageView {
     if (Date.now() - this.indexedAt > POLL) this.bringUp(cx);
   }
 
-  /** SESSION's row asked for (Open in Usage, Usage ›): every agent and space shown, its row marked once read.
-   * @param {string | null} session */
-  ask(session) {
-    Object.assign(this, { marked: session, widened: false, agent: null, folder: null, revealed: false });
+  /** SESSION's row asked for (Open in Usage, Usage ›): every space shown, every account (ACCOUNT's alone where given:
+   * an account's Open Usage), its row marked once read. @param {string | null} session
+   * @param {string | null} [account] */
+  ask(session, account = null) {
+    Object.assign(this, { marked: session, widened: false, agent: account, folder: null, revealed: false });
   }
 
   /** The agents' plans asked of core where they are not known or old: an agent on an API key reads "spent". */
@@ -181,7 +182,7 @@ export class UsageView {
     });
   }
 
-  /** VALUE of FILTER picked (the period, the agent): render reads the report for it. @param {"period" | "agent"}
+  /** VALUE of FILTER picked (the period, the account): render reads the report for it. @param {"period" | "agent"}
    * filter @param {string | null} value */
   pick(filter, value, cx) {
     if (filter === "period") this.period = String(value);
@@ -195,27 +196,20 @@ export class UsageView {
     cx.notify();
   }
 
-  /** AGENT's budget's popover shown under its month card (its field filled with what core keeps) or shut.
-   * @param {boolean} open @param {string} agent */
-  budgets(open, agent, cx) {
+  /** ACCOUNT's budget's popover shown under its month card (its field filled with what core keeps, the report's) or
+   * shut. @param {boolean} open @param {string} account */
+  budgets(open, account, cx) {
     if (!open) {
       this.budget = null;
       return void cx.notify();
     }
-    if (this.budget?.agent === agent) return;
-    cx.spawn(async (/** @type {any} */ cx) => {
-      try {
-        const kept = await this.core(REPORT, ["budget"], home(), null);
-        const rows = budgetRows(this.agents, kept).filter((row) => row.key === agent).map((row) => ({ key: row.key,
-          name: row.name, input: InputState.new({ placeholder: "none", value: row.value }) }));
-        this.budget = { agent, rows, error: null, busy: false };
-        for (const row of rows) row.input.on("submit", (/** @type {any} */ _e, /** @type {any} */ cx) => this.save(cx));
-        cx.timer.after(0, () => rows[0]?.input.focus());
-      } catch (e) {
-        notify({ title: "Couldn't read the budget", body: said(e), level: "error" });
-      }
-      cx.notify();
-    });
+    if (this.budget?.account === account) return;
+    const rows = budgetRows(this.report?.budgets).filter((row) => row.key === account).map((row) => ({ key: row.key,
+      name: row.name, input: InputState.new({ placeholder: "none", value: row.value }) }));
+    this.budget = { account, rows, error: null, busy: false };
+    for (const row of rows) row.input.on("submit", (/** @type {any} */ _e, /** @type {any} */ cx) => this.save(cx));
+    cx.timer.after(0, () => rows[0]?.input.focus());
+    cx.notify();
   }
 
   /** The budget's fields kept by core (an empty one: no budget), the report read again; a field that is no amount
@@ -332,7 +326,7 @@ export class UsageView {
       this.chats(t, report), this.models(t, report)];
   }
 
-  /** The filters in one row (usage.html's .rtitle): the four periods, the agents, then what is being read and Export
+  /** The filters in one row (usage.html's .rtitle): the four periods, the accounts, then what is being read and Export
    * CSV at the right. @param {any} report */
   filters(t, report) {
     const periods = report.filters.periods.map((/** @type {any} */ one) => [one.id, one.label]);
@@ -348,7 +342,7 @@ export class UsageView {
         (/** @type {any} */ cx) => this.exportCsv(cx)));
   }
 
-  /** The budget's popover (usage.html's .budget): its agent's field, dollars a month, an empty one no budget; Enter
+  /** The budget's popover (usage.html's .budget): its account's field, dollars a month, an empty one no budget; Enter
    * or Save keeps it, Esc or Cancel puts it away; a field that is no amount said under it. */
   budgetForm(t) {
     const budget = this.budget, ground = t.popover ?? t.raised, bad = toneInk(t, "bad", ground);
@@ -376,7 +370,7 @@ export class UsageView {
           (/** @type {any} */ cx) => this.budgets(false, "", cx))));
   }
 
-  /** The summary row (usage.html's .summary): one frame on the side's level, a cell an agent, then the tokens; a
+  /** The summary row (usage.html's .summary): one frame on the side's level, a cell an account, then the tokens; a
    * cell's key 12 muted, its value 20 semibold with its unit, its line 12 muted, all in core's words.
    * @param {any[]} summary */
   summary(t, summary) {
@@ -457,24 +451,24 @@ export class UsageView {
     return div().absolute().top_0().left(`${(middle * 100).toFixed(2)}%`).w(0).h_full().child(card);
   }
 
-  /** An API-key agent's MONTH (usage.html's #month): its head with Budget… (Set a budget… with none) at its end; the
+  /** An API-key account's MONTH (usage.html's #month): its head with Budget… (Set a budget… with none) at its end; the
    * budget a muted hairline, the spent a 2 px line in its model's color, the pace at 40%, today ringed; nothing
    * measured. @param {any} month @param {any} report @param {number} n */
   month(t, month, report, n) {
     const drawn = monthLine(month), color = String(month.color ?? t.muted), high = MONTH - HEAD - FOOT;
     const words = (/** @type {string} */ text, /** @type {string} */ ink, size = 11) => div().absolute()
       .text_size(size).line_height("16px").text_color(ink).whitespace_nowrap().child(text);
-    const open = this.budget?.agent === month.agent;
+    const open = this.budget?.account === month.account;
     const press = actButton(t, `usage-budget-${n}`, month.budget ? report.words.budget : SET_BUDGET,
-      open ? "raised" : "plain", true, (/** @type {any} */ cx) => this.budgets(!open, String(month.agent), cx));
+      open ? "raised" : "plain", true, (/** @type {any} */ cx) => this.budgets(!open, String(month.account), cx));
     const card = this.card(t, `usage-month-${n}`).px(16).py(PAD).gap(PAD)
       .child(h_flex().flex_none().gap(PAD).items_center()
         .child(div().flex_1().min_w(0).child(this.title(t, month.budget ? report.words.month : month.label,
           div().child(month.key))))
-        .when(budgetRows(this.agents, {}).some((row) => row.key === month.agent), (e) => e.child(Popover
+        .when(budgetRows(report.budgets).some((row) => row.key === month.account), (e) => e.child(Popover
           .new(`usage-budget-popover-${n}`).anchor("top_right").open(open)
           .on_open_change((/** @type {boolean} */ opened, /** @type {any} */ cx) => this.budgets(opened,
-            String(month.agent), cx))
+            String(month.account), cx))
           .trigger(press).when(open && !this.still, (/** @type {any} */ e) => e.content(this.budgetForm(t)
             .mt(4))))));
     if (!drawn) return card;

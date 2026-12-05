@@ -16,6 +16,8 @@ sys.path.insert(0, os.path.join(PACKAGE, "core"))
 import agent_setup    # noqa: E402
 import harness_edit    # noqa: E402
 
+IMPORT = "@AGENTS.md"           # Claude's import line, put together alone: after a new line it reads as an address
+
 MODE = ["permissions", "defaultMode"]
 ALLOW, DENY = ["permissions", "allow"], ["permissions", "deny"]
 CONFIG = ('# Codex\nmodel = "gpt-5.2-codex"   # the default\nmodel_reasoning_effort = \'high\'\n\n'
@@ -406,6 +408,127 @@ class Config(Files):
             with self.assertRaises(ValueError, msg=edit):
                 self.apply(edit, agent="codex")
         self.assertEqual(self.text(self.config), CONFIG)
+
+
+class Shared(Files):
+    """The edits a Read by switch makes (readers.py's): an @AGENTS.md line in a CLAUDE.md, a skill's relative link,
+    OpenCode's instructions; each taken back by its own Undo, none outside its few places, none through a link."""
+
+    def setUp(self):
+        super().setUp()
+        self.claude_md = self.put(os.path.join(self.folder, "CLAUDE.md"), "# lumen-api\n\nRoutes answer JSON.\n")
+        self.put(os.path.join(self.folder, "AGENTS.md"), "# Agents\n")
+        self.skill = os.path.join(self.folder, ".claude", "skills", "problem-details")
+        self.put(os.path.join(self.skill, "SKILL.md"), "---\nname: problem-details\n---\n")
+        self.link = os.path.join(self.folder, ".agents", "skills", "problem-details")
+        self.to = os.path.join("..", "..", ".claude", "skills", "problem-details")
+
+    def line(self, add=True, **more):
+        return {"file": self.claude_md, "line": "@AGENTS.md", "add": add, **more}
+
+    def test_an_import_line_goes_in_at_the_top_and_comes_out_byte_for_byte(self):
+        before = self.text(self.claude_md)
+        done = self.apply(self.line())
+        self.assertEqual(self.text(self.claude_md), "@AGENTS.md\n" + before)
+        self.assertEqual(done["undo"], [self.line(False)])
+        self.assertTrue(self.apply(*done["undo"])["applied"])
+        self.assertEqual(self.text(self.claude_md), before)
+        # taken out where the file has it, put back at its place by the Undo
+        self.put(self.claude_md, "# lumen-api\n" + IMPORT + "\nRoutes.\n")
+        done = self.apply(self.line(False))
+        self.assertEqual((self.text(self.claude_md), done["undo"]), ("# lumen-api\nRoutes.\n", [self.line(at=1)]))
+        self.apply(*done["undo"])
+        self.assertEqual(self.text(self.claude_md), "# lumen-api\n" + IMPORT + "\nRoutes.\n")
+
+    def test_a_line_that_is_not_as_the_plan_expects_is_refused(self):
+        self.put(self.claude_md, "@AGENTS.md\n# lumen-api\n")
+        self.assertEqual(self.apply(self.line())["error"], "CLAUDE.md changed since: nothing saved")
+        self.put(self.claude_md, "# lumen-api\n")
+        self.assertEqual(self.apply(self.line(False))["error"], "CLAUDE.md changed since: nothing saved")
+        self.put(self.claude_md, IMPORT + "\n" + IMPORT + "\n")                       # which one: the file's to say
+        self.assertIn("is not written in a way herdr-fold changes", self.apply(self.line(False))["error"])
+        self.put(self.claude_md, "\ufeff# lumen-api\n")
+        self.assertIn("is not written in a way herdr-fold changes", self.apply(self.line())["error"])
+        os.remove(self.claude_md)                                                   # never a new CLAUDE.md
+        self.assertEqual(self.apply(self.line())["error"], "CLAUDE.md changed since: nothing saved")
+        self.assertFalse(os.path.lexists(self.claude_md))
+        os.symlink(os.path.join(self.folder, "AGENTS.md"), self.claude_md)          # never through a link
+        self.assertEqual(self.apply(self.line())["error"], "CLAUDE.md is a link: change it where it lives")
+        self.assertEqual(self.text(os.path.join(self.folder, "AGENTS.md")), "# Agents\n")
+
+    def test_only_the_import_line_herdr_fold_writes_and_only_in_claudes_files(self):
+        other = self.put(os.path.join(self.folder, "README.md"), "# readme\n")
+        for edit in (self.line(line="@README.md"), self.line(line="@../AGENTS.md"), {**self.line(), "file": other},
+                     {**self.line(), "file": os.path.join(self.home, "elsewhere", "CLAUDE.md")},
+                     {**self.line(), "add": "yes"}, {**self.line(), "at": -1}):
+            with self.assertRaises(ValueError, msg=edit):
+                self.apply(edit)
+        self.assertEqual(self.text(other), "# readme\n")
+
+    def test_a_skills_link_is_made_with_its_folders_and_its_undo_takes_only_them(self):
+        done = self.apply({"link": self.link, "to": self.to})
+        self.assertTrue(done["applied"])
+        self.assertEqual(os.readlink(self.link), self.to)
+        self.assertEqual(done["undo"], [{"unlink": self.link, "to": self.to, "folders": [
+            os.path.join(self.folder, ".agents"), os.path.dirname(self.link)]}])
+        self.put(os.path.join(self.folder, ".agents", "notes.md"), "mine")         # written there since: it stays
+        self.assertTrue(self.apply(*done["undo"])["applied"])
+        self.assertFalse(os.path.lexists(self.link) or os.path.lexists(os.path.dirname(self.link)))
+        self.assertTrue(os.path.isfile(os.path.join(self.folder, ".agents", "notes.md")))
+        self.assertTrue(os.path.isfile(os.path.join(self.skill, "SKILL.md")))
+
+    def test_a_link_not_as_the_plan_expects_is_refused_and_a_real_folder_never_taken_out(self):
+        os.makedirs(self.link)
+        self.assertEqual(self.apply({"link": self.link, "to": self.to})["error"],
+                         ".agents/skills/problem-details changed since: nothing saved")
+        self.assertEqual(self.apply({"unlink": self.link, "to": self.to})["error"],
+                         ".agents/skills/problem-details changed since: nothing saved")
+        self.assertTrue(os.path.isdir(self.link))
+        os.rmdir(self.link)
+        os.symlink(os.path.join("..", "..", "elsewhere"), self.link)               # one reading otherwise
+        self.assertFalse(self.apply({"unlink": self.link, "to": self.to})["applied"])
+        self.assertEqual(os.readlink(self.link), os.path.join("..", "..", "elsewhere"))
+        os.unlink(self.link)
+        # a skill's folder that is itself a link, or no skill: nothing to link to
+        os.rename(self.skill, self.skill + "-real")
+        os.symlink(self.skill + "-real", self.skill)
+        self.assertFalse(self.apply({"link": self.link, "to": self.to})["applied"])
+        os.unlink(self.skill)
+        self.assertFalse(self.apply({"link": self.link, "to": self.to})["applied"])
+        self.assertFalse(os.path.lexists(self.link))
+
+    def test_no_link_goes_through_a_folder_that_is_a_link(self):
+        elsewhere = os.path.join(self.home, "elsewhere")
+        os.makedirs(elsewhere)
+        os.symlink(elsewhere, os.path.join(self.folder, ".agents"))
+        self.assertEqual(self.apply({"link": self.link, "to": self.to})["error"], ".agents is a link: change it where "
+                                                                                 "it lives")
+        self.assertEqual(os.listdir(elsewhere), [])
+
+    def test_only_a_skills_link_herdr_fold_makes_and_only_in_the_skills_folders(self):
+        for edit in ({"link": os.path.join(self.folder, "skills", "problem-details"), "to": self.to},
+                     {"link": os.path.join(self.folder, ".agents", "skills", "other"), "to": self.to},
+                     {"link": self.link, "to": self.skill},                     # absolute: never
+                     {"link": self.link, "to": os.path.join("..", "..", "src", "problem-details")},
+                     {"link": os.path.join(self.home, "work", ".agents", "skills", "problem-details"), "to": self.to},
+                     {"link": self.link, "unlink": self.link, "to": self.to},
+                     {"unlink": self.link, "to": self.to, "folders": [self.folder]}):
+            with self.assertRaises(ValueError, msg=edit):
+                self.apply(edit)
+        self.assertFalse(os.path.lexists(os.path.join(self.folder, ".agents")))
+
+    def test_opencodes_instructions_are_its_projects_one_list_and_a_file_it_made_goes_with_its_undo(self):
+        config = os.path.join(self.folder, "opencode.json")
+        edit = {"agent": "opencode", "layer": "Project", "key": ["instructions"], "add": "CLAUDE.md"}
+        done = self.apply(edit)
+        self.assertEqual(json.loads(self.text(config)), {"instructions": ["CLAUDE.md"]})
+        self.assertTrue(self.apply(*done["undo"])["applied"])
+        self.assertFalse(os.path.lexists(config))
+        for wrong in ({**edit, "key": ["model"]}, {**edit, "add": "../CLAUDE.md"}, {**edit, "add": "/etc/x.md"},
+                      {**edit, "add": "notes.txt"}, {**edit, "layer": "Global"}, {**edit, "agent": "copilot"}):
+            with self.assertRaises(ValueError, msg=wrong):
+                self.apply(wrong)
+        self.assertFalse(os.path.lexists(config))
 
 
 if __name__ == "__main__":

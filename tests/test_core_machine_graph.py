@@ -139,6 +139,18 @@ class Shape(unittest.TestCase):
         self.assertEqual(nodes(drawn(runs=UNTOLD))["machine:build-01"]["sub"], "1 space, Codex waiting")
         self.assertEqual((db_02["sub"], db_02["state"], db_02["dim"]), ("unreachable", "bad", False))
 
+    def test_waiting_is_waiting_for_yous_one_rule_done_and_unread_too(self):
+        # Claude done and not seen yet for 12 minutes, OpenCode marked unread (idle, its wait told): both wait as the
+        # blocked do; the longest wait at the machine's right, an idle one no one told of left out
+        runs = {"build-01": {"spaces": 1, "agents": [["claude", "done", NOW - 12 * 60], ["opencode", "idle", NOW - 60],
+                                                     ["codex", "idle", None]]}}
+        build_01 = nodes(drawn(runs=runs))["machine:build-01"]
+        self.assertEqual((build_01["sub"], build_01["state"]), ("1 space, Claude waiting 12m, OpenCode waiting 1m",
+                                                                 "warn"))
+        found = machine_graph.seen(here())
+        one = next(one for one in found["machines"] if one["name"] == "build-01")
+        self.assertEqual(machine_graph.right_words(one, runs["build-01"], NOW), ("waiting 12m", "warn"))
+
 
 class Edges(unittest.TestCase):
     def test_wiring_the_mac_to_each_network_each_machine_by_the_route_in_use(self):
@@ -220,9 +232,10 @@ class Properties(unittest.TestCase):
             ["Path", [["This computer › Tailscale › lumen-api › build-01", "text"]], [], None],
             ["Key", [["SHA256:Qm9vZ0x1…a7Fk", "text"]], [], None],
             ["Runs", [["1 space", "text"], [", ", "text"], ["Codex waiting 4m", "warn"]], [], None]])
-        self.assertEqual([(one["id"], one["label"], one["primary"]) for one in props["actions"]], [
-            ("status", "Status", True), ("again", "Set up again", False), ("remove", "Remove…", False),
-            ("through", "Look around from here…", False)])
+        self.assertEqual([(one["id"], one["label"], one["primary"], one["menu"]) for one in props["actions"]], [
+            ("status", "Status", True, False), ("now", "Check now", False, False),
+            ("again", "Set up again", False, True), ("remove", "Remove…", False, True),
+            ("through", "Look around from here…", False, True)])          # ⋯'s: its menu
 
     def test_a_machine_on_two_routes_lists_them_the_one_in_use_first(self):
         props = nodes(drawn())["machine:studio"]["properties"]
@@ -256,7 +269,120 @@ class Properties(unittest.TestCase):
         said = here()
         said["machines"][8]["os"] = "windows"
         props = nodes(drawn(said))["machine:vps-edge"]["properties"]
-        self.assertEqual([one["id"] for one in props["actions"]], ["status", "again", "remove"])
+        self.assertEqual([one["id"] for one in props["actions"]], ["status", "now", "again", "remove"])
+
+
+def updated(said=None):
+    """machines.html#updates' look: lumen-api's restart (a new kernel) and 23 updates, 5 of them security fixes;
+    harbor-web's 4 plain ones; lab-pi's SSH server with a classical key exchange, studio's a post-quantum one."""
+    said = said or here()
+    by = {one["name"]: one for one in said["machines"]}
+    by["lumen-api"]["updates"] = {"system": "apt", "restart": True, "because": ["linux-image-6.8.0-51-generic",
+                                                                               "libc6"],
+                                  "count": 23, "security": 5, "checked": NOW - 3600,
+                                  "packages": ["openssl", "libssl3t64"] + [f"lib{n}" for n in range(21)]}
+    by["harbor-web"]["updates"] = {"system": "dnf", "restart": False, "because": [], "count": 4, "security": 0,
+                                   "packages": ["curl", "git", "vim", "zsh"], "checked": NOW - 3600}
+    by["lab-pi"]["ssh"] = {"software": "OpenSSH_8.4p1", "kex": "curve25519-sha256"}
+    by["studio"]["ssh"] = {"software": "OpenSSH_9.9p1", "kex": "mlkem768x25519-sha256"}
+    return said
+
+
+class Updates(unittest.TestCase):
+    """A machine's restart and updates, its SSH server's key exchange (machines.html#updates): one home, its
+    properties; a sign elsewhere that leads there."""
+
+    def setUp(self):
+        set_env(self, TZ="UTC")
+        time.tzset()
+        self.addCleanup(time.tzset)
+
+    def test_its_properties_say_the_restart_its_why_and_the_updates_folded(self):
+        props = nodes(drawn(updated()))["machine:lumen-api"]["properties"]
+        self.assertEqual(props["lines"], [
+            ["Address", [["lumen-api.tail0000.ts.net", "text"]], [], None],
+            ["User", [["root", "text"]], [], None],
+            ["Network", [["Tailscale", "text"]], [], None],
+            ["Restart", [["Required", "bad"], [" · ", "muted"], ["new kernel 6.8.0-51", "muted"]], [], None],
+            ["Updates", [["23", "text"], [" · ", "muted"], ["5 security", "warn"], [" · ", "muted"],
+                         ["checked today 10:06", "muted"]], [], None],
+            ["", [["openssl", "text"], [", ", "muted"], ["libssl3t64", "text"], [" and 21 more", "muted"]], [], None],
+            ["Runs", [["2 spaces", "text"], [", ", "text"], ["Claude working", "text"]], [], None]])
+        self.assertEqual(props["packages"], {"at": 5, "names": ["openssl", "libssl3t64"] + [f"lib{n}" for n in
+                                                                                            range(21)]})
+        self.assertEqual([(one["id"], one["label"], one["primary"]) for one in props["actions"]][:3], [
+            ("update", "Update…", True), ("status", "Status", False), ("now", "Check now", False)])
+        self.assertEqual(props["tips"], {})
+
+    def test_a_restart_says_why_as_its_system_tells(self):
+        def why(system, because):
+            return machine_graph.restart_why({"system": system, "because": because})
+        self.assertEqual(why("dnf", ["kernel-core", "systemd"]), "new kernel")
+        self.assertEqual(why("apt", ["libc6", "dbus"]), "updated libc6 and dbus")
+        self.assertEqual(why("apt", ["libc6", "dbus", "udev", "systemd"]), "updated libc6, dbus and 2 more")
+        self.assertEqual(why("windows", ["update", "renames"]), "Windows Update, pending file renames")
+        self.assertEqual(why("softwareupdate", ["macOS Sonoma 14.2.1"]), "to install macOS Sonoma 14.2.1")
+        self.assertIsNone(why("apt", []))
+
+    def test_plain_updates_have_no_color_and_windows_no_command_to_install_them(self):
+        props = nodes(drawn(updated()))["machine:harbor-web"]["properties"]
+        self.assertEqual(props["lines"][3:5], [
+            ["Updates", [["4", "text"], [" · ", "muted"], ["checked today 10:06", "muted"]], [], None],
+            ["", [["curl", "text"], [", ", "muted"], ["git", "text"], [" and 2 more", "muted"]], [], None]])
+        said = updated()
+        said["machines"][3]["updates"]["system"] = "windows"
+        said["machines"][3]["updates"]["packages"] = ["2026-11 Cumulative Update for Windows 11 (KB5070000)"]
+        props = nodes(drawn(said))["machine:harbor-web"]["properties"]
+        self.assertEqual([one["id"] for one in props["actions"]][:2], ["status", "now"])       # no Update…
+
+    def test_up_to_date_no_restart_and_away_show_no_row(self):
+        said = updated()
+        said["machines"][3]["updates"].update(count=0, packages=[])
+        said["machines"][0]["why"] = why("machines.why_no_answer", "lumen-api")
+        shown = nodes(drawn(said))
+        for name in ("harbor-web", "lumen-api"):
+            labels = [line[0] for line in shown[f"machine:{name}"]["properties"]["lines"]]
+            self.assertFalse({"Restart", "Updates"} & set(labels), name)
+            self.assertIsNone(shown[f"machine:{name}"]["properties"]["packages"])
+
+    def test_an_ssh_server_without_a_post_quantum_key_exchange_has_its_row_and_tip(self):
+        shown = nodes(drawn(updated()))
+        props = shown["machine:lab-pi"]["properties"]
+        self.assertIn(["SSH", [["OpenSSH 8.4", "text"], [" · ", "muted"], ["classical key exchange", "warn"]], [],
+                       None], props["lines"])
+        self.assertIn("OpenSSH 9.0 or newer", props["tips"]["SSH"])
+        self.assertNotIn("SSH", [line[0] for line in shown["machine:studio"]["properties"]["lines"]])
+        self.assertIsNone(shown["machine:lab-pi"]["corner"])          # no graph sign: not urgent, only to know
+        self.assertEqual(machine_graph.version_words("OpenSSH_for_Windows_9.5"), "OpenSSH 9.5")
+        self.assertEqual(machine_graph.version_words("dropbear_2022.83"), "dropbear 2022.83")
+
+    def test_the_sign_elsewhere_the_row_word_and_the_nodes_corner(self):
+        found = machine_graph.seen(updated())
+        by = {one["name"]: one for one in found["machines"]}
+        self.assertEqual(machine_graph.update_sign(by["lumen-api"]), ("restart", "bad"))
+        self.assertEqual(machine_graph.update_sign(by["harbor-web"]), ("4 updates", "muted"))
+        self.assertIsNone(machine_graph.update_sign(by["lab-pi"]))
+        graph = drawn(updated())
+        shown = nodes(graph)
+        self.assertEqual([shown[f"machine:{name}"]["corner"] for name in ("lumen-api", "harbor-web", "lab-pi")],
+                         ["bad", None, None])
+        said = updated()
+        said["machines"][0]["updates"]["restart"] = False
+        self.assertEqual(nodes(drawn(said))["machine:lumen-api"]["corner"], "warn")        # security: yellow
+        self.assertEqual(graph["words"]["marks"], [["bad", "restart required"], ["warn", "security updates"]])
+
+    def test_what_a_machine_said_of_its_updates_is_checked(self):
+        said = updated()
+        said["machines"][0]["updates"] = {"system": "rm -rf", "restart": "yes", "count": -1, "security": 9,
+                                          "packages": ["ok-pkg", "\x1b]52;c;aGk=\x07", "a b"],
+                                          "because": ["$(touch x)"], "checked": "now"}
+        said["machines"][4]["ssh"] = {"software": "OpenSSH 8.4\x1b", "kex": "curve25519-sha256; rm"}
+        found = machine_graph.seen(said)
+        by = {one["name"]: one for one in found["machines"]}
+        self.assertEqual(by["lumen-api"]["updates"], {"system": None, "restart": None, "because": [], "count": None,
+                                                      "security": None, "packages": [], "checked": None,
+                                                      "tried": None})
+        self.assertEqual(by["studio"]["ssh"], {"software": None, "kex": None})
 
 
 class NetworkStates(unittest.TestCase):

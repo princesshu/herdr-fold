@@ -17,7 +17,7 @@ import urllib.parse
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import words  # noqa: E402
 from connectors import brand  # noqa: E402
-from jsonl import claude_project_dir, newest_first, obj, open_regular, parse  # noqa: E402
+from jsonl import claude_project_dir, codex_home, newest_first, obj, open_regular, parse  # noqa: E402
 from locate import dot_git, find, repo_top, tool_env  # noqa: E402
 
 CHARS_PER_TOKEN = 4             # the tokens a file costs, estimated: Claude's own count is not at hand
@@ -171,17 +171,23 @@ def ancestors(folder):
     return found[::-1]
 
 
+def claude_md(here):
+    """The CLAUDE.md Claude reads in the folder HERE (its own, else .claude's), or None where it has none."""
+    return next((path for path in (os.path.join(here, "CLAUDE.md"), os.path.join(here, ".claude", "CLAUDE.md"))
+                 if os.path.isfile(path)), None)
+
+
 def rule_places(folder, home):
     """Where Claude looks for rules in FOLDER, in its order, each with its scope: the user's own (Global), each folder's
-    from the highest down (Project; AGENTS.md too, read by Codex and by whoever imports it), the folder's .claude/rules,
-    then CLAUDE.local.md (Local)."""
+    from the highest down (Project; its AGENTS.md only where it has no CLAUDE.md, else as that one imports it), the
+    folder's .claude/rules, then CLAUDE.local.md (Local)."""
     personal = os.path.join(home, ".claude")
     places = [(os.path.join(personal, "CLAUDE.md"), GLOBAL)]
     places += [(path, GLOBAL) for path in sorted(glob.glob(os.path.join(personal, "rules", "**", "*.md"),
                                                              recursive=True))]
     for here in ancestors(folder):
-        places += [(os.path.join(here, "CLAUDE.md"), PROJECT), (os.path.join(here, ".claude", "CLAUDE.md"), PROJECT),
-                   (os.path.join(here, "AGENTS.md"), PROJECT)]
+        places += [(os.path.join(here, "CLAUDE.md"), PROJECT), (os.path.join(here, ".claude", "CLAUDE.md"), PROJECT)]
+        places += [(os.path.join(here, "AGENTS.md"), PROJECT)] * (claude_md(here) is None)
     places += [(path, PROJECT) for path in sorted(glob.glob(os.path.join(folder, ".claude", "rules", "**", "*.md"),
                                                             recursive=True))]
     return places + [(os.path.join(here, "CLAUDE.local.md"), LOCAL) for here in ancestors(folder)]
@@ -879,12 +885,13 @@ def called(found, name, given, when):
         found["servers"][key] = found["servers"].get(key, 0) + 1
 
 
-def run(argv, cwd=None, timeout=None, read=True):
-    """ARGV run as one argv in CWD (nothing to read, its own process group): (exit code, out, error), the output None
-    where READ is false (never read). OSError where it cannot start; subprocess.TimeoutExpired where it gives no
-    answer in TIMEOUT seconds (ASK_TIMEOUT's), stopped with what it started (a server it was connecting to)."""
+def run(argv, cwd=None, timeout=None, read=True, env=None):
+    """ARGV run in CWD (no input, its own process group), ENV over an AI's environment (None unsets): (exit code, out,
+    error), the output None where READ is false. OSError where it cannot start; subprocess.TimeoutExpired after TIMEOUT
+    seconds (ASK_TIMEOUT's) with no answer, stopped with what it started (a server it was connecting to)."""
     kept, timeout = subprocess.PIPE if read else subprocess.DEVNULL, ASK_TIMEOUT if timeout is None else timeout
-    proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=kept, stderr=kept, env=tool_env(argv[0]),
+    made = {name: value for name, value in {**tool_env(argv[0]), **(env or {})}.items() if value is not None}
+    proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=kept, stderr=kept, env=made,
                             start_new_session=True)
     try:
         out, err = proc.communicate(timeout=timeout)
@@ -934,11 +941,6 @@ def unread(paths):
 
 
 # --- Codex's setup, in the rows Claude's take
-
-def codex_home(home):
-    """Codex's own folder: CODEX_HOME, as Codex takes it, else HOME's .codex."""
-    return os.environ.get("CODEX_HOME") or os.path.join(home, ".codex")
-
 
 def toml_values(path):
     """A config.toml's plain values (a string, true or false, a list of strings on one line), its tables' nested by
@@ -1002,6 +1004,7 @@ def codex_sandbox(folder, home, config):
 
 
 READ = ("claude", "codex")      # the agents whose setup setup() reads
+READERS = READ + ("opencode", "copilot")    # those the Agent panel reads, their modules' too: a Read by's lines
 
 
 def project_folders(folder):
@@ -1148,9 +1151,9 @@ def rollout(folder, home):
 
 
 def setup(agent, folder, home, session=None):
-    """AGENT's setup in FOLDER (claude_setup()'s or codex_setup()'s; None for Codex where it is not here), each rule and
-    server marked with the agents that read it: both where the other one, when here, reads it too (a rule by its file,
-    a server by its URL or its command line). SESSION: Claude's open conversation's file."""
+    """AGENT's setup in FOLDER (claude_setup()'s or codex_setup()'s; None for Codex where it is not here), each server
+    marked with the agents that read it: both where the other one, when here, has it too (by its URL or its command
+    line; a rule's and a skill's readers: readers.py). SESSION: Claude's open conversation's file."""
     if agent not in READ:
         raise ValueError(f"not an agent with a setup: {agent!r}")
     own = claude_setup(folder, home, session) if agent == "claude" else codex_setup(folder, home)
@@ -1158,16 +1161,12 @@ def setup(agent, folder, home, session=None):
         return None
     binary = find("codex" if agent == "claude" else "claude")
     if not binary:
-        files, places = [], []
+        places = []
     elif agent == "claude":
-        files, places = codex_rules(folder, home), codex_servers(binary, folder, home)
+        places = codex_servers(binary, folder, home)
     else:
-        files = rules(folder, home)
         places = defined(folder, home, read_json(os.path.join(home, ".claude.json"), CONFIG_LARGEST))
-    files = {os.path.realpath(one["path"]) for one in files}
     places = {one["url"] or one["runs"] for one in places} - {None}
-    for one in own["rules"]:
-        one["agents"] = ["claude", "codex"] if os.path.realpath(one["path"]) in files else [agent]
     for one in own["servers"]:
         one["agents"] = ["claude", "codex"] if (one["url"] or one["runs"]) in places else [agent]
     return own
@@ -1190,6 +1189,20 @@ def shown(path, folder, home):
     if inside(path, home):
         return "~/" + os.path.relpath(path, home)
     return os.path.relpath(path, folder) if inside(folder, os.path.dirname(path)) else path
+
+
+def rule_name(path, scope, folder, home):
+    """A rule's name: in FOLDER its file's, else its way there ("~/.claude/CLAUDE.md", "../CLAUDE.md"), so a Global
+    and a Project CLAUDE.md never read as one file twice."""
+    return os.path.basename(path) if inside(path, folder) else "~/" + os.path.relpath(path, home) \
+        if scope == GLOBAL and inside(path, home) else os.path.relpath(path, folder)
+
+
+def opencode_config(folder):
+    """The project's opencode.json, where herdr-fold lists a rules file in OpenCode's instructions: in the repository's
+    top, else in FOLDER (readers.py offers it, harness_edit.py writes it)."""
+    folder = os.path.abspath(folder)
+    return os.path.join(repo_top(folder) or folder, "opencode.json")
 
 
 def plugged(one):

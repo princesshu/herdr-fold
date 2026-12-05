@@ -1,6 +1,6 @@
-"""Every message's tokens, for Usage: Claude's sessions with their subagents' files and Codex's token records, each
-message once by its id, kept by the hour in INDEX. The files are large: each is read once, then only where it grew.
-Only read: nothing of Claude's or Codex's is ever written. Usage (in JSON): tokens.py index."""
+"""Every message's tokens, for Usage: each Claude account's sessions with their subagents' files and Codex's token
+records, each message once by its id, kept by the hour and account in INDEX. The files are large: each is read once,
+then only where it grew. Only read: nothing of Claude's or Codex's is ever written. Usage (in JSON): tokens.py index."""
 import base64
 import calendar
 import glob
@@ -13,6 +13,7 @@ import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import statefile  # noqa: E402
+import usage  # noqa: E402
 from jsonl import obj, open_regular, parse  # noqa: E402
 
 INDEX = "usage-index.json"      # what was read of each file, by the hour, and where it stopped
@@ -181,11 +182,17 @@ def codex_messages(path, offset=0, most=CHUNK, model=""):
 # --- the index
 
 def files(home):
-    """Every file with messages under HOME, by agent: Claude's sessions and their subagents', Codex's chats."""
-    projects = os.path.join(home, ".claude", "projects", "*")
-    return {"claude": glob.glob(os.path.join(projects, "*.jsonl"))
-            + glob.glob(os.path.join(projects, "*", "subagents", "agent-*.jsonl")),
-            "codex": glob.glob(os.path.join(home, ".codex", "sessions", "*", "*", "*", "rollout-*.jsonl"))}
+    """Every file with messages of HOME's accounts (usage.accounts()), {key: (agent, paths)}: each Claude account's
+    sessions and their subagents', Codex's chats in its CODEX_HOME."""
+    found = {}
+    for account in usage.accounts(home):
+        folder = glob.escape(account["folder"])
+        projects = os.path.join(folder, "projects", "*")
+        found[account["key"]] = (account["agent"], glob.glob(os.path.join(projects, "*.jsonl"))
+                                 + glob.glob(os.path.join(projects, "*", "subagents", "agent-*.jsonl"))
+                                 if account["agent"] == "claude" else
+                                 glob.glob(os.path.join(folder, "sessions", "*", "*", "*", "rollout-*.jsonl")))
+    return found
 
 
 def short(id):
@@ -261,24 +268,24 @@ def advance(agent, path, entry, seen, most, size):
 def index(state, home=None, most=MOST):
     """The index in STATE brought up to date with HOME's files (this user's), one writer at a time: a file that grew
     read on from where it stopped, MOST bytes a call (the oldest first; "left": the bytes for the next calls), one
-    that is gone dropped, one that got shorter read again. The files in it, the bytes read and left."""
+    that is gone dropped, one that got shorter read again; each with its account. The files, the bytes read and left."""
     path = os.path.join(state, INDEX)
     with statefile.locked(path):
         kept, found = load(state)["files"], []
-        for agent, paths in files(home or os.path.expanduser("~")).items():
+        for account, (agent, paths) in files(home or os.path.expanduser("~")).items():
             for one in paths:
                 try:
                     info = os.stat(one)
                 except OSError:
                     continue
                 if stat.S_ISREG(info.st_mode):
-                    found.append((info.st_mtime, one, agent, info.st_size))
-        sizes = {one: size for _, one, _, size in found}
+                    found.append((info.st_mtime, one, agent, info.st_size, account))
+        sizes = {one: size for _, one, _, size, _ in found}
         entries = {one: entry for one, entry in kept.items() if entry["offset"] <= sizes.get(one, -1)}
         if len(entries) < len(kept):        # a file gone or begun anew: what another skipped as its copy is read again
             entries = {one: entry for one, entry in entries.items() if not entry.get("skipped")}
         seen, read, left = None, 0, 0
-        for mtime, one, agent, size in sorted(found):
+        for mtime, one, agent, size, account in sorted(found):
             entry = entries.get(one)
             if entry and entry.get("size") == size and entry.get("mtime") == mtime:
                 continue
@@ -286,7 +293,7 @@ def index(state, home=None, most=MOST):
                 if seen is None:
                     seen = {ids[n:n + 8] for ids in (each["ids"] for each in entries.values())
                             for n in range(0, len(ids), 8)}
-                entry = entries.setdefault(one, {"offset": 0, "ids": "", "hours": {}})
+                entry = entries.setdefault(one, {"offset": 0, "ids": "", "hours": {}, "account": account})
                 try:
                     done, ended = advance(agent, one, entry, seen, most - read, size)
                 except OSError:
@@ -302,20 +309,21 @@ def index(state, home=None, most=MOST):
 
 def rows(index, since, until):
     """INDEX's (load()'s) sums for the hours from SINCE until UNTIL (seconds since 1970, UNTIL not in it): a row for
-    each agent, model, subagent type, session, hour and prompt step, [{"agent", "model", "sub", "session", "folder",
-    "hour", "over", KINDS…, "messages"}]."""
+    each account, model, subagent type, session, hour and prompt step, [{"agent", "account", "model", "sub",
+    "session", "folder", "hour", "over", KINDS…, "messages"}]; a file kept before accounts were its agent's own."""
     found = {}
     for entry in index["files"].values():
+        account = entry.get("account") if isinstance(entry.get("account"), str) else entry.get("agent")
         for key, sums in entry["hours"].items():
             hour, model, step = key.split("|")
             hour = int(hour) * 3600
             if since <= hour < until:
-                group = (entry.get("agent"), model, entry.get("sub"), entry.get("session"), hour, int(step))
+                group = (entry.get("agent"), account, model, entry.get("sub"), entry.get("session"), hour, int(step))
                 row = found.setdefault(group, [entry.get("folder") or "", [0] * len(sums)])
                 row[1] = [a + b for a, b in zip(row[1], sums)]
-    return [{"agent": agent, "model": model, "sub": sub, "session": session, "folder": folder, "hour": hour,
-             "over": step, **dict(zip(KINDS + ("messages",), sums))}
-            for (agent, model, sub, session, hour, step), (folder, sums) in found.items()]
+    return [{"agent": agent, "account": account, "model": model, "sub": sub, "session": session, "folder": folder,
+             "hour": hour, "over": step, **dict(zip(KINDS + ("messages",), sums))}
+            for (agent, account, model, sub, session, hour, step), (folder, sums) in found.items()]
 
 
 def main(argv):

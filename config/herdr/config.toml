@@ -180,6 +180,14 @@ type = "plugin_action"
 command = "herdr-fold.sessions-view.mark-unread"
 description = "mark the focused agent unread, or not any more (Cmd+Shift+U)"
 
+# Waiting for you: every agent waiting on you, on this computer and on the machines, the blocked first; Enter goes to
+# one (Ghostty: Cmd+Shift+A → Ctrl+B, d), as the sidebar's More › Waiting for you…
+[[keys.command]]
+key = "prefix+d"
+type = "plugin_action"
+command = "herdr-fold.sidebar.waiting"
+description = "waiting for you: the agents waiting on you (Cmd+Shift+A)"
+
 # Add a remote machine — herdr's machines list has no button for it: the installer's questions (~/.ssh/config, the
 # Tailscale network, an address typed in), then the new machine gets set up; in the sidebar plugin's Add a machine
 # popup, framed as Settings (its close button or Esc ends it). Needs the herdr-fold folder the installer records.

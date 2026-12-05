@@ -20,6 +20,7 @@ import media
 import opencode_setup
 import panes
 import preview
+import readers
 import statefile
 import tokens
 import usage
@@ -28,7 +29,7 @@ from fileops import system_clipboard
 from harness_edit import place
 from layers import MONTH, RULES, SERVER, Layers, tree_rows
 from screen import SPIN, SPINNER
-from usage_view import figures
+from usage_view import ACCOUNT, figures
 
 POLL = 30.0                   # seconds between two reads while shown, as the Herdr app's panel reads
 AWAY = 300.0                  # the same behind another view: the row's dot alone needs it
@@ -200,6 +201,7 @@ class Agent(Family):
             if answered and one["state"] == base:
                 one.update(state=answered["state"], error=answered["error"])
         calls.counted(setup["servers"], home)
+        readers.mark(setup, agent, root, home)
         now = int(time.time())
         return {**said, "states": states, "usage": usage.section(usage.limits(home, now), agents, agent, now),
                 "twelve": usage.twelve_hours(home), **agent_layers.layers(setup, agent, root, home)}
@@ -239,13 +241,14 @@ class Agent(Family):
         if again or found and found["left"]:
             self.ask_costs()
 
-    def do_open_usage(self):
-        """The Usage view (usage_view.py, the plugin's pane `usage`) opened over the tab; not on Windows, where the
-        plugin has no pane of its own (Settings neither)."""
+    def do_open_usage(self, account=None):
+        """The Usage view (usage_view.py, the plugin's pane `usage`) opened over the tab, filtered to ACCOUNT (an
+        account's row's key) where given; not on Windows, where the plugin has no pane of its own (Settings neither)."""
         if os.name == "nt":
             return
         self.host.job("usage-view", lambda: self.host.herdr.call(
-            "plugin", "pane", "open", "--plugin", PLUGIN, "--entrypoint", "usage", "--focus"))
+            "plugin", "pane", "open", "--plugin", PLUGIN, "--entrypoint", "usage", "--focus",
+            *(("--env", f"{ACCOUNT}={account}") if account else ())))
 
     def do_open_runs(self):
         """The Runs view (runs_view.py, the plugin's pane `runs`) opened over the tab, in its folder (a new run's); not

@@ -8,6 +8,7 @@ import concurrent.futures
 import contextlib
 import hashlib
 import ipaddress
+import itertools
 import json
 import os
 import re
@@ -20,6 +21,7 @@ import tempfile
 import threading
 import time
 
+import machine_updates
 from machines import (NAME, PREFIX, address_ok, address_text, alias_line, clean, fingerprint, guess_network, host_ok,
                       parse_address, port_ok, reachable_at, read, target_route, trusted_alias, trusted_key, user_ok)
 
@@ -51,6 +53,8 @@ SHOWN = 64                      # the app's own machines one look of the app's r
 # machines.sh's own ssh options (src/remote.sh's SSH_OPTS, a test keeps the two the same): the app's status check's
 LOGIN_OPTIONS = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new", "-o",
                  "ClearAllForwardings=yes", "-o", "ForwardAgent=no")
+# what a login's ssh -v adds to ssh's own words (its debug lines, its version, what it sent): never a sentence's
+VERBOSE = ("debug", "OpenSSH_", "Transferred: ", "Bytes per second: ", "Authenticated to ")
 SHARED = ipaddress.ip_network((0x64400000, 10))                   # 100.64/10: Tailscale's and NetBird's addresses alike
 # a home or office network's: RFC 1918's 10/8, 172.16/12 and 192.168/16, the link-local ones, IPv6's unique local
 LAN = tuple(ipaddress.ip_network(one) for one in ((0x0A000000, 8), (0xAC100000, 12), (0xC0A80000, 16),
@@ -535,12 +539,14 @@ def key_fingerprint(line):
 
 
 class Probe:
-    """What reaches out from this Mac, each once: a machine's login (ssh with OPTIONS, timed; none without OPTIONS),
-    the key a route shows, whether a name answers, a route's network; MACHINES the list, HEARD(name) told of a login
-    before it starts."""
+    """What reaches out from this Mac, each once: a machine's login (ssh with OPTIONS, timed; none without, nor where
+    WANTED(machine) says no; LOOKS(machine): its updates looked at after it, look_at()'s NETWORK or None), a route's key
+    and network, whether a name answers; MACHINES the list, HEARD(name) told of a login; TALK, READS: the commands'."""
 
-    def __init__(self, machines=(), options=None, run=bounded, talk=answered, now=None, heard=None):
+    def __init__(self, machines=(), options=None, run=bounded, talk=answered, now=None, heard=None, wanted=None,
+                 looks=None, reads=None):
         self.machines, self.options, self.run, self.talk, self.heard = list(machines), options, run, talk, heard
+        self.wanted, self.looks, self.reads = wanted, looks, reads or looked
         self.now = int(time.time()) if now is None else now
         self.logins, self.keys, self.resolved, self.networks = {}, {}, {}, {}
         self.lock, self.busy = threading.Lock(), {}         # one login a machine, the looks taking AT_ONCE at a time
@@ -551,8 +557,9 @@ class Probe:
                      if name in (one["name"], one["target"], parse_address(one["target"])[1])), None)
 
     def login(self, machine):
-        """MACHINE's login, once: {"ok", "said": all ssh said, "ms": how long it took}; None without OPTIONS."""
-        if self.options is None:
+        """MACHINE's login, once: {"ok", "said": ssh's own words, "ms": how long it took, "ssh": its server as seen};
+        None without OPTIONS, or for a machine WANTED leaves out."""
+        if self.options is None or self.wanted and not self.wanted(machine):
             return None
         with self.lock:
             mine = self.busy.setdefault(machine["name"], threading.Lock())
@@ -560,13 +567,19 @@ class Probe:
             if machine["name"] not in self.logins:
                 if self.heard:
                     self.heard(machine["name"])
-                self.logins[machine["name"]] = self.logged_in(machine)
+                self.logins[machine["name"]] = self.logged_in(machine, self.looks(machine) if self.looks else None)
         return self.logins[machine["name"]]
 
-    def logged_in(self, machine):
-        """A login to MACHINE that never writes ~/.ssh/known_hosts: one with a key on the list takes that key alone,
-        checked before it logs in where known_hosts holds it (another, or none shown: LIST_KEY, refused); one without
-        the keys known_hosts trusts, and a new key for this login alone."""
+    def look_only(self, machine, network=False):
+        """MACHINE's updates looked at over a login of their own, which the look never shows (no figures, no
+        sentence); none without OPTIONS."""
+        if self.options is not None:
+            self.logged_in(machine, network)
+
+    def logged_in(self, machine, look=None):
+        """A login to MACHINE, never writing ~/.ssh/known_hosts: a key on the list alone, checked first where it
+        holds it (another, or none shown: LIST_KEY), else the keys known_hosts trusts and a new one for this login; its
+        ssh -v's server version and key exchange kept; LOOK (look_at()'s NETWORK) its updates looked at after it."""
         folder = tempfile.mkdtemp()
         known, listed = os.path.join(folder, "known_hosts"), machine.get("key")
         line = listed and listed_line(machine, os.path.expanduser("~/.ssh/known_hosts"))
@@ -579,17 +592,40 @@ class Probe:
                 with open(known, "w", encoding="utf-8") as f:
                     f.write(line + "\n")
             start = time.monotonic()
-            code, text = self.talk(["ssh", *bound, "-o", "HashKnownHosts=no", *self.options, "--", machine["target"],
-                                    "exit"], LOGIN_SECONDS)
+            code, text = self.talk(["ssh", *bound, "-v", "-o", "HashKnownHosts=no", *self.options, "--",
+                                    machine["target"], "exit"], LOGIN_SECONDS)
             ms, shown = round((time.monotonic() - start) * 1000), None
             with contextlib.suppress(OSError), open(known, encoding="utf-8") as f:
                 shown = next(filter(None, map(key_fingerprint, f.read().splitlines()[:8])), None)
+            refused = line and code != 0 and "Host key verification failed" in (text or "")
+            if listed and (refused or shown not in (None, listed) or code == 0 and shown is None):
+                found = {"ok": False, "said": LIST_KEY, "ms": None, "ssh": None}
+            else:
+                found = {"ok": code == 0, "said": own_words(text), "ms": ms if code == 0 else None,
+                         "ssh": machine_updates.login_seen(text)}
+            if found["ssh"]:
+                machine_updates.keep_ssh(machine["name"], found["ssh"])
+            if look is not None and found["ok"]:
+                self.look_at(machine, bound, look, folder)
+            elif look is not None:
+                machine_updates.keep_look(machine["name"], None, self.now)
         finally:
             shutil.rmtree(folder, ignore_errors=True)
-        refused = line and code != 0 and "Host key verification failed" in (text or "")
-        if listed and (refused or shown not in (None, listed) or code == 0 and shown is None):
-            return {"ok": False, "said": LIST_KEY, "ms": None}
-        return {"ok": code == 0, "said": text, "ms": ms if code == 0 else None}
+        return found
+
+    def look_at(self, machine, bound, network, folder):
+        """MACHINE's restart and updates looked at over a login of its own (BOUND: the login's host key options), its
+        script from FOLDER, NETWORK whether it asks the network; what it said kept with this look's time, or tried."""
+        command, script = machine_updates.probe(machine["os"], network)
+        given = os.devnull
+        if script:
+            given = os.path.join(folder, "look.sh")
+            with open(given, "w", encoding="utf-8") as f:
+                f.write(script)
+        code, out, _ = self.reads(["ssh", *bound, "-o", "HashKnownHosts=no", *self.options, "--", machine["target"],
+                                   command], machine_updates.NETWORK_SECONDS if network else machine_updates.SECONDS,
+                                  given, machine_updates.BYTES)
+        machine_updates.keep_look(machine["name"], machine_updates.read(out) if code == 0 else None, self.now)
 
     def measured(self, machine):
         """MACHINE's login where one was made, never a new one."""
@@ -707,6 +743,11 @@ def here_rung(name, kind, route, probe):
     host = route["address"].lower().rstrip(".")
     return why("machines.why_not_here", name) if kind == "local" and host.endswith(".local") \
         and not probe.resolves(host) else None
+
+
+def own_words(text):
+    """TEXT (a login's, ssh -v's) without what -v adds: ssh's own words, as a login without it says them."""
+    return "\n".join(line for line in (text or "").splitlines() if not line.startswith(VERBOSE))
 
 
 def said(name, target, text, route=None):
@@ -1049,26 +1090,39 @@ def status(argv):
 
 
 def machines_json(argv, more=()):
-    """LIST TAILSCALE NETBIRD ZEROTIER WIREGUARD [--login [-- SSH_OPTION…]]: what the clients show, as JSON: each
-    network's state, its own rung and what it offers to add, each machine's (the list's, then MORE) network, routes and
-    key, why it is away and its figures; logins only with --login, the network's state read again right after one."""
+    """LIST TAILSCALE NETBIRD ZEROTIER WIREGUARD [--login] [--now=NAME] [--connected=NAME,…] [-- SSH_OPTION…]: as JSON,
+    each network's state, rung and offer, each machine's (the list's, then MORE) network, routes, key, why, figures, SSH
+    server and updates as kept; logins: docs/remote-machines.md's (a network's state read again right after one)."""
     listed, binaries, flags, options = arguments(argv)
     for one in more:
         if all(one["name"] != other["name"] for other in listed):
             listed.append(one)
-    found = clients(bounded, binaries)
-    probe, shown = Probe(listed, options if "--login" in flags else None), []
+    login = "--login" in flags
+    asked = next((flag.split("=", 1)[1] for flag in flags if flag.startswith("--now=")), None)
+    connected = {name for flag in flags if flag.startswith("--connected=") for name in flag.split("=", 1)[1].split(",")}
+    found, kept, now = clients(bounded, binaries), machine_updates.kept(), int(time.time())
+    due = lambda one: machine_updates.due((kept.get(one["name"]) or {}).get("updates"), now, one["os"])  # noqa: E731
+    probe, shown = Probe(listed, options if login or asked or connected else None, now=now,
+                         wanted=lambda one: login or one["name"] == asked,
+                         looks=lambda one: True if one["name"] == asked else False if due(one) else None), []
     results = ladders(listed, found, probe)
     for kind in {probe.network(machine, machine["routes"][0], found)[0] for machine in listed
                  if (probe.measured(machine) or {}).get("ok")} & {"tailscale", "netbird"}:
         found[kind] = read_client(kind, bounded, binaries[kind])        # a login woke the way to it: read again
+    stale = [machine for machine, result in zip(listed, results) if machine["name"] in connected and not result
+             and machine["name"] not in probe.logins and due(machine)]
+    with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
+        list(pool.map(probe.look_only, stale))
+    kept = machine_updates.kept() if probe.logins or stale else kept
     for machine, result in zip(listed, results):
         kind, through = probe.network(machine, machine["routes"][0], found)
+        mine = kept.get(machine["name"]) or {}
         shown.append({"name": machine["name"], "os": machine["os"], "target": machine["target"], "network": kind,
                       "through": through, "key": machine.get("key"), "why": result,
                       "figures": figures(machine, found, probe),
                       "routes": [dict(route, network=probe.network(machine, route, found)[0])
-                                 for route in machine["routes"]]})
+                                 for route in machine["routes"]],
+                      "ssh": mine.get("ssh"), "updates": mine.get("updates")})
     print(json.dumps({"checked": probe.now, "machines": shown,
                       "networks": {kind: {"installed": one["installed"], "state": one["state"],
                                           "why": client_rung(kind, found), "offered": offered(kind, one, listed)}
@@ -1077,13 +1131,16 @@ def machines_json(argv, more=()):
 
 
 def here_json(argv):
-    """LIST [--login] [NAME TARGET]…: machines_json()'s for the Herdr app: this Mac's clients found here, the app's own
-    machines (at most SHOWN) read after the list's; a login to each with machines.sh's options only with --login."""
-    login = argv[1:2] == ["--login"]
-    found, pairs = here(), argv[1 + login:1 + login + 2 * SHOWN]
+    """LIST [--login] [--now=NAME] [--connected=NAME,…] [NAME TARGET]…: machines_json()'s for the Herdr app and the
+    TUI's view: this Mac's clients found here, the app's own machines (at most SHOWN) read after the list's; a login
+    with machines.sh's options only where machines_json() makes one (a flag of no shape is none)."""
+    flags = list(itertools.takewhile(lambda one: one.startswith("--"), argv[1:]))
+    named = lambda words: all(NAME.fullmatch(one) for one in words.split(","))        # noqa: E731
+    given = [one for one in flags if one == "--login" or one.startswith("--now=") and named(one[len("--now="):])
+             or one.startswith("--connected=") and named(one[len("--connected="):])]
+    found, pairs = here(), argv[1 + len(flags):1 + len(flags) + 2 * SHOWN]
     more = [one for one in map(app_machine, pairs[::2], pairs[1::2]) if one]
-    return machines_json([argv[0], *(found[kind] or "" for kind in CLIENTS),
-                          *(("--login", "--", *LOGIN_OPTIONS) if login else ())], more)
+    return machines_json([argv[0], *(found[kind] or "" for kind in CLIENTS), *given, "--", *LOGIN_OPTIONS], more)
 
 
 def main(argv):

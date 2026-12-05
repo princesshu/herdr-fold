@@ -57,6 +57,13 @@ esac
 SPEC = {"title": "a.py", "line": 3, "file": "/repo/a.py", "pipeline": []}
 
 
+def setUpModule():
+    # a zoom's 100% is a point of a Retina screen here, never this machine's own answer: the same places everywhere
+    dense = mock.patch.object(pager, "density", return_value=2.0)
+    dense.start()
+    unittest.addModuleCleanup(dense.stop)
+
+
 def tools(*present):
     return lambda name: f"/opt/bin/{name}" if name in present else None
 
@@ -820,9 +827,14 @@ class Pictures(unittest.TestCase):
         set_env(self, XDG_CACHE_HOME=os.path.join(self.tmp, "cache"))
 
     def test_a_picture_fits_the_pane_and_keeps_its_aspect_centered(self):
-        self.assertEqual(pager.fit(80, 23, 4000, 2000), (2, 0, 80, 19))            # as wide as the pane
-        self.assertEqual(pager.fit(80, 23, 1000, 4000), (0, 34, 12, 23))           # as tall as it
-        self.assertEqual(pager.fit(80, 23, 160, 80), (10, 35, 10, 2))              # a small one at its own size
+        """At Fit: as wide or as tall as the pane, never larger than it is (a pixel a point: 2 px), centered."""
+        cell = (pager.CELL_PX, pager.CELL_PX * pager.CELL)
+
+        def fitted(own):
+            return pager.window(own, (80, 23), cell, min(2, 80 * cell[0] / own[0], 23 * cell[1] / own[1]))[:4]
+        self.assertEqual(fitted((4000, 2000)), (2, 0, 80, 19))                   # as wide as the pane
+        self.assertEqual(fitted((1000, 4000)), (0, 34, 12, 23))                  # as tall as it
+        self.assertEqual(fitted((160, 80)), (9, 30, 20, 5))                      # a small one at its own size
 
     def test_a_picture_is_placed_by_the_cells_the_terminal_has(self):
         """herdr gives a pane its size in pixels: a cell taller than guessed keeps a picture made for the box inside
@@ -832,7 +844,7 @@ class Pictures(unittest.TestCase):
                 return 624, 629                                             # 39 x 17 cells of 16 x 37 pixels
         self.assertEqual(pager.cell(Pane(39, 17)), (16, 37))
         self.assertEqual(pager.cell(Written(39, 17)), (pager.CELL_PX, pager.CELL_PX * pager.CELL))   # the guess
-        self.assertEqual(pager.fit(35, 36, 560, 1332, (16, 37)), (0, 0, 35, 36))  # made for its box: just that
+        self.assertEqual(pager.window((280, 666), (35, 36), (16, 37), 2)[:4], (0, 0, 35, 36))  # made for its box
 
     def test_a_pane_resized_while_a_picture_is_drawn_is_drawn_again(self):
         """Making a PDF's page takes a moment: a preview tab's pane narrowed meanwhile is drawn again, at its width."""
@@ -993,12 +1005,12 @@ class Pictures(unittest.TestCase):
         self.assertEqual(width(pager.plain(pager.bar("logo.svg  1-3/3  o: open in browser", 20))), 20)
 
     def test_the_status_row_starts_with_the_views_and_the_turn(self):
-        """As the app's buttons: Code, Split and Picture after a faint c, the chosen one in the accent; after a faint v
-        the turn, its glyph and word where it goes. No c: or v: hint is left after them."""
+        """As the app's buttons: the picture's zoom first (− faint at Fit), Code, Split and Picture after a faint c, the
+        chosen one in the accent; after a faint v the turn, its glyph and word where it goes. No c: or v: hint after."""
         view, term = self.split(80)
         view.draw(term)
         row, text = self.bar_row(term)
-        self.assertEqual(text, " c Code  Split  Picture  v \ueb57 Stacked  logo.svg  1-3/3")
+        self.assertEqual(text, " − Fit  +  c Code  Split  Picture  v \ueb57 Stacked  logo.svg  1-3/3")
         self.assertIn(pager.CHOSEN + " Split \x1b[22m" + pager.BAR, row)
         self.assertIn(pager.FAINT + "c", row)
 
@@ -1024,18 +1036,20 @@ class Pictures(unittest.TestCase):
         self.assertEqual((view.view, view.stacking), ("split", True))
 
     def test_a_narrow_row_keeps_its_controls_whole(self):
-        """Its key hints go first, then the file's name is cut short, then the turn's word: the controls stay."""
+        """Its key hints go first, then the file's name is cut short, then the turn's word: the controls (the zoom
+        first) stay whole."""
         view, _ = self.split(80)
         view.choose("Picture")
-        for columns, text in ((80, " c Code  Split  Picture  logo.svg  o: open in browser"),
-                              (40, " c Code  Split  Picture  logo.svg"), (30, " c Code  Split  Picture  logo…")):
+        for columns, text in ((80, " − Fit  +  c Code  Split  Picture  logo.svg  o: open in browser"),
+                              (50, " − Fit  +  c Code  Split  Picture  logo.svg"),
+                              (40, " − Fit  +  c Code  Split  Picture  logo…")):
             term = Written(columns, 24)
             view.draw(term)
             self.assertEqual(self.bar_row(term)[1], text, columns)
         view.choose("Split")
         view.choose("Side by side")
-        for columns, text in ((46, " c Code  Split  Picture  v \ueb57 Stacked  logo.sv…"),
-                              (44, " c Code  Split  Picture  v \ueb57  logo.svg  1-3…")):
+        for columns, text in ((56, " − Fit  +  c Code  Split  Picture  v \ueb57 Stacked  logo.sv…"),
+                              (54, " − Fit  +  c Code  Split  Picture  v \ueb57  logo.svg  1-3…")):
             term = Written(columns, 24)
             view.draw(term)
             self.assertEqual(self.bar_row(term)[1], text, columns)
@@ -1084,7 +1098,11 @@ class Pictures(unittest.TestCase):
     def test_a_right_click_offers_the_views_the_browser_and_closing(self):
         view, _ = self.split(80)
         self.assertEqual(view.choices(), [("Code", False), ("Split", True), ("Picture", False), ("Side by side", True),
-                                          ("Stacked", False), ("Open in Browser", None), ("Close Preview", None)])
+                                          ("Stacked", False), ("Fit", True), ("100%", False), ("200%", False),
+                                          ("400%", False), ("800%", False), ("Open in Browser", None),
+                                          ("Close Preview", None)])
+        view.choose("Code")
+        self.assertNotIn(("Fit", True), view.choices())                       # the code alone: nothing to zoom
         with mock.patch.object(pager.media, "open_in_browser", return_value=True) as opened:
             self.assertTrue(view.choose("Open in Browser"))
         opened.assert_called_once()
@@ -1230,8 +1248,8 @@ class Pictures(unittest.TestCase):
         self.assertEqual(opened, [("w1", os.getcwd(), "/repo/logo.svg", ["micro"])])
 
     def scrolled(self, sizes):
-        """A PDF of pages SIZES, each made a 400 x 517 PNG, in an 80 x 24 pane: at 78 columns a letter page takes 48
-        rows, the next one a row under it."""
+        """A PDF of pages SIZES, each made a 400 x 517 PNG, in an 80 x 24 pane: at Fit a letter page is its own size
+        (two px a point), 76 of the 78 columns, centred, and 47 rows, the next one a row under it."""
         made = png(os.path.join(self.tmp, "page.png"), 400, 517)
         view, term = pager.Pdf(os.path.join(self.tmp, "three.pdf"), "three.pdf"), Written(80, 24)
         self.addCleanup(view.close, term)
@@ -1244,18 +1262,19 @@ class Pictures(unittest.TestCase):
     def test_a_pdfs_pages_scroll_one_under_another_a_row_apart(self):
         view, term = self.scrolled([[612, 792]] * 3)
         view.draw(term)
-        self.assertIn(f"i={pager.PICTURE},q=2,c=78,r=23,x=0,y=0,w=400,h=248,", term.out)    # the first page's top
+        self.assertIn(f"\x1b[1;3H\x1b_Ga=T,f=100,i={pager.PICTURE},q=2,c=76,r=23,x=0,y=0,w=400,h=253,",
+                      term.out)                                            # the first page's top
         self.assertIn("Page 1 of 3", view.status())
         view.handle(Key("pagedown"))
         view.handle(Key("pagedown"))                                       # rows 44 to 66 in view
         term.out = ""
         view.draw(term)
         self.assertIn(f"\x1b_Ga=d,d=I,i={pager.PICTURE},q=2", term.out)    # the last draw's taken off first
-        self.assertIn(f"\x1b[1;2H\x1b_Ga=T,f=100,i={pager.PICTURE},q=2,c=78,r=4,x=0,y=474,w=400,h=43,", term.out)
-        self.assertIn(f"\x1b[6;2H\x1b_Ga=T,f=100,i={pager.PICTURE + 1},q=2,c=78,r=18,x=0,y=0,w=400,h=194,",
+        self.assertIn(f"\x1b[1;3H\x1b_Ga=T,f=100,i={pager.PICTURE},q=2,c=76,r=3,x=0,y=484,w=400,h=33,", term.out)
+        self.assertIn(f"\x1b[5;3H\x1b_Ga=T,f=100,i={pager.PICTURE + 1},q=2,c=76,r=19,x=0,y=0,w=400,h=209,",
                       term.out)                                            # the next page, a row under the first
         self.assertIn("Page 2 of 3", view.status())
-        for key, page, top in (("G", 3, 146 - 23), ("g", 1, 0)):
+        for key, page, top in (("G", 3, 143 - 23), ("g", 1, 0)):
             view.handle(Key("char", key))
             view.draw(term)
             self.assertEqual((view.page() + 1, view.top), (page, top))
@@ -1271,7 +1290,7 @@ class Pictures(unittest.TestCase):
         self.assertEqual(view.top, 0)
         for _ in range(60):
             view.handle(Mouse("wheel_down", 5, 5))
-        self.assertEqual(view.top, 97 - 23)                                 # its last row at the pane's last
+        self.assertEqual(view.top, 95 - 23)                                 # its last row at the pane's last
 
     def test_a_pdf_without_the_helper_shows_its_first_page_alone(self):
         view, term = self.scrolled(None)
@@ -1289,6 +1308,171 @@ class Pictures(unittest.TestCase):
         view.handle(Key("char", "G"))
         view.draw(term)
         self.assertIn("Page 3 of 3", view.status())
+
+
+class Zoom(unittest.TestCase):
+    """A picture, an SVG or a PDF zoomed and moved in the preview tab, as in the Herdr app: − level + at the status
+    row's start (its levels' popup on the level), + = − 0 1, the arrows and h j k l, Ctrl + wheel about the pointer, a
+    drag in whole cells; what shows drawn sharp from the original once the zoom has stayed."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        set_env(self, XDG_CACHE_HOME=os.path.join(self.tmp, "cache"), SSH_CONNECTION=None, SSH_CLIENT=None)
+
+    def picture(self, width=400, height=300):
+        """A WIDTH x HEIGHT PNG in an 80 x 24 pane, drawn once: at Fit 100% (two px a pixel)."""
+        view, term = pager.Picture(png(os.path.join(self.tmp, "shot.png"), width, height), "shot.png"), \
+            Written(80, 24)
+        self.addCleanup(view.close, term)
+        view.draw(term)
+        return view, term
+
+    def test_plus_and_minus_step_from_fit_to_800_and_back_never_under_fit(self):
+        self.assertEqual(pager.stepped(None, 0.4, 1), 0.5)
+        self.assertEqual(pager.stepped(2.4, 0.4, 1), 3)                       # a wheel's level: the next step past it
+        self.assertEqual(pager.stepped(8, 0.4, 1), 8)
+        self.assertEqual(pager.stepped(0.5, 0.4, -1), None)                   # 25% is under Fit's 40%: Fit
+        self.assertIsNone(pager.glided(0.45, 0.4, 0.8))
+        self.assertEqual(pager.glided(7, 0.4, 2), 8)
+        self.assertEqual([pager.label(None), pager.label(3), pager.label(1.234)], ["Fit", "300%", "123%"])
+
+    def test_the_status_row_leads_with_the_zoom_its_blocked_end_faint(self):
+        text, spans = pager.zoom_control(None, 0.5)
+        self.assertEqual(pager.plain(text), " − Fit  + ")
+        self.assertIn(f"{pager.FAINT}−", text)                                # Fit: − faint
+        self.assertEqual([action for *_, action in spans], ["out", "levels", "in"])
+        self.assertIn(f"{pager.FAINT}+", pager.zoom_control(8, 0.5)[0])        # 800%: + faint
+        self.assertEqual(pager.plain(pager.zoom_control(3, 0.5)[0]), " − 300% + ")
+        view, term = self.picture()
+        self.assertTrue(re.search(rf"\x1b\[24;1H\x1b\[0m{re.escape(pager.BAR)} {re.escape(pager.FAINT)}−", term.out))
+
+    def test_a_zoomed_picture_is_cut_at_the_panes_edges_and_kept_inside_them(self):
+        cell = (16, 32)
+        row, column, wide, tall, part, centre = pager.window((400, 300), (80, 20), cell, 4, (10, 290))
+        self.assertEqual((row, column, wide, tall), (0, 0, 80, 20))
+        self.assertEqual(part, (0, 140, 320, 160))                            # its lower left corner at the box's
+        self.assertEqual(centre, (160, 220))
+        self.assertEqual(pager.window((400, 300), (80, 20), cell, 2, None)[:4], (0, 15, 50, 19))  # 800 px: centred
+
+    def test_the_point_under_the_pointer_stays_and_plus_keeps_the_middle(self):
+        centre, at, view = (200, 150), (1000, 100), (1280, 640)
+        moved = pager.about(centre, at, view, 2, 4)
+        self.assertEqual(tuple(round(c + (a - v / 2) / 4, 6) for c, a, v in zip(moved, at, view)),
+                         tuple(round(c + (a - v / 2) / 2, 6) for c, a, v in zip(centre, at, view)))
+        self.assertEqual(pager.about(centre, (640, 320), view, 2, 4), centre)
+
+    def test_a_sharp_part_reaches_past_what_shows_and_never_past_an_images_pixels(self):
+        part, out = pager.wanted((100, 100, 200, 100), (4000, 3000), 6, True)
+        self.assertEqual(part, (50, 75, 300, 150))                            # a quarter more each side
+        self.assertEqual(out, (300, 150))                                     # its own pixels, not six times them
+        self.assertEqual(pager.wanted((100, 100, 200, 100), (612, 792), 6, False)[1], (1800, 900))   # a PDF's: sharp
+        self.assertLessEqual(max(pager.wanted((0, 0, 600, 600), (612, 792), 40, False)[1]), pager.media.LARGEST)
+        self.assertEqual(pager.crop((150, 100, 100, 50), (50, 75, 300, 150), (600, 300)), (200, 50, 200, 100))
+
+    def test_the_keys_zoom_and_move_it(self):
+        view, term = self.picture()
+        self.assertEqual(view.fit, 1.0)
+        view.handle(Key("char", "+"))
+        self.assertEqual(view.level, 1.5)
+        term.out = ""
+        view.draw(term)
+        self.assertIn("c=75,r=23,x=0,y=21,w=400,h=258,", term.out)            # 900 px high in 773: cut, centred
+        self.assertIn(" − 150% + ", pager.plain(term.out))
+        top = view.centre[1]
+        view.handle(Key("char", "j"))
+        self.assertEqual(view.centre[1], top + pager.CELL_PX * pager.CELL / 3)     # a row down, at 3 px a pixel
+        for key, level in (("=", 2), ("-", 1.5), ("1", 1.0), ("0", None)):
+            view.handle(Key("char", key))
+            self.assertEqual(view.level, level, key)
+
+    def test_a_press_on_the_level_opens_its_levels_over_it_and_one_chosen_is_shown(self):
+        view, term = self.picture()
+        menu = view.handle(Mouse("press", 4, 23, 0))
+        self.assertIsInstance(menu, pager.Popup)
+        self.assertEqual(menu.choices, [("Fit", True), ("100%", False), ("200%", False), ("400%", False),
+                                        ("800%", False)])
+        self.assertEqual((menu.left, menu.top + len(menu.choices) + 2), (3, 23))    # over the status row, at the level
+        self.assertTrue(view.choose("400%"))
+        self.assertEqual(view.level, 4)
+        view.handle(Mouse("press", 1, 23, 0))                                  # −
+        self.assertEqual(view.level, 3)
+        view.handle(Mouse("press", 8, 23, 0))                                  # +
+        self.assertEqual(view.level, 4)
+
+    def test_ctrl_and_the_wheel_zoom_about_the_pointer_the_wheel_moves_a_drag_moves_in_whole_cells(self):
+        view, term = self.picture()
+        view.handle(Mouse("wheel_up", 70, 3, ctrl=True))
+        self.assertEqual(view.level, 1.25)
+        self.assertGreater(view.centre[0], 200)                               # towards the pointer, right of middle
+        view.choose("400%")
+        view.draw(term)
+        start = view.centre
+        view.handle(Mouse("press", 40, 10, 0))
+        view.handle(Mouse("move", 37, 9, 0))
+        self.assertEqual(view.centre, (start[0] + 3 * 16 / 8, start[1] + 1 * pager.CELL_PX * pager.CELL / 8))
+        view.handle(Mouse("release", 37, 9, 0))
+        self.assertIsNone(view.grab)
+        view.draw(term)
+        across = view.centre[0]
+        view.handle(Mouse("wheel_down", 40, 10, shift=True))                  # sideways
+        view.handle(Mouse("wheel_right", 40, 10))
+        self.assertEqual(view.centre[0], across + 2 * 6 * 16 / 8)
+
+    def test_once_the_zoom_stays_what_shows_is_drawn_sharp_from_the_original(self):
+        base = png(os.path.join(self.tmp, "base.png"), 400, 300)
+        parts = []
+
+        def region(path, page, part, out, folder):
+            parts.append((page, part, out))
+            return png(os.path.join(folder, "part.png"), *out)
+        with mock.patch.object(pager.media, "pixels", return_value=(1600, 1200)), \
+                mock.patch.object(pager.Picture, "png", return_value=base), \
+                mock.patch.object(pager.media, "region", side_effect=region):
+            view, term = self.picture()
+            view.choose("200%")
+            term.out = ""
+            view.draw(term)                                                   # it still moves: the PNG made, softer
+            self.assertEqual(parts, [])
+            self.assertIn("w=", term.out)
+            view.moved -= 1
+            self.assertNotEqual(view.shown()[-1], False)
+            term.out = ""
+            view.draw(term)
+            self.assertEqual(len(parts), 1)
+            page, part, out = parts[0]
+            self.assertEqual(out, part[2:])                                   # its own pixels: never past them
+            view.draw(term)
+            self.assertEqual(len(parts), 1)                                   # kept while it serves
+
+    def test_a_pdf_zoomed_past_the_pane_moves_across_and_its_page_follows(self):
+        made = png(os.path.join(self.tmp, "page.png"), 400, 517)
+        view, term = pager.Pdf(os.path.join(self.tmp, "three.pdf"), "three.pdf"), Written(80, 24)
+        self.addCleanup(view.close, term)
+        with mock.patch.object(pager.media, "pages", return_value=[[612, 792]] * 3), \
+                mock.patch.object(pager.media, "page_png", side_effect=lambda *_: made), \
+                mock.patch.object(pager.media, "region", return_value=None):
+            view.draw(term)
+            self.assertEqual(pager.plain(pager.zoom_control(view.level, view.fit)[0]), " − Fit  + ")
+            view.choose("200%")
+            term.out = ""
+            view.draw(term)
+            self.assertEqual(view.columns, 153)                              # 612 points at 4 px a point
+            self.assertIn("\x1b[1;2H\x1b_Ga=T,f=100,i=4271,q=2,c=78,", term.out)    # cut at both edges
+            left = view.left
+            view.handle(Key("char", "l"))
+            self.assertEqual(view.left, left + pager.PAN[0])
+            view.handle(Mouse("press", 40, 10, 0))
+            view.handle(Mouse("move", 30, 10, 0))                             # dragged left: more of its right
+            self.assertEqual(view.left, left + pager.PAN[0] + 10)
+            view.handle(Mouse("release", 30, 10, 0))
+            view.handle(Key("char", "G"))
+            view.draw(term)
+            self.assertIn("Page 3 of 3", view.status())
+            view.handle(Mouse("wheel_down", 40, 12, ctrl=True))               # out about the pointer, to Fit
+            view.handle(Key("char", "0"))
+            view.draw(term)
+            self.assertEqual((view.level, view.left, view.page() + 1), (None, 0, 3))
 
 
 class Made(unittest.TestCase):
@@ -1341,8 +1525,8 @@ class Made(unittest.TestCase):
         self.addCleanup(picture.close, Written(80, 24))
         picture.draw(Written(80, 24))
         self.assertEqual([label for label, _ in picture.choices()],
-                         ["Open in Browser"] + [pager.FINDER] * (sys.platform == "darwin") + [pager.AGAIN,
-                                                                                               pager.CLOSE])
+                         ["Fit", "100%", "200%", "400%", "800%", "Open in Browser"]
+                         + [pager.FINDER] * (sys.platform == "darwin") + [pager.AGAIN, pager.CLOSE])
         asked = []
 
         def call(*args):

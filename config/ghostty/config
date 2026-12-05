@@ -106,6 +106,8 @@ keybind = super+shift+o=text:\x02O
 keybind = super+shift+r=text:\x02m
 # Cmd+Shift+U → mark the focused agent unread: its space says it waits on you again (herdr: Ctrl+B, Shift+U)
 keybind = super+shift+u=text:\x02U
+# Cmd+Shift+A → Waiting for you: every agent waiting on you, here and on the machines (herdr: Ctrl+B, d)
+keybind = super+shift+a=text:\x02d
 # Cmd+K, Cmd+T → pick a color theme (herdr: Ctrl+B, i). Cmd+K thus starts a key sequence, so
 # Ghostty's default Cmd+K (clear screen) is not available.
 keybind = super+k>super+t=text:\x02i

@@ -1,6 +1,6 @@
-"""Tests for core/usage.py in a temporary HOME: the agents' limits from herdr-fold's own readings, Claude's cache (a
-model's own week too) and Codex's newest chat, the newest per agent, a limit past its reset 0% or not known, an agent
-with none left out; nothing of the agents' files written; both status lines keep the same shape."""
+"""Tests for core/usage.py in a temporary HOME: each account's limits (a second Claude one known once its status line
+ran) from herdr-fold's readings, Claude's cache and Codex's newest chat, the newest one, one past its reset 0% or not
+known, one with none left out; nothing of the agents' written; both status lines keep one shape."""
 import contextlib
 import io
 import json
@@ -45,7 +45,12 @@ class Home(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.home)
-        set_env(self, HOME=self.home, CLAUDE_CONFIG_DIR=None)
+        set_env(self, HOME=self.home, CLAUDE_CONFIG_DIR=None, CODEX_HOME=None)
+
+    def account(self, agent="claude"):
+        """The default account of AGENT, the app's own, as limits() names it."""
+        return {"agent": agent, "key": agent, "name": usage.NAMES[agent], "own": True, "said": None,
+                "folder": os.path.join(self.home, f".{agent}")}
 
     def write(self, rel, text, mtime=None):
         path = os.path.join(self.home, rel)
@@ -98,14 +103,14 @@ def token_count(at, primary=None, secondary=None, limit_id="codex"):
 class Sources(Home):
     def test_herdr_folds_own_reading(self):
         self.assertTrue(usage.keep("claude", windows((72, FIVE), (16, WEEK)), NOW - 60))
-        self.assertEqual(self.limits(), [{"agent": "claude", **windows((72, FIVE), (16, WEEK)), "at": NOW - 60,
+        self.assertEqual(self.limits(), [{**self.account(), **windows((72, FIVE), (16, WEEK)), "at": NOW - 60,
                                           "source": "status"}])
 
     def test_claudes_own_cache_with_its_age_and_never_its_account(self):
         self.claude(five=(43, "2026-11-13T14:46:00.512340+00:00"), week=(9, "2026-11-16T18:00:00+01:00"),
                     fetched=NOW - 43 * 60)
         found = self.limits()
-        self.assertEqual(found, [{"agent": "claude", **windows((43, FIVE), (9, WEEK)), "at": NOW - 43 * 60,
+        self.assertEqual(found, [{**self.account(), **windows((43, FIVE), (9, WEEK)), "at": NOW - 43 * 60,
                                   "source": "claude"}])
         self.assertNotIn(ACCOUNT, json.dumps(found))
 
@@ -121,13 +126,13 @@ class Sources(Home):
 
     def test_codexs_newest_chat_by_its_windows_length(self):
         self.codex("a1", [token_count(NOW - 120, primary=(61.6, 300, FIVE), secondary=(23.2, 10080, WEEK))], NOW - 100)
-        self.assertEqual(self.limits(), [{"agent": "codex", **windows((62, FIVE), (23, WEEK)), "at": NOW - 120,
-                                          "source": "codex"}])
+        self.assertEqual(self.limits(), [{**self.account("codex"), **windows((62, FIVE), (23, WEEK)),
+                                          "at": NOW - 120, "source": "codex"}])
 
     def test_codexs_primary_as_the_week(self):
         # Codex 0.166 on a plan with a weekly limit alone: its primary window is the week's
         self.codex("b2", [token_count(NOW - 120, primary=(37.0, 10080, WEEK))], NOW - 100)
-        self.assertEqual(self.limits(), [{"agent": "codex", **windows(None, (37, WEEK)), "at": NOW - 120,
+        self.assertEqual(self.limits(), [{**self.account("codex"), **windows(None, (37, WEEK)), "at": NOW - 120,
                                           "source": "codex"}])
 
     def test_codexs_last_reading_with_a_window(self):
@@ -157,10 +162,10 @@ class Sources(Home):
         usage.keep("claude", windows((47, FIVE), (12, WEEK)), NOW - 30)
         self.assertEqual((self.limits()[0]["source"], self.limits()[0]["five_hour"]["used"]), ("status", 47))
 
-    def test_the_newest_reading_first(self):
+    def test_an_account_each_in_their_order_whichever_read_last(self):
         usage.keep("claude", windows((40, FIVE)), NOW - 600)
         self.codex("g7", [token_count(NOW - 60, primary=(20.0, 10080, WEEK))], NOW - 60)
-        self.assertEqual([one["agent"] for one in self.limits()], ["codex", "claude"])
+        self.assertEqual([one["agent"] for one in self.limits()], ["claude", "codex"])
 
 
 class Freshest(Home):
@@ -261,7 +266,120 @@ class Accounts(Home):
         self.claude(five=(43, "2026-11-13T14:46:00Z"), fetched=NOW - HOUR,
                     signed="00000000-0000-4000-8000-0000000b0b00")
         self.assertEqual(self.limits(), [])
-        self.assertIsNone(usage.claude_cached(self.home))
+        self.assertIsNone(usage.claude_cached(usage.claude_file(self.home, os.path.join(self.home, ".claude"))))
+
+
+class Accounts(Home):
+    """An account is an agent's own folder: Claude's ~/.claude or a CLAUDE_CONFIG_DIR, known once its status line
+    ran there, named from the folder; Codex's CODEX_HOME, the app's own alone."""
+
+    def work(self, folder=".claude-work"):
+        """FOLDER (in the home) as the CLAUDE_CONFIG_DIR of what runs next; its path."""
+        path = os.path.join(self.home, folder)
+        os.makedirs(path, exist_ok=True)
+        set_env(self, CLAUDE_CONFIG_DIR=path)
+        return path
+
+    def test_a_second_account_is_known_once_its_status_line_ran(self):
+        self.assertEqual(usage.accounts(self.home), [self.account(), self.account("codex")])
+        work = self.work()
+        usage.keep("claude", windows((8, FIVE), (41, WEEK)), NOW - 180)
+        set_env(self, CLAUDE_CONFIG_DIR=None)
+        mark = usage.account_key("claude", work, self.home)
+        self.assertRegex(mark, r"^claude:[0-9a-f]{12}$")
+        kept = os.path.join(self.home, ".local", "state", "herdr-fold", "limits", f"claude-{mark[7:]}.json")
+        with open(kept, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["folder"], work)
+        self.assertEqual([(one["key"], one["name"], one["own"], one["said"]) for one in usage.accounts(self.home)],
+                         [("claude", "Claude", True, os.path.join("~", ".claude")),
+                          (mark, "Claude work", False, os.path.join("~", ".claude-work")),
+                          ("codex", "Codex", True, None)])
+        found = self.limits()
+        self.assertEqual([(one["name"], one["five_hour"]["used"], one["at"]) for one in found],
+                         [("Claude work", 8, NOW - 180)])
+
+    def test_an_api_keys_account_is_known_by_its_folder_alone(self):
+        work = self.work()
+        self.assertIsNone(usage.keep("claude", windows(), NOW))
+        self.assertIsNone(usage.keep("claude", windows(), NOW + 60))
+        set_env(self, CLAUDE_CONFIG_DIR=None)
+        self.assertEqual([one["folder"] for one in usage.accounts(self.home)][1], work)
+        self.assertEqual(self.limits(), [])
+        # the default account on an API key writes nothing: it is known as the app's own
+        usage.keep("claude", windows(), NOW)
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".local", "state", "herdr-fold", "limits",
+                                                     "claude.json")))
+
+    def test_its_name_is_its_folders_never_an_e_mail_nor_set_by_hand(self):
+        for folder, name in ((".claude", "Claude"), (".claude-work", "Claude work"), ("claude_personal",
+                                                                                     "Claude personal"),
+                             ("Work", "Claude Work"), (os.path.join("acme", ".claude"), "Claude acme"),
+                             (".CLAUDE.client-2", "Claude client 2")):
+            with self.subTest(folder=folder):
+                self.assertEqual(usage.account_name("claude", os.path.join(self.home, folder), self.home), name)
+        self.assertEqual(usage.account_name("codex", os.path.join(self.home, ".codex-work"), self.home), "Codex")
+
+    def test_two_of_one_name_are_told_apart(self):
+        for folder in ("a", "b"):
+            self.work(os.path.join(folder, ".claude-work"))
+            usage.keep("claude", windows((8, FIVE)), NOW)
+        set_env(self, CLAUDE_CONFIG_DIR=None)
+        self.assertEqual([one["name"] for one in usage.accounts(self.home)],
+                         ["Claude", "Claude work", "Claude work 2", "Codex"])
+
+    def test_a_folder_gone_or_a_file_that_is_not_its_own_is_no_account(self):
+        work = self.work()
+        usage.keep("claude", windows((8, FIVE)), NOW)
+        set_env(self, CLAUDE_CONFIG_DIR=None)
+        kept = usage.kept_path(self.home, "claude", work)
+        other = os.path.join(self.home, "elsewhere")
+        os.makedirs(other)
+        with open(kept, encoding="utf-8") as f:
+            reading = json.load(f)
+        with open(kept, "w", encoding="utf-8") as f:
+            json.dump({**reading, "folder": other}, f)          # its name no longer its folder's
+        self.assertEqual(len(usage.accounts(self.home)), 2)
+        with open(kept, "w", encoding="utf-8") as f:
+            json.dump(reading, f)
+        shutil.rmtree(work)
+        self.assertEqual(len(usage.accounts(self.home)), 2)
+
+    def test_each_account_its_own_cache_and_last_chat(self):
+        work = self.work()
+        usage.keep("claude", windows((90, NOW - HOUR)), NOW - 4 * HOUR)
+        set_env(self, CLAUDE_CONFIG_DIR=None)
+        self.claude(five=(65, "2026-11-13T14:46:00Z"), fetched=NOW - 60, folder=".claude-work")
+        self.claude(five=(10, "2026-11-13T14:46:00Z"), fetched=NOW - 120)
+        found = self.limits()
+        self.assertEqual([(one["name"], one["five_hour"]["used"], one["source"]) for one in found],
+                         [("Claude", 10, "claude"), ("Claude work", 65, "claude")])
+        self.assertEqual(found[1]["folder"], work)
+        # its own chats tell when it last ran: another account's do not
+        os.remove(os.path.join(work, ".claude.json"))
+        self.write(".claude/projects/-work-lumen-api/a0.jsonl", "{}\n", NOW - 10)
+        self.assertEqual(self.limits()[1]["five_hour"], {"used": 0, "resets": None})
+        self.write(".claude-work/projects/-work-lumen-api/b0.jsonl", "{}\n", NOW - 10)
+        self.assertEqual(self.limits()[1]["five_hour"], {"used": None, "resets": None})
+        self.assertEqual(usage.last_used("claude", self.home, work), NOW - 10)
+
+    def test_the_app_on_a_second_account_counts_it_its_own(self):
+        usage.keep("claude", windows((12, FIVE)), NOW - 60)               # the default one's status line ran
+        os.makedirs(os.path.join(self.home, ".claude"))
+        work = self.work()
+        self.assertEqual([(one["name"], one["own"], one["folder"]) for one in usage.accounts(self.home)],
+                         [("Claude work", True, work), ("Claude", False, os.path.join(self.home, ".claude")),
+                          ("Codex", True, os.path.join(self.home, ".codex"))])
+
+    def test_codex_is_read_in_its_codex_home_alone(self):
+        self.codex("m3", [token_count(NOW - 120, primary=(20.0, 10080, WEEK))], NOW - 100)
+        alone = os.path.join(self.home, "codex-own")
+        set_env(self, CODEX_HOME=alone)
+        self.assertEqual(self.limits(), [])
+        self.assertEqual(usage.accounts(self.home)[-1]["folder"], alone)
+        rel = os.path.join("codex-own", "sessions", "2026", "11", "13", "rollout-2026-11-13T09-00-00-n4.jsonl")
+        self.write(rel, json.dumps(token_count(NOW - 60, primary=(55.0, 10080, WEEK))) + "\n", NOW - 50)
+        self.assertEqual([(one["key"], one["week"]["used"]) for one in self.limits()], [("codex", 55)])
+        self.assertEqual(usage.last_used("codex", self.home), NOW - 50)
 
 
 class Current(Home):
@@ -373,7 +491,7 @@ class Keep(Home):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(usage.main(["usage.py", "limits"]), 0)
-        self.assertEqual(json.loads(out.getvalue()), [{"agent": "claude", **windows((72, now + HOUR), (16, now + DAY)),
+        self.assertEqual(json.loads(out.getvalue()), [{**self.account(), **windows((72, now + HOUR), (16, now + DAY)),
                                                        "at": now, "source": "status"}])
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(usage.main(["usage.py"]), 2)
@@ -384,8 +502,11 @@ class Section(unittest.TestCase):
 
     AGENTS = [{"key": "claude", "name": "Claude", "plan": "Max"}, {"key": "codex", "name": "Codex", "plan": "Plus"}]
 
-    def reading(self, agent, five=None, week=None, at=NOW - 60, source="status"):
-        return {"agent": agent, **windows(five, week), "at": at, "source": source}
+    @staticmethod
+    def reading(agent, five=None, week=None, at=NOW - 60, source="status", models=(), **account):
+        """A reading of AGENT's default account, the app's own (else as ACCOUNT says), as limits() answers it."""
+        return {"agent": agent, "key": agent, "name": usage.NAMES[agent], "folder": f"/Users/dev/.{agent}",
+                "own": True, "said": None, **account, **windows(five, week, models), "at": at, "source": source}
 
     def rows(self, limits, current="claude", agents=None):
         return usage.section(limits, self.AGENTS if agents is None else agents, current, NOW)["rows"]
@@ -393,7 +514,8 @@ class Section(unittest.TestCase):
     def test_a_row_an_agent_its_name_plan_and_both_percents_with_their_levels(self):
         found = usage.section([self.reading("claude", (72, FIVE), (16, WEEK))], self.AGENTS, "claude", NOW)
         self.assertEqual(found, {"id": "usage", "title": "Usage", "none": "Not known yet", "rows": [{
-            "key": "claude", "name": "Claude", "plan": "Max", "current": True, "age": "Read 1 min ago",
+            "key": "claude", "agent": "claude", "name": "Claude", "plan": "Max", "own": True, "current": True,
+            "folder": None, "age": "Read 1 min ago",
             "five": {"label": "5h", "used": 72, "text": "72%", "level": "warn",
                      "resets": {"at": FIVE, "words": "5h resets {time}"}},
             "week": {"label": "wk", "used": 16, "text": "16%", "level": "ok",
@@ -410,13 +532,13 @@ class Section(unittest.TestCase):
         self.assertEqual([usage.level(used) for used in (0, 49, 50, 79, 80, 100)],
                          ["ok", "ok", "warn", "warn", "bad", "bad"])
 
-    def test_the_current_agent_first_then_the_newest_reading(self):
+    def test_the_current_agent_first_then_as_listed(self):
         limits = [self.reading("codex", (8, FIVE), (3, WEEK), at=NOW - 10),
                   self.reading("claude", (72, FIVE), (16, WEEK), at=NOW - 500)]
         self.assertEqual([(row["key"], row["current"]) for row in self.rows(limits)],
                          [("claude", True), ("codex", False)])
         self.assertEqual([row["key"] for row in self.rows(limits, current="codex")], ["codex", "claude"])
-        # the current one on an API key has no row: the newest reading first, none lit
+        # the current one on an API key has no row: as listed, none lit
         self.assertEqual([(row["key"], row["current"]) for row in self.rows(limits, current="gemini")],
                          [("codex", False), ("claude", False)])
 
@@ -463,6 +585,26 @@ class Section(unittest.TestCase):
             found = usage.section([self.reading("codex", (8, FIVE))], agents, "claude", NOW)
             self.assertEqual([(row["name"], row["plan"]) for row in found["rows"]], [("Codex", None)], agents)
 
+    def test_an_account_a_row_its_agents_own_first_then_its_others(self):
+        work = self.reading("claude", (8, FIVE), (41, WEEK), key="claude:0123456789ab", name="Claude work",
+                            folder="/Users/dev/.claude-work", own=False, said="~/.claude-work")
+        limits = [self.reading("claude", (64, FIVE), (38, WEEK), said="~/.claude"), work,
+                  self.reading("codex", (8, FIVE))]
+        agents = [{**self.AGENTS[0], "accounts": {"claude:0123456789ab": "Team", "claude:ba9876543210": "Pro"}},
+                  self.AGENTS[1]]
+        rows = self.rows(limits, agents=agents)
+        self.assertEqual([(row["key"], row["agent"], row["name"], row["plan"], row["current"], row["folder"])
+                          for row in rows],
+                         [("claude", "claude", "Claude", "Max", True, "~/.claude"),
+                          ("claude:0123456789ab", "claude", "Claude work", "Team", False, "~/.claude-work"),
+                          ("codex", "codex", "Codex", "Plus", False, None)])
+        self.assertEqual([row["name"] for row in self.rows(limits, "codex")], ["Codex", "Claude", "Claude work"])
+        self.assertIsNone(self.rows(limits)[1]["plan"])                   # its plan not told: none
+        # the app's own with no reading: said in its place, the agent's other account under it
+        rows = self.rows([work], "claude")
+        self.assertEqual([(row["name"], bool(row["untold"])) for row in rows], [("Claude", True),
+                                                                                ("Claude work", False)])
+
     def test_no_limits_and_no_agent_told_no_rows(self):
         self.assertEqual(usage.section([], [], "claude", NOW)["rows"], [])
 
@@ -496,7 +638,7 @@ class Models(Home):
              "resets_at": "2026-11-16T17:00:00Z", "scope": None, "is_active": False},
             scoped("Fable", 37.6, "2026-11-17T09:00:00Z"),
             scoped("Sonnet 5.1", 12, "2026-11-17T10:00:00+01:00", active=True)])
-        self.assertEqual(self.limits(), [{"agent": "claude", **windows((43, FIVE), (9, WEEK), [
+        self.assertEqual(self.limits(), [{**self.account(), **windows((43, FIVE), (9, WEEK), [
             ("Fable", 38, FABLE), ("Sonnet 5.1", 12, FABLE)]), "at": NOW - 60, "source": "claude"}])
 
     def test_only_a_models_named_row_counts_the_first_of_a_name_and_damaged_ones_none(self):
@@ -516,7 +658,7 @@ class Models(Home):
         self.claude(five=(43, "2026-11-13T14:46:00Z"), fetched=NOW - HOUR, meters=[scoped("Fable", 38, FABLE)])
         self.assertEqual(usage.keep("claude", windows((47, FIVE)), NOW),
                          windows((47, FIVE), models=[("Fable", 38, FABLE)]))
-        self.assertEqual(self.limits()[0], {"agent": "claude", **windows((47, FIVE), models=[("Fable", 38, FABLE)]),
+        self.assertEqual(self.limits()[0], {**self.account(), **windows((47, FIVE), models=[("Fable", 38, FABLE)]),
                                             "at": NOW, "source": "status"})
         # the cache gone (another account signed in): the ones kept stand; the cache with none: none
         os.remove(os.path.join(self.home, ".claude.json"))
@@ -542,7 +684,7 @@ class Models(Home):
 
     def test_usage_draws_each_as_a_window_of_its_own_labelled_with_its_name(self):
         def row_of(five, week, models):
-            reading = {"agent": "claude", **windows(five, week, models), "at": NOW - 60, "source": "status"}
+            reading = Section.reading("claude", five, week, models=models)
             return usage.section([reading], Section.AGENTS, "claude", NOW)["rows"][0]
         row = row_of((32, FIVE), (16, WEEK), [("Fable", 86, FABLE), ("Sonnet 5.1", 4, NOW + 6 * HOUR)])
         self.assertEqual(row["models"], [

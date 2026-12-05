@@ -1,6 +1,6 @@
-"""An agent's harness changed from the Agent panel, in both clients' words: a form's change planned (its choices, its
-layers, the lines it takes out and puts in, when it applies, what overrides it, why it is refused), then made by
-harness_edit.py in the agent's own settings file. Usage (in JSON): harness.py plan|apply AGENT FOLDER JSON."""
+"""An agent's harness changed from the Agent panel, in both clients' words: a form's change (a Read by switch's too)
+planned (its choices, layers, lines out and in, when it applies, what overrides it, why it is refused), then made by
+harness_edit.py in the agent's own files. Usage (in JSON): harness.py plan|apply AGENT FOLDER JSON."""
 import contextlib
 import json
 import os
@@ -13,7 +13,7 @@ import words  # noqa: E402
 from connectors import toggle  # noqa: E402
 from harness_edit import (CLAUDE_EFFORTS, CODEX_EFFORTS, EFFORT_KEY, ENABLED_KEY, GLOBAL, HOST, HOSTS_KEY,  # noqa: E402
                           LAYERS, LOCAL, MANAGED, MODE_IDS, MODE_KEY, MODEL, POLICIES, PROJECT, Refused, apply, changed,
-                          place, plain, same, toml_find, value_at)
+                          checked, place, plain, same, toml_find, value_at)
 from locate import repo_top  # noqa: E402
 from model_windows import WINDOWS  # noqa: E402
 
@@ -82,17 +82,27 @@ def choices(labels, off=None):
 
 def changes(agent, folder, home, edits):
     """EDITS as the lines a form shows, by file in their order: [{path, lines: [["-", what goes], ["+", what
-    comes]]}]."""
+    comes]]}]; a line by its CLAUDE.md, a link by where it goes (`+ link to .claude/skills/<name>`)."""
     found = {}
     for edit in edits:
-        path, key = setup.shown(place(agent, edit["layer"], folder, home), folder, home), edit["key"]
+        if "file" in edit or "link" in edit or "unlink" in edit:
+            path = edit.get("file") or edit.get("link") or edit.get("unlink")
+            sign = "+" if edit.get("add") or "link" in edit else "-"
+            text = edit["line"] if "file" in edit else "link to " + setup.shown(os.path.normpath(os.path.join(
+                os.path.dirname(path), edit["to"])), folder, home)
+            found.setdefault(path, {"path": setup.shown(path, folder, home), "lines": []})["lines"].append(
+                [sign, text])
+            continue
+        owner, key = edit.get("agent", agent), edit["key"]
+        path = setup.shown(place(owner, edit["layer"], folder, home), folder, home)
         listed, said = "before" not in edit, lambda value: json.dumps(value, ensure_ascii=False)
         for sign, value in (("-", edit.get("remove") if listed else edit["before"]),
                             ("+", edit.get("add") if listed else edit["after"])):
             if value is not None:
                 for name in key[:0:-1] if key[0] in NAMED_UNDER and not listed else ():
                     value = {name: value}           # a name's own entry: shown from the key that holds them all
-                text = f'{key[-1]} = "{value}"' if agent == "codex" else f"{key[-1]} {said(value)}" if listed else \
+                text = f'{key[-1]} = "{value}"' if owner == "codex" else f'"{key[-1]}": [{said(value)}]' \
+                    if owner == "opencode" else f"{key[-1]} {said(value)}" if listed else \
                     f'"{key[0] if key[0] in NAMED_UNDER else key[-1]}": {said(value)}'
                 found.setdefault(path, {"path": path, "lines": []})["lines"].append([sign, text])
     return list(found.values())
@@ -105,7 +115,7 @@ def planned(agent, folder, home, fields, layer=None, among=None, edits=(), when=
             "submit": None, "cancel": "Cancel", "remove": None, "error": None, "edits": [], "done": None,
             "undo": "Undo", "say": [], "now": None, "more": None, **said}
     plan["layers"] = [{"id": one, "label": one, "path": setup.shown(place(agent, one, folder, home), folder, home),
-                       "chosen": one == layer} for one in among or LAYERS[agent] if layer]
+                       "chosen": one == layer} for one in among or LAYERS[agent]] if layer else []
     if edits and not plan["error"]:
         try:
             changed(agent, folder, home, list(edits))
@@ -331,14 +341,38 @@ def switch(agent, folder, home, asked, key, item, when, layers=(PROJECT, LOCAL),
 
 
 def skill(agent, folder, home, asked):
-    """A skill of the user's or the project's off in FOLDER (skillOverrides, as Claude's /skills writes it): {"name",
-    "on", "layer"}; a plugin's turns off with its plugin."""
+    """A skill of the user's or the project's off in FOLDER for Claude (skillOverrides, as Claude's /skills writes it;
+    from any agent's panel, its Read by's Claude line): {"name", "on", "layer"}; a plugin's turns off with it."""
     name, found = asked.get("name"), setup.skills(folder, home)
     if not plain(name):
         raise ValueError("not a skill's name")
     if any(one["name"] == name for one in found) and all(setup.plugged(one) for one in found if one["name"] == name):
-        return planned(agent, folder, home, [], error="Turns off with its plugin")
-    return switch(agent, folder, home, asked, ["skillOverrides", name], None, NEXT)
+        return planned("claude", folder, home, [], error="Turns off with its plugin")
+    made = switch("claude", folder, home, asked, ["skillOverrides", name], None, NEXT)
+    made["edits"] = [{**one, "agent": "claude"} for one in made["edits"]] if agent != "claude" else made["edits"]
+    return made
+
+
+def reader(agent, folder, home, asked):
+    """A Read by switch turned (readers.py's line: its "reader", "was" how it is, the "edits" that turn it over; "on"
+    what is asked), planned as any form's: each edit checked and tried on the files as harness_edit.py takes them
+    (Claude's @AGENTS.md line, a skill's link, OpenCode's instructions), from the reader's next session."""
+    who, was, on, edits = (asked.get(key) for key in ("reader", "was", "on", "edits"))
+    if who not in setup.KNOWN or type(was) is not bool or on is not None and type(on) is not bool \
+            or not isinstance(edits, list) or not edits:
+        raise ValueError("not a reader's change")
+    name = setup.KNOWN[who]["name"]
+    fields = [field("on", name, "switch", was if on is None else on, short=name)]
+    if on is None or on == was:
+        return planned(agent, folder, home, fields)
+    when, top = f"From {name}'s next session", repo_top(folder)
+    written = [one.get("file") or one.get("link") or one.get("unlink") or place(one.get("agent", agent), one["layer"],
+                                                                                folder, home)
+               for one in (checked(agent, edit, folder, home) for edit in edits)]
+    shared = bool(top) and any(setup.inside(path, top) for path in written)
+    scope = PROJECT if any(setup.inside(path, top or folder) for path in written) else GLOBAL
+    return planned(agent, folder, home, fields, edits=edits, when=when, warns=[IN_GIT] * shared,
+                   done=f"Saved in {scope}, {when[:1].lower()}{when[1:]}")
 
 
 def subagent(agent, folder, home, asked):
@@ -383,11 +417,13 @@ def connector(agent, folder, home, asked):
         turn={"on": f"Approve in {here}", "off": "Keep off"} if waits and name not in refused else None)
 
 
-# a form's action, its plan and the agents it is for (a Codex rule's answers why it is not changed here)
+# a form's action, its plan and the agents it is for (a Codex rule's answers why it is not changed here; a Read by
+# switch's from every agent's panel)
 PLANS = {"mode": (mode, ("claude",)), "model": (model, ("claude", "codex")), "sandbox": (sandbox, ("claude", "codex")),
          "approval": (approval, ("codex",)), "rule": (rule, ("claude", "codex")),
-         "conflict": (conflict, ("claude", "codex")), "skill": (skill, ("claude",)),
-         "subagent": (subagent, ("claude",)), "connector": (connector, ("claude",)), "hooks": (hooks, ("claude",))}
+         "conflict": (conflict, ("claude", "codex")), "skill": (skill, setup.READERS),
+         "reader": (reader, setup.READERS), "subagent": (subagent, ("claude",)),
+         "connector": (connector, ("claude",)), "hooks": (hooks, ("claude",))}
 
 
 def plan(agent, folder, home, asked):

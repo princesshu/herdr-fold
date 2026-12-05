@@ -10,6 +10,7 @@ import unittest
 LAB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [LAB, os.path.join(os.path.dirname(LAB), "core")]
 import lab  # noqa: E402
+import machine_updates  # noqa: E402
 import machines  # noqa: E402
 
 
@@ -21,6 +22,21 @@ class Machine(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("Python 3", out.stdout)
         self.assertIn("feat: change the lab files", out.stdout)
+
+    def test_its_restart_and_updates_are_read_over_ssh_never_as_root(self):
+        # machine_updates.py's look as networks.py runs it after a login: its script on the input, the network asked
+        command, script = machine_updates.probe("linux", True)
+        done = subprocess.run([os.path.join(lab.Lab().bin, "ssh"), "lab", command], input=script, capture_output=True,
+                              text=True, timeout=600)
+        found = machine_updates.read(done.stdout)
+        self.assertIsNotNone(found, done.stdout[-2000:] + done.stderr[-2000:])
+        self.assertIn(found["system"], machine_updates.SYSTEMS)
+
+    def test_its_ssh_server_tells_its_version_and_a_post_quantum_key_exchange(self):
+        done = subprocess.run([os.path.join(lab.Lab().bin, "ssh"), "-v", "lab", "exit"], capture_output=True,
+                              text=True, stdin=subprocess.DEVNULL, timeout=120)
+        seen = machine_updates.login_seen(done.stderr) or {}
+        self.assertTrue(seen.get("software") and machine_updates.post_quantum(seen.get("kex")), done.stderr[-2000:])
 
     def test_a_key_is_read_end_to_end_through_it(self):
         # ./machines.sh through reads a machine's key through the machine in front of it before trusting it: here the

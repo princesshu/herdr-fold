@@ -17,6 +17,7 @@ import agent_setup  # noqa: E402
 import agent_state  # noqa: E402
 import harness  # noqa: E402
 import layers  # noqa: E402
+import readers  # noqa: E402
 import sidebar  # noqa: E402
 import widgets  # noqa: E402
 from screen import Canvas  # noqa: E402
@@ -44,13 +45,15 @@ class Home(unittest.TestCase):
     and plan() does what the family does before a draw."""
 
     agent = "claude"
+    here = ("claude", "codex")      # the stand-in agents on this machine, whatever is installed: a Read by's lines
 
     def setUp(self):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp)
         self.home, self.state = os.path.join(tmp, "home"), os.path.join(tmp, "state")
         self.folder = os.path.realpath(os.path.join(tmp, "lumen-api"))
-        set_attrs(self, agent_setup, MANAGED_DIR=os.path.join(tmp, "managed"))
+        set_attrs(self, agent_setup, MANAGED_DIR=os.path.join(tmp, "managed"),
+                  find=lambda name: f"/stand-in/{name}" if name in self.here else None)
         set_env(self, HOME=self.home, HERDR_PANE_ID=None, CODEX_HOME=None, HERDR_WORKSPACE_ID=None,
                 ANTHROPIC_MODEL=None, CLAUDE_CODE_EFFORT_LEVEL=None)
         ticks = iter(range(10 ** 6))
@@ -81,6 +84,7 @@ class Home(unittest.TestCase):
     def read(self):
         setup = agent_setup.claude_setup(self.folder, self.home, None) if self.agent == "claude" \
             else agent_setup.codex_setup(self.folder, self.home)
+        readers.mark(setup, self.agent, self.folder, self.home)        # as the family reads it
         self.view.set({"agent": self.agent, "folder": self.folder, "agents": [], "claude": True,
                        **agent_layers.layers(setup, self.agent, self.folder, self.home)})
         self.plan()
@@ -383,13 +387,15 @@ class Switches(Home):
         return next(key for key, _ in self.view.items() if key[1] and key[1].startswith("skill:"))
 
     def test_a_skill_is_turned_off_stays_as_a_dim_row_off_here_and_is_turned_on_again(self):
+        # its switch is its Read by's Claude line (the same skillOverrides); Codex's line its link's
         self.choose(self.skill())
-        self.assertEqual(self.under("release-notes", 4)[2:], ["On here  on  off", "Open SKILL.md    Show in graph"])
-        self.assertIsNone(self.press("enter"))                                  # Enter: into its form, as →
-        self.press("esc", "right", "right")
-        self.assertEqual(self.under("release-notes", 5), [
-            "On here  on  off", "Saved in ‹ Local ›  .claude/settings.local.json",
-            '+ "skillOverrides": {"release-notes": "off"}', "from the next session", "Save"])
+        self.assertEqual(self.under("release-notes", 5)[2:], [
+            "Read by  Claude  its own   on  off", "Codex   not read  on  off", "Open SKILL.md    Show in graph"])
+        self.assertIsNone(self.press("enter"))                                  # Enter: into its Read by, as →
+        self.press("right")
+        self.assertEqual(self.under("not read", 4), [
+            "Saved in ‹ Local ›  .claude/settings.local.json", '+ "skillOverrides": {"release-notes": "off"}',
+            "from the next session", "Save"])
         self.save(self.press("enter"))
         self.assertEqual(self.kept(self.local), {"skillOverrides": {"release-notes": "off"}})
         canvas = self.draw()
@@ -397,10 +403,45 @@ class Switches(Home):
         self.assertIn("off here", text(canvas, y))
         self.assertEqual(canvas.rows[y][x][1].fg, "muted_row")                  # dim, on the chosen row's band
         self.press("right", "left")                                             # on again: out of where it is
-        self.assertEqual(self.under("On here  on  off", 2), [".claude/settings.local.json",
-                                                             '− "skillOverrides": {"release-notes": "off"}'])
+        self.assertEqual(self.under("not read", 2), [".claude/settings.local.json",
+                                                     '− "skillOverrides": {"release-notes": "off"}'])
         self.save(self.press("enter"))
         self.assertEqual(self.kept(self.local), {"skillOverrides": {}})
+
+    def test_codex_reads_a_skill_by_its_link_turned_on_in_its_read_by_and_undo_takes_the_link(self):
+        self.choose(self.skill())
+        self.press("enter", "down", "left")
+        self.assertEqual(self.under("not read", 4), [".agents/skills/release-notes",
+                                                     "+ link to .claude/skills/release-notes",
+                                                     "from Codex's next session", "Save"])
+        self.assertEqual(self.view.edit.asked["reader"], "codex")
+        self.save(self.press("enter"))
+        link = os.path.join(self.folder, ".agents", "skills", "release-notes")
+        self.assertEqual(os.readlink(link), os.path.join("..", "..", ".claude", "skills", "release-notes"))
+        canvas = self.draw()
+        self.assertTrue(text(canvas, self.at(canvas, "release-notes")[0]).rstrip().endswith("Codex  Project  9"))
+        self.assertEqual(self.under("when you ask for notes", 2), ["Read by  Claude  its own  on  off",
+                                                                   "Codex   linked   on  off"])
+        self.assertEqual(self.view.foot["words"], "Saved in Project, from Codex's next session")
+        self.save(self.press("u"), undone=True)
+        self.assertFalse(os.path.lexists(os.path.join(self.folder, ".agents")))
+
+    def test_each_row_names_the_other_agents_that_read_it_the_first_and_more_where_narrow(self):
+        self.here = ("claude", "codex", "opencode", "copilot")
+        self.put(os.path.join(self.folder, "CLAUDE.md"), "@AGENTS.md\n# lumen-api\n")
+        self.put(os.path.join(self.folder, "AGENTS.md"), "# Agents\n")
+        self.read()
+        canvas = self.draw()
+        rows = {name: text(canvas, self.at(canvas, name)[0]).rstrip() for name in ("CLAUDE.md", "release-notes")}
+        self.assertTrue(rows["CLAUDE.md"].endswith("CLAUDE.md                       Copilot  Project  6"))
+        self.assertTrue(rows["release-notes"].endswith("OpenCode Copilot  Project  9"))
+        # AGENTS.md imported by CLAUDE.md: Codex, OpenCode and Copilot read it too; three names do not fit beside
+        y = next(y for y in range(canvas.height) if text(canvas, y).lstrip().startswith("AGENTS.md"))
+        self.assertTrue(text(canvas, y).rstrip().endswith("Codex +2  Project  2"))
+        self.choose(("row", "rule:" + os.path.join(self.folder, "CLAUDE.md")))
+        self.assertEqual(self.under("Read by", 3), ["Codex     reads AGENTS.md here", "OpenCode  reads AGENTS.md here"
+                                                    "  on  off", "Copilot   reads it itself"])
+        self.assertIn("Codex reads only AGENTS.md here: share through it", self.under("Read by", 4)[3])
 
     def test_a_sub_agent_of_ones_own_is_turned_off_by_a_deny_rule(self):
         self.choose(("row", "subagent:Project:doc-checker"))
@@ -484,10 +525,8 @@ class Codex(Home):
     agent = "codex"
 
     def setUp(self):
-        # a stand-in Codex, whether one is installed here or not (the lab's machines have none), listing no server
-        found = agent_setup.find
-        set_attrs(self, agent_setup, find=lambda name: "/stand-in/codex" if name == "codex" else found(name),
-                  codex_servers=lambda binary, folder, home: [])
+        # the stand-in Codex (Home's) lists no server
+        set_attrs(self, agent_setup, codex_servers=lambda binary, folder, home: [])
         super().setUp()
 
     def test_the_sandbox_and_the_approval_are_choices_saved_in_codexs_file_with_its_warning(self):

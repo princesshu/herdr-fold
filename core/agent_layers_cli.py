@@ -1,6 +1,6 @@
-"""The command the Herdr app mod runs for the Agent panel's layers (agent_layers.py's, with Claude's own looks over
-its servers), a module of its own: graph.py's helper, which draws from those layers, does not carry it. Usage (in
-JSON): agent_layers_cli.py claude FOLDER [SESSION] [--checked JSON] | codex|opencode|copilot FOLDER."""
+"""The command the Herdr app mod runs for the Agent panel's layers (agent_layers.py's, Claude's own looks over its
+servers, readers.py's readers), a module of its own: graph.py's helper does not carry it. Usage (in JSON):
+agent_layers_cli.py claude FOLDER [SESSION] [--checked JSON] | codex|opencode|copilot FOLDER."""
 import json
 import os
 import sys
@@ -10,6 +10,7 @@ from agent_layers import SAID_AS, layers  # noqa: E402
 from agent_setup import clean, conversation, setup  # noqa: E402
 from calls import counted  # noqa: E402
 from jsonl import obj  # noqa: E402
+from readers import mark  # noqa: E402
 import copilot_setup  # noqa: E402
 import opencode_setup  # noqa: E402
 
@@ -42,6 +43,7 @@ def main(argv):
         states = {one["name"]: one["state"] for one in found["servers"]} if found else {}
         if found:
             counted(checked_over(found["servers"], checked), home)
+            mark(found, argv[1], argv[2], home)
         print(json.dumps(found and {"agent": argv[1], "folder": argv[2], "states": states,
                                     **layers(found, argv[1], argv[2], home)}))
         return 0

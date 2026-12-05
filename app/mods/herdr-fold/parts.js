@@ -19,6 +19,9 @@ export const GAP = 4;              // between two hover backgrounds side by side
 export const CODE_FONT = "herdr-fold Mono";
 /** @returns {string} */
 export const codeFont = () => /** @type {any} */ (layout())?.font ?? settings().font_family ?? CODE_FONT;
+/** The app's zoom now: what is set (a place, a size, a path's point) is drawn that many times as large, what is
+ * measured (on_size_change's, a pointer's) is the window's own px. */
+export const appZoom = () => Number(settings().zoom ?? 1);
 // the scales every view keeps to, which the styleguide shows: padding and gaps on a 4 px grid, the type sizes, the
 // corners (tests/test_app.py checks each value against them)
 export const SPACE = [2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64];
@@ -92,17 +95,18 @@ export const DOT = 7, RINGED = DOT + 4;  // an icon button's dot, ringed 2 round
 export const INDENT = 6 + 14 + 6;  // a row's content under its section's name: the head's padding, chevron and gap
 
 /** An icon (NAME) button, 26 square, TIP its tip (LEFT: to its left, as the bar's end has them; null: none); its press
- * (PRESS gets it) never drags what it sits on; LIT in the accent; DOT a mark in that color on its icon's top-right
- * corner, ringed in the bar's fill (canvas). @param {IconName} name @param {string | null} tip @param {any} act */
-export const iconButton = (t, id, name, tip, act, { size = 14, color = t.muted, left = false, lit = false,
+ * (PRESS gets it) never drags what it sits on; LIT in the accent, OFF dim and not pressed (an end reached); DOT a mark
+ * in that color on its icon's top-right corner, ringed in the bar's fill. @param {IconName} name @param {any} act */
+export const iconButton = (t, id, name, tip, act, { size = 14, color = t.muted, left = false, lit = false, off = false,
   dot = /** @type {string | null} */ (null), press = /** @type {((e: any) => void) | null} */ (null) } = {}) => {
   const button = div().id(id).relative().size(BUTTON).flex_none().flex().items_center().justify_center().rounded(6)
-    .text_color(lit ? t.accent : color).cursor_pointer().when(!left && tip !== null, (e) => e.tooltip(String(tip)))
-    .hover((s) => s.bg(t.hover).text_color(lit ? t.accent : t.foreground))
+    .text_color(off ? t.dim : lit ? t.accent : color).when(!left && tip !== null, (e) => e.tooltip(String(tip)))
+    .when(!off, (e) => e.cursor_pointer().hover((s) => s.bg(t.hover).text_color(lit ? t.accent : t.foreground))
+      .on_click((_e, cx) => act(cx)))
     .on_mouse_down("left", (e, cx) => {
       cx.stop_propagation();
       press?.(e);
-    }).on_click((_e, cx) => act(cx)).child(icon(name, size))
+    }).child(icon(name, size))
     .when(Boolean(dot), (e) => e.child(div().absolute().left((BUTTON + size - RINGED) / 2)
       .top((BUTTON - size - RINGED) / 2).size(RINGED).rounded_full().bg(String(dot)).border_2()
       .border_color(t.canvas)));

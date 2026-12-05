@@ -1,6 +1,6 @@
 """How both clients say a model, a figure and a time: a model's name (Opus 5.5, GPT-5 Codex), its family and its context
 window (the price table's, model_windows.py); a token count by the one number rule, a share as a percent; how long
-ago, and how long an agent waits on you."""
+ago, and how long and why an agent waits on you (Waiting for you, its one rule)."""
 import re
 import sys
 import time
@@ -16,7 +16,13 @@ FAMILIES = ("opus", "sonnet", "haiku")                  # Claude's families by n
 # an agent's wait on you as both clients say it (a Space row, the Machines graph): its word, under a minute, its units
 # in minutes, the largest first (helper.js's WAIT, the app's); and the pane token AI Sessions keeps since when in
 WAIT = {"word": "waiting", "under": "<1m", "units": [["d", 1440], ["h", 60], ["m", 1]]}
-WAIT_SINCE = "waiting_since"    # seconds since 1970, which the Mac's Machines view reads on another machine
+WAIT_SINCE = "waiting_since"    # seconds since 1970: the Machines view and Waiting for you read it, a machine's too
+WAITS_ON_YOU = ("blocked", "done")      # herdr's states that wait on you: a question, an answer not seen yet
+# Waiting for you, both clients' one list of the agents waiting on you, here and on the machines: its name, its words
+# with none, why one waits (Chats' marks' words, Mark agent unread's)
+WAITING = {"title": "Waiting for you", "none": "No agents waiting for you",
+           "why": {"blocked": "Blocked", "done": "Done", "unread": "Unread"}}
+GENERIC_TITLES = ("", "claude code", "claude", "codex", "openai codex")   # a fresh agent's title: no chat's yet
 
 
 def counted(n, one):
@@ -110,3 +116,28 @@ def waited(seconds):
     minutes = int(seconds // 60)
     unit = next((one for one in WAIT["units"] if minutes >= one[1]), None)
     return f"{WAIT['word']} {minutes // unit[1]}{unit[0]}" if unit else f"{WAIT['word']} {WAIT['under']}"
+
+
+def wait_since(agent):
+    """Since when AGENT (herdr's) waits on you (seconds since 1970), as its machine's AI Sessions told in its pane's
+    WAIT_SINCE token; None where it did not."""
+    tokens = agent.get("tokens")
+    told = tokens.get(WAIT_SINCE) if isinstance(tokens, dict) else None
+    return int(told) if isinstance(told, str) and told.isascii() and told.isdigit() and len(told) <= 11 else None
+
+
+def why_waits(status, since):
+    """Why an agent in herdr's STATUS waits on you (a WAITING why): blocked, done (not seen yet), else unread where a
+    wait was told for it (SINCE: Cmd+Shift+U's mark); None for one that does not wait."""
+    return status if status in WAITS_ON_YOU else "unread" if since is not None else None
+
+
+def wait_order(why, since):
+    """A wait's place in Waiting for you: the blocked first, then the done and the unread, each the oldest wait first
+    (one whose since no one told last)."""
+    return why != "blocked", float("inf") if since is None else since
+
+
+def why_words(why, space, machine=None):
+    """What a row of Waiting for you says under its title: why it waits, its space, its MACHINE (THIS_COMPUTER)."""
+    return " · ".join([WAITING["why"][why], space, machine or THIS_COMPUTER])

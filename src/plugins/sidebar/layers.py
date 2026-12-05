@@ -5,7 +5,7 @@ import time
 
 import usage
 import widgets
-from agent_form import REMOVE_KEY, Form
+from agent_form import REMOVE_KEY, Form, ReadBy
 from agent_layers import FOLDED, NOT_APPROVED, SAID_AS
 from agent_setup import READ
 from agent_state import HERE
@@ -163,16 +163,17 @@ def bar(used):
     return "▰" * filled + "▱" * (BAR - filled)
 
 
-def usage_rows(rows, report, agents, current):
-    """Usage's ROWS (core's section()) with each agent on an API key a row of its month instead (REPORT's months, its
-    plan's word as AGENTS tell it): the CURRENT agent's first, the others after the plans."""
-    months = {one["agent"]: one for one in (report or {}).get("months") or ()}
-    plans = {one["key"]: one.get("plan") for one in agents or ()}
-    found = [row for row in rows if row["key"] not in months]
-    for key, month in months.items():
-        found.insert(0 if key == current else len(found), {"key": key, "name": month["name"], "plan": plans.get(key),
-                                                           "month": month})
-    return found
+def usage_rows(rows, report, current):
+    """Usage's ROWS (core's section(), an account each) with each account on an API key a row of its month instead
+    (REPORT's months): the CURRENT agent's own account first, then its others, then each other agent's, its own
+    first."""
+    months = {one["account"]: one for one in (report or {}).get("months") or ()}
+    found = [row for row in rows if row["key"] not in months] + [
+        {"key": key, "agent": month["agent"], "name": month["name"], "plan": month["plan"], "own": month["own"],
+         "current": month["agent"] == current and month["own"], "folder": month["folder"], "month": month}
+        for key, month in months.items()]
+    agents = list(dict.fromkeys(row["agent"] for row in found))
+    return sorted(found, key=lambda row: (row["agent"] != current, agents.index(row["agent"]), not row["own"]))
 
 
 def figures(row, bars=True, short=False, models=True):
@@ -201,21 +202,23 @@ def standing(row):
     return (RANK[tight["level"]], tight["used"]) if tight else (0, 0)
 
 
-def headline(rows, current):
-    """The row whose figure Usage's head shows folded: the CURRENT agent's, or another's that is yellow or red and
-    stands worse; None with neither."""
-    mine = next((row for row in rows if row["key"] == current and figures(row)), None)
+def headline(rows):
+    """The row whose figure Usage's head shows folded: the current agent's own account's, or another's that is yellow
+    or red and stands worse; None with neither."""
+    mine = next((row for row in rows if row.get("current") and figures(row)), None)
     worst = max((row for row in rows if row is not mine and standing(row)[0] >= RANK["warn"]), key=standing,
                 default=None)
     return worst if worst and (mine is None or standing(worst) > standing(mine)) else mine
 
 
 def usage_lines(row, twelve):
-    """A Usage row's properties: each window's reset and the reading's age, label and value from core's words
-    ("5h", "resets 14:46"; "Read", "3 min ago"), hours as TWELVE says."""
+    """A Usage row's properties: its account's folder where its agent has more than one, each window's reset and the
+    reading's age, label and value from core's words ("5h", "resets 14:46"; "Read", "3 min ago"), hours as TWELVE
+    says."""
     windows = (row.get("five"), row.get("week"), *row.get("models", ()))
     said = [usage.reset_said(one["resets"], twelve) for one in windows if one]
-    return [words.split(" ", 1) + [None] for words in said + [row.get("age") or ""] if words]
+    return [["Folder", row["folder"], None]] * bool(row.get("folder")) + [
+        words.split(" ", 1) + [None] for words in said + [row.get("age") or ""] if words]
 
 
 def gates_said(edge):
@@ -558,21 +561,21 @@ class Layers:
         if part == "subagent" and any(line[2] == PLUGIN for line in row["properties"]["lines"][:1]):
             return None
         return {"action": part, **({"name": row["name"]} if rest else {})} if part in (
-            "mode", "approval", "sandbox", "skill", "subagent") else None
+            "mode", "approval", "sandbox", "subagent") else None
 
     def reopen(self):
-        """The chosen item's form as it opens, core's plan for it awaited (the one shown stays till then); one the
-        keys are in stays while its item is the chosen one."""
+        """The chosen item's form as it opens, core's plan for it awaited (the one shown stays till then); a rule's or
+        a skill's its Read by (ReadBy); one the keys are in stays while its item is the chosen one."""
         form, asked = self.edit, self.request(self.chosen)
         if form and form.entered and form.key == self.chosen:
             return
         row = self.chosen_row() or {}
-        parts = (row.get("state") or {}).get("text") == WAITS
+        parts, readers = (row.get("state") or {}).get("text") == WAITS, (row.get("properties") or {}).get("readers")
         if form and asked and (form.key, form.base, form.parts) == (self.chosen, asked, parts):
             form.waits = True
         else:
             self.edit = Form(self.chosen, asked, row.get("names") or (), (row.get("name"), row.get("note")),
-                             parts) if asked else None
+                             parts) if asked else ReadBy(self.chosen, readers) if readers else None
 
     def asks(self):
         """The request the form waits for core's plan of (the family plans it before a draw), or None."""
@@ -670,12 +673,12 @@ class Layers:
         return (kept, len(rows) - len(kept)) if len(rows) - len(kept) > 1 else (rows, 0)
 
     def usage(self):
-        """Usage as core words it (usage.py's section()) and its rows, an agent each (an API key's its month, from
+        """Usage as core words it (usage.py's section()) and its rows, an account each (an API key's its month, from
         the report), the agent in use first; (None, []) where the answer tells none."""
         found = (self.answer or {}).get("usage")
         if not found:
             return None, []
-        return found, usage_rows(found["rows"], self.costs, self.answer.get("agents"), self.agent())
+        return found, usage_rows(found["rows"], self.costs, self.agent())
 
     def items(self):
         """The items the keys walk, in order: [(key, (section, row or None))]: the head, Usage's head and its agents,
@@ -796,12 +799,12 @@ class Layers:
         return ends(), tags, costs
 
     def properties(self, row, room):
-        """ROW's properties as lines ROOM cells wide: label and value in aligned columns (a third at the right), none
-        the row says already (said()), its error (the files it names its tip), its text, its form as it opens (a cell
-        wider: its fields reach the highlight's edge), its buttons; with the keys in its form, the form alone."""
+        """ROW's properties as lines ROOM cells wide: label and value aligned (a third at the right), none the row
+        says (said()), its error (its files its tip), its text, its form as it opens (a cell wider; a rule's or a
+        skill's Read by), its buttons; with the keys in its form, the form alone (a Read by under the row's words)."""
         form = self.edit if self.edit and self.edit.key == ("row", row["id"]) else None
         edit = [("edit", line) for line in form.lines(room + PAD, self.claude())] if form else []
-        if form and form.entered:
+        if form and form.entered and not isinstance(form, ReadBy):        # a Read by stays under the row's words
             return edit
         props, lines = row["properties"], said(row)
         widest = max([width(line[0]) for line in lines] or [0])
@@ -813,7 +816,8 @@ class Layers:
         if props["text"]:
             found += [("text", props["text"][start:end].rstrip())
                       for start, end in wrap(props["text"], max(1, room))[:TEXT_ROWS]]
-        return found + edit + ([("buttons", self.doable(row))] if self.doable(row) else [])
+        return found + edit + ([("buttons", self.doable(row))] if self.doable(row) and not (form and form.entered)
+                               else [])
 
     def usage_properties(self, row, room):
         """A Usage row's properties: its windows' resets and its reading's age (usage_lines()), or why its limits are
@@ -1019,7 +1023,7 @@ class Layers:
             at = canvas.put(y, at + 1, str(what["count"]), Style(fg=faint, bg=bg))
         room = end - at - 2
         if what["id"] == USAGE:
-            row = headline(what["rows"], self.agent()) if USAGE in self.folded else None
+            row = headline(what["rows"]) if USAGE in self.folded else None
             parts = [(f"{row['name']} ", "muted")] + figures(row, bars=False, short=True) if row else []
         elif what["summary"]:
             parts = [part for n, one in enumerate(what["summary"])
@@ -1029,10 +1033,16 @@ class Layers:
         if sum(width(words) for words, _ in parts) <= room:
             self.right(canvas, y, end, parts, bg)
 
+    def readers(self, row):
+        """The other agents that read ROW's file (a rule's, a skill's), by name in the agents' order: its Read by's."""
+        others = (self.answer or {}).get("others") or ()
+        return [one["name"] for one in (row["properties"].get("readers") or ()) if one["reads"] and one["agent"]
+                in others]
+
     def row(self, canvas, y, key, row, column, bg):
-        """A row: its mark under its section's title (one being checked or signing in spins there), its name (dim
-        where it does not run here; a connector's brand after it, as the app's) and note, what it states, its tag and
-        its cost in the view's columns."""
+        """A row: its mark under its section's title (spinning while checked or signing in), its name (dim where it
+        does not run here; a connector's brand after it) and note, its state, the other agents that read a rule's or a
+        skill's file (narrow, the first and +N), its tag and its cost in the view's columns."""
         cells, x, faint = canvas.width, self.columns(), grey(bg)
         state_end, tags, costs = column
         state = stated(row)
@@ -1058,7 +1068,13 @@ class Layers:
             role = STATE_ROLE.get(state["tone"], "muted")
             canvas.put(y, state_end - width(words), words, Style(fg=faint if role == "muted" else role, bg=bg))
             room -= width(words) + 2
-        whole = row["name"] + (f" {note}" if note else "")
+        whole, names = row["name"] + (f" {note}" if note else ""), self.readers(row)
+        if names:                                       # all where the name and its note fit, else the first and +N
+            full, short = " ".join(names), f"{names[0]} +{len(names) - 1}" if names[1:] else names[0]
+            words = full if width(whole) + mark + 2 + width(full) <= room else short
+            if room - width(words) - 2 - mark >= NAME_LEAST:
+                canvas.put(y, name_x + room - width(words), words, Style(fg=faint, bg=bg))
+                room -= width(words) + 2
         if width(whole) + mark > room:
             self.cut[key] = whole
         at = canvas.put(y, name_x, truncate(row["name"], max(1, room - mark)),
@@ -1069,7 +1085,7 @@ class Layers:
             canvas.put(y, at + 1, truncate(note, room - (at - name_x) - 1), Style(fg=faint, bg=bg))
 
     def usage_line(self, canvas, y, row, bg):
-        """An agent of Usage: its name bold, its plan's word dim, at the right its figures (figures()): a model's own
+        """An account of Usage: its name bold, its plan's word dim, at the right its figures (figures()): a model's own
         week goes first where all do not fit (but the tightest), then the bars, the looser windows, an API key's
         budget; with no reading, core's words."""
         x, end = self.columns()["name"], canvas.width - CONTENT
@@ -1360,8 +1376,8 @@ class Layers:
         kind = one["id"]
         if kind == "open":
             return Action("open_setup", (one["path"],))
-        if kind == "usage":
-            return Action("open_usage", ())
+        if kind == "usage":                             # on one of an agent's accounts: filtered to it
+            return Action("open_usage", tuple(row["key"] for row in [self.chosen_usage()] if row and row.get("folder")))
         if kind == "graph":
             return Action("show_graph", ())
         return Action(ASKS[kind], (one["server"],))

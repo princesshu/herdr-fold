@@ -3,7 +3,7 @@
 // core's graph (machine_graph.py over networks.py's look, on this Mac) on the Agents tab's canvas; graph.js its rules.
 import { div, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex, Popover } from "gpui-base";
-import { agents, exec, hc, home, panes, readTextFile, setShared, settings, shared, spaces, run as command }
+import { agents, exec, hc, home, panes, readTextFile, setShared, shared, spaces, run as command }
   from "herdr";
 import { mixColor } from "./agents.js";
 import { boxes, dashOf, dragTo, dropLayout, edgePath, extent, GRAPH_LAYOUT, HEADS, keepLayout, labelAt, LABEL_HIGH,
@@ -11,10 +11,10 @@ import { boxes, dashOf, dragTo, dropLayout, edgePath, extent, GRAPH_LAYOUT, HEAD
   portOf, RING, sizeOf, stepNode, unzoomed, wireColor, wireLook, FLOATS, floatPlace } from "./graph.js";
 import { MACHINE_GRAPH, MACHINE_WORDS, NETWORKS } from "./helper.js";
 import { toneInk } from "./layers.js";
-import { appMachines, graphPipe, importCommand, lastLine, machineCommand, machineRuns, machinesKept, NOTE_MS, said,
-  SETUP_FILE, setupFolder } from "./logic.js";
+import { appMachines, graphPipe, importCommand, lastLine, lookFlags, machineCommand, machineRuns, machinesKept,
+  NOTE_MS, said, SETUP_FILE, setupFolder } from "./logic.js";
 import { panelSurface } from "./menus.js";
-import { actButton, BUTTON, codeFont, icon, networkMark, PAD, viewId } from "./parts.js";
+import { actButton, appZoom, BUTTON, codeFont, icon, networkMark, PAD, viewId } from "./parts.js";
 import { addMachine, showInSpaces } from "./sidebar.js";
 import { agentWaits } from "./spaces.js";
 
@@ -36,13 +36,15 @@ const LIST_FILE = ".config/herdr-fold/machines.txt";
 const LOADING = "Loading machines…", FAILED = "Couldn't read the machines";       // the TUI view's words
 const NO_PACKAGE = "herdr-fold's package is not found here: this comes with herdr-fold's installer";
 const REFRESH_TIP = "Log in to each machine to see how it answers, two minutes at most";
-const SHOW = "Show in Spaces", COPY = "Copy", COPIED = "Copied", MORE = "More";
+const SHOW = "Show in Spaces", COPY = "Copy", COPIED = "Copied", MORE = "More", CHECKING = "Checking…";
+// a machine node's corner mark (core's update_mark(): a restart required, security updates), ringed in the canvas's
+// color; its legend's sample the mark alone
+const CORNER = /** @type {Record<string, string>} */ ({ bad: "ansi1", warn: "ansi3" });
+const MARK = 10, MARK_RING = 2;           // px: the mark, its ring
 
-/** @typedef {import("./graph.js").Node & { parts?: [string, string][], network?: string | null }} Node */
+/** @typedef {import("./graph.js").Node & { parts?: [string, string][], network?: string | null,
+ * corner?: string | null }} Node */
 /** @typedef {import("./graph.js").Box} Box */
-
-/** The app's zoom now: what is set is drawn that many times as large, what is measured is the window's own px. */
-const zoom = () => Number(settings().zoom ?? 1);
 
 /** PATH (a PathBuilder's) painted over the whole canvas in COLOR. @param {any} path @param {string} color */
 const painted = (path, color) => window.paint_path(path.build(), color).absolute().top_0().left_0().size_full();
@@ -66,6 +68,10 @@ export class MachinesView {
     this.error = null;
     this.busy = false;                            // a look on its way
     this.checking = false;                        // ... and it logs in to each machine (Refresh)
+    /** @type {string | null} the machine Check now looks at, while it does */
+    this.asked = null;
+    /** @type {Set<string>} the machines whose updates' names show whole in the properties */
+    this.unfolded = new Set();
     this.logged = false;                          // the graph shown is the status check's, kept till the next one
     /** the canvas's frame as last measured, and each node's own size: in px as set (graph.js's unzoomed()) */
     this.size = { width: 0, height: 0 };
@@ -89,7 +95,7 @@ export class MachinesView {
     this.copiedAt = 0;                            // when a command went on the clipboard: Copied, a moment
     /** @type {string | null} the package's folder with its machines.sh: the actions' (none: they wait for it) */
     this.folder = null;
-    this.menuOpen = false;                        // ⋯'s menu, Look around from here
+    this.menuOpen = false;                        // ⋯'s menu: Show in Spaces, Set up again, Remove…, Look around
     this.focus = cx.focus_handle();               // the canvas's: the arrows step its nodes
     this.still = false;                           // the styleguide's: nothing pressed, no place kept
     cx.timer.after(0, (/** @type {any} */ cx) => this.look(false, cx));
@@ -102,29 +108,30 @@ export class MachinesView {
     return Boolean(at?.space.active && at.tab.active);
   }
 
-  /** The networks looked at on this Mac and drawn by core: the list and the app's own machines, what runs on each, the
-   * machines herdr keeps; LOGIN, a login to each (the status check, on a press alone). One at a time. */
-  look(login, cx) {
+  /** The networks looked at on this Mac and drawn by core: the list and the app's own machines, what runs there, those
+   * herdr keeps (lookFlags()); LOGIN a login to each (the status check, on a press alone), NOW Check now's machine. One
+   * at a time. @param {boolean} login @param {string | null} [now] */
+  look(login, cx, now = null) {
     if (this.busy) return;
-    Object.assign(this, { busy: true, checking: login });
+    Object.assign(this, { busy: true, checking: login, asked: now });
     cx.spawn(async (/** @type {any} */ cx) => {
       try {
         const listed = await hc(["machine", "ls", "--json"]);
         const app = listed.code === 0 ? JSON.parse(listed.stdout) : null;
         const setup = setupFolder(await readTextFile(`${home()}/${SETUP_FILE}`));
         const folder = setup && await readTextFile(`${setup}/machines.sh`) ? setup : null;
-        const runs = machineRuns(spaces(), agents(), agentWaits());
+        const runs = machineRuns(spaces(), agents(), agentWaits()), kept = machinesKept(app);
         const given = /** @type {[string, string, string]} */ ([JSON.stringify(MACHINE_WORDS),
-          `--runs=${JSON.stringify(runs)}`, `--kept=${JSON.stringify(machinesKept(app))}`]);
+          `--runs=${JSON.stringify(runs)}`, `--kept=${JSON.stringify(kept)}`]);
         const [name, args] = graphPipe(await this.here(), MACHINE_GRAPH, given, NETWORKS, [`${home()}/${LIST_FILE}`,
-          ...(login ? ["--login"] : []), ...appMachines(app).flat()]);
-        const done = await exec(name, args, { cwd: home(), timeout: login ? CHECK_MS : LOOK_MS });
+          ...lookFlags(kept, login, now), ...appMachines(app).flat()]);
+        const done = await exec(name, args, { cwd: home(), timeout: login || now ? CHECK_MS : LOOK_MS });
         if (done.code !== 0) throw new Error(lastLine(done) || `exit ${done.code}`);
         Object.assign(this, { found: JSON.parse(done.stdout), error: null, logged: login, folder });
       } catch (e) {
         this.error = said(e);
       } finally {
-        Object.assign(this, { busy: false, checking: false });
+        Object.assign(this, { busy: false, checking: false, asked: null });
         cx.notify();
       }
     });
@@ -187,14 +194,15 @@ export class MachinesView {
         .on_hover((/** @type {boolean} */ over, /** @type {any} */ cx) => void (!over && this.drop(false, cx))))
       .child(div().id(`machines-canvas-${viewId(this)}`).size_full().overflow_scrollbar()
         .on_size_change((/** @type {{ width: number, height: number }} */ now, /** @type {any} */ cx) => {
-          const width = unzoomed(now.width, zoom()), height = unzoomed(now.height, zoom());
+          const width = unzoomed(now.width, appZoom()), height = unzoomed(now.height, appZoom());
           if (width === size.width && height === size.height) return;
           this.size = { width, height };
           cx.notify();
         })
         .when(size.width > 0, (e) => e.child(content)))
       .child(this.tools(t, graph))
-      .child(this.legend(t, graph.words.legend))
+      .child(this.legend(t, graph.words.legend, /** @type {[string, string][]} */ (graph.words.marks ?? [])
+        .filter(([tone]) => nodes.some((one) => one.corner === tone))))
       .when(Boolean(chosen), (e) => e.child(this.inspector(t, /** @type {Node} */ (chosen), graph)));
   }
 
@@ -268,8 +276,9 @@ export class MachinesView {
   }
 
   /** The legend at the canvas's top right (.legend), the Agents tab's: each kind of edge's sample and its word, 11
-   * muted, on the nodes' level at 90%; a standby route's dotted and faint. @param {[string, string][]} legend */
-  legend(t, legend) {
+   * muted, on the nodes' level at 90%; a standby route's dotted and faint; then each corner mark a node shows (MARKS:
+   * core's, [tone, words]). @param {[string, string][]} legend @param {[string, string][]} [marks] */
+  legend(t, legend, marks = []) {
     const sample = (/** @type {string} */ style) => {
       const drawn = wireLook(t, { from: "", to: "", style, gates: [], run: null }, "wiring");
       const [piece] = dashOf(drawn.key);                  // dashes 5 or dots 2, 4 apart: 22 wide
@@ -278,7 +287,9 @@ export class MachinesView {
     };
     return h_flex().absolute().top(PAD).right(PAD).h(BUTTON).px(PAD).gap(PAD).items_center().rounded(8).border_1()
       .border_color(t.border).bg(`${t.chrome}e6`).text_size(11).text_color(t.muted)
-      .children(legend.map(([style, word]) => h_flex().gap(6).items_center().child(sample(style)).child(word)));
+      .children(legend.map(([style, word]) => h_flex().gap(6).items_center().child(sample(style)).child(word)))
+      .children(marks.map(([tone, word]) => h_flex().gap(6).items_center().child(div().size(MARK - 2).flex_none()
+        .rounded_full().bg(t[CORNER[tone]])).child(word)));
   }
 
   /** NODE's mark, 14: This Mac's monitor, a network's (parts.js's networkMark), a machine's server, muted.
@@ -295,9 +306,9 @@ export class MachinesView {
       .text_color(TONES[tone] ? toneInk(t, TONES[tone], ground) : base).child(words));
   }
 
-  /** NODE at BOX (graph.html's .node, the Agents tab's): This Mac on the accent's tint, a state's edge (away red, a
-   * network to act on yellow), its tag at its top right (a system, a network's state), its line in core's tones; half
-   * strength while its network is not on. A press chooses it, a drag moves it. @param {Node} node @param {Box} box */
+  /** NODE at BOX (graph.html's .node): This Mac on the accent's tint, a state's edge (away red, a network to act on
+   * yellow), its tag top right, its line in core's tones, a machine's corner mark (CORNER); half strength while its
+   * network is not on. A press chooses it, a drag moves it. @param {Node} node @param {Box} box */
   node(t, node, box) {
     const mac = node.kind === "mac", chosen = node.id === this.chosen, [color, alpha] = STATE_EDGE[node.state ?? ""]
       ?? [];
@@ -305,10 +316,10 @@ export class MachinesView {
     const edge = color ? `${t[color]}${alpha}` : mac ? `${t.accent}${MAC_EDGE}` : wireColor(t, "always");
     const tagInk = node.kind === "network" && node.state === "warn" ? toneInk(t, "warn", ground) : t.muted;
     const parts = node.parts?.length ? node.parts : node.sub ? [[node.sub, "muted"]] : [];
-    const card = v_flex().id(`machines-node-${viewId(this)}-${node.id}`).min_w(sizeOf(node).w).max_w(MOST).py(8)
-      .px(PAD).rounded(10).border_1().border_color(edge).bg(ground).shadow_md()
+    const card = v_flex().id(`machines-node-${viewId(this)}-${node.id}`).relative().min_w(sizeOf(node).w).max_w(MOST)
+      .py(8).px(PAD).rounded(10).border_1().border_color(edge).bg(ground).shadow_md()
       .on_size_change((/** @type {{ width: number, height: number }} */ size, /** @type {any} */ cx) => {
-        const { w, h } = measured(size, zoom()), was = this.sizes[node.id];
+        const { w, h } = measured(size, appZoom()), was = this.sizes[node.id];
         if (was?.w === w && was?.h === h) return;
         this.sizes = { ...this.sizes, [node.id]: { w, h } };
         cx.notify();
@@ -318,7 +329,10 @@ export class MachinesView {
         .when(Boolean(node.tag), (e) => e.child(div().flex_1().min_w(PAD)).child(div().flex_none().text_size(11)
           .text_color(tagInk).child(String(node.tag)))))
       .when(parts.length > 0, (e) => e.child(h_flex().h(16).mt(2).min_w(0).overflow_hidden().text_size(11)
-        .line_height("16px").children(this.words(t, /** @type {[string, string][]} */ (parts), ground, t.muted))));
+        .line_height("16px").children(this.words(t, /** @type {[string, string][]} */ (parts), ground, t.muted))))
+      .when(Boolean(CORNER[node.corner ?? ""]), (e) => e.child(div().absolute().top(-MARK / 2 + 1 - MARK_RING)
+        .right(-MARK / 2 + 1 - MARK_RING).size(MARK + 2 * MARK_RING).rounded_full().border(MARK_RING)
+        .border_color(t.surface).bg(t[CORNER[String(node.corner)]])));
     return div().absolute().left(box.x - RING).top(box.y - RING).rounded(10).border_2()        // RING: its 2 px
       .border_color(chosen ? t.accent : `${t.accent}00`)
       .child((this.still ? card : card.when(this.drag?.id === node.id, (e) => e.cursor_grabbing())
@@ -358,8 +372,9 @@ export class MachinesView {
           .on_click((/** @type {any} */ _e, /** @type {any} */ cx) => this.choose(null, cx)).child(icon("x", 12))))
       .when(bare, (e) => e.child(div().text_color(t.muted).child(String(node.sub))))
       .when(why.length > 0, (e) => e.child(this.why(t, why, ground)))
-      .when(lines.length > 0, (e) => e.child(v_flex().flex_none().children(lines.map((line, n) => this.line(t,
-        line, n, node, graph)))))
+      .when(lines.length > 0, (e) => e.child(v_flex().flex_none().children(lines.map((line, n) =>
+        (n === props.packages?.at ? this.packages(t, line[1], props.packages.names, String(node.title))
+          : this.line(t, line, n, node, graph))))))
       .when(Boolean(buttons), (e) => e.child(buttons));
   }
 
@@ -384,9 +399,25 @@ export class MachinesView {
     }));
   }
 
-  /** A properties LINE (core's [label, parts, right, mark]), 20 high: its label muted in LABEL, a route's network mark
-   * before its value, a fingerprint in the code font, the way behind another with its network's mark, what it says at
-   * its right at the end. @param {any[]} line @param {number} n @param {Node} node @param {any} graph */
+  /** The names of machine NAME's updates under its Updates line (.upkg), 11 under the values: folded its chevron and
+   * the first of them (core's PARTS: openssl, libssl3t64 and 21 more), unfolded every one of NAMES, wrapping; a click
+   * folds or unfolds. @param {[string, string][]} parts @param {string[]} names @param {string} name */
+  packages(t, parts, names, name) {
+    const open = this.unfolded.has(name), ground = t.popover ?? t.raised;
+    return h_flex().id("machines-packages").min_h(18).flex_none().pl(LABEL + 8).gap(8).items_start().text_size(11)
+      .line_height("18px").text_color(t.muted).when(!this.still, (e) => e.cursor_pointer()
+        .on_click((/** @type {any} */ _e, /** @type {any} */ cx) => {
+          if (!this.unfolded.delete(name)) this.unfolded.add(name);
+          cx.notify();
+        }))
+      .child(div().h(18).flex_none().flex().items_center().child(icon(open ? "chevron-down" : "chevron-right", 12)))
+      .child(open ? div().flex_1().min_w(0).text_color(t.foreground).child(names.join(", "))
+        : h_flex().flex_1().min_w(0).flex_wrap().children(this.words(t, parts, ground, t.foreground)));
+  }
+
+  /** A properties LINE (core's [label, parts, right, mark]), 20 high: its label muted in LABEL, a route's network mark,
+   * a fingerprint in the code font, the way behind another, what it says at its right; core's tip by its label (SSH's).
+   * @param {any[]} line @param {number} n @param {Node} node @param {any} graph */
   line(t, [label, parts, right, mark], n, node, graph) {
     const ground = t.popover ?? t.raised, said = parts.map((/** @type {[string, string]} */ one) => one[0]).join("");
     const value = label === "Key" ? [div().min_w(0).truncate().font_family(codeFont()).text_size(11).child(said)]
@@ -395,7 +426,9 @@ export class MachinesView {
           TONES[parts[0][1]], ground) : t.foreground).child(said)] : this.words(t, parts, ground, t.foreground);
     const marked = mark ? networkMark(t, mark, 12) ?? (mark === "through" ? icon("corner-down-right", 12)
       .text_color(t.muted) : null) : null;
+    const tip = /** @type {Record<string, string>} */ (node.properties?.tips ?? {})[label] ?? null;
     return h_flex().id(`machines-property-${n}`).min_h(20).flex_none().gap(8).items_start().line_height("20px")
+      .when(Boolean(tip), (e) => e.tooltip(String(tip)))
       .child(div().w(LABEL).flex_none().truncate().text_color(t.muted).child(label))
       .child(h_flex().flex_1().min_w(0).gap(6).items_center().when(Boolean(marked), (e) => e.child(marked))
         .child(h_flex().min_w(0).flex_wrap().items_center().children(value)))
@@ -413,9 +446,9 @@ export class MachinesView {
       .when(n < parts.length - 1, (e) => e.child(div().pr(4).text_color(t.dim).child("›"))));
   }
 
-  /** NODE's buttons in one row (.ibtns), core's actions (PROPS'): the primary one raised, the others plain, as the
-   * Agents tab's; a machine's ⋯ (Show in Spaces, Look around from here…), the TUI view's row; those needing
-   * machines.sh wait for it; Remove… asks. @param {Node} node @param {any} props @param {any} graph */
+  /** NODE's buttons in one row (.ibtns), core's actions (PROPS'): the primary raised, the others plain; a machine's ⋯
+   * with core's menu ones (more()); those needing machines.sh wait for it; Check now says Checking… while it looks;
+   * Remove… asks. @param {Node} node @param {any} props @param {any} graph */
   buttons(t, node, props, graph) {
     const machine = node.kind === "machine", name = String(node.title);
     const actions = /** @type {any[]} */ (props.actions ?? []).filter((one) => one.id !== "copy");
@@ -427,9 +460,10 @@ export class MachinesView {
           .child(actButton(t, "machines-remove-yes", "Remove", "raised", true, (/** @type {any} */ cx) =>
             this.act("remove-yes", node, graph, cx))));
     }
-    const shown = actions.filter((one) => one.id !== "through"), around = actions.find((one) => one.id === "through");
-    const needs = (/** @type {string} */ id) => id !== "check";
-    const buttons = shown.map((one) => [one.id, one.label, one.primary ? "raised" : "plain"]);
+    const shown = actions.filter((one) => !one.menu), menu = actions.filter((one) => one.menu);
+    const needs = (/** @type {string} */ id) => id !== "check" && id !== "now";
+    const buttons = shown.map((one) => [one.id, one.id === "now" && this.asked === name ? CHECKING : one.label,
+      one.primary ? "raised" : "plain"]);
     if (node.kind === "mac" && !graph.nodes.some((/** @type {Node} */ one) => one.kind === "machine")) {
       return h_flex().flex_none().pt(2).child(actButton(t, "machines-add", "Add machine…", "raised", true,
         () => addMachine()));                   // none listed: the next step, the sidebar foot's (the TUI says its key)
@@ -437,17 +471,17 @@ export class MachinesView {
     if (!buttons.length && !machine) return null;
     return h_flex().flex_none().pt(2).gap(6).flex_wrap()            // wrapping, as the Agents tab's
       .children(buttons.map(([id, label, look]) => {
-        const usable = needs(id) ? Boolean(this.folder) : !(id === "check" && this.busy);
+        const usable = needs(id) ? Boolean(this.folder) : !this.busy;
         return actButton(t, `machines-act-${id}`, label, look, usable, (/** @type {any} */ cx) => this.act(id,
           node, graph, cx), needs(id) && !this.folder ? NO_PACKAGE : null);
       }))
-      .when(machine, (e) => e.child(this.more(t, node, around ? String(around.label) : null, graph)));
+      .when(machine, (e) => e.child(this.more(t, node, menu, graph)));
   }
 
-  /** ⋯ after a machine's buttons, its menu over it: Show in Spaces, and Look around from here… (./machines.sh
-   * through; LABEL, null where the machine cannot look around), as the TUI view's ⋯.
-   * @param {Node} node @param {string | null} label @param {any} graph */
-  more(t, node, label, graph) {
+  /** ⋯ after a machine's buttons, its menu over it: Show in Spaces, then core's MENU (Set up again, Remove…, Look
+   * around from here… where the machine can look around), as the TUI view's ⋯; those needing machines.sh wait for it.
+   * @param {Node} node @param {any[]} menu @param {any} graph */
+  more(t, node, menu, graph) {
     const trigger = div().id("machines-more").size(BUTTON).flex_none().flex().items_center().justify_center()
       .rounded(8).text_color(t.muted).cursor_pointer().tooltip(MORE).when(this.menuOpen, (e) => e.bg(t.raised))
       .hover((/** @type {any} */ s) => s.bg(t.hover).text_color(t.foreground)).child(icon("ellipsis", 14));
@@ -470,17 +504,19 @@ export class MachinesView {
       .trigger(trigger).when(this.menuOpen, (/** @type {any} */ e) => e.content(panelSurface(t,
         "machines-more-surface", 220).mb(4).p(4).gap(2)
         .child(row("show", SHOW, true, () => this.act("show", node, graph)))
-        .when(Boolean(label), (e) => e.child(row("through", String(label), Boolean(this.folder),
-          () => this.act("through", node, graph))))));
+        .children(menu.map((one) => row(String(one.id), String(one.label), Boolean(this.folder),
+          () => this.act(String(one.id), node, graph))))));
   }
 
-  /** Action ID on NODE: machines.sh in a terminal tab on this Mac (Remove asked first), a network's machines to add
-   * asked about, Check again, Show in Spaces. @param {string} id @param {Node} node @param {any} graph */
+  /** Action ID on NODE: machines.sh in a terminal tab on this Mac (Remove asked first; Update… its updates installed
+   * there), a network's machines to add asked about, Check again, Check now (its updates asked of the network), Show
+   * in Spaces. @param {string} id @param {Node} node @param {any} graph */
   act(id, node, graph, cx = null) {
     const name = String(node.title), folder = this.folder;
     if (this.still) return;
     if (id === "remove") return void this.ask(name, cx);
     if (id === "check") return void (cx && this.check(this.logged, cx));
+    if (id === "now") return void (cx && this.look(false, cx, name));
     if (id === "show") return void showInSpaces(name, networkUnder(graph.nodes, node.id));
     this.menuOpen = false;
     this.removing = null;
@@ -549,7 +585,7 @@ export class MachinesView {
 
   /** The properties' size as laid out, in px as set: where they may stand. @param {any} size */
   floatSized(size, cx) {
-    const width = unzoomed(size.width, zoom()), height = unzoomed(size.height, zoom()), was = this.floating.size;
+    const width = unzoomed(size.width, appZoom()), height = unzoomed(size.height, appZoom()), was = this.floating.size;
     if (Math.abs(width - was.width) < 1 && Math.abs(height - was.height) < 1) return;
     this.floating.size = { width, height };
     cx.notify();
@@ -559,14 +595,14 @@ export class MachinesView {
   moved(e, cx) {
     const lifted = this.floating.moving;
     if (lifted) {                                 // the properties dragged by their head
-      const to = dragTo(lifted, e.position, zoom());
+      const to = dragTo(lifted, e.position, appZoom());
       if (to && (to.x !== lifted.to?.x || to.y !== lifted.to?.y)) {
         lifted.to = to;
         cx.notify();
       }
       return;
     }
-    const to = this.drag && dragTo(this.drag, e.position, zoom());
+    const to = this.drag && dragTo(this.drag, e.position, appZoom());
     if (!this.drag || !to || (to.x === this.drag.to?.x && to.y === this.drag.to?.y)) return;
     this.drag.to = to;
     cx.notify();

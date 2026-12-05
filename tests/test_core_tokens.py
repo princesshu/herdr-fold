@@ -1,6 +1,6 @@
-"""Tests for core/tokens.py in a temporary HOME: every message's tokens from Claude's sessions, their subagents'
-files and Codex's token records, each message once, kept by the hour in an index that reads a file only where it grew;
-nothing of the agents' files written. The sessions are invented, in the shapes measured."""
+"""Tests for core/tokens.py in a temporary HOME: every message's tokens from each Claude account's sessions and
+subagents and Codex's records (its CODEX_HOME's), each once, kept by the hour and account in an index that reads a
+file only where it grew; nothing of the agents' written. The sessions are invented, in the shapes measured."""
 import contextlib
 import io
 import json
@@ -15,6 +15,7 @@ from support import PACKAGE, set_env
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
 import tokens  # noqa: E402
+import usage as accounts  # noqa: E402  (usage() below is a message's)
 
 HOUR = 3600
 TEN = 1794564000                # Friday, 13 November 2026, 10:00 UTC
@@ -88,7 +89,7 @@ class Home(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.home)
-        set_env(self, HOME=self.home)
+        set_env(self, HOME=self.home, CLAUDE_CONFIG_DIR=None, CODEX_HOME=None)
         self.state = os.path.join(self.home, ".local", "state", "herdr-fold")
 
     def write(self, rel, text, mode="w"):
@@ -423,6 +424,39 @@ class Index(Home):
             with open(os.path.join(self.state, "usage-index.json"), "w", encoding="utf-8") as f:
                 f.write(text)
             self.assertEqual(self.rows(), [])
+
+    def test_each_known_accounts_files_kept_by_its_key(self):
+        self.session(said("msg_01A", output=10))
+        work = os.path.join(self.home, ".claude-work")
+        self.write(f".claude-work/projects/-Users-dev-lumen-api/{OTHER}.jsonl", said("msg_02A", session=OTHER,
+                                                                                    output=5))
+        self.write(f".claude-later/projects/-Users-dev-lumen-api/{OTHER}.jsonl", said("msg_03A", output=1))
+        key = accounts.account_key("claude", work, self.home)
+        self.write(f".local/state/herdr-fold/limits/{key.replace(':', '-')}.json", json.dumps({"folder": work}))
+        tokens.index(self.state, self.home)
+        # .claude-later's status line never ran there: it is no account yet, its chats unread
+        self.assertEqual(sorted((row["agent"], row["account"], row["output"]) for row in self.rows()),
+                         [("claude", "claude", 10), ("claude", key, 5)])
+
+    def test_a_file_kept_before_accounts_is_its_agents_own(self):
+        self.session(said("msg_01A", output=10))
+        tokens.index(self.state, self.home)
+        path = os.path.join(self.state, "usage-index.json")
+        with open(path, encoding="utf-8") as f:
+            kept = json.load(f)
+        for entry in kept["files"].values():
+            del entry["account"]
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(kept, f)
+        self.assertEqual([(row["agent"], row["account"]) for row in self.rows()], [("claude", "claude")])
+
+    def test_codex_is_read_in_its_codex_home_alone(self):
+        self.rollout(meta() + turn(GPT) + record("resp_1", output_tokens=1))
+        set_env(self, CODEX_HOME=os.path.join(self.home, "codex-own"))
+        self.write(f"codex-own/sessions/2026/11/13/rollout-2026-11-13T10-00-00-{THREAD}.jsonl",
+                   meta() + turn(GPT) + record("resp_2", output_tokens=7))
+        tokens.index(self.state, self.home)
+        self.assertEqual([(row["account"], row["output"]) for row in self.rows()], [("codex", 7)])
 
     def test_the_command_reads_and_tells_what_is_left(self):
         self.session(said("msg_01A", output=10))

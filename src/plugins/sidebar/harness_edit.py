@@ -1,7 +1,7 @@
 # Generated from core/harness_edit.py by tools/build.py: change it there, then run /usr/bin/python3 tools/build.py
-"""The edits herdr-fold makes in an agent's own settings files, for harness.py: Claude's three settings.json and
-Codex's two config.toml alone, the file found by its layer's name, read again, changed at the one key the edit expects
-a value at, written whole; each edit gives the one that takes it back. The organization's files are never written."""
+"""The edits herdr-fold makes for harness.py: a key of Claude's settings.json, Codex's config.toml or the project's
+opencode.json (found by its layer's name, read again, changed where the edit expects), an @AGENTS.md line in a
+CLAUDE.md, a skill's relative link; each gives the one that takes it back. The organization's are never written."""
 import contextlib
 import json
 import os
@@ -14,7 +14,9 @@ sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import agent_setup as setup  # noqa: E402
 
 GLOBAL, PROJECT, LOCAL, MANAGED = setup.GLOBAL, setup.PROJECT, setup.LOCAL, setup.MANAGED
-LAYERS = {"claude": (GLOBAL, PROJECT, LOCAL), "codex": (GLOBAL, PROJECT)}       # the layers written: never Managed
+# the layers written, never Managed; OpenCode's: its project's instructions alone
+LAYERS = {"claude": (GLOBAL, PROJECT, LOCAL), "codex": (GLOBAL, PROJECT), "opencode": (PROJECT,)}
+LINKED = (".claude", ".agents")         # the skills folders a link is made in (<this>/skills), Claude's and Codex's
 MODE_KEY, EFFORT_KEY, ENABLED_KEY = ("permissions", "defaultMode"), ("effortLevel",), ("sandbox", "enabled")
 HOSTS_KEY = ("sandbox", "network", "allowedDomains")
 # what a key may be set to: Claude's modes as its settings name them, each agent's efforts, Codex's approval policies
@@ -44,9 +46,11 @@ class Refused(Exception):
 
 def place(agent, layer, folder, home):
     """The one file AGENT keeps LAYER in for FOLDER, made from the layer's name alone: Claude's three settings files,
-    Codex's two config.toml; ValueError for any other (the organization's is never written)."""
+    Codex's two config.toml, OpenCode's project opencode.json; ValueError for any other (the organization's never)."""
     if layer not in LAYERS.get(agent, ()) or not isinstance(folder, str) or not os.path.isabs(folder):
         raise ValueError("not a layer herdr-fold writes")
+    if agent == "opencode":
+        return setup.opencode_config(folder)
     if agent == "codex":
         return os.path.join(setup.codex_home(home) if layer == GLOBAL else os.path.join(folder, ".codex"),
                             "config.toml")
@@ -256,6 +260,94 @@ def toml_edit(text, edit):
     return "\n".join(lines), back
 
 
+def line_edit(text, edit):
+    """The rules TEXT with EDIT's line put in (at its place: the top, or where an Undo found it) or taken out, and the
+    edit that takes it back; Refused where TEXT holds it already, or not once (a file with a byte order mark: not
+    changed by line)."""
+    lines, line = text.split("\n"), edit["line"]
+    if text.startswith("\ufeff"):
+        raise Refused(NOT_EDITED)
+    found = [n for n, one in enumerate(lines) if one.strip() == line]
+    if edit["add"] and found or not edit["add"] and len(found) != 1:
+        raise Refused(STALE if edit["add"] or not found else NOT_EDITED)
+    if edit["add"]:
+        at = min(edit.get("at") or 0, len(lines))
+        lines.insert(at, line + "\r" * ("\r\n" in text))
+        return "\n".join(lines), {"file": edit["file"], "line": line, "add": False}
+    del lines[found[0]]
+    return "\n".join(lines), {"file": edit["file"], "line": line, "add": True, "at": found[0]}
+
+
+def line_checked(edit, folder):
+    """Whether EDIT's line is one herdr-fold puts in or takes out: "@AGENTS.md" in a CLAUDE.md of a folder Claude
+    reads ("@../AGENTS.md" in its .claude/CLAUDE.md), the AGENTS.md beside it."""
+    path, line = edit.get("file"), edit.get("line")
+    if not isinstance(path, str) or not os.path.isabs(path) or os.path.basename(path) != "CLAUDE.md":
+        return False
+    here = os.path.dirname(path)
+    here = os.path.dirname(here) if os.path.basename(here) == ".claude" else here
+    return here in setup.ancestors(folder) and line == "@" + os.path.relpath(
+        os.path.join(here, "AGENTS.md"), os.path.dirname(path)).replace(os.sep, "/") and type(edit.get("add")) is bool
+
+
+def skill_folders(folder, home):
+    """The folders a skill's link may reach: Claude's and Codex's skills folders in FOLDER's project and in HOME,
+    Codex's own."""
+    return {os.path.join(base, name, "skills") for base in setup.project_folders(folder) + [home]
+            for name in LINKED} | {os.path.join(setup.codex_home(home), "skills")}
+
+
+def link_checked(edit, folder, home):
+    """Whether EDIT is a skill's link herdr-fold makes ({"link"} with "to", relative, a skill's own folder beside the
+    skills folders) or takes out ({"unlink"}, "to" what it reads, "folders" those its making made): a link named as its
+    skill in .claude/skills or .agents/skills, in FOLDER or HOME."""
+    path, to = edit.get("link") or edit.get("unlink"), edit.get("to")
+    if not isinstance(path, str) or not isinstance(to, str) or not to or os.path.isabs(to) \
+            or ("link" in edit) == ("unlink" in edit):
+        return False
+    skills_folder, name = os.path.split(path)
+    target = os.path.normpath(os.path.join(skills_folder, to))
+    return plain(name) and name not in (".", "..") and os.sep not in name \
+        and skills_folder in {os.path.join(base, one, "skills") for base in (folder, home) for one in LINKED} \
+        and os.path.dirname(target) in skill_folders(folder, home) and os.path.basename(target) == name \
+        and target != path and all(one in (skills_folder, os.path.dirname(skills_folder))
+                                   for one in edit.get("folders") or [])
+
+
+def link_ready(edit, folder, home):
+    """EDIT's link as it is now, Refused where it is not what the edit expects: a link to make where nothing is yet,
+    its skill's folder a real one with its SKILL.md, the folders on its way no links; one to take out a link that reads
+    "to"."""
+    path, to = edit.get("link") or edit.get("unlink"), edit["to"]
+    shown = setup.shown(path, folder, home)
+    for one in (os.path.dirname(os.path.dirname(path)), os.path.dirname(path)):
+        if os.path.islink(one):
+            raise Refused(LINK.format(path=setup.shown(one, folder, home)))
+    if "unlink" in edit:
+        if not os.path.islink(path) or os.readlink(path) != to:
+            raise Refused(STALE.format(path=shown))
+        return
+    target = os.path.normpath(os.path.join(os.path.dirname(path), to))
+    if os.path.lexists(path) or os.path.islink(target) or not os.path.isfile(os.path.join(target, "SKILL.md")):
+        raise Refused(STALE.format(path=shown))
+
+
+def link_made(edit):
+    """EDIT's link made or taken out (the folders it made first, or those its making made after: out where empty),
+    and the edit that takes it back."""
+    path, to = edit.get("link") or edit.get("unlink"), edit["to"]
+    if "unlink" in edit:
+        os.unlink(path)
+        for one in sorted(edit.get("folders") or [], key=len, reverse=True):
+            with contextlib.suppress(OSError):
+                os.rmdir(one)               # one that holds anything stays
+        return {"link": path, "to": to}
+    made = [one for one in (os.path.dirname(os.path.dirname(path)), os.path.dirname(path)) if not os.path.lexists(one)]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    os.symlink(to, path, target_is_directory=True)
+    return {"unlink": path, "to": to, "folders": made}
+
+
 # what an edit may put at each key it changes, a test of the value: Claude's settings', their lists' items, Codex's
 CLAUDE_KEYS = {MODE_KEY: MODE_IDS.__contains__, ("model",): lambda value: plain(value, MODEL),
                EFFORT_KEY: CLAUDE_EFFORTS.__contains__, ENABLED_KEY: lambda value: isinstance(value, bool),
@@ -269,12 +361,17 @@ CLAUDE_LISTS = {**{("permissions", behavior): lambda value: setup.rule_text(valu
 CODEX_KEYS = {("model",): lambda value: plain(value, MODEL), ("model_reasoning_effort",): CODEX_EFFORTS.__contains__,
               ("approval_policy",): POLICIES.__contains__,
               ("sandbox_mode",): tuple(setup.SANDBOXES).__contains__}
+# OpenCode's instructions: a rules file in the project, by its path from the project's top
+OPENCODE_LISTS = {("instructions",): lambda value: plain(value) and value.endswith(".md") and not os.path.isabs(value)
+                  and ".." not in value.split("/") and "\\" not in value}
 
 
 def kind(agent, edit):
-    """The test of what EDIT may put at its key (CLAUDE_KEYS', CLAUDE_LISTS', CODEX_KEYS'; a skill's override, a
-    model's own effort); None for a key never changed."""
+    """The test of what EDIT may put at its key (CLAUDE_KEYS', CLAUDE_LISTS', CODEX_KEYS', OPENCODE_LISTS'; a skill's
+    override, a model's own effort); None for a key never changed."""
     key, listed = tuple(edit["key"]), "before" not in edit
+    if agent == "opencode":
+        return OPENCODE_LISTS.get(key) if listed else None
     if agent == "codex":
         return None if listed else CODEX_KEYS.get(key)
     if not listed and len(key) == 2 and key[0] == "skillOverrides" and plain(key[1]):
@@ -284,15 +381,25 @@ def kind(agent, edit):
     return (CLAUDE_LISTS if listed else CLAUDE_KEYS).get(key)
 
 
-def checked(agent, edit):
-    """EDIT as a plan makes one, else ValueError: a key herdr-fold changes, what it puts there that key's kind, what
-    it expects there told."""
+def checked(agent, edit, folder, home):
+    """EDIT as a plan makes one, else ValueError: a key herdr-fold changes ("agent" the one whose file it is, AGENT's by
+    default), what it puts there that key's kind, what it expects there told; a line or a link of its own kinds."""
+    if isinstance(edit, dict) and "file" in edit:
+        if not line_checked(edit, folder) or edit.get("at") is not None and (type(edit["at"]) is not int
+                                                                            or edit["at"] < 0):
+            raise ValueError("not a line herdr-fold changes")
+        return edit
+    if isinstance(edit, dict) and ("link" in edit or "unlink" in edit):
+        if not link_checked(edit, folder, home):
+            raise ValueError("not a link herdr-fold makes")
+        return edit
     if not isinstance(edit, dict) or not isinstance(edit.get("key"), list) or not edit["key"] \
-            or not all(isinstance(name, str) and name for name in edit["key"]):
+            or not all(isinstance(name, str) and name for name in edit["key"]) \
+            or edit.get("agent", agent) not in LAYERS:
         raise ValueError("not an edit")
     listed = "before" not in edit
     takes, puts = (edit.get("remove"), edit.get("add")) if listed else (edit["before"], edit.get("after"))
-    test = kind(agent, edit)
+    test = kind(edit.get("agent", agent), edit)
     if not test or takes is None and puts is None or not listed and same(takes, puts) \
             or puts is not None and test(puts) is not True \
             or any(edit.get(name) is not None and (type(edit[name]) is not int or edit[name] < 0)
@@ -303,30 +410,40 @@ def checked(agent, edit):
 
 def changed(agent, folder, home, edits):
     """EDITS tried in order on each file as it is now, nothing written: ({path: (its text, the text they make)}, the
-    edits that take them back, the last first). Refused in the panel's words; ValueError for an edit no plan makes."""
-    texts, undo = {}, []
+    links they make or take out, the edits that take the files back, the last first). Refused in the panel's words;
+    ValueError for an edit no plan makes."""
+    texts, links, undo = {}, [], []
     for edit in edits if isinstance(edits, list) and edits else [None]:
-        path = place(agent, checked(agent, edit).get("layer"), folder, home)
+        edit = checked(agent, edit, folder, home)
+        if "link" in edit or "unlink" in edit:
+            link_ready(edit, folder, home)
+            links.append(edit)
+            continue
+        owner = edit.get("agent", agent)
+        path = edit["file"] if "file" in edit else place(owner, edit.get("layer"), folder, home)
         try:
             was, now = texts[path] if path in texts else [text_of(path)] * 2
-            now, back = (toml_edit if agent == "codex" else json_edit)(now, edit)
+            if "file" in edit and not os.path.isfile(path):
+                raise Refused(STALE)                # a line goes in a CLAUDE.md that is there, never a new one
+            now, back = line_edit(now, edit) if "file" in edit else (toml_edit if owner == "codex" else json_edit)(
+                now, edit)
         except Refused as why:
             raise Refused(why.args[0].format(path=setup.shown(path, folder, home))) from None
         texts[path] = (was, now)
-        undo.insert(0, {"layer": edit["layer"], **back})
-    return texts, undo
+        undo.insert(0, {**{name: edit[name] for name in ("layer", "agent") if name in edit}, **back})
+    return texts, links, undo
 
 
 def apply(agent, folder, home, edits):
-    """EDITS (a plan's, or an answer's "undo") made, each file read again and written once: {"applied": True, "error":
-    None, "undo": the edits that take them back, "made" where they made the file}; else nothing written (a file
-    written before one that failed put back) and {"applied": False, "error": why, "undo": []}. ValueError: no plan's."""
+    """EDITS (a plan's, or an answer's "undo") made, each file read again and written once, each link made or taken
+    out: {"applied": True, "error": None, "undo": the edits back, "made" where they made the file}; else nothing written
+    (what was, put back) and {"applied": False, "error": why, "undo": []}. ValueError: no plan's."""
     try:
-        texts, undo = changed(agent, folder, home, edits)
+        texts, links, undo = changed(agent, folder, home, edits)
     except Refused as why:
         return {"applied": False, "error": str(why), "undo": []}
-    written = []
-    made = {place(agent, edit["layer"], folder, home) for edit in edits if edit.get("made")}
+    written, done = [], []
+    made = {place(edit.get("agent", agent), edit["layer"], folder, home) for edit in edits if edit.get("made")}
     try:
         for path, (was, now) in texts.items():
             written.append((path, was, os.path.lexists(path)))
@@ -334,12 +451,19 @@ def apply(agent, folder, home, edits):
                 os.unlink(path)
             else:
                 put(path, now)
+        for edit in links:
+            written.append((edit.get("link") or edit.get("unlink"), None, None))
+            done.insert(0, link_made(edit))
     except OSError:
-        for path, was, existed in written[:-1]:
+        for back in done:
+            with contextlib.suppress(OSError):
+                link_made(back)
+        for path, was, existed in [one for one in written[:-1] if one[1] is not None]:
             with contextlib.suppress(OSError):
                 put(path, was) if existed else os.unlink(path)
         return {"applied": False, "error": UNWRITTEN.format(path=setup.shown(written[-1][0], folder, home)),
                 "undo": []}
-    new = {path for path, _, existed in written if not existed}
-    return {"applied": True, "error": None, "undo": [
-        dict(back, made=True) if place(agent, back["layer"], folder, home) in new else back for back in undo]}
+    new = {path for path, was, existed in written if was is not None and not existed}
+    return {"applied": True, "error": None, "undo": done + [
+        dict(back, made=True) if "layer" in back and place(back.get("agent", agent), back["layer"], folder, home)
+        in new else back for back in undo]}

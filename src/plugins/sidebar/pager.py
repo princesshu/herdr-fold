@@ -2,7 +2,9 @@
 closes the preview tab. It runs the pipeline itself so the keys stay the terminal's, and lets only colors through (no
 cursor moves, titles or clipboard). Usage: HERDR_FOLD_SPEC_FILE=PATH pager.py (preview.py writes each spec there)."""
 import base64
+import functools
 import json
+import math
 import os
 import re
 import shutil
@@ -12,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -24,7 +27,7 @@ import runs  # noqa: E402
 from preview import Herdr  # noqa: E402
 from screen import CHOSEN_CHIP, MAIN_BUTTON, Style, char_width, width  # noqa: E402
 from theme import Theme  # noqa: E402
-from vt import Key, Mouse  # noqa: E402
+from vt import WHEEL, Key, Mouse  # noqa: E402
 
 # any escape sequence: CSI, OSC (ended by BEL or ST, or by the line), DCS SOS PM APC (ended by ST), or ESC and one more
 ESCAPE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[PX^_][^\x1b]*(?:\x1b\\)?|.?)", re.S)
@@ -47,6 +50,15 @@ BLOCKS = " ▁▂▃▄▅▆▇█"          # a cell's eighths, filled from it
 RATIOS = ((1, 1), (4, 3), (3, 2), (16, 9), (21, 9), (5, 4), (2, 3), (3, 4), (9, 16), (4, 5))
 FINDER = "Show in Finder"
 AGAIN = "Ask for Another"
+STEPS = tuple(level / 100 for level in media.ZOOMS)                # the zoom's levels + and − step through
+LEVELS = (None, *(level / 100 for level in media.ZOOM_MENU))       # its level's popup and the right click's: Fit first
+NEAR = 1e-3                   # two levels this close are one (a level the wheel reached)
+SETTLE = 0.25                 # seconds a zoom or a move stays before the part in view is drawn sharp (the app's FIT)
+NOTCH = 1.25                  # a Ctrl + wheel notch's zoom
+PAN, WHEELED = (2, 1), (6, 3)     # cells an arrow (h j k l) and a wheel's notch move a zoomed picture: across, down
+SHARP_ENOUGH = 0.98           # a PNG this sharp of what the pane shows needs no sharper part
+PAST = 0.25                   # of what shows, each side, a sharp part is drawn past it: a short move needs no new one
+ZOOM_KEYS = {"+", "=", "-", "0", "1"}
 
 
 def stop(proc):
@@ -475,13 +487,97 @@ def cell(term):
     return (pixels[0] / columns, pixels[1] / rows) if pixels else (CELL_PX, CELL_PX * CELL)
 
 
-def fit(columns, rows, width, height, size=None):
-    """Where a WIDTH x HEIGHT picture goes in COLUMNS x ROWS cells of SIZE (cell's): never past its own size, its
-    aspect kept, centered. (row, column, its columns, its rows): both given, the terminal works neither out."""
-    cw, ch = size or (CELL_PX, CELL_PX * CELL)
-    scale = min(1, columns * cw / width, rows * ch / height)
-    wide, tall = min(columns, max(1, round(width * scale / cw))), min(rows, max(1, round(height * scale / ch)))
-    return (rows - tall) // 2, (columns - wide) // 2, wide, tall
+@functools.lru_cache(maxsize=None)
+def density():
+    """The screen's pixels a point (2 on a Retina screen), as macOS says it (AppKit, asked once; 2 where it says
+    nothing), 1 elsewhere: a picture's 100% is a pixel a point and a PDF's a point a point, as in the Herdr app."""
+    if sys.platform != "darwin":
+        return 1.0
+    done = media.run(["osascript", "-l", "JavaScript", "-e",
+                      "ObjC.import('AppKit'); $.NSScreen.mainScreen.backingScaleFactor"], 5, text=True)
+    try:
+        return max(1.0, float(done.stdout)) if done and done.returncode == 0 else 2.0
+    except ValueError:
+        return 2.0
+
+
+def label(level):
+    """A zoom LEVEL's words: Fit (None), else its percent."""
+    return "Fit" if level is None else f"{round(level * 100)}%"
+
+
+LEVEL_OF = {label(one): one for one in LEVELS}                     # a popup's choice, its level
+
+
+def stepped(level, fit, way):
+    """The level + (WAY 1) or − (-1) leads to from LEVEL (None: Fit, which shows at FIT): the next step past it, 800%
+    at most; below the steps over Fit, Fit."""
+    now = fit if level is None else level
+    if way > 0:
+        return next((step for step in STEPS if step > now + NEAR), STEPS[-1])
+    return None if level is None else next((step for step in reversed(STEPS) if fit + NEAR < step < now - NEAR), None)
+
+
+def glided(level, fit, factor):
+    """LEVEL (None: Fit, at FIT) times FACTOR, as Ctrl + wheel takes it: any level, Fit at the least, 800% at most."""
+    to = (fit if level is None else level) * factor
+    return None if to <= fit + NEAR else min(STEPS[-1], to)
+
+
+def zoom_control(level, fit):
+    """The status row's zoom: − (faint at Fit), the level (a click lists the levels), + (faint at 800%); its text and
+    each part's cells and action, as controls() gives them."""
+    out, into = level is not None, (fit if level is None else level) < STEPS[-1] - NEAR
+    minus, plus = ("−" if out else f"{FAINT}−{BAR}"), ("+" if into else f"{FAINT}+{BAR}")
+    return f" {minus} {label(level):<4} {plus} ", [(0, 3, "out"), (3, 7, "levels"), (7, 10, "in")]
+
+
+def window(own, cells, size, scale, centre=None):
+    """Where a picture of OWN size (its own units) shows in CELLS (columns, rows) of SIZE px at SCALE px a unit about
+    CENTRE (None: its middle): its row, column, columns and rows, the part (x, y, w, h) they show, and the centre kept
+    so its edges never leave the box's (an axis it does not fill: centred, as Fit has it)."""
+    spots, part, kept = [], [], []
+    for whole, count, px, at in zip(own, cells, size, centre or (own[0] / 2, own[1] / 2)):
+        if whole * scale <= count * px + 0.5:
+            used = min(count, max(1, round(whole * scale / px)))
+            spots, part, kept = spots + [((count - used) // 2, used)], part + [(0, whole)], kept + [whole / 2]
+        else:
+            half = count * px / 2 / scale
+            middle = min(max(at, half), whole - half)
+            spots, part, kept = spots + [(0, count)], part + [(middle - half, 2 * half)], kept + [middle]
+    (column, wide), (row, tall) = spots
+    return row, column, wide, tall, (part[0][0], part[1][0], part[0][1], part[1][1]), tuple(kept)
+
+
+def about(centre, at, view, old, new):
+    """The centre that keeps what is at AT (px from the box's top left, of VIEW px) there, the scale going from OLD to
+    NEW px a unit."""
+    return tuple(middle + (point - span / 2) * (1 / old - 1 / new) for middle, point, span in zip(centre, at, view))
+
+
+def crop(rect, part, shape):
+    """RECT (own units) as the pixels (x, y, w, h, one at least) of a PNG of SHAPE that shows PART of the picture."""
+    across, down = shape[0] / part[2], shape[1] / part[3]
+    x, y = round((rect[0] - part[0]) * across), round((rect[1] - part[1]) * down)
+    x, y = min(max(0, x), shape[0] - 1), min(max(0, y), shape[1] - 1)
+    return x, y, max(1, min(shape[0] - x, round(rect[2] * across))), max(1, min(shape[1] - y, round(rect[3] * down)))
+
+
+def inside(rect, part):
+    """Whether RECT lies inside PART (both x, y, w, h)."""
+    return part[0] <= rect[0] + NEAR and part[1] <= rect[1] + NEAR and rect[0] + rect[2] <= part[0] + part[2] + NEAR \
+        and rect[1] + rect[3] <= part[1] + part[3] + NEAR
+
+
+def wanted(rect, own, scale, raster):
+    """The part to draw sharp for RECT (in view) of a picture of OWN size at SCALE px a unit: PAST of it more each
+    side, inside it, whole units outward; and its PNG's px (an image's never past its pixels, LARGEST at most)."""
+    more = (rect[2] * PAST, rect[3] * PAST)
+    x, y = max(0, math.floor(rect[0] - more[0])), max(0, math.floor(rect[1] - more[1]))
+    w = max(1, int(min(own[0], math.ceil(rect[0] + rect[2] + more[0]))) - x)
+    h = max(1, int(min(own[1], math.ceil(rect[1] + rect[3] + more[1]))) - y)
+    k = min(min(scale, 1) if raster else scale, media.LARGEST / max(w, h))
+    return (x, y, w, h), (max(1, round(w * k)), max(1, round(h * k)))
 
 
 def kitty(data, columns, rows, crop=None, image=PICTURE):
@@ -515,18 +611,23 @@ def width_px(columns, cw=CELL_PX):
 
 
 class Picture:
-    """An image, an SVG or a page drawn in the pane, fitted and centered: o opening it in the browser, q or Esc closing
-    the tab; an image an agent made (TOLD) with where it came from under it. Its PNG is made in a folder of its own,
-    gone at close()."""
+    """An image, an SVG or a page drawn in the pane, at Fit fitted and centered, an image or an SVG zoomed and moved:
+    o opening it in the browser, q or Esc closing the tab; an image an agent made (TOLD) with where it came from under
+    it. Its PNGs are made in a folder of its own, gone at close()."""
 
     def __init__(self, path, title, image=PICTURE, told=False):
         self.path, self.title, self.note, self.image = path, title, None, image      # IMAGE: its id, one of two
         self.work = tempfile.mkdtemp(prefix="herdr-fold-picture.")
         self.opens, self.lead = media.browsable(), ""
-        self.drawn = filekinds.kind_of(path) in ("svg", "html")  # WebKit draws it, sharp at any width
+        kind = filekinds.kind_of(path)
+        self.drawn = kind in ("svg", "html")                     # WebKit draws it, sharp at any width
         self.ready = not self.drawn                              # its helper compiled at its first draw
         self.cell = (CELL_PX, CELL_PX * CELL)                    # the pane's, as its terminal says at each draw
         self.origin = self.pixels = None                         # where it came from, asked on a thread (runs.py's)
+        self.zooms, self.raster = kind in ("image", "svg"), kind == "image"
+        self.level = self.centre = self.grab = self.owned = None     # its zoom (None: Fit), its middle, a drag
+        self.fit, self.scale, self.moved, self.sharp = 1.0, None, 0.0, {}    # Fit's level, px a unit, a part drawn
+        self.box, self.view, self.size, self.row, self.spans = (0, 0, 1, 1), (1, 1), (80, 24), None, []
         self.asking = threading.Thread(target=self.ask, daemon=True) if told else None
         if self.asking:
             self.asking.start()
@@ -553,12 +654,32 @@ class Picture:
         return False
 
     def shown(self):
-        return self.note, self.origin
+        return self.note, self.origin, self.level, self.centre, self.settled()
+
+    def settled(self):
+        """Whether the zoom and the place have stayed SETTLE: what shows is drawn sharp then."""
+        return time.monotonic() - self.moved >= SETTLE
 
     def status(self):
         if self.note:
             return self.note
         return f"{self.title}{browse_hint(self.path) if self.opens else ''}"
+
+    def zoom_lead(self):
+        """Its zoom at the status row's start, and its parts' cells; none where it does not zoom."""
+        return zoom_control(self.level, self.fit) if self.zooms else ("", [])
+
+    def own(self, shape):
+        """Its own size, its zoom's 100%: an image's pixels, an SVG's own px (WebKit's), a page as drawn for the box
+        (made of SHAPE px)."""
+        kind = filekinds.kind_of(self.path)
+        if kind == "html":
+            return shape[0] / density(), shape[1] / density()
+        if self.owned is None:
+            told = media.pixels(self.path) if kind == "image" else media.own_size(self.path, self.work)
+            self.owned = tuple(told) if told else (shape[0] / media.DENSITY, shape[1] / media.DENSITY) \
+                if kind == "svg" else tuple(shape)
+        return self.owned
 
     def png(self, columns, rows):
         """The picture as a PNG with the pixels COLUMNS x ROWS cells show: its longer side, the pane's height for a
@@ -577,10 +698,12 @@ class Picture:
             self.asking = None
         lines = self.lines()
         room = max(1, height - 1 - (len(lines) + 1 if lines else 0))
+        self.size, self.row = (columns, height), height - 1
         out = [self.taken(), "\x1b[0m\x1b[2J", self.place(columns, room)]
         out += [f"\x1b[{room + 2 + n};3H{FAINT}{visible(line, max(1, columns - 4))}\x1b[0m"
                 for n, line in enumerate(lines)]
-        out.append(last_row(height, bar(self.status(), columns, self.lead)))
+        lead, self.spans = self.zoom_lead()
+        out.append(last_row(height, bar(self.status(), columns, lead + self.lead)))
         term.write("".join(out))
         term.flush()
 
@@ -596,19 +719,120 @@ class Picture:
             self.ready = True
 
     def place(self, columns, rows, left=0, made_for=None, top=0):
-        """The picture fitted to COLUMNS x ROWS cells from column LEFT and row TOP, as escapes, its PNG made for
-        MADE_FOR (columns, rows) when given (a side, dragged: made once); "" where it cannot be shown."""
+        """The picture in COLUMNS x ROWS cells from column LEFT and row TOP, as escapes: at Fit fitted, never larger
+        than it is, else at its level about its centre, cut at the box's edges; its PNG made for MADE_FOR (columns,
+        rows) when given (a side, dragged: made once); "" where it cannot be shown."""
         made = self.png(*(made_for or (columns, rows)))
         shape = media.size(made) if made else None
         if not shape:
             self.note = self.note or f"{self.title}: cannot be shown here{browse_hint(self.path) if self.opens else ''}"
             return ""
-        row, column, wide, tall = fit(columns, rows, *shape, self.cell)
-        with open(made, "rb") as f:
-            return f"\x1b[{top + row + 1};{left + column + 1}H" + kitty(f.read(), wide, tall, image=self.image)
+        own, (cw, ch) = self.own(shape), self.cell
+        fitted = min(density(), columns * cw / own[0], rows * ch / own[1])
+        self.fit, self.box, self.view = fitted / density(), (left, top, columns, rows), (columns * cw, rows * ch)
+        self.scale = fitted if self.level is None else self.level * density()
+        row, column, wide, tall, rect, self.centre = window(own, (columns, rows), self.cell, self.scale, self.centre)
+        png, part = self.source(0, rect, own, made, shape)
+        with open(png, "rb") as f:
+            return f"\x1b[{top + row + 1};{left + column + 1}H" + kitty(f.read(), wide, tall, part, self.image)
+
+    def source(self, page, rect, own, made, shape):
+        """The PNG to show RECT (own units) of PAGE from, and its crop (None: all of it): MADE (of SHAPE) at Fit or
+        while the zoom moves, else a part drawn sharp (media.region()), kept while it serves."""
+        need = min(self.scale, 1) if self.raster else self.scale
+        part = crop(rect, (0, 0, *own), shape)
+        if self.level is None or shape[0] / own[0] >= need * SHARP_ENOUGH:
+            return made, None if part == (0, 0, *shape) else part
+        had = self.sharp.get(page)
+        if had and media.size(had[0]) and inside(rect, had[1]) and had[2][0] / had[1][2] >= need * SHARP_ENOUGH:
+            return had[0], crop(rect, had[1], had[2])
+        if self.settled():
+            sharp, out = wanted(rect, own, self.scale, self.raster)
+            drawn = media.region(self.path, page, sharp, out, self.work)
+            if drawn:
+                self.sharp[page] = (drawn, sharp, out)
+                return drawn, crop(rect, sharp, out)
+        return made, part
+
+    def zoom_to(self, level, at=None):
+        """LEVEL (None: Fit), what is at AT (px from the box's top left; None: its middle) kept there."""
+        if self.scale and self.centre:
+            new = (self.fit if level is None else level) * density()
+            self.centre = about(self.centre, at or (self.view[0] / 2, self.view[1] / 2), self.view, self.scale, new)
+        self.level, self.moved = level, time.monotonic()
+
+    def pan(self, across, down):
+        """What shows moved ACROSS and DOWN cells, never past its edges (place() keeps it inside)."""
+        if self.scale and self.centre:
+            self.centre = (self.centre[0] + across * self.cell[0] / self.scale,
+                           self.centre[1] + down * self.cell[1] / self.scale)
+            self.moved = time.monotonic()
+
+    def act(self, action):
+        """The status row's zoom pressed: − or + a step, the level its popup over it (returned for the loop)."""
+        if action == "levels":
+            return Popup(self.levels(), self.row, 3, *self.size)
+        self.zoom_to(stepped(self.level, self.fit, -1 if action == "out" else 1))
+        return None
+
+    def zoom_key(self, event):
+        """Whether EVENT, a key, zoomed or moved it: + or = in, − out, 0 Fit, 1 100%, arrows and h j k l a step,
+        Space and the page keys a screen."""
+        key = event.char if event.name == "char" else event.name
+        screen = max(1, self.box[3] - 1)
+        moves = {"left": (-PAN[0], 0), "h": (-PAN[0], 0), "right": (PAN[0], 0), "l": (PAN[0], 0), "up": (0, -PAN[1]),
+                 "k": (0, -PAN[1]), "down": (0, PAN[1]), "j": (0, PAN[1]), " ": (0, screen), "pagedown": (0, screen),
+                 "pageup": (0, -screen)}
+        if event.ctrl or event.alt:
+            return False
+        if key in ("+", "="):
+            self.zoom_to(stepped(self.level, self.fit, 1))
+        elif key == "-":
+            self.zoom_to(stepped(self.level, self.fit, -1))
+        elif key in ("0", "1"):
+            self.zoom_to(None if key == "0" else 1.0)
+        elif key in moves:
+            self.pan(*moves[key])
+        else:
+            return False
+        return True
+
+    def at(self, event):
+        """EVENT's cell as px from the box's top left (its middle), and whether it is inside the box."""
+        left, top, columns, rows = self.box
+        x, y = event.x - left, event.y - top
+        return ((x + 0.5) * self.cell[0], (y + 0.5) * self.cell[1]), 0 <= x < columns and 0 <= y < rows
+
+    def mouse(self, event):
+        """The mouse on it: Ctrl + wheel zooms about the pointer, the wheel moves it (Shift, a sideways one: across),
+        a drag moves it in whole cells."""
+        point, within = self.at(event)
+        if event.kind in WHEEL and event.ctrl and event.kind in WHEEL[:2]:
+            self.zoom_to(glided(self.level, self.fit, NOTCH if event.kind == "wheel_up" else 1 / NOTCH), point)
+        elif event.kind in WHEEL:
+            way = -1 if event.kind in ("wheel_up", "wheel_left") else 1
+            if event.shift or event.kind in WHEEL[2:]:
+                self.pan(way * WHEELED[0], 0)
+            else:
+                self.pan(0, way * WHEELED[1])
+        elif event.kind == "press" and event.button == 0 and within:
+            self.grab = (event.x, event.y, self.centre)
+        elif self.grab and event.kind == "move" and event.button == 0 and self.scale:
+            x, y, centre = self.grab
+            self.centre = (centre[0] - (event.x - x) * self.cell[0] / self.scale,
+                           centre[1] - (event.y - y) * self.cell[1] / self.scale)
+            self.moved = time.monotonic()
+        elif self.grab and event.kind in ("release", "move"):
+            self.grab = None
+        return True
 
     def handle(self, event):
-        """React to EVENT; False when the pager should end."""
+        """React to EVENT; False when the pager should end, a Popup to open over it."""
+        if isinstance(event, Mouse):
+            action = clicked(event, self.row, self.spans)
+            if action:
+                return self.act(action) or True
+            return self.mouse(event) if self.zooms else True
         if not isinstance(event, Key):
             return True
         self.note = None
@@ -617,16 +841,26 @@ class Picture:
             return False
         if key == "o" and self.opens:
             self.note = shut(self.path)
+        elif self.zooms:
+            self.zoom_key(event)
         return True
 
+    def levels(self):
+        """The zoom's levels as a menu's choices, the one shown checked (a level between them: none)."""
+        return [(label(one), self.level is None if one is None else self.level is not None
+                 and abs(self.level - one) < NEAR) for one in LEVELS]
+
     def choices(self):
-        """A right click's menu: where o opens it; an agent's picture in the Finder and another asked of its chat."""
+        """A right click's menu: its zoom's levels; where o opens it; an agent's picture in the Finder and another
+        asked of its chat."""
         made = filekinds.kind_of(self.path) in ("image", "audio", "video") and self.opens
-        return [(browse(self.path), None)] * bool(self.opens) + [(FINDER, None)] * bool(
+        return self.levels() * self.zooms + [(browse(self.path), None)] * bool(self.opens) + [(FINDER, None)] * bool(
             made and sys.platform == "darwin") + [(AGAIN, None)] * bool(self.origin) + [(CLOSE, None)]
 
     def choose(self, choice):
-        if self.opens and choice == browse(self.path):
+        if self.zooms and choice in LEVEL_OF:
+            self.zoom_to(LEVEL_OF[choice])
+        elif self.opens and choice == browse(self.path):
             self.note = shut(self.path)
         elif choice == FINDER:
             self.note = None if media.reveal(self.path) else "The Finder is not on this machine"
@@ -675,6 +909,9 @@ class Clip(Picture):
     def png(self, columns, rows):
         return self.read(columns).get("png")
 
+    def own(self, shape):
+        return tuple((self.clip or {}).get("pixels") or shape)
+
     def place(self, columns, rows, left=0, made_for=None, top=0):
         """A video as a picture is placed; audio's waveform WAVE rows high (its loudest step the whole height),
         centered in COLUMNS x ROWS cells."""
@@ -690,33 +927,45 @@ class Clip(Picture):
             + "\x1b[0m" for row in range(tall))
 
 
-def layout(sizes, columns, ratio=CELL):
-    """Where a PDF's pages (SIZES, each width and height) go COLUMNS wide, one under another a GAP apart, in cells RATIO
-    times as high as wide: each one's first row and rows, and the rows they all take."""
-    places, top = [], 0
-    for wide, tall in sizes:
-        rows = max(1, round(tall / wide * columns / ratio))
-        places.append((top, rows))
-        top += rows + GAP
-    return places, max(0, top - GAP)
+def pdf_cells(sizes, scales, size):
+    """Where a PDF's pages (SIZES, each width and height in points) go at SCALES (px a point, each page's) in cells of
+    SIZE px, one under another a GAP apart, the narrower centred: each one's first row, rows, first column and
+    columns, and the columns and rows they all take."""
+    spans = [(max(1, round(wide * scale / size[0])), max(1, round(tall * scale / size[1])))
+             for (wide, tall), scale in zip(sizes, scales)]
+    columns, places, top = max([wide for wide, _ in spans] or [1]), [], 0
+    for wide, tall in spans:
+        places.append((top, tall, (columns - wide) // 2, wide))
+        top += tall + GAP
+    return places, columns, max(0, top - GAP)
+
+
+def pdf_point(places, column, row):
+    """The page at COLUMN, ROW of a PDF's cells (pdf_cells()' PLACES), else the nearest, and where from it, 0 to 1
+    across and down (past them beside it)."""
+    page = min(range(len(places)), key=lambda n: max(0, places[n][0] - row, row - places[n][0] - places[n][1]))
+    top, tall, left, wide = places[page]
+    return page, (column - left) / wide, (row - top) / tall
 
 
 class Pdf(Picture):
-    """A PDF's pages one under another, as wide as the pane and a row apart, scrolled by the wheel and the pager's
-    moves; o opens it in the browser, q or Esc closes the tab. Each page is made a PNG as it comes into view."""
+    """A PDF's pages one under another a row apart, at Fit each as wide as the pane allows and never larger than it
+    is, else all at the zoom's level; scrolled by the wheel and the pager's moves, moved across too where wider than
+    the pane; o opens it in the browser, q or Esc closes the tab. Each page is made a PNG as it comes into view."""
 
     def __init__(self, path, title):
         super().__init__(path, title)
-        self.top, self.rows, self.sizes, self.places, self.total, self.placed = 0, 1, None, [], 0, 0
-        self.ready = False                                       # its pages measured at its first draw
+        self.top, self.left, self.rows, self.wide, self.sizes, self.alone, self.places = 0, 0, 1, 1, None, None, []
+        self.total, self.columns, self.offset, self.placed = 0, 1, 0, 0     # its cells; where its first column shows
+        self.zooms, self.ready = True, False                     # its pages measured at its first draw
 
     def shown(self):
-        return self.top, self.note
+        return self.top, self.left, self.note, self.level, self.settled()
 
     def page(self):
         """The page at the middle of the pane, from 0."""
         middle = self.top + self.rows // 2
-        return max([n for n, (first, _) in enumerate(self.places) if first <= middle] or [0])
+        return max([n for n, (first, *_) in enumerate(self.places) if first <= middle] or [0])
 
     def status(self):
         if self.note:
@@ -733,44 +982,93 @@ class Pdf(Picture):
     def taken(self):
         return "".join(gone(PICTURE + n) for n in range(self.placed))
 
+    def laid(self, level):
+        """Its pages' cells at LEVEL (None: Fit, each at most its own size and as wide as the pane's room)."""
+        sizes = self.sizes or self.alone or []
+        scales = [min(density(), self.wide * self.cell[0] / wide) if level is None else level * density()
+                  for wide, _ in sizes]
+        return pdf_cells(sizes, scales, self.cell), scales
+
     def place(self, columns, rows, left=0):
         """The pages in view, COLUMNS wide less a column of air each side, ROWS high, as escapes: a page cut by the
-        pane's edge shows its part in view."""
-        wide, self.rows = max(1, columns - 2), rows
-        width, ratio = width_px(wide, self.cell[0]), self.cell[1] / self.cell[0]
-        first = None if self.sizes else media.page_png(self.path, 0, width, self.work)
-        self.places, self.total = layout(self.sizes or ([media.size(first)] if first else []), wide, ratio)
+        pane's edges shows its part in view, made sharp once the zoom has stayed."""
+        self.wide, self.rows = max(1, columns - 2), rows
+        width = width_px(self.wide, self.cell[0])
+        if not self.sizes and not self.alone:    # no helper: the first page alone, through sips, as wide as the room
+            first = media.page_png(self.path, 0, width, self.work)
+            self.alone = [[n / density() for n in media.size(first)]] if first else None
+        (self.places, self.columns, self.total), scales = self.laid(self.level)
+        self.fit = self.laid(None)[1][self.page()] / density() if self.places else 1.0
         self.top = max(0, min(self.top, self.total - rows))
+        self.left = max(0, min(self.left, self.columns - self.wide))
+        self.offset = (self.wide - self.columns) // 2 if self.columns <= self.wide else -self.left
         out, self.placed = [], 0
-        for n, (start, tall) in enumerate(self.places):
+        for n, (start, tall, first, wide) in enumerate(self.places):
             seen, end = max(start, self.top), min(start + tall, self.top + rows)
-            made = media.page_png(self.path, n, width, self.work) if seen < end else None
+            shown_from, shown_to = max(0, first + self.offset), min(self.wide, first + self.offset + wide)
+            made = media.page_png(self.path, n, width, self.work) if seen < end and shown_from < shown_to else None
             shape = media.size(made) if made else None
             if not shape:
                 continue
-            above, below = round((seen - start) / tall * shape[1]), round((end - start) / tall * shape[1])
-            with open(made, "rb") as f:
-                out.append(f"\x1b[{seen - self.top + 1};{left + 2}H" + kitty(
-                    f.read(), wide, end - seen, (0, above, shape[0], max(1, below - above)), PICTURE + self.placed))
+            own, self.scale = (self.sizes or self.alone)[n], scales[n]
+            rect = ((shown_from - first - self.offset) / wide * own[0], (seen - start) / tall * own[1],
+                    (shown_to - shown_from) / wide * own[0], (end - seen) / tall * own[1])
+            png, part = self.source(n, rect, own, made, shape)
+            with open(png, "rb") as f:
+                out.append(f"\x1b[{seen - self.top + 1};{left + 2 + shown_from}H" + kitty(
+                    f.read(), shown_to - shown_from, end - seen, part or (0, 0, *media.size(png)),
+                    PICTURE + self.placed))
             self.placed += 1
         if not self.places:
             self.note = self.note or f"{self.title}: cannot be shown here{browse_hint(self.path) if self.opens else ''}"
         return "".join(out)
 
+    def zoom_to(self, level, at=None):
+        """LEVEL (None: Fit) for every page, what is at AT (px from the pages' room's top left; None: its middle) kept
+        there: its page and where in it."""
+        if self.places:
+            column, row = (at[0] / self.cell[0], at[1] / self.cell[1]) if at else (self.wide / 2, self.rows / 2)
+            page, across, down = pdf_point(self.places, column - self.offset, self.top + row)
+            (places, columns, _), _ = self.laid(level)
+            top, tall, first, wide = places[page]
+            offset = (self.wide - columns) // 2 if columns <= self.wide else 0
+            self.left = round(first + across * wide - column + offset) if columns > self.wide else 0
+            self.top = max(0, round(top + down * tall - row))
+        self.level, self.moved = level, time.monotonic()
+
+    def pan(self, across, down):
+        self.left = max(0, min(self.columns - self.wide, self.left + across))
+        self.scroll(down)
+
+    def at(self, event):
+        """EVENT's cell as px from the pages' room's top left (a column in from the pane's), and whether it is in it."""
+        x, y = event.x - 1, event.y
+        return ((x + 0.5) * self.cell[0], (y + 0.5) * self.cell[1]), 0 <= x < self.wide and 0 <= y < self.rows
+
+    def mouse(self, event):
+        """The mouse on it: Ctrl + wheel zooms about the pointer, the wheel scrolls it (Shift, a sideways one:
+        across), a drag moves it in whole cells."""
+        if self.grab and event.kind == "move" and event.button == 0:
+            x, y, (left, top) = self.grab
+            self.left, self.top = left, top
+            self.pan(x - event.x, y - event.y)
+            self.moved = time.monotonic()
+            return True
+        if event.kind == "press" and event.button == 0 and self.at(event)[1]:
+            self.grab = (event.x, event.y, (self.left, self.top))
+            return True
+        return super().mouse(event)
+
     def handle(self, event):
-        """React to EVENT; False when the pager should end."""
-        if isinstance(event, Mouse):
-            if event.kind in ("wheel_up", "wheel_down"):
-                self.scroll(3 if event.kind == "wheel_down" else -3)
-            return True
+        """React to EVENT; False when the pager should end, a Popup to open over it."""
         if not isinstance(event, Key):
-            return True
+            return super().handle(event)
         key = event.char if event.name == "char" else event.name
         screen = max(1, self.rows - 1)
         moves = {"down": 1, "j": 1, "enter": 1, "up": -1, "k": -1, "pagedown": screen, " ": screen, "f": screen,
                  "pageup": -screen, "b": -screen, "g": -self.total, "home": -self.total, "G": self.total,
                  "end": self.total}
-        if key in moves:
+        if key in moves and not event.ctrl:
             self.note = None
             self.scroll(moves[key])
             return True
@@ -799,19 +1097,22 @@ class PictureAndCode:
         return self.picture if self.view == "picture" else self.code
 
     def switch(self, columns):
-        """The status row's controls in COLUMNS, for the view drawn: the views after c; in Split, the turn after v;
-        Edit after e."""
+        """The status row's controls in COLUMNS, for the view drawn: the picture's zoom where it shows, the views after
+        c; in Split, the turn after v; Edit after e."""
+        zoom, spans = self.picture.zoom_lead() if self.view != "code" else ("", [])
         groups = [("c", [(view.title(), view.title(), view == self.view, view) for view in VIEWS])]
         groups += [turn(self.stacking)] if self.view == "split" else []
-        lead, self.spans = controls(groups + ([("e", [("Edit", "Edit", False, "edit")])] if self.edits else []),
-                                    columns)
-        self.code.lead = self.picture.lead = lead
+        lead, rest = controls(groups + ([("e", [("Edit", "Edit", False, "edit")])] if self.edits else []),
+                              columns - width(plain(zoom)))
+        self.spans = spans + [(first + width(plain(zoom)), last + width(plain(zoom)), action)
+                              for first, last, action in rest]
+        self.code.lead, self.picture.lead = zoom + lead, lead
 
     def following(self):
         return VIEWS[(VIEWS.index(self.view) + 1) % len(VIEWS)]
 
     def shown(self):
-        return self.view, self.share, self.stacked, self.views().shown()
+        return self.view, self.share, self.stacked, self.views().shown(), self.picture.shown()
 
     def status(self):
         return self.views().status()
@@ -823,6 +1124,7 @@ class PictureAndCode:
     def draw(self, term):
         columns, height = term.size()
         rows = self.row = height - 1
+        self.picture.size, self.picture.row = (columns, height), rows
         if self.view != "split":
             self.switch(columns)
             if self.view == "code":
@@ -856,6 +1158,8 @@ class PictureAndCode:
 
     def handle(self, event):
         action = clicked(event, self.row, self.spans)
+        if action in ("out", "levels", "in"):
+            return self.picture.act(action) or True
         if action == "turn":
             self.stacked = not self.stacking
             return True
@@ -877,6 +1181,11 @@ class PictureAndCode:
                     self.share = at / max(1, cells)
                 self.dragging = event.kind != "release"
                 return True
+        if isinstance(event, Mouse) and self.view == "split" and (self.picture.grab or self.picture.at(event)[1]):
+            return self.picture.mouse(event)                 # its picture zoomed and moved; the code's wheel its own
+        if isinstance(event, Key) and self.view == "split" and event.name == "char" and event.char in ZOOM_KEYS \
+                and self.code.typing is None:                # the picture's zoom; the arrows scroll the code
+            return self.picture.zoom_key(event) or True
         if isinstance(event, Key) and event.name == "char" and event.char in ("c", "v", "e") and not event.ctrl \
                 and self.code.typing is None:                # typed into a search, it is a letter
             if event.char == "c":
@@ -889,8 +1198,10 @@ class PictureAndCode:
         return self.views().handle(event)
 
     def choices(self):
+        """Its views, its two ways, the picture's levels where it shows, then the picture's own."""
         return [(view.title(), view == self.view) for view in VIEWS] + [
-            (SIDE_BY_SIDE, not self.stacking), (STACKED, self.stacking)] + self.picture.choices()
+            (SIDE_BY_SIDE, not self.stacking), (STACKED, self.stacking)] + [
+            choice for choice in self.picture.choices() if self.view != "code" or choice[0] not in LEVEL_OF]
 
     def choose(self, choice):
         if choice.lower() in VIEWS:
@@ -1088,6 +1399,7 @@ def again(old, spec, term):
     old.close(term)
     fresh = viewer(spec)
     fresh.view, fresh.share, fresh.stacked = old.view, old.share, old.stacked
+    fresh.picture.level, fresh.picture.centre = old.picture.level, old.picture.centre
     return fresh
 
 
@@ -1152,6 +1464,8 @@ def main():
                         menu = Popup(pager.choices(), event.y, event.x, *term.size())
                     else:
                         going = pager.handle(event)
+                        if isinstance(going, Popup):     # the zoom's level pressed: its levels over it
+                            menu, going = going, True
                     if not going:
                         break
         finally:

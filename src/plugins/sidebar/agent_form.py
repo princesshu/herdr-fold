@@ -1,6 +1,6 @@
 """A form of the Agent view (layers.py lays it under the chosen item): one of core's plans (harness.py's) in cells as
-harness-editing.html's TUI frames: its controls, the layer, the lines it changes, when and what overrides it, all in
-core's words; its keys and presses. It only asks: the family plans and saves."""
+harness-editing.html's TUI frames, its controls, layer, lines, when and warnings in core's words, its keys and presses;
+a rule's or a skill's Read by (ReadBy). It only asks: the family plans and saves."""
 from harness_edit import MANAGED
 from screen import AIR, CHOSEN_CHIP, INSET, Style, truncate, width
 from widgets import Action, TextInput, wrap
@@ -73,6 +73,10 @@ class Form:
     def locked(self):
         """Whether the form as it opened cannot be changed: core's sentence stands in its place."""
         return not self.plan or bool(self.plan["error"]) and not self.entered
+
+    def ready(self):
+        """Whether its keys can do anything: core's plan is in."""
+        return bool(self.plan)
 
     def hosts(self, one):
         """The numbers of the hosts of the text field ONE that can be taken out: a layer's own, not a rule's."""
@@ -166,12 +170,12 @@ class Form:
     def handle(self, event):
         """A key in the form: ↑ ↓ step, ← → or Space choose, Tab the layer, a field takes what is typed, x removes
         (a host in the list, else the rule), Enter the primary button (on a quiet one: that), Esc leaves."""
-        name, stops, at = event.name, self.stops(), self.at
+        name, stops, at, plan = event.name, self.stops(), self.at, self.plan or {}
         typed = event.char if name == "char" and not (event.ctrl or event.alt) else None
         text = at in self.inputs
-        if name == "esc" or not self.plan:
+        if name == "esc" or not self.ready():
             self.leave()
-        elif name in ("tab", "backtab") and self.plan["layers"] and not self.plan["ask"]:
+        elif name in ("tab", "backtab") and plan.get("layers") and not plan.get("ask"):
             self.step("layer", 1 if name == "tab" else -1)
         elif name in ("up", "down") and stops:
             to = (stops.index(at) if at in stops else 0) + (1 if name == "down" else -1)
@@ -185,7 +189,7 @@ class Form:
                 self.asked, self.waits, self.error = {**self.asked, at: self.inputs[at].text}, True, None
         elif isinstance(at, tuple) and (typed == REMOVE_KEY or name in ("delete", "backspace")):
             self.take_out(at[1])
-        elif typed == REMOVE_KEY and self.plan["remove"] and not self.plan["ask"]:
+        elif typed == REMOVE_KEY and plan.get("remove") and not plan.get("ask"):
             self.remove()
         elif (name in ("left", "right") or typed == " ") and isinstance(at, str) and at not in QUIET:
             self.step(at, -1 if name == "left" else 1)
@@ -251,8 +255,12 @@ class Form:
             elif self.entered:
                 items = one.get("items") or []
                 found += [("item", (one, n)) for n in range(len(items))] + [("text", (one, not items))]
-        if not self.entered:
-            return found
+        return found + self.outcome(room, chat) if self.entered else found
+
+    def outcome(self, room, chat):
+        """What a save of its plan does, ROOM cells wide: the layer and its file, the change by file, when, the
+        warnings, the refusal, the buttons (CHAT: a Claude runs in the tab)."""
+        plan, found = self.plan, []
         layers, blocks = ([] if plan["ask"] else plan["layers"]), plan["changes"]
         chosen = next((one for one in layers if one["chosen"]), None)
         beside = bool(chosen) and all(block["path"] == chosen["path"] for block in blocks) and width(
@@ -315,6 +323,8 @@ class Form:
             canvas.region(y, x + col, end, ("edit", ("stop", one["id"])))
         elif kind == "buttons":
             self.button_row(canvas, y, x, what, hover)
+        elif kind == "reader":
+            self.reader(canvas, y, x, *what, hover)
 
     def path(self, canvas, y, x, path, layer):
         """A file by the name core shows it with; a LAYER's own opens with a press (no Open button beside it)."""
@@ -387,3 +397,71 @@ class Form:
             if self.entered and self.at == key:
                 canvas.cursor = (y, x + 1)
             x += width(label) + 4
+
+
+class ReadBy(Form):
+    """A rule's or a skill's Read by (agent.html#per-agent): each agent a line, how it gets the file, its switch's chips
+    where core can change it, a dim one's hint; a switch turned is the form, core's plan of the line's ask under the
+    block. ↑ ↓ the lines with a switch, ← → or Space switch, Enter saves."""
+
+    LABEL = "Read by"
+
+    def __init__(self, key, readers):
+        super().__init__(key, {})
+        self.readers, self.line, self.waits = list(readers), None, False      # nothing to plan till one is turned
+
+    def fields(self):
+        """Each switch a choice of two, as its line shows it: what was asked on the line turned, else core's."""
+        return [{"id": one["agent"], "kind": "switch", "label": None, "value": self.asked.get("on") if one["agent"]
+                 == self.line else one["on"], "choices": [{"id": value, "label": word, "off": None}
+                                                           for value, word in SWITCH]}
+                for one in self.readers if one["ask"]]
+
+    def locked(self):
+        return False
+
+    def ready(self):
+        return True
+
+    def buttons(self, chat):
+        return super().buttons(chat) if self.line and self.plan else []
+
+    def choose(self, key, value):
+        """KEY's switch set to VALUE: its line's ask planned (another line's turned back); turned back to what core
+        says, nothing to plan. The layer: chosen in the plan of the line turned."""
+        if key == "layer":
+            return self.ask(layer=value)
+        one = next(one for one in self.readers if one["agent"] == key)
+        self.line = None if value == one["on"] else key
+        self.asked, self.plan, self.waits, self.error = {**one["ask"], "on": value} if self.line else {}, None, \
+            bool(self.line), None
+
+    def leave(self):
+        super().leave()
+        self.line, self.waits = None, False
+
+    def do(self, what):
+        return super().do(what) if self.line and self.plan else None
+
+    def lines(self, room, chat=False):
+        """The block ROOM cells wide: a line each agent, the hints of those that cannot read it here; the plan of the
+        switch turned under them."""
+        found = [("reader", (n, one)) for n, one in enumerate(self.readers)]
+        found += [("said", piece) for one in self.readers for piece in pieces(one["hint"] or "", room) if piece]
+        return found + (self.outcome(room, chat) if self.line and self.plan else [])
+
+    def reader(self, canvas, y, x, n, one, hover):
+        """Line N, ONE agent's: the label on the first, its name, how it gets the file (dim where it cannot read it
+        here), its switch's chips after the hows' column."""
+        end = canvas.width - INSET
+        if not n:
+            canvas.put(y, x, self.LABEL, Style(fg="muted"))
+        at = x + width(self.LABEL) + 2
+        names = max(width(each["name"]) for each in self.readers) + 2
+        field = self.field(one["agent"])
+        chips = sum(width(choice["label"]) + 2 for choice in field["choices"]) if field else 0
+        hows = min(max(width(each["how"]) for each in self.readers) + 2, max(2, end - at - names - chips))
+        canvas.put(y, at, truncate(one["name"], max(1, end - at)), Style(fg="muted" if one["dim"] else "text"))
+        canvas.put(y, at + names, truncate(one["how"], hows - 2 if field else end - at - names), Style(fg="muted"))
+        if field:
+            self.chip_row(canvas, y, at + names + hows, field, field["choices"], True, hover)

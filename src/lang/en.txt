@@ -210,6 +210,7 @@ machines.help = Remote machines (Linux, macOS, Windows) in herdr — on the cent
   \n  ./machines.sh add [name…]     prepare + connect to herdr (herdr asks before it installs anything)\
   \n  ./machines.sh prepare [name…] update only (apps, settings, plugins)\
   \n  ./machines.sh remove <name>   takes herdr-fold off the machine, disconnects it, takes it off the list\
+  \n  ./machines.sh update <name>   installs its system updates in this terminal (sudo asks), then looks again\
   \n  ./machines.sh include         the line in ~/.ssh/config that lets herdr reach a machine by its other routes\
   \nWithout names it applies to every machine on the list (~/.config/herdr-fold/machines.txt; machines connected in\
   \nherdr are taken over onto it). Any network works: all it needs is key-based SSH login to the machines.
@@ -268,6 +269,9 @@ machines.not_listed = %s is not on the machine list (./machines.sh status lists 
 machines.disconnected = %s disconnected in herdr
 machines.disconnect_failed = %s could not be disconnected in herdr — later: herdr machine remove %s
 machines.off_the_list = %s is off the machine list
+machines.update_on = %s's system updates, by its own command (sudo asks for its password here)
+machines.update_none = No command for %s's updates is known: Check now in its properties looks at them again
+machines.update_looking = looking at %s's updates again
 machines.app_added = %s joined the Herdr app
 machines.app_already = %s is in the Herdr app already
 machines.app_failed = %s could not join the Herdr app — %s

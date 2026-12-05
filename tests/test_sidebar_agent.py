@@ -754,12 +754,14 @@ FABLE = NOW + 3 * 86400 + 21 * 3600                                       # Fabl
 SHUT = f"  {NERD['closed']}  "
 
 
-def reading(agent, five=None, week=None, at=NOW - 60, fable=None):
-    """AGENT's limits as core's limits() tells them: FIVE and WEEK each a percent used, or None; "–" for one read
-    before something ran; FABLE that model's own week's percent, where the account has one."""
+def reading(agent, five=None, week=None, at=NOW - 60, fable=None, **account):
+    """AGENT's own account's limits as core's limits() tells them (ACCOUNT over it: another's): FIVE and WEEK each a
+    percent used, or None; "–" for one read before something ran; FABLE that model's own week's, where it has one."""
     def window(used, resets):
         return {"used": None if used == "–" else used, "resets": resets} if used is not None else None
-    return {"agent": agent, "five_hour": window(five, FIVE), "week": window(week, WEEK), "at": at, "source": "status",
+    return {"agent": agent, "key": agent, "name": usage.NAMES.get(agent, agent), "folder": f"/home/dev/.{agent}",
+            "own": True, "said": None, **account, "five_hour": window(five, FIVE), "week": window(week, WEEK),
+            "at": at, "source": "status",
             "models": [] if fable is None else [{"name": "Fable", **window(fable, FABLE)}]}
 
 
@@ -772,7 +774,8 @@ def metered(*readings, current="claude", twelve=False, agents=MACHINE):
 def month(today=18.4, pace=46.0, budget=50):
     """Codex's November as core's report tells it (month_of()'s), TODAY spent on the way to PACE."""
     over = bool(budget) and max(pace, today) > budget
-    return {"agent": "codex", "name": "Codex", "budget": budget, "today": today, "pace": pace, "over": over,
+    return {"account": "codex", "agent": "codex", "own": True, "plan": "API key", "folder": None, "name": "Codex",
+            "budget": budget, "today": today, "pace": pace, "over": over,
             "words": {"spent": f"~${today:,.2f}", "of": f"of ${budget}" if budget else "",
                       "pace": f"on pace for ~${int(pace + 0.5)}"},
             "level": ("bad" if today >= budget else "warn" if over else "ok") if budget else None,
@@ -902,6 +905,21 @@ class Usage(unittest.TestCase):
         self.keyed(month())
         self.choose(("usage", "codex"))
         self.assertEqual(self.lines(self.draw())[6], "          Open Usage")    # its figures say the rest
+
+    def test_a_row_an_account_its_folder_first_when_chosen_its_open_usage_filtered_to_it(self):
+        work = "claude:0123456789ab"
+        agents = [machine("claude", "Claude", plan="Max", accounts={work: "Team"}), machine("codex", "Codex",
+                                                                                          plan="Plus")]
+        self.view.set(metered(reading("claude", 64, 38, said="~/.claude"), reading(
+            "claude", 8, 41, key=work, name="Claude work", own=False, said="~/.claude-work"), reading("codex", 8, 3),
+            agents=agents))
+        lines = self.lines(self.draw())
+        self.assertEqual([line.strip().split("   ")[0] for line in lines[4:8]],
+                         ["Claude Max", "5h resets 14:46", "Claude work Team", "Codex Plus"])
+        self.choose(("usage", work))
+        self.assertEqual(self.lines(self.draw())[7:9], ["         Folder  ~/.claude-work",
+                                                        "         5h      resets 14:46"])
+        self.assertEqual(self.press("enter"), Action("open_usage", (work,)))
 
     def test_a_press_on_a_row_chooses_it_lit_under_the_mouse(self):
         canvas = self.draw()

@@ -16,7 +16,7 @@ from dataclasses import asdict, dataclass, replace
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import fileops  # noqa: E402
 import statefile  # noqa: E402
-from jsonl import claude_project_dir, newest_first, obj, open_regular, parse  # noqa: E402
+from jsonl import claude_project_dir, codex_home, newest_first, obj, open_regular, parse  # noqa: E402
 from words import since  # noqa: E402
 
 INDEX = "chat-index.json"             # what was read of each file, and where it stopped
@@ -103,8 +103,9 @@ def claude_files():
 
 
 def codex_session_files():
-    """Every Codex chat file (sessions/<year>/<month>/<day>/rollout-*.jsonl)."""
-    return glob.glob(os.path.join(os.path.expanduser("~"), ".codex", "sessions", "*", "*", "*", "rollout-*.jsonl"))
+    """Every Codex chat file (sessions/<year>/<month>/<day>/rollout-*.jsonl in its CODEX_HOME)."""
+    return glob.glob(os.path.join(glob.escape(codex_home(os.path.expanduser("~"))), "sessions", "*", "*", "*",
+                                  "rollout-*.jsonl"))
 
 
 def copilot_home():
@@ -123,7 +124,7 @@ def session_files(kind, session):
     if kind == "claude":
         return once(glob.glob(os.path.join(home, ".claude", "projects", "*", f"{session}.jsonl")))
     if kind == "codex":
-        return glob.glob(os.path.join(home, ".codex", "sessions", "*", "*", "*", f"*{session}.jsonl"))
+        return glob.glob(os.path.join(glob.escape(codex_home(home)), "sessions", "*", "*", "*", f"*{session}.jsonl"))
     if kind == "copilot" and fileops.CHAT_ID.fullmatch(session):
         path = os.path.join(copilot_home(), "session-state", session, "events.jsonl")
         return [path] if os.path.isfile(path) else []
@@ -459,7 +460,7 @@ def codex_names():
     """Thread names given with Codex's /rename (the latest one wins)."""
     names = {}
     try:
-        for entry in read_jsonl(os.path.join(os.path.expanduser("~"), ".codex", "session_index.jsonl")):
+        for entry in read_jsonl(os.path.join(codex_home(os.path.expanduser("~")), "session_index.jsonl")):
             if isinstance(entry.get("thread_name"), str) and isinstance(entry.get("id"), str):
                 names[entry["id"]] = entry["thread_name"]
     except OSError:

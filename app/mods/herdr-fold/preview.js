@@ -6,14 +6,17 @@ import { v_flex, h_flex, h_resizable, resizable_panel, Scrollbar, TextView, v_re
   from "gpui-base";
 import { hc, home, panes, playSound, setShared, shared, spaces, terminals, window, run as command } from "herdr";
 import { Editing, openEditor } from "./editor.js";
-import { CONNECTORS, GIT, GITHUB, MEDIA, MEDIA_SERVICES, NAMED_FILES, OUTPUT_LINES, RUNS } from "./helper.js";
+import { CONNECTORS, GIT, GITHUB, MEDIA, MEDIA_DENSITY, MEDIA_SERVICES, NAMED_FILES, OUTPUT_LINES, RUNS }
+  from "./helper.js";
 import { BRANDS } from "./icons.js";
 import { browsable, CHAT_LABEL, CHAT_TAB, changeSides, clipTime, commitRows, diffRows, editsInTab, lastLine,
   markdownFile, mediaKind, opener, previewName, previewTab, priorityColor, said, safeMarkdown, stacks, TYPE_ICON,
   TYPES } from "./logic.js";
 import { Menus } from "./menus.js";
 import { Review } from "./review.js";
-import { actButton, chip, choices, icon, iconButton, keepNote, small, viewId } from "./parts.js";
+import { actButton, appZoom, BUTTON, chip, choices, icon, iconButton, keepNote, small, viewId } from "./parts.js";
+import { anchorAt, centred, glided, levelChoices, levelLabel, overflows, pagesShown, panned, pdfLayout, pictureLayout,
+  placedBoxes, serves, sharpParts, stepped, thumbMoved, thumbs, WHEEL_ZOOM, zoomedAbout, zoomEnds } from "./zoom.js";
 
 const PREVIEWS = "herdr-fold.previews";   // what each space's preview tab shows, by the space's id (shared)
 const LINES = 1500;                       // a diff's or a commit's lines shown at most
@@ -26,8 +29,14 @@ const TICK = 200;                         // ms between two looks at the PDF's p
 const NAMED = 360;                        // px: Cmd+Shift+L's list of files, a path and its line
 const LABEL = 72;                         // px: the label column of where a picture or a clip came from
 const BARS = 80;                          // audio's waveform's bars, each its steps' loudest
+const PAN = 40;                           // px an arrow key or h j k l moves a zoomed picture
+const THUMB = 6, THUMB_IN = 3, THUMB_LEAST = 24;   // px: a zoomed picture's scrollbar thumb, from the edge, at least
+const LEVEL_FIELD = 64, LEVELS_MENU = 128;         // px: the zoom's level field and its menu
 /** @type {[string, string][]} a page's, an SVG's or Markdown's views: its code, both side by side, its picture */
 const VIEWS = [["code", "Code"], ["split", "Split"], ["picture", "Picture"]];
+/** A file's zoom (zoom.js): its level (null: Fit), the anchor at its room's middle (null: a picture's middle, a PDF's
+ * top), the room (px as set), a drag, the sharp parts drawn, the level's menu up. @typedef {{ level: number | null,
+ * anchor: any, room: any, grab: any, settling: any, sharp: any[], listing: boolean, pressed: any }} Zoom */
 
 /** WHAT in the shown space's preview tab, as the TUI sidebar opens it: that tab named for it and shown, else a new
  * one; a text file in an editor tab. @param {import("./logic.js").Shown} what */
@@ -76,12 +85,16 @@ export function shownPreviewTab() {
 }
 
 export class Preview {
-  /** SPACE's preview tab; CORE runs core/'s code where the repository is (main.js's python).
-   * @param {string} space
+  /** SPACE's preview tab; CORE runs core/'s code where the repository is (main.js's python); CX makes its keys' focus
+   * (the styleguide's has none). @param {string} space @param {any} [cx]
    * @param {(source: string, args: string[], root: string, on: string | null) => Promise<any>} core */
-  constructor(space, core) {
+  constructor(space, core, cx = null) {
     this.space = space;
     this.core = core;
+    this.focus = cx?.focus_handle() ?? null;      // a zoomed picture's keys: + − 0 1, the arrows, h j k l
+    /** @type {Zoom} */
+    this.zoom = { level: null, anchor: null, room: null, grab: null, settling: null, sharp: [], listing: false,
+      pressed: null };
     /** @type {number | null} the space's request shown */
     this.n = null;
     /** @type {any} what it shows (a Shown, its request's number with it) */
@@ -92,8 +105,8 @@ export class Preview {
     this.issue = null;
     /** @type {Review | null} a pull request's review */
     this.review = null;
-    /** @type {{ png: string, size?: number[] | null } | null} core/media.py's PNG, in the app's home, and its size in
-     * pixels */
+    /** @type {{ png: string, size?: number[] | null, pixels?: number[] | null } | null} core/media.py's PNG, in the
+     * app's home, its size in pixels (a drawn one's in points) and the picture's own (an SVG's: its px) */
     this.picture = null;
     /** @type {{ before: any, after: any } | null} a changed picture's last commit and file, each core/media.py's */
     this.change = null;
@@ -109,8 +122,8 @@ export class Preview {
     /** @type {{ note: import("./parts.js").Note | null }} what a button under a picture or a clip did */
     this.done = { note: null };
     /** @type {{ sizes: number[][], count: number | null, made: (string | undefined)[], range: any, making: boolean,
-     * page: number, room: number | null } | null} a PDF's pages: each one's size in points, its PNG once made ("" where
-     * it cannot be); the list's width (logical px) once it is known */
+     * page: number } | null} a PDF's pages: each one's size in points, its PNG once made ("" where it cannot be), those
+     * in view, the one at the room's middle */
     this.pdf = null;
     /** @type {any} the ticks that make the PDF's pages in view */
     this.ticking = null;
@@ -154,6 +167,9 @@ export class Preview {
     this.fitting?.cancel();
     this.editing?.release();
     this.playing?.cancel();
+    this.zoom.settling?.cancel();
+    this.zoom = { ...this.zoom, level: null, anchor: null, grab: null, settling: null, sharp: [], listing: false };
+    if (["image", "pdf"].includes(what.kind === "file" ? mediaKind(what.path) ?? "" : "")) this.focus?.focus();
     Object.assign(this, { what, rows: [], issue: null, review: null, picture: null, change: null, pdf: null,
       ticking: null, editing: null, drawing: false, markdown: false, drawnFor: null, fitting: null, loading: true,
       note: null, clip: null, origin: null, played: null, playing: null, done: { note: null } });
@@ -215,8 +231,8 @@ export class Preview {
    * SVG or a page for a board of SIZE (logical px), one that cannot be drawn leaving its code alone.
    * @param {{ width: number, height: number } | null} [size] */
   async paint(what, size = null) {
-    const room = size ? [size.width, size.height].map((n) => String(Math.max(1, Math.round(n - 2 * INSET)) * 2))
-      : [String(PICTURE)];
+    const room = size ? [size.width, size.height].map((n) => String(Math.max(1, Math.round(n - 2 * INSET))
+      * MEDIA_DENSITY)) : [String(PICTURE)];
     const answer = await this.core(MEDIA, ["picture", `${what.root}/${what.path}`, "0", ...room], home(), null);
     if (what.n !== this.n) return;
     if (size) Object.assign(this, { drawnFor: size, drawing: Boolean(answer.png) });
@@ -227,7 +243,7 @@ export class Preview {
     const [w, h] = answer.size ?? [1, 1];                 // no helper: the first page alone, through sips
     if (answer.kind === "pdf" && answer.png) {
       this.pdf = { sizes: answer.pages ?? [[612, Math.round((612 * h) / w)]], count: answer.pages?.length ?? null,
-        made: [answer.png], range: null, making: false, page: 0, room: null };
+        made: [answer.png], range: null, making: false, page: 0 };
     } else this.picture = answer.png ? { png: answer.png, size: answer.size, pixels: answer.pixels } : null;
     this.note = answer.png || this.editing ? null : "This picture cannot be shown";
   }
@@ -281,15 +297,10 @@ export class Preview {
     }));
   }
 
-  /** While a PDF is shown: the bar's page kept up with the scrolled list, and a page in view or next to it made, one
-   * at a time. */
+  /** While a PDF is shown: a page in view or next to it made, one at a time. */
   tick(cx) {
     const { pdf, what } = this;
     if (!pdf?.range) return;
-    if (pdf.range.start !== pdf.page) {
-      pdf.page = pdf.range.start;
-      cx.notify();
-    }
     const near = Array.from({ length: pdf.range.end - pdf.range.start + 2 }, (_, i) => pdf.range.start - 1 + i);
     const n = near.find((i) => i >= 0 && i < pdf.sizes.length && pdf.made[i] === undefined);
     if (pdf.making || n === undefined) return;
@@ -375,7 +386,10 @@ export class Preview {
    * instead. */
   render(t, code) {
     const frame = v_flex().id("preview").size_full().min_h(0).text_color(t.foreground).text_size(13)  // the pane's fill
-      .on_mouse_down("right", () => this.menus.open(this.items()));
+      .on_mouse_down("right", () => {
+        this.zoom.listing = false;
+        this.menus.open(this.items());
+      });
     if (this.issue) return frame.child(this.issueView(t));
     if (this.review) return frame.child(this.review.render(t, code));
     if (this.change && !this.note) return frame.child(this.changeView(t));
@@ -387,8 +401,8 @@ export class Preview {
     return frame.child(div().p(16).text_size(12).text_color(this.note ? t.ansi1 : t.dim).child(line));
   }
 
-  /** What a right click on the tab offers, as the TUI's: an SVG's or a page's views, the file in the browser, the tab
-   * closed. @returns {import("./menus.js").Item[]} */
+  /** What a right click on the tab offers, as the TUI's: an SVG's or a page's views, a zoom's levels, the file in the
+   * browser, the tab closed. @returns {import("./menus.js").Item[]} */
   items() {
     const both = this.paired(), down = stacks(this.stacked, this.room);
     const turn = (stacked) => (cx) => {
@@ -401,6 +415,7 @@ export class Preview {
     } })) : []),
     ...(both || this.change?.before && this.change?.after
       ? [{ label: "Side by side", on: !down, act: turn(false) }, { label: "Stacked", on: down, act: turn(true) }] : []),
+    ...(this.zoomKind() ? this.levelItems() : []),
     ...(browsable(this.what) ? [{ label: this.opens(), act: (cx) => this.browse(cx) }] : []),
     { label: "Close Preview", act: () => {
       const tab = shownPreviewTab();
@@ -408,10 +423,10 @@ export class Preview {
     } }];
   }
 
-  /** The bar above a page or a picture: an SVG's or a page's views, the PDF's page in view, and Open in Browser at its
-   * end. */
+  /** The bar above a page or a picture: an SVG's or a page's views, the PDF's page in view, and at its end the zoom
+   * (an SVG's, a PDF's) and Open in Browser. */
   bar(t) {
-    const { pdf } = this;
+    const { pdf } = this, zooms = this.zoomKind();
     return h_flex().h(40).flex_none().px(12).gap(4).items_center().border_b(1).border_color(t.border)
       .when(this.paired(), (e) => e.child(choices(t, "preview", VIEWS, this.shown,
         (shown, cx) => {
@@ -429,6 +444,7 @@ export class Preview {
       .when(Boolean(pdf), (e) => e.child(div().px(4).text_size(12).text_color(t.muted)
         .child(`Page ${(pdf?.page ?? 0) + 1} of ${pdf?.count ?? "?"}`)))
       .child(div().flex_1())
+      .when(Boolean(zooms), (e) => e.child(this.zoomControl(t, /** @type {string} */ (zooms))))
       .when(browsable(this.what), (e) => e.child(iconButton(t, "browse", "external-link", this.opens(),
         (cx) => this.browse(cx), { left: true })));
   }
@@ -438,10 +454,12 @@ export class Preview {
     return Boolean(this.editing?.state) && (this.drawing || this.markdown);
   }
 
-  /** The page or the SVG drawn again for the saved file (as the disk has it); Markdown is drawn from the editor. */
+  /** The page or the SVG drawn again for the saved file (as the disk has it), its sharp parts with it; Markdown is
+   * drawn from the editor. */
   drawAgain(cx) {
     if (!this.drawing || !this.board) return void cx.notify();
     this.drawnFor = null;
+    this.zoom.sharp = [];
     this.fit(this.board, cx);
   }
 
@@ -468,8 +486,10 @@ export class Preview {
         .child(div().flex_none().text_color(t.muted).child(facts.filter(Boolean).join(" · ")))
         .child(div().flex_1())
         .when(Boolean(origin?.title), (e) => e.child(div().min_w(0).truncate().text_color(t.muted)
-          .tooltip(origin?.title ?? "").child(`from the chat “${origin?.title}”`))))
-      .child(mediaKind(what.path) === "audio" ? this.wave(t) : artboard(t, "board", clip ?? this.picture))
+          .tooltip(origin?.title ?? "").child(`from the chat “${origin?.title}”`)))
+        .when(this.zoomKind() === "image", (e) => e.child(this.zoomControl(t, "image"))))
+      .child(mediaKind(what.path) === "audio" ? this.wave(t) : clip ? artboard(t, "board", clip)
+        : this.zoomed(t, "board", "image", this.zoomView("image")))
       .when(Boolean(origin), (e) => e.child(this.about(t)))
       .child(this.buttons(t));
   }
@@ -525,32 +545,277 @@ export class Preview {
       .child(actButton(t, "preview-open", this.opens(), "solid", true, (cx) => this.browse(cx)));
   }
 
-  /** A PDF's pages one under another at their own size, GAP apart, scrolled; each drawn once it is made (a page's
-   * shape until then), as it comes into view. */
+  /** A PDF's pages one under another, GAP apart, at Fit at their own size (smaller where the room is narrower), else
+   * at the zoom's level; each drawn once it is made (a page's shape until then), as it comes into view. */
   pdfView(t) {
-    const pdf = /** @type {NonNullable<Preview["pdf"]>} */ (this.pdf), list = `pdf-${this.what.n}`;  // new: at its top
-    const shown = pdf.sizes.map(([w, h]) => {       // at their own size, smaller where the room is narrower
-      const k = pdf.room ? Math.min(1, Math.max(1, pdf.room - 2 * MARGIN) / w) : 1;
-      return [w * k, h * k];
+    const pdf = /** @type {NonNullable<Preview["pdf"]>} */ (this.pdf), view = this.zoomView("pdf");
+    if (view) {                                   // the ticks make what is in view; the bar says the middle's page
+      const shown = pagesShown(view.placed, view.room);
+      pdf.range = shown.length ? { start: shown[0], end: shown[shown.length - 1] + 1 } : null;
+      pdf.page = anchorAt(view.layout, view.middle).page;
+    }
+    return v_flex().size_full().min_h(0).child(this.bar(t))
+      .child(this.zoomed(t, "pdf-room", "pdf", view));
+  }
+
+  /** What zooms in the tab (zoom.js): an image, an SVG drawn beside its code or alone, a PDF; else null. */
+  zoomKind() {
+    if (this.pdf) return "pdf";
+    const kind = mediaKind(this.what?.path ?? "");
+    if (this.picture && !this.editing && kind === "image") return "image";
+    return this.picture && this.paired() && this.drawing && kind === "svg" && this.shown !== "code" ? "svg" : null;
+  }
+
+  /** KIND's pages' own sizes: an image's pixels, an SVG's own px (its drawing's points where WebKit told none), a
+   * PDF's points. @param {string} kind */
+  own(kind) {
+    if (kind === "pdf") return (this.pdf?.sizes ?? []).map(([width, height]) => ({ width, height }));
+    const [width, height] = this.picture?.pixels ?? this.picture?.size ?? [1, 1];
+    return [{ width, height }];
+  }
+
+  /** KIND laid out in ROOM at LEVEL (null: Fit). @param {string} kind @param {any} room @param {number | null} level */
+  layoutFor(kind, room, level = this.zoom.level) {
+    if (kind === "pdf") return pdfLayout(this.pdf?.sizes ?? [[1, 1]], level, room, GAP, MARGIN);
+    return pictureLayout(this.own(kind)[0], level, room, INSET);
+  }
+
+  /** The zoom's anchor for KIND: a new picture at its middle, a new PDF at its top. @param {string} kind */
+  anchor(kind) {
+    return this.zoom.anchor ?? { page: 0, fx: 0.5, fy: kind === "pdf" ? 0 : 0.5 };
+  }
+
+  /** KIND as its room shows it now: its layout, the point at the room's middle, the boxes in the room; null before the
+   * room is measured. @param {string} kind */
+  zoomView(kind) {
+    const room = this.zoom.room;
+    if (!room) return null;
+    const layout = this.layoutFor(kind, room), middle = centred(layout, room, this.anchor(kind));
+    return { room, layout, middle, placed: placedBoxes(layout, room, middle) };
+  }
+
+  /** The level Fit draws KIND's page in view at, which + and − step from. @param {string} kind */
+  fitLevel(kind) {
+    const room = this.zoom.room;
+    if (!room) return 1;
+    const fitted = this.layoutFor(kind, room, null);
+    return fitted.scales[anchorAt(fitted, centred(fitted, room, this.anchor(kind))).page];
+  }
+
+  /** LEVEL (null: Fit) for the file shown, what is under AT (a point of the room: the pointer; null, its middle) kept
+   * there. @param {number | null} level @param {{ x: number, y: number } | null} at */
+  zoomTo(level, at, cx) {
+    const kind = this.zoomKind(), room = this.zoom.room;
+    if (!kind) return;
+    if (room) {
+      this.zoom.anchor = zoomedAbout(this.layoutFor(kind, room), this.layoutFor(kind, room, level), room,
+        this.anchor(kind), at ?? { x: room.width / 2, y: room.height / 2 });
+    }
+    this.zoom.level = level;
+    this.settle(cx);
+    cx.notify();
+  }
+
+  /** + (WAY 1) or − (-1): the next level of the steps, about the room's middle. @param {1 | -1} way */
+  step(way, cx) {
+    const kind = this.zoomKind();
+    if (kind) this.zoomTo(stepped(this.zoom.level, this.fitLevel(kind), way), null, cx);
+  }
+
+  /** The view moved by DELTA (px of the room), the content following, never past its edges. @param {any} delta */
+  pan(delta, cx) {
+    const kind = this.zoomKind(), room = this.zoom.room;
+    if (!kind || !room) return;
+    this.zoom.anchor = panned(this.layoutFor(kind, room), room, this.anchor(kind), delta);
+    this.settle(cx);
+    cx.notify();
+  }
+
+  /** A key in the zoom's room: + or = zooms in, − out, 0 Fit, 1 100%; the arrows and h j k l move it, Space and the
+   * page keys a screen; never with ⌘, the app's own zoom. */
+  zoomKey(e, cx) {
+    const { key, key_char: typed, modifiers: held } = e, room = this.zoom.room;
+    if (held.platform || held.control || held.alt || !room) return;
+    const screen = room.height - PAN, moves = /** @type {Record<string, number[]>} */ ({ up: [0, PAN], k: [0, PAN],
+      down: [0, -PAN], j: [0, -PAN], left: [PAN, 0], h: [PAN, 0], right: [-PAN, 0], l: [-PAN, 0],
+      pagedown: [0, -screen], pageup: [0, screen], space: [0, held.shift ? screen : -screen] });
+    if (typed === "+" || key === "=" || key === "+") this.step(1, cx);
+    else if (key === "-") this.step(-1, cx);
+    else if (key === "0") this.zoomTo(null, null, cx);
+    else if (key === "1") this.zoomTo(1, null, cx);
+    else if (moves[key]) this.pan({ x: moves[key][0], y: moves[key][1] }, cx);
+    else return;
+    cx.stop_propagation();
+  }
+
+  /** The wheel in the room: it moves the picture (Shift: sideways); with ⌘ or Ctrl it zooms about the pointer. */
+  wheel(e, cx) {
+    const kind = this.zoomKind(), zoom = appZoom(), delta = { x: e.delta.x / zoom, y: e.delta.y / zoom };
+    if (!kind) return;
+    cx.stop_propagation();
+    if (!e.modifiers.platform && !e.modifiers.control) {
+      return this.pan(e.modifiers.shift && !delta.x ? { x: delta.y, y: 0 } : delta, cx);
+    }
+    this.zoomTo(glided(this.zoom.level, this.fitLevel(kind), Math.exp(delta.y * WHEEL_ZOOM)), this.pointer(e), cx);
+  }
+
+  /** A trackpad's pinch in the room: it zooms about the pointer. */
+  pinch(e, cx) {
+    const kind = this.zoomKind();
+    if (kind) this.zoomTo(glided(this.zoom.level, this.fitLevel(kind), 1 + e.delta), this.pointer(e), cx);
+  }
+
+  /** Where E's pointer is in the room (px as set), or null. */
+  pointer(e) {
+    const zoom = appZoom(), at = e.local_position;
+    return at ? { x: at.x / zoom, y: at.y / zoom } : null;
+  }
+
+  /** A press in the room: its keys; a drag of the picture may start where it is larger than the room, or of a thumb
+   * (BAR: its axis and length). @param {{ axis: string, length: number } | null} bar */
+  grabbed(e, cx, bar = null) {
+    this.focus?.focus();
+    const kind = this.zoomKind(), view = kind ? this.zoomView(kind) : null;
+    if (bar) cx.stop_propagation();
+    if (!kind || !view || !bar && !overflows(view.layout, view.room)) return;
+    this.zoom.grab = { from: e.position, anchor: this.anchor(kind), bar };
+    cx.notify();
+  }
+
+  /** The pointer moved with the left button down: the picture follows it, or the room follows a thumb. */
+  dragged(e, cx) {
+    const grab = this.zoom.grab, kind = this.zoomKind(), view = kind ? this.zoomView(kind) : null;
+    if (!grab || !view) return;
+    if (e.pressed_button !== "left") return this.letGo(cx);
+    const zoom = appZoom(), { layout, room } = view, bar = grab.bar;
+    const moved = { x: (e.position.x - grab.from.x) / zoom, y: (e.position.y - grab.from.y) / zoom };
+    const delta = !bar ? moved : bar.axis === "v"
+      ? { x: 0, y: -thumbMoved(layout.size.height, room.height, bar.length, moved.y) }
+      : { x: -thumbMoved(layout.size.width, room.width, bar.length, moved.x), y: 0 };
+    this.zoom.anchor = panned(layout, room, grab.anchor, delta);
+    this.settle(cx);
+    cx.notify();
+  }
+
+  /** The drag over. */
+  letGo(cx) {
+    if (!this.zoom.grab) return;
+    this.zoom.grab = null;
+    cx.notify();
+  }
+
+  /** The room's SIZE (window px) as laid out: kept (px as set), the level and the middle with it; an SVG drawn for it.
+   * @param {string} kind */
+  roomSized(size, kind, cx) {
+    if (kind === "svg") this.fit(size, cx);
+    const zoom = appZoom(), room = { width: size.width / zoom, height: size.height / zoom }, was = this.zoom.room;
+    if (was && Math.abs(was.width - room.width) < 0.5 && Math.abs(was.height - room.height) < 0.5) return;
+    this.zoom.room = room;
+    this.settle(cx);
+    cx.notify();
+  }
+
+  /** The sharp parts drawn once the level and the place have stayed FIT ms. */
+  settle(cx) {
+    this.zoom.settling?.cancel();
+    this.zoom.settling = cx.timer.after(FIT, (cx) => this.sharpen(cx));
+  }
+
+  /** The parts in view drawn sharp (core/media.py's region) where the PNG made is softer than the screen shows them,
+   * one at a time, a part still serving kept; an answer for another file or zoom dropped. */
+  sharpen(cx) {
+    const kind = this.zoomKind(), view = kind ? this.zoomView(kind) : null, { what, zoom } = this;
+    if (!kind || !view || what.on || kind === "svg" && !this.picture?.pixels) return;
+    const shown = pagesShown(view.placed, view.room);
+    const made = kind === "pdf" ? this.own(kind).map(() => PICTURE)
+      : [(this.picture?.size?.[0] ?? 1) * (kind === "svg" ? MEDIA_DENSITY : 1)];
+    const wanted = sharpParts(view.layout, view.placed, view.room, this.own(kind), made, MEDIA_DENSITY * appZoom(),
+      kind === "image");
+    zoom.sharp = zoom.sharp.filter((one) => shown.includes(one.page));
+    const needed = wanted.filter((want) => !zoom.sharp.some((had) => serves(had, want)));
+    if (needed.length) cx.spawn(async (cx) => {
+      for (const want of needed) {
+        try {
+          const answer = await this.core(MEDIA, ["region", `${what.root}/${what.path}`, String(want.page),
+            ...[...want.part, ...want.out].map(String)], home(), null);
+          if (what.n !== this.n || zoom !== this.zoom || !answer?.png) continue;
+          zoom.sharp = [...zoom.sharp.filter((one) => one.page !== want.page), { ...want, png: answer.png }];
+          cx.notify();
+        } catch {
+          // the PNG made stays, softer
+        }
+      }
     });
-    const page = (n) => {
-      const [w, h] = shown[n], made = pdf.made[n];
-      return div().w_full().h(h + GAP).flex_none().pt(GAP).flex().justify_center()
-        .child((made ? image(made) : div().bg(t.raised)).w(w).h(h).shadow_md());              // a page on the board
-    };
-    return v_flex().size_full().min_h(0)
-      .child(this.bar(t))
-      .child(div().id(`${list}-room-${viewId(this)}`).flex_1().min_h(0).relative().bg(t.canvas)
-        .on_size_change((size, cx) => {
-          if (size.width === pdf.room) return;
-          pdf.room = size.width;
+  }
+
+  /** The zoom in the bar: − (Zoom Out), the level (Fit, or its percent; a press lists the levels), + (Zoom In), the end
+   * reached dim. @param {string} kind */
+  zoomControl(t, kind) {
+    const level = this.zoom.level, ends = zoomEnds(level, this.fitLevel(kind));
+    const open = this.zoom.listing && this.menus.up;
+    return h_flex().flex_none().gap(2).items_center().mr(4)
+      .child(iconButton(t, "zoom-out", "minus", "Zoom Out (−)", (cx) => this.step(-1, cx), { off: !ends.out }))
+      .child(h_flex().id("zoom-level").w(LEVEL_FIELD).h(BUTTON).flex_none().px(6).items_center().justify_between()
+        .rounded(6).border_1().border_color(open ? t.accent : `${t.accent}00`).cursor_pointer().text_size(12)
+        .when(open, (e) => e.bg(t.raised)).hover((s) => s.bg(open ? t.raised : t.hover))
+        .on_mouse_down("left", (e, cx) => {
+          cx.stop_propagation();
+          this.zoom.pressed = e.bounds;
+        })
+        .on_click((_e, cx) => {
+          this.zoom.listing = true;
+          this.menus.open(this.levelItems(), this.zoom.pressed, undefined, { width: LEVELS_MENU });
           cx.notify();
         })
-        .child(v_virtual_list(list, pdf.sizes.length, shown.map(([, h]) => h + GAP), (n) => String(n), (range) => {
-          pdf.range = range;                                    // the ticks make what is in view
-          return Array.from({ length: range.end - range.start }, (_, i) => page(range.start + i));
-        }).size_full())
-        .child(Scrollbar.vertical(list).viewport_from_layout().absolute().inset_0()));
+        .child(levelLabel(level)).child(icon("chevron-down", 12).text_color(t.dim)))
+      .child(iconButton(t, "zoom-in", "plus", "Zoom In (+)", (cx) => this.step(1, cx), { off: !ends.in }));
+  }
+
+  /** The zoom's levels as a menu's choices (the level's, the right click's): Fit and 100% with their keys, the level
+   * shown checked. @returns {import("./menus.js").Item[]} */
+  levelItems() {
+    return levelChoices(this.zoom.level).map((one) => ({ label: one.label, on: one.on,
+      ...(one.key ? { note: one.key } : {}), act: (/** @type {any} */ cx) => this.zoomTo(one.level, null, cx) }));
+  }
+
+  /** KIND in its room (ID, this view's) as VIEW (zoomView()'s) has it: the PNGs made, the sharp parts over them, the
+   * thumbs where it is larger than the room; then a drag moves it (the hand, closed while it does), the wheel too; ⌘
+   * or a pinch zooms. @param {string} id @param {string} kind @param {any} view */
+  zoomed(t, id, kind, view) {
+    const grab = this.zoom.grab, over = Boolean(view && overflows(view.layout, view.room));
+    return div().id(`${id}-${viewId(this)}`).flex_1().min_h(0).relative().overflow_hidden().bg(t.canvas)
+      .when(Boolean(this.focus), (e) => e.track_focus(this.focus))
+      .on_size_change((size, cx) => this.roomSized(size, kind, cx))
+      .on_key_down((e, cx) => this.zoomKey(e, cx))
+      .on_scroll_wheel((e, cx) => this.wheel(e, cx))
+      .on_pinch((e, cx) => this.pinch(e, cx))
+      .on_mouse_down("left", (e, cx) => this.grabbed(e, cx))
+      .on_mouse_move((e, cx) => this.dragged(e, cx))
+      .on_mouse_up("left", (_e, cx) => this.letGo(cx))
+      .on_hover((/** @type {boolean} */ inside, cx) => void (!inside && this.letGo(cx)))
+      .when(over, (e) => (grab && !grab.bar ? e.cursor_grabbing() : e.cursor_grab()))
+      .when(Boolean(view), (e) => e.children(this.zoomLayers(t, kind, view)));
+  }
+
+  /** What the room holds: each page in view (its PNG, a PDF's page its shape until made, on the board), the sharp
+   * parts over them, the thumbs. @param {string} kind @param {any} view */
+  zoomLayers(t, kind, view) {
+    const { placed, layout, room, middle } = view;
+    const pages = pagesShown(placed, room).map((n) => {
+      const box = placed[n], png = kind === "pdf" ? this.pdf?.made[n] : this.picture?.png;
+      const at = (/** @type {any} */ e) => e.absolute().left(box.x).top(box.y).w(box.width).h(box.height);
+      return kind === "pdf" ? at(png ? image(png) : div().bg(t.raised)).shadow_md() : at(image(String(png)));
+    });
+    const sharp = this.zoom.sharp.filter((one) => placed[one.page]).map(({ page, part: [x, y, w, h], png }) => {
+      const box = placed[page], k = layout.scales[page];
+      return image(png).absolute().left(box.x + x * k).top(box.y + y * k).w(w * k).h(h * k);
+    });
+    const { v, h } = thumbs(layout, room, middle, THUMB_LEAST), fill = `${t.dim}d9`;
+    return [...pages, ...sharp,
+      ...(v ? [div().id("zoom-thumb-v").absolute().right(THUMB_IN).top(v.from).w(THUMB).h(v.length).rounded_full()
+        .bg(fill).on_mouse_down("left", (e, cx) => this.grabbed(e, cx, { axis: "v", length: v.length }))] : []),
+      ...(h ? [div().id("zoom-thumb-h").absolute().bottom(THUMB_IN).left(h.from).h(THUMB).w(h.length).rounded_full()
+        .bg(fill).on_mouse_down("left", (e, cx) => this.grabbed(e, cx, { axis: "h", length: h.length }))] : [])];
   }
 
   /** A page's, an SVG's or Markdown's code in the editor and its picture, as VS Code's preview to the side: side by
@@ -588,8 +853,11 @@ export class Preview {
   }
 
   /** The picture on the board, as a design tool's artboard: as large as the room allows and never larger than it is,
-   * centered, the room round it the canvas's color. */
+   * centered, the room round it the canvas's color; an SVG zooms. */
   canvas(t) {
+    if (mediaKind(this.what.path) === "svg") {
+      return this.zoomed(t, "board", "svg", this.picture ? this.zoomView("svg") : null);
+    }
     return artboard(t, `board-${viewId(this)}`, this.picture).on_size_change((room, cx) => this.fit(room, cx));
   }
 

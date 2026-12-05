@@ -718,5 +718,46 @@ class Status(unittest.TestCase):
             self.assertEqual(f.read(), STATUS_LIST)                         # only read
 
 
+class Update(unittest.TestCase):
+    """./machines.sh update NAME (a machine's Update… in both clients): its updates installed by the command its last
+    look found, in this terminal on the machine (sudo asks there), then looked at again."""
+
+    def test_update_runs_the_systems_own_command_on_the_machine_then_looks_again(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        home = os.path.join(tmp, "home")
+        os.makedirs(os.path.join(home, ".config", "herdr-fold"))
+        os.makedirs(os.path.join(home, ".local", "state", "herdr-fold"))
+        with open(os.path.join(home, ".config", "herdr-fold", "machines.txt"), "w") as f:
+            f.write(f"lumen-api | root{AT}203.0.113.40 | linux\nlab-pi | pi{AT}lab-pi.local | linux\n")
+        with open(os.path.join(home, ".local", "state", "herdr-fold", "machine-checks.json"), "w") as f:
+            f.write('{"lumen-api": {"updates": {"system": "apt", "count": 3, "checked": 1795000000}}}')
+        pkg = copy_package(os.path.join(tmp, "pkg"))
+        folder = stubs(os.path.join(tmp, "stubs"), {"ssh": "#!/bin/sh\necho \"$*\" >> \"$HOME/ssh-calls\"\nexit 0\n"})
+
+        def update(name):
+            return subprocess.run(["bash", os.path.join(pkg, "machines.sh"), "update", name], capture_output=True,
+                                  text=True, stdin=subprocess.DEVNULL, timeout=60,
+                                  env={"PATH": f"{folder}:/usr/bin:/bin", "HOME": home, "TERM": "dumb"})
+        done = update("lumen-api")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("== " + catalog_text("machines.update_on", "lumen-api"), done.stdout)
+        self.assertIn("      sudo apt update && sudo apt upgrade\n", done.stdout)
+        with open(os.path.join(home, "ssh-calls")) as f:
+            calls = [line for line in f.read().splitlines() if not line.startswith("-G ")]
+        self.assertTrue(calls[0].startswith("-t -o BatchMode=yes "), calls[0])
+        self.assertTrue(calls[0].endswith(" -- root@203.0.113.40 sudo apt update && sudo apt upgrade"), calls[0])
+        self.assertTrue(calls[1].endswith(" -- root@203.0.113.40 exit"), calls)             # then looked at again
+        self.assertTrue(calls[2].endswith(" -- root@203.0.113.40 exec sh -s -- 1"), calls)
+        # a machine whose system is not known (never looked at), and one not on the list: said, nothing run
+        os.remove(os.path.join(home, "ssh-calls"))
+        for name, words in (("lab-pi", catalog_text("machines.update_none", "lab-pi")),
+                            ("nowhere", catalog_text("machines.not_listed", "nowhere"))):
+            done = update(name)
+            self.assertEqual(done.returncode, 1)
+            self.assertIn(words, done.stdout)
+        self.assertFalse(os.path.exists(os.path.join(home, "ssh-calls")))
+
+
 if __name__ == "__main__":
     unittest.main()

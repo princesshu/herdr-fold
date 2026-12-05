@@ -88,6 +88,11 @@ finished one. To come back to one you have seen, mark it unread: Cmd + Shift + U
 `waiting` again, from now, until you return to it after leaving it (Cmd + Shift + U again takes the mark off). The
 Herdr app's herdr-fold layout does the same: [Spaces](app.md#spaces).
 
+Cmd + Shift + A (or the sidebar's More › Waiting for you…) lists every agent waiting on you, on this computer and on
+your machines, in one place: the blocked first, then the done and the marked, the longest wait first, each with its
+space and machine; Enter goes to one ([Waiting for you](sidebar.md#waiting-for-you)). In the Herdr app the status bar's
+agents item opens the same list ([Waiting for you](app.md#waiting-for-you)).
+
 An agent in another tab that starts waiting on you says so once, in herdr's own toast at the bottom right:
 `claude needs attention` (blocked) or `claude finished` (done), with its space and tab; never for the tab in front (off
 and on in the sidebar's Settings, Notifications). herdr's sounds stay off (`[ui.sound]` in
@@ -161,10 +166,11 @@ reset times and when, in `~/.local/state/herdr-fold/limits/claude.json`, readabl
 from an idle chat's line drawn again: nothing else of the session, its folder or its model. A model's own week, which
 Claude tells its status line nothing of, is kept beside them from Claude's own `/usage` reading (cached in
 `~/.claude.json`); one past its reset is left off the line. A second Claude account on the machine (its own
-`CLAUDE_CONFIG_DIR`) keeps its own beside it and reads its own `.claude.json`, so neither account's limits show on the
-other's line. It writes neither agent's files, and without a subscription's limits (an API key) nothing is kept. Every
+`CLAUDE_CONFIG_DIR`) keeps its own beside it, with its folder (so Usage knows the account from its first answer on, an
+API key's too), and reads its own `.claude.json`, so neither account's limits show on the other's line. It writes
+neither agent's files, and for the default account without a subscription's limits (an API key) nothing is kept. Every
 status line and the Agent panel's Usage show the same reading, whichever chat answered last: how it is put together is
-in [Usage](harness.md#usage).
+in [Usage](harness.md#usage), where each account has its own row.
 
 Your own status line: Space on the group's title (Claude Code or Codex) turns herdr-fold's off. Claude gets back the
 status line it had before, or none; Codex keeps your own items, or shows its default line. No install or update puts

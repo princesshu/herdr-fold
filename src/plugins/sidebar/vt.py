@@ -5,6 +5,9 @@ import re
 from dataclasses import dataclass
 
 
+WHEEL = ("wheel_up", "wheel_down", "wheel_left", "wheel_right")     # SGR wheel buttons 64 to 67, in order
+
+
 @dataclass(frozen=True)
 class Key:
     name: str
@@ -16,7 +19,7 @@ class Key:
 
 @dataclass(frozen=True)
 class Mouse:
-    kind: str                 # press, release, move, wheel_up, wheel_down
+    kind: str                 # press, release, move, wheel_up, wheel_down, wheel_left, wheel_right
     x: int                    # column, from 0
     y: int                    # row, from 0
     button: int = 0           # 0 left, 1 middle, 2 right, 3 none (a move with no button down)
@@ -108,8 +111,8 @@ class Decoder:
         if private == b"<" and final in b"Mm" and len(numbers) == 3:
             code, x, y = numbers
             mods = dict(shift=bool(code & 4), alt=bool(code & 8), ctrl=bool(code & 16))
-            if code & 64:
-                return Mouse("wheel_down" if code & 1 else "wheel_up", x - 1, y - 1, 0, **mods)
+            if code & 64:                                 # 64 up, 65 down, 66 left, 67 right (a sideways swipe)
+                return Mouse(WHEEL[code & 3], x - 1, y - 1, 0, **mods)
             kind = "move" if code & 32 else ("press" if final == b"M" else "release")
             return Mouse(kind, x - 1, y - 1, code & 3, **mods)
         if not private and not params and final in (b"I", b"O"):        # focus reporting (?1004h)

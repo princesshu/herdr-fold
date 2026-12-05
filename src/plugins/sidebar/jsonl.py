@@ -1,7 +1,7 @@
 # Generated from core/jsonl.py by tools/build.py: change it there, then run /usr/bin/python3 tools/build.py
 """The agents' JSON-lines files, read safely: a regular file only, a damaged line as none, the newest first, where
-Claude keeps a folder's chats. Kept small: the chat list's reader and the agents' setup reader share it, and each
-helper the Herdr app mod runs carries it whole (Linux takes one argument of 128 KiB at most)."""
+Claude keeps a folder's chats and Codex its own. Kept small: the chat list's, Usage's and the agents' setup readers
+share it, and each helper the Herdr app mod runs carries it whole (Linux takes one argument of 128 KiB at most)."""
 import errno
 import json
 import os
@@ -53,3 +53,9 @@ def claude_project_dir(folder, home=None):
     """Claude's folder for the chats started in FOLDER (HOME's, else this user's): every character but a letter, digit
     or - becomes -."""
     return os.path.join(home or os.path.expanduser("~"), ".claude", "projects", re.sub(r"[^A-Za-z0-9-]", "-", folder))
+
+
+def codex_home(home):
+    """Codex's own folder: CODEX_HOME, as Codex takes it, else HOME's .codex; its chats, config and rules, one
+    account's (the app's own: another CODEX_HOME's are not read)."""
+    return os.environ.get("CODEX_HOME") or os.path.join(home, ".codex")

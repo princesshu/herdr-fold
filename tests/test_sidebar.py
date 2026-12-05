@@ -1173,7 +1173,7 @@ class PaneMenu(unittest.TestCase):
         self.app.draw()
         self.app.handle(Mouse("press", self.PAST, NAMES, 2))              # the row, past its buttons
         self.assertEqual(self.app.menu[0].choices, self.PANELS + ["Show terminal", "Restore panels", None,
-                                                                  "Settings…"])
+                                                                  "Waiting for you…", "Settings…"])
         with mock.patch.object(sidebar.panes, "bring",
                                lambda call, tab, kinds, state_dir: self.brought.append((tab, set(kinds)))):
             self.pick("Show terminal")
@@ -1292,7 +1292,7 @@ class PaneMenu(unittest.TestCase):
         more = text(self.app.canvas, NAMES).index("More")
         self.app.handle(Mouse("press", more, NAMES, 0))                     # a left click, on its name or its ⋯
         self.assertEqual(self.menu_rows(), [row for row in self.PANELS if row] + ["Show terminal", "Restore panels",
-                                                                                   "Settings…"])
+                                                                                   "Waiting for you…", "Settings…"])
         rows = ["".join(ch for ch, _ in row) for row in self.app.canvas.rows]
         top = next(y for y, row in enumerate(rows) if "┌" in row)
         self.assertEqual(top, NAMES + 1)                                   # right under it, over its name
@@ -1322,7 +1322,7 @@ class PaneMenu(unittest.TestCase):
                        "--focus"), calls)
         self.assertIsNone(self.app.menu)
         self.app.handle(Mouse("press", self.PAST, ROW, 2))
-        self.assertEqual(self.app.menu[0].choices[-2:], [None, "Settings…"])               # nothing more of it here
+        self.assertEqual(self.app.menu[0].choices[-3:], [None, "Waiting for you…", "Settings…"])     # nothing more
         self.assertNotIn("About", " ".join(self.menu_rows()))
 
     def test_mores_dot_shows_while_a_newer_is_out(self):
@@ -1337,7 +1337,7 @@ class PaneMenu(unittest.TestCase):
         self.assertEqual((self.app.tip[1], self.app.tip[3]), ("More · herdr-fold 0.4.0 is out", NAMES + 1))
         self.app.handle(Mouse("press", more, ROW, 0))
         self.assertEqual(self.menu_rows()[-1], "Settings…")
-        self.assertEqual(self.app.menu[0].width(), len("│ Close terminal │"))    # as wide as without one out
+        self.assertEqual(self.app.menu[0].width(), len("│ Waiting for you… │"))  # as wide as without one out
         self.app.menu = None
         self.app.update = {**self.NEWER, "latest": "0.3.0", "newer": False}
         self.app.draw()
@@ -1417,7 +1417,7 @@ class PaneMenu(unittest.TestCase):
         self.app.herdr = mock.Mock(call=call)
         self.app.draw()
         self.app.handle(Mouse("press", self.PAST, ROW, 2))
-        self.assertEqual(self.menu_rows()[-2:], ["Close terminal", "Settings…"])           # not itself
+        self.assertEqual(self.menu_rows()[-3:], ["Close terminal", "Waiting for you…", "Settings…"])   # not itself
         self.assertNotIn("Close sidebar", self.menu_rows())
         self.pick("Close terminal")
         deadline = time.monotonic() + 5

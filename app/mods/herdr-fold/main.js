@@ -33,6 +33,7 @@ import { isHome, markUnread, pickSpace, SpacesView } from "./spaces.js";
 import { liveStatus, watchNetworks, watchRuns } from "./status.js";
 import { TabsView } from "./tabs.js";
 import { Palette, pickTheme, TitleView, togglePalette } from "./title.js";
+import { forgetWaiting, toggleWaiting, WaitingList } from "./waiting.js";
 import { openNamed, Preview, showPreview } from "./preview.js";
 import { EditorTab, sweepDrafts } from "./editor.js";
 import { guide, styleguide } from "./styleguide.js";
@@ -198,6 +199,7 @@ export default class HerdrFold extends View {
       forgetSettings();
       forgetFloats();
       forgetMenus();
+      forgetWaiting();
       cx.timer.every(REFRESH, (cx) => (this.repo.look(place(), cx), this.setup.follow(cx)));
       cx.timer.after(0, () => void checkUpdates(python).then(() => sweepDrafts(python)));
       followNotes().catch(() => {});              // the layout's toast as Notifications has it: an install rewrote it
@@ -210,7 +212,7 @@ export default class HerdrFold extends View {
       return void cx.timer.every(UPDATES_EVERY, () => void checkUpdates(python));
     }
     if (part === "preview") {
-      const preview = (this.preview = new Preview(props().space, python));
+      const preview = (this.preview = new Preview(props().space, python, cx));
       return void cx.spawn(async (cx) => {
         for (;;) {                                // its right click's choices, Cmd+S and Cmd+F for its code
           const asked = await nextCommand();
@@ -243,6 +245,7 @@ export default class HerdrFold extends View {
       return void watchNetworks(python, cx);
     }
     if (part === "title") return void (this.titleRow = new TitleView());    // the window's own title row
+    if (part === "waiting") return void (this.waiting = new WaitingList(props().overlay, props(), cx));  // over the bar
     if (part === "palette") {                     // the command palette, opened onto the title row's field
       const { overlay, wide, most, shade } = props();
       const palette = (this.palette = new Palette(overlay, { wide, most, shade }));
@@ -355,6 +358,7 @@ export default class HerdrFold extends View {
     else if (asked === "usage") openAgents({ view: "usage" });      // the palette's Usage: that tab's Usage
     else if (asked === "runs") openAgents({ view: "runs" });        // the palette's Runs: that tab's Runs
     else if (asked === "unread") markUnread();
+    else if (asked === "waiting") toggleWaiting();                  // Cmd+Shift+A and the palette: Waiting for you
     else if (asked === "settings") openSettings();                  // Cmd+, and the palette: the one Settings
     else if (asked === "new-space") pickSpace().catch(() => {});    // Ctrl+B, Shift+N: a folder picked, a space there
     else if (asked === "add-machine") addMachine();                 // Ctrl+B, Shift+M: the app's Add machine
@@ -696,11 +700,12 @@ export default class HerdrFold extends View {
     return live && live.token === this.popup.token ? live.items : this.popup.items;
   }
 
-  /** Its block or popup gone: the palette's, however it closed (the app's Esc, a press beside), unlights the field;
-   * Settings' lets the next ask open it again. */
+  /** Its block or popup gone: the palette's, however it closed (the app's Esc, a press beside), unlights the field,
+   * Waiting for you's the status bar's item; Settings' lets the next ask open it again. */
   async close() {
     this.palette?.closed();
     this.settings?.closed();
+    this.waiting?.closed();
     if (this.float) forgetFloat(this.float.overlay);
     if (this.popup) menuGone(this.popup.overlay);
   }
@@ -758,6 +763,7 @@ export default class HerdrFold extends View {
     if (this.bottom) return liveStatus(t);
     if (this.titleRow) return this.titleRow.render(t);
     if (this.palette) return this.palette.render(t);
+    if (this.waiting) return this.waiting.render(t);
     if (this.view !== "search" && JSON.stringify(place()) !== this.key) this.refresh(cx);
     if (float) return sizedFloat(t, this.floatSize, PANEL_NAMES[this.view], float.overlay, this.panel(t), own);
     this.answer(cx);

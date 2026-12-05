@@ -3,7 +3,7 @@
 // (usageview.js) and Runs (runsview.js). Core words the nodes and edges (graph.py, costs.py), graph.js has the rules.
 import { div, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex, Popover } from "gpui-base";
-import { panes, setShared, settings, shared, spaces } from "herdr";
+import { panes, setShared, shared, spaces } from "herdr";
 import { programs, watchSetup } from "./agent.js";
 import { mixColor, panelStep, RECENT_AGENTS } from "./agents.js";
 import { AGENT, AGENTS_ASK, agentsAsked, agentsTab, badgeAt, boxes, DISC, dragTo, dropLayout, EDGE, edgePath, extent,
@@ -16,8 +16,8 @@ import { AGENT_CHOSEN, agentList, errorColors, GRAPHED, graphAgent, keepAgent, N
 import { said } from "./logic.js";
 import { agentRows, listNote, panelSurface } from "./menus.js";
 import { openAgentPanel } from "./panel.js";
-import { actButton, agentMark, brandMark, BUTTON, codeFont, icon, PAD, propertyLine, scopeTag, segmented, swatch,
-  viewId } from "./parts.js";
+import { actButton, agentMark, appZoom, brandMark, BUTTON, codeFont, icon, PAD, propertyLine, scopeTag, segmented,
+  swatch, viewId } from "./parts.js";
 import { showPreview } from "./preview.js";
 import { RunsView } from "./runsview.js";
 import { UsageView } from "./usageview.js";
@@ -47,10 +47,6 @@ const ICON = { file: "file", skill: "scroll-text", hook: "zap", bot: "bot", term
 /** What draw() takes besides the view's own state: the agent shown, the app's programs (their icons), the spaces
  * Usage's scope lists, the tab's space (Runs' folder). @typedef {{ agent: string, programs: Record<string, any>,
  * scopes?: { name: string, folder: string }[], space?: any }} Look */
-
-/** The app's zoom now: what is set (a place, a size, a path's point) is drawn that many times as large, what is
- * measured (on_size_change's, a pointer's) is the window's own px. */
-const zoom = () => Number(settings().zoom ?? 1);
 
 /** PATH (a PathBuilder's) painted over the whole canvas in COLOR. @param {any} path @param {string} color */
 const painted = (path, color) => window.paint_path(path.build(), color).absolute().top_0().left_0().size_full();
@@ -318,7 +314,7 @@ export class AgentsView {
 
   /** The properties' size as laid out, in px as set: where they may stand. @param {any} size */
   floatSized(size, cx) {
-    const width = unzoomed(size.width, zoom()), height = unzoomed(size.height, zoom()), was = this.floating.size;
+    const width = unzoomed(size.width, appZoom()), height = unzoomed(size.height, appZoom()), was = this.floating.size;
     if (Math.abs(width - was.width) < 1 && Math.abs(height - was.height) < 1) return;
     this.floating.size = { width, height };
     cx.notify();
@@ -328,14 +324,14 @@ export class AgentsView {
   moved(e, cx) {
     const lifted = this.floating.moving;
     if (lifted) {                                 // the properties dragged by their head
-      const to = dragTo(lifted, e.position, zoom());
+      const to = dragTo(lifted, e.position, appZoom());
       if (to && (to.x !== lifted.to?.x || to.y !== lifted.to?.y)) {
         lifted.to = to;
         cx.notify();
       }
       return;
     }
-    const to = this.drag && dragTo(this.drag, e.position, zoom());
+    const to = this.drag && dragTo(this.drag, e.position, appZoom());
     if (!this.drag || !to || (to.x === this.drag.to?.x && to.y === this.drag.to?.y)) return;
     this.drag.to = to;
     cx.notify();
@@ -386,9 +382,10 @@ export class AgentsView {
     }
     const ask = agentsAsked(shared(AGENTS_ASK), space.id, this.answered, Date.now());
     if (ask?.view === "usage") {                  // Open Usage, Usage: the Usage view, a chat's row marked
-      this.answered = ask.at;
+      this.answered = ask.at;                     // or an account's row's account filtered to
       this.view = "usage";
-      this.usage.ask(typeof ask.session === "string" ? ask.session : null);
+      this.usage.ask(typeof ask.session === "string" ? ask.session : null,
+        typeof ask.account === "string" ? ask.account : null);
     } else if (ask?.view === "runs") {            // the palette's Runs, the status bar's runs working
       Object.assign(this, { answered: ask.at, view: "runs" });
     } else if (ask) {
@@ -523,7 +520,7 @@ export class AgentsView {
         .on_hover((/** @type {boolean} */ over, /** @type {any} */ cx) => void (!over && this.drop(false, cx))))
       .child(div().id(`agents-canvas-${viewId(this)}`).size_full().overflow_scrollbar()
         .on_size_change((/** @type {{ width: number, height: number }} */ now, /** @type {any} */ cx) => {
-          const width = unzoomed(now.width, zoom()), height = unzoomed(now.height, zoom());
+          const width = unzoomed(now.width, appZoom()), height = unzoomed(now.height, appZoom());
           if (width === size.width && height === size.height) return;
           this.size = { width, height };
           cx.notify();
@@ -635,7 +632,7 @@ export class AgentsView {
     const card = v_flex().id(`agents-node-${viewId(this)}-${node.id}`).min_w(sizeOf(node).w).max_w(MOST).py(8).px(PAD)
       .rounded(10).border_1().border_color(edge).bg(ground).shadow_md()
       .on_size_change((/** @type {{ width: number, height: number }} */ size, /** @type {any} */ cx) => {
-        const { w, h } = measured(size, zoom()), was = this.sizes[node.id];
+        const { w, h } = measured(size, appZoom()), was = this.sizes[node.id];
         if (was?.w === w && was?.h === h) return;
         this.sizes = { ...this.sizes, [node.id]: { w, h } };
         cx.notify();

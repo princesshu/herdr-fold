@@ -14,6 +14,7 @@ all.
 | Ctrl + B, then Shift + N | new space, with the folder picker (the same as the **new** button under Spaces) |
 | Cmd + D / Cmd + E | next / previous session of the current space, even while typing; wraps around |
 | Cmd + Shift + U | mark the focused agent unread: its space says `waiting` again, from now, until you come back to it after leaving it; again on a marked one takes the mark off |
+| Cmd + Shift + A | Waiting for you: every agent waiting on you (blocked, done and not seen yet, marked unread), on this computer and on the machines, the blocked first; ↑ ↓ choose, Enter goes to one, Esc closes it ([Waiting for you](sidebar.md#waiting-for-you)) |
 | Cmd + B | show / hide herdr's sidebar (Spaces and Sessions) |
 | Ctrl + B, then Shift + M | Add a machine: the installer's machine questions, in a window, for one more remote machine ([Remote machines](remote-machines.md#adding-a-machine-later)) |
 
@@ -30,6 +31,7 @@ all.
 | Cmd + Shift + C | commit and push, with a message written by Claude or Codex: Enter commits and pushes, `e` edits, `r` writes a new one, Esc cancels |
 | Cmd + Shift + L | open a file the focused pane's output names (`src/app.py:42`, a traceback's line), at that line: a text file in your editor, a picture in the sidebar's preview tab; the newest first, type to narrow the list |
 | `e` | in the preview of a page or an SVG: Edit, the file in your editor in a tab of its own |
+| `+` or `=`, `-`, `0`, `1` | in the preview of an image, an SVG or a PDF: zoom in, out, Fit, 100% (the status row's − level +, a click on the level lists the levels); the arrows and `h` `j` `k` `l` move a zoomed picture, Ctrl + wheel zooms about the pointer, a drag moves it in whole cells |
 | Cmd + T / Cmd + R | next / previous tab of the space, wrapping around; keep Cmd held and tap again to step on |
 | Ctrl + B, then 1…9 | tab 1…9 of the space |
 | Cmd + W | close the active tab, never the main tab (a space's first); a tab with a chat asks first; in an editor's tab, the editor quits instead ([below](#the-editor-tab)) |
@@ -97,12 +99,14 @@ In herdr-fold's layout the app takes the TUI's keys. The same in both:
 | Cmd + Shift + E / Cmd + Shift + O | the right column shown or hidden / restore panels |
 | Cmd + Shift + C / Cmd + Shift + L | commit and push / open a file the output names |
 | Cmd + Shift + R / Cmd + Shift + U | find a chat / mark the agent unread |
+| Cmd + Shift + A | Waiting for you (in the app, upward from the status bar's agents item) |
 | Cmd + W | close the tab |
 | Ctrl + B, then 1…9 | tab 1…9 of the space |
 | Ctrl + B, then w | the Spaces list (in the app, Go to space or tab) |
 | Ctrl + B, then Shift + N / Shift + M | a new space in a folder / add a machine (in the app, its own Add machine) |
 | Cmd + K, then Cmd + T | pick a color theme |
 | Shift + Enter | in a terminal, a new line in Claude Code and in a shell's command line |
+| + or =, −, 0, 1 | in the preview of an image, an SVG or a PDF: zoom in, out, Fit, 100%; the arrows and h j k l move it (in the app while the picture has the keys, never with Cmd: Cmd + =, Cmd + − and Cmd + 0 stay the app's own zoom) |
 
 The app's own, in that layout:
 
@@ -145,6 +149,7 @@ In another terminal, the same commands are on herdr's keys:
 | Cmd + F | Ctrl + B, then a |
 | Cmd + Shift + R | Ctrl + B, then m |
 | Cmd + Shift + U | Ctrl + B, then Shift + U |
+| Cmd + Shift + A | Ctrl + B, then d |
 | Cmd + K, then Cmd + T | Ctrl + B, then i |
 
 ## Remapping keys

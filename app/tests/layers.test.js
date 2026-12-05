@@ -11,9 +11,10 @@ import { agentList, agentOf, ASK_MS, asked, bodyHeight, CHIP_LIFT, chipColors, c
   tagRoom, tagWord, toneColor, toneInk, touches, USAGE_LINE, levelColor, levelFill, levelInk, resetWords, usageAgents,
   usageHeight, WARN_H, WORKS, actionLook, claudeIn, loginRun, MCP_AGENT, MCP_AT, MCP_LOGIN, overdue, printedAddress,
   SIGNING_MS, signingRow, signIns, tile, checkedOver, plusMenu, switched, graphAgent, usageRows, usageFigure, headline,
-  usageLine, usageRow, usageColumns, MODEL_W, afterSave, approves, asking, filePath, formAsk, headParts,
-  HOOKS, layersShown, MODEL, RULE, removable, rowless, sayOnly, sentence, switchShown, GRAPHED }
-  from "../mods/herdr-fold/layers.js";
+  headName, usageAccount, usageLine, usageRow, usageColumns, MODEL_W, afterSave, approves, asking, filePath, formAsk,
+  headParts,
+  HOOKS, layersShown, MODEL, RULE, removable, rowless, sayOnly, sentence, switchShown, GRAPHED, readerOn,
+  readerSlots } from "../mods/herdr-fold/layers.js";
 
 /** A row as core words it, OVER changing it. @param {string} name @param {Record<string, any>} [over] */
 const row = (name, over = {}) => ({ id: `skill:${name}`, icon: "skill", name, note: null, tag: "Project", mark: null,
@@ -403,9 +404,10 @@ test("an ask may name an agent only to look at, as a dim one picked in the list"
  * @param {number | null} used @param {string | null} level @param {number | null} [at] */
 const window = (label, used, level, at = null) => ({ label, used, text: used === null ? "–" : `${used}%`, level,
   resets: at && { at, words: label === "5h" ? "5h resets {time}" : "Week resets {day} {time}" } });
-/** A Usage row as core words it (usage.py's section()), OVER changing it. @param {string} key
+/** An agent's own account's Usage row as core words it (usage.py's section()), OVER changing it. @param {string} key
  * @param {Record<string, any>} [over] */
-const meter = (key, over = {}) => ({ key, name: key, plan: null, current: false, five: window("5h", 8, "ok", 100),
+const meter = (key, over = {}) => ({ key, agent: key, name: key, plan: null, own: true, current: false, folder: null,
+  five: window("5h", 8, "ok", 100),
   week: window("wk", 3, "ok", 200), models: [], tight: window("5h", 8, "ok", 100), reset: null, age: "Read 3 min ago",
   ...over });
 /** Fable's own week as core words it: USED percent at LEVEL. @param {number} used @param {string} level */
@@ -418,17 +420,17 @@ const FIRST_METER = meter("claude", { name: "Claude", plan: "Max", current: true
 /** @param {number} today @param {number} pace @param {number | null} [budget] */
 const monthOf = (today, pace, budget = 50) => {
   const over = Boolean(budget) && Math.max(pace, today) > /** @type {number} */ (budget);
-  return { agent: "codex", name: "Codex", label: "November", budget, today, pace, over,
+  return { account: "codex", agent: "codex", own: true, name: "Codex", plan: "API key", folder: null,
+    label: "November", budget, today, pace, over,
     level: budget ? (today >= budget ? "bad" : over ? "warn" : "ok") : null,
     words: { spent: `~$${today.toFixed(2)}`, of: budget ? `of $${budget}` : "", pace: `on pace for ~$${pace}` },
     pace_line: over ? { text: `on pace for ~$${pace} by November 30`, narrow: `on pace for ~$${pace} by Nov 30` }
       : null };
 };
-const AGENTS = [{ key: "claude", name: "Claude", plan: "Max" }, { key: "codex", name: "Codex", plan: "API key" }];
 const SECTION = { id: "usage", title: "Usage", none: "Not known yet", rows: [FIRST_METER] };
 
 test("Usage has a row an agent: core's on a plan, then one on an API key from its month, the one in use first", () => {
-  const rows = usageRows(SECTION, { months: [monthOf(18.4, 46)] }, AGENTS, "claude");
+  const rows = usageRows(SECTION, { months: [monthOf(18.4, 46)] }, "claude");
   assert.deepEqual(rows.map((r) => [r.key, r.name, r.plan, r.current]), [["claude", "Claude", "Max", true],
     ["codex", "Codex", "API key", false]]);
   assert.deepEqual([rows[0].month, rows[1].five, rows[1].week, rows[1].models, rows[1].tight, rows[1].reset], [null,
@@ -436,31 +438,31 @@ test("Usage has a row an agent: core's on a plan, then one on an API key from it
   assert.deepEqual(rows[1].month, { figure: "~$18.40", of: "of $50", level: "ok", used: 18.4 / 50 * 100, pace: null,
     budget: 50 });
   const using = usageRows({ ...SECTION, rows: [{ ...FIRST_METER, current: false }] }, { months: [monthOf(18.4, 46)] },
-    AGENTS, "codex");
+    "codex");
   assert.deepEqual(using.map((r) => [r.key, r.current]), [["codex", true], ["claude", false]]);
   // a plan's agent never twice; nothing read yet: none; an agent not told: its month's own name
   assert.deepEqual(usageRows({ ...SECTION, rows: [FIRST_METER, meter("codex")] }, { months: [monthOf(1, 2)] },
-    AGENTS, "claude").map((r) => r.key), ["claude", "codex"]);
-  assert.deepEqual(usageRows(null, null, AGENTS, "claude"), []);
-  assert.equal(usageRows(null, { months: [monthOf(1, 2)] }, [], null)[0].name, "Codex");
+    "claude").map((r) => r.key), ["claude", "codex"]);
+  assert.deepEqual(usageRows(null, null, "claude"), []);
+  assert.equal(usageRows(null, { months: [monthOf(1, 2)] }, null)[0].name, "Codex");
 });
 
 test("an agent with no reading says so in its row's place, the why in its properties; its month stands instead", () => {
   const untold = { text: "limits not told", why: "Codex tells its limits in a chat's token counts." };
   const silent = meter("codex", { current: true, plan: "Plus", five: null, week: null, tight: null, age: null,
     untold });
-  const [row] = usageRows({ ...SECTION, rows: [silent, { ...FIRST_METER, current: false }] }, null, AGENTS, "codex");
+  const [row] = usageRows({ ...SECTION, rows: [silent, { ...FIRST_METER, current: false }] }, null, "codex");
   assert.deepEqual([row.key, row.untold, usageFigure(row)], ["codex", untold, null]);
   const shown = usageRow(row, () => "");
   assert.deepEqual([shown.properties.lines, shown.properties.text], [[["Plan", "Plus", null]], untold.why]);
-  assert.equal(usageRow(usageRows(SECTION, null, AGENTS, "claude")[0], () => "5h resets 14:46").properties.text, null);
-  const keyed = usageRows({ ...SECTION, rows: [silent] }, { months: [monthOf(18.4, 46)] }, AGENTS, "codex");
+  assert.equal(usageRow(usageRows(SECTION, null, "claude")[0], () => "5h resets 14:46").properties.text, null);
+  const keyed = usageRows({ ...SECTION, rows: [silent] }, { months: [monthOf(18.4, 46)] }, "codex");
   assert.deepEqual(keyed.map((r) => [r.key, r.untold ?? null, r.month?.figure]), [["codex", null, "~$18.40"]]);
 });
 
 test("a line under a row only while there is trouble: a yellow or red window's reset, a pace past the budget", () => {
   const rows = usageRows({ ...SECTION, rows: [FIRST_METER, meter("gemini")] }, { months: [monthOf(45.1, 58)] },
-    AGENTS, "claude");
+    "claude");
   assert.deepEqual(rows.map(usageLine), [true, false, true]);
   assert.equal(rows[2].month?.pace?.text, "on pace for ~$58 by November 30");
   assert.deepEqual([USAGE_LINE, ROW_H], [20, 26]);
@@ -469,25 +471,25 @@ test("a line under a row only while there is trouble: a yellow or red window's r
 });
 
 test("a row's figure: a plan's two windows, an API key's month of its budget in its level", () => {
-  const [plan, key] = usageRows(SECTION, { months: [monthOf(45.1, 58)] }, AGENTS, "claude");
+  const [plan, key] = usageRows(SECTION, { months: [monthOf(45.1, 58)] }, "claude");
   assert.deepEqual(usageFigure(plan), { label: "5h", figure: "72%", level: "warn", after: "" });
   assert.deepEqual(usageFigure(key), { label: "", figure: "~$45.10", level: "warn", after: "of $50" });
   assert.equal(usageFigure({ ...plan, tight: null }), null);                  // neither window known
-  const spent = usageRows(null, { months: [monthOf(51, 60)] }, AGENTS, "codex")[0];
+  const spent = usageRows(null, { months: [monthOf(51, 60)] }, "codex")[0];
   assert.equal(usageFigure(spent)?.level, "bad");                              // red once spent
 });
 
 test("a row pressed shows its properties: the plan, both resets, the reading's age, or the budget; Open Usage", () => {
   const said = (/** @type {{ words: string }} */ resets) => resetWords(resets, "14:46", "Mon");
   const [plan, key] = usageRows({ ...SECTION, rows: [{ ...FIRST_METER, week: window("wk", 16, "ok", 200) }] },
-    { months: [monthOf(18.4, 46)] }, AGENTS, "claude");
+    { months: [monthOf(18.4, 46)] }, "claude");
   const claude = usageRow(plan, said);
   assert.equal(claude.id, "usage:claude");
   assert.deepEqual(claude.properties.lines, [["Plan", "Max", null], ["5h", "resets 14:46", null],
     ["Week", "resets Mon 14:46", null], ["Read", "3 min ago", null]]);
   assert.deepEqual(doable(claude).map((one) => [one.id, one.label]), [["usage", "Open Usage"]]);
   assert.deepEqual(usageRow(key, said).properties.lines, [["Plan", "API key", null], ["Budget", "$50", null]]);
-  const none = usageRows(null, { months: [monthOf(18.4, 46, null)] }, AGENTS, "codex")[0];
+  const none = usageRows(null, { months: [monthOf(18.4, 46, null)] }, "codex")[0];
   assert.deepEqual(usageRow(none, said).properties.lines.at(-1), ["Budget", "none", null]);
 });
 
@@ -504,13 +506,13 @@ test("a model's own week is a column after the two, the first to go: the plans' 
   assert.deepEqual(usageColumns(two, 368 + MODEL_W + 6), { models: 2, plans: false });
   assert.deepEqual(usageColumns(two, 392 + MODEL_W + 6), { models: 2, plans: true });
   // a row without windows has no columns to keep: an API key's month, one with no reading
-  const keyed = usageRows({ ...SECTION, rows: [claude] }, { months: [monthOf(18.4, 46)] }, AGENTS, "claude");
+  const keyed = usageRows({ ...SECTION, rows: [claude] }, { months: [monthOf(18.4, 46)] }, "claude");
   assert.deepEqual(usageColumns(keyed, 368), { models: 1, plans: false });
 });
 
 test("a row pressed names a model's own week's reset after the week's", () => {
   const said = (/** @type {{ words: string }} */ resets) => resetWords(resets, "09:00", "Tue");
-  const row = usageRows({ ...SECTION, rows: [{ ...FIRST_METER, models: [fable(86, "bad")] }] }, null, AGENTS,
+  const row = usageRows({ ...SECTION, rows: [{ ...FIRST_METER, models: [fable(86, "bad")] }] }, null,
     "claude")[0];
   assert.deepEqual(usageRow(row, said).properties.lines.slice(1, 4), [["5h", "resets 09:00", null],
     ["Week", "resets Tue 09:00", null], ["Fable", "resets Tue 09:00", null]]);
@@ -526,12 +528,58 @@ test("Usage's head folded shows the agent in use's figure, another's that is yel
   assert.equal(shown([plan("claude", 72, "warn"), plan("codex", 60, "warn")], "codex"), "claude");
   assert.equal(shown([plan("claude", 60, "warn"), plan("codex", 60, "warn")], "codex"), "codex");   // a tie: in use
   assert.equal(shown([plan("claude", 91, "bad"), plan("codex", 60, "warn")], "codex"), "claude");
-  const over = usageRows(null, { months: [monthOf(45.1, 58)] }, AGENTS, null)[0];
-  const fine = usageRows(null, { months: [monthOf(18.4, 46)] }, AGENTS, null)[0];
+  const over = usageRows(null, { months: [monthOf(45.1, 58)] }, null)[0];
+  const fine = usageRows(null, { months: [monthOf(18.4, 46)] }, null)[0];
   assert.equal(shown([plan("claude", 72, "warn"), over], "claude"), "codex");                    // 90% of it
   assert.equal(shown([plan("claude", 72, "warn"), fine], "claude"), "claude");
   assert.equal(shown([], "claude"), null);                                                       // nothing known
   assert.equal(shown([{ ...fine, month: null }], "claude"), null);     // the one in use unknown, the other not yellow
+});
+
+// Claude's second account (its own CLAUDE_CONFIG_DIR, ~/.claude-work) as core words its row
+const WORK = meter("claude:0123456789ab", { agent: "claude", name: "Claude work", plan: "Team", own: false,
+  folder: "~/.claude-work" });
+
+test("Usage has a row an account: the app's own first, its agent's others under it, then the other agents'", () => {
+  const section = { ...SECTION, rows: [{ ...FIRST_METER, folder: "~/.claude" }, WORK] };
+  assert.deepEqual(usageRows(section, { months: [monthOf(18.4, 46)] }, "claude").map((r) => [r.key, r.current]),
+    [["claude", true], ["claude:0123456789ab", false], ["codex", false]]);
+  assert.deepEqual(usageRows(section, { months: [monthOf(18.4, 46)] }, "codex").map((r) => r.key),
+    ["codex", "claude", "claude:0123456789ab"]);
+  // one on an API key: its month in its place, under the app's own
+  const keyed = { ...monthOf(4, 9, 10), account: "claude:0123456789ab", agent: "claude", own: false,
+    name: "Claude work", folder: "~/.claude-work" };
+  const rows = usageRows({ ...SECTION, rows: [{ ...FIRST_METER, current: false }] }, { months: [monthOf(18.4, 46),
+    keyed] }, "codex");
+  assert.deepEqual(rows.map((r) => [r.key, r.agent, r.current]), [["codex", "codex", true], ["claude", "claude",
+    false], ["claude:0123456789ab", "claude", false]]);
+  assert.deepEqual(usageRow(rows[2], () => "").properties.lines, [["Folder", "~/.claude-work", null],
+    ["Plan", "API key", null], ["Budget", "$10", null]]);
+  // its longer name keeps its room: at 400 px the plans' words go first, Fable's column stays
+  const fabled = [{ ...FIRST_METER, models: [fable(38, "ok")] }, WORK];
+  assert.deepEqual(usageColumns(fabled, 400), { models: 1, plans: false });
+  assert.deepEqual(usageColumns(fabled, 427), { models: 1, plans: true });
+  assert.deepEqual(usageColumns(fabled, 398), { models: 0, plans: true });
+});
+
+test("an account's row pressed tells its folder first; its Open Usage is filtered to it", () => {
+  const said = (/** @type {{ words: string }} */ resets) => resetWords(resets, "19:40", "Sat");
+  const shown = usageRow(WORK, said);
+  assert.deepEqual([shown.id, shown.name, shown.agents], ["usage:claude:0123456789ab", "Claude work", ["claude"]]);
+  assert.deepEqual(shown.properties.lines, [["Folder", "~/.claude-work", null], ["Plan", "Team", null],
+    ["5h", "resets 19:40", null], ["Week", "resets Sat 19:40", null], ["Read", "3 min ago", null]]);
+  const rows = [FIRST_METER, WORK, meter("codex")];
+  assert.deepEqual([usageAccount(rows, shown.id), usageAccount(rows, "usage:codex"), usageAccount(rows, "skill:x"),
+    usageAccount(rows, null)], ["claude:0123456789ab", null, null, null]);     // an agent's one account: all shown
+  assert.deepEqual(usageRow(FIRST_METER, said).properties.lines[0], ["Plan", "Max", null]);    // one account: no folder
+});
+
+test("Usage's head folded names an account its mark does not tell apart", () => {
+  const worse = { ...WORK, tight: window("5h", 91, "bad") }, rows = [FIRST_METER, worse, meter("codex")];
+  assert.equal(headline(rows), worse);
+  assert.equal(headName(rows, worse), "Claude work");
+  assert.equal(headName(rows, FIRST_METER), "");                      // the agent in use's own: as it was
+  assert.equal(headName(rows, rows[2]), "");                          // another agent: its mark tells it
 });
 
 test("a reset's words name this Mac's time, and its day where core asks for it", () => {
@@ -564,6 +612,11 @@ test("the agents told to core for Usage: each key, name and plan's word alone, n
     { key: "codex", name: "Codex", plan: "ada@lumen.example" }, { name: "stray" }]),
   [{ key: "claude", name: "Claude", plan: "Max" }, { key: "codex", name: "Codex", plan: null }]);
   assert.deepEqual(usageAgents(null), []);
+  // Claude's other accounts: each its plan's word by its key, nothing else
+  assert.deepEqual(usageAgents([{ key: "claude", name: "Claude", plan: "Max", accounts: {
+    "claude:0123456789ab": "Team", "claude:ba9876543210": "ada@lumen.example", "../claude": "Pro" } }]),
+  [{ key: "claude", name: "Claude", plan: "Max", accounts: { "claude:0123456789ab": "Team",
+    "claude:ba9876543210": null } }]);
 });
 
 // what core says of a sign-in and the add form (agent_layers.py's connecting()), as connectors.html's frames
@@ -736,8 +789,8 @@ test("each row opens its own form, as core's interface lists them; a row with no
     was: { rule: "Bash(git push:*)", behavior: "allow", layer: "Global" } });
   assert.deepEqual(ask("conflict:allow:Bash(git push:*)"), { action: "conflict", behavior: "allow",
     rule: "Bash(git push:*)" });
-  assert.deepEqual(ask("skill:/home/dev/.claude/skills/release-notes/SKILL.md", { name: "release-notes" }),
-    { action: "skill", name: "release-notes" });
+  // a skill's switch is its Read by's Claude line: the row itself opens none
+  assert.equal(ask("skill:/home/dev/.claude/skills/release-notes/SKILL.md", { name: "release-notes" }), null);
   assert.deepEqual(ask("subagent:Project:doc-checker", { name: "doc-checker" }), { action: "subagent",
     name: "doc-checker" });
   assert.equal(ask("subagent:pr-review:code-reviewer", { name: "code-reviewer" }), null);     // a plugin's
@@ -758,6 +811,38 @@ test("each row opens its own form, as core's interface lists them; a row with no
     "usage:claude"]) assert.equal(ask(id), null);
   for (const id of ["mode", "permission:allow:git status", "skill:/home/dev/.codex/skills/a/SKILL.md", RULE, HOOKS,
     "connector:linear"]) assert.equal(formAsk("codex", id, row(id, { id, ...turns("turn-off") }), HEAD), null);
+});
+
+/** A Read by line as core words it (readers.py's), OVER changing it. @param {string} agent @param {any} [over] */
+const reader = (agent, over = {}) => ({ agent, name: NAMES_OF[agent], how: "reads it itself", reads: true, on: true,
+  ask: null, dim: false, hint: null, ...over });
+const NAMES_OF = /** @type {Record<string, string>} */ ({ claude: "Claude", codex: "Codex", opencode: "OpenCode",
+  copilot: "Copilot" });
+
+test("a rule's or a skill's readers stand in fixed slots, the others' in their order, empty where not read", () => {
+  const others = ["codex", "opencode", "copilot"], readers = others.map((agent) => reader(agent));
+  const claudeMd = row("CLAUDE.md", { agents: ["claude", "copilot"], properties: { readers } });
+  assert.deepEqual(readerSlots(others, claudeMd), [null, null, "copilot"]);
+  assert.deepEqual(readerSlots(others, row("AGENTS.md", { agents: ["claude", "codex", "opencode", "copilot"],
+    properties: { readers } })), ["codex", "opencode", "copilot"]);
+  // the panel's own agent has no slot: on Codex's panel Claude's is the first
+  assert.deepEqual(readerSlots(["claude", "opencode"], row("AGENTS.md", { agents: ["codex", "opencode"],
+    properties: { readers } })), [null, "opencode"]);
+  // a row with no Read by (a connector's, a rule read before readers were marked) has no column at all
+  assert.deepEqual(readerSlots(others, row("sentry", { agents: ["claude", "codex"] })), []);
+  assert.deepEqual(readerSlots([], claudeMd), []);
+});
+
+test("a Read by switch shows core's state, and what was asked while its own form is open", () => {
+  const ask = { action: "reader", reader: "codex", was: false, edits: [] };
+  const codex = reader("codex", { how: "not read", reads: false, on: false, ask });
+  assert.equal(readerOn(codex, null), false);
+  assert.equal(readerOn(codex, { line: "codex", ask: { ...ask, on: true } }), true);
+  assert.equal(readerOn(codex, { line: "opencode", ask: { action: "reader", on: true } }), false);   // another's
+  assert.equal(readerOn(codex, { line: null, ask: { action: "mode", on: true } }), false);           // a row's form
+  const claude = reader("claude", { how: "its own", ask: { action: "skill", name: "problem-details" } });
+  assert.equal(readerOn(claude, { line: "claude", ask: { action: "skill", name: "problem-details", on: false } }),
+    false);
 });
 
 test("a control changes what is asked: a value set, an emptied one left out, the form's own kept", () => {

@@ -8,10 +8,10 @@ import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import words  # noqa: E402
-from agent_setup import (APPROVALS, BEHAVIORS, BUILT_IN, CLAUDE, CLAUDE_AI, EFFORTS, FAILED, GLOBAL,  # noqa: E402
-                         HERDR_FOLD, KNOWN, LINE, MANAGED, MODE_WORDS, NOT_APPROVED, NOT_CHECKED, OFF, OFF_HERE, ON,
-                         PENDING, PROJECT, READ, READ_ONLY, SANDBOXES, SIGN_IN, clean, inside, mode_told, plugged,
-                         read_text, shown)
+from agent_setup import (APPROVALS, BEHAVIORS, BUILT_IN, CLAUDE, CLAUDE_AI, EFFORTS, FAILED, HERDR_FOLD,  # noqa: E402
+                         KNOWN, LINE, MANAGED, MODE_WORDS, NOT_APPROVED, NOT_CHECKED, OFF, OFF_HERE, ON, PENDING,
+                         PROJECT, READ, READ_ONLY, SANDBOXES, SIGN_IN, clean, mode_told, plugged, read_text, rule_name,
+                         shown)
 from connectors import AGENTS as ADDS, BRANDS, CLAUDE_AI as CLAUDE_PAGE, OFFERED, logout  # noqa: E402
 from jsonl import obj  # noqa: E402
 
@@ -27,7 +27,7 @@ SAID_AS = {ON: ("on", "ok"), FAILED: ("failed", "bad"), SIGN_IN: ("sign in", "wa
            NOT_APPROVED: ("not approved", "off"), OFF_HERE: ("off here", "off"), OFF: ("off", "off"),
            NOT_CHECKED: ("not checked", "off")}
 DIM = (NOT_APPROVED, OFF_HERE, OFF)
-NOT_READ = {"text": "not read", "tone": "off"}      # a part that could not be read: said in its place, never left out
+NOT_READ = {"text": "not read", "tone": "off"}      # a part that could not be read, a rule only others read: said
 OFF_STATE = {"text": SAID_AS[OFF_HERE][0], "tone": SAID_AS[OFF_HERE][1]}    # a skill, a subagent, the hooks: off here
 DEFAULT = "Default"             # the tag of what no file sets: the agent's own default
 PROBLEMS = ((FAILED, "failed", "bad"), (SIGN_IN, "sign in", "warn"))    # first in their section, a chip each
@@ -78,12 +78,14 @@ def apart(error):
     return said or "failed", ", ".join(files) or None
 
 
-def properties(title, state=None, lines=(), text=None, error=None, actions=()):
+def properties(title, state=None, lines=(), text=None, error=None, actions=(), readers=None):
     """A row's properties: its title and state, label and value lines (a third column at the right, or None), a text
-    and an error shown as they are (the files the error names its tip), its actions, the first one primary."""
+    and an error shown as they are (the files the error names its tip), its actions, the first one primary; a rule's
+    and a skill's Read by (READERS, readers.py's lines) where they were marked."""
     error, tip = apart(error)
     return {"title": title, "state": state, "lines": [list(one) for one in lines], "text": text, "error": error,
-            "tip": tip, "actions": [{**one, "primary": not n} for n, one in enumerate(actions)]}
+            "tip": tip, "actions": [{**one, "primary": not n} for n, one in enumerate(actions)],
+            **({"readers": readers} if readers is not None else {})}
 
 
 def layer(key, icon, name, props, note=None, mark=None, place=None, state=None, tokens=None, agents=(), dim=False,
@@ -103,28 +105,25 @@ def first_lines(path):
     return "\n".join([line for line in (clean(one, LINE) for one in lines) if line][:FIRST_LINES]) or None
 
 
-def rule_name(path, scope, folder, home):
-    """A rule's name: in FOLDER its file's, else its way there ("~/.claude/CLAUDE.md", "../CLAUDE.md"), so a Global
-    and a Project CLAUDE.md never read as one file twice."""
-    return os.path.basename(path) if inside(path, folder) else "~/" + os.path.relpath(path, home) \
-        if scope == GLOBAL and inside(path, home) else os.path.relpath(path, folder)
-
-
 def rule_rows(setup, agent, folder, home):
-    """The rules, in the agent's order: an imported one says by which, a path-scoped one dim with its paths."""
+    """The rules, in the agent's order: an imported one says by which (one an OpenCode config lists, by that), a
+    path-scoped one dim with its paths; one only other agents read (readers.py's, "read" False) dim, not read."""
     rows = []
     for one in setup["rules"]:
-        path, paths = one["path"], one["paths"]
-        name = rule_name(path, one["scope"], folder, home)
+        path, paths, via = one["path"], one["paths"], one["via"]
+        name, word = rule_name(path, one["scope"], folder, home), "listed in" if via and via.endswith(
+            (".json", ".jsonc")) else "imported by"
         lines = [origin(one, folder, home)] + ([["Paths", ", ".join(paths), None]] if paths else []) + \
-            ([["Imported by", shown(one["via"], folder, home), None]] if one["via"] else [])
+            ([[word.capitalize(), shown(via, folder, home), None]] if via else [])
         spoken = ", ".join(paths[:-1]) + " or " + paths[-1] if len(paths) > 1 else "".join(paths)
-        note = f"imported by {rule_name(one['via'], one['scope'], folder, home)}" if one["via"] else \
+        note = f"{word} {rule_name(via, one['scope'], folder, home)}" if via else \
             f"when {spoken} is read" if paths else None
-        rows.append(layer("rule:" + path, "file", name, properties(name, lines=lines, text=first_lines(path),
-                                                                     actions=opened([path], folder, home)),
-                          note=note, place=tag(one), tokens=one["tokens"], agents=one.get("agents", [agent]),
-                          dim=bool(paths)))
+        state = NOT_READ if one.get("read") is False else None
+        rows.append(layer("rule:" + path, "file", name, properties(name, state, lines, first_lines(path),
+                                                                     actions=opened([path], folder, home),
+                                                                     readers=one.get("readers")),
+                          note=note, place=tag(one), state=state, tokens=one["tokens"],
+                          agents=one.get("agents", [agent]), dim=bool(paths) or bool(state)))
     return rows
 
 
@@ -198,10 +197,11 @@ def skill_rows(setup, agent, folder, home):
         called = f"{one['source']}:{one['name']}" if plugged(one) else one["name"]
         lines = [origin(one, folder, home)] + ([["Used", "in this chat", None]] if called in used else [])
         state = OFF_STATE if one.get("off") else None
+        linked = os.path.islink(os.path.dirname(one["path"]))         # the skill another agent's, linked here
         rows.append(layer("skill:" + one["path"], "skill", one["name"], properties(
-            one["name"], state, lines, clean(one["description"], None), actions=opened([one["path"]], folder, home)),
-            mark="ok" if called in used else None, place=tag(one), state=state, tokens=one["tokens"], agents=[agent],
-            dim=bool(state)))
+            one["name"], state, lines, clean(one["description"], None), actions=opened([one["path"]], folder, home),
+            readers=one.get("readers")), note="linked" if linked else None, mark="ok" if called in used else None,
+            place=tag(one), state=state, tokens=one["tokens"], agents=one.get("agents", [agent]), dim=bool(state)))
     return rows
 
 
@@ -351,8 +351,8 @@ def head(setup, agent, folder, parts):
 
 def layers(setup, agent, folder, home):
     """AGENT's SETUP in FOLDER as the Agent panel draws it in both clients' words: the head, the bar (what loads at
-    start, each part's share), an unread file's error, the sections in order with their counts, costs, swatches, rows
-    and Permissions' Hooks group (an empty one left out but Connectors). HOME: where ~ is."""
+    start, each part's share), an unread file's error, the sections (counts, costs, swatches, rows, Hooks), "others"
+    the agents of a rule's or a skill's readers' column (readers.py's mark()). HOME: where ~ is."""
     made = {"subagents": subagent_rows, "rules": rule_rows, "skills": skill_rows, "permissions": permission_rows,
             "connectors": connector_rows}
     sections = []
@@ -362,8 +362,9 @@ def layers(setup, agent, folder, home):
         groups = [{"id": "hooks", "title": "Hooks", "count": len(hooks), "rows": hooks,
                    "state": None if setup["hooks"] else OFF_STATE}] if hooks else []
         for row in rows + [one for group in groups for one in group["rows"]]:
-            if agent in READ and (row["id"].split(":")[0] in ("rule", "skill", "connector", "hook") or row[
-                    "id"].startswith("subagent:") and row["id"] != "subagent:built-in"):
+            if agent in READ and row["state"] is not NOT_READ and (row["id"].split(":")[0] in (
+                    "rule", "skill", "connector", "hook") or row["id"].startswith("subagent:") and row[
+                    "id"] != "subagent:built-in"):
                 acts = row["properties"]["actions"]
                 acts.append({**act("graph", "Show in graph"), "primary": not acts})
         loads = [row["tokens"] for row in rows if row["tokens"] is not None and not row["dim"]]
@@ -377,7 +378,7 @@ def layers(setup, agent, folder, home):
                              "summary": [{"text": f"{setup['permissions'][one]} {one}", "tone": one}
                                          for one in BEHAVIORS if setup["permissions"][one]]
                              if key == "permissions" else [], "rows": rows, "groups": groups})
-    parts = [("rules", sum(one["tokens"] for one in setup["rules"] if not one["paths"])),
+    parts = [("rules", sum(one["tokens"] for one in setup["rules"] if not one["paths"] and one.get("read", True))),
              ("skills", sum(one["tokens"] for one in setup["skills"] if not one.get("off"))),
              ("connectors", sum(one["tokens"] or 0 for one in setup["servers"]))]
     whole = sum(tokens for _, tokens in parts)
@@ -387,4 +388,5 @@ def layers(setup, agent, folder, home):
                     for part, tokens in parts],
             "error": {"text": f"Couldn't read {KNOWN[agent]['name']}'s setup: permission denied",
                       "tip": ", ".join(files)} if files else None,
-            "sections": sections, "connect": connecting(agent, folder, {one["brand"] for one in setup["servers"]})}
+            "sections": sections, "connect": connecting(agent, folder, {one["brand"] for one in setup["servers"]}),
+            "others": setup.get("others", [])}

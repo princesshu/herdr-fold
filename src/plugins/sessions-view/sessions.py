@@ -15,18 +15,15 @@ import tempfile
 import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
-from words import WAIT_SINCE, waited  # noqa: E402  its copy of core/words.py (tools/build.py's): the wait's words
+from words import GENERIC_TITLES, WAIT_SINCE, WAITS_ON_YOU, waited  # noqa: E402  its core/words.py (build.py's)
 
 SOCKET_PATH = os.environ.get("HERDR_SOCKET_PATH") or os.path.expanduser("~/.config/herdr/herdr.sock")
 PLUGIN_ID = os.environ.get("HERDR_PLUGIN_ID")
 SOURCE = f"plugin:{PLUGIN_ID}" if PLUGIN_ID else "herdr-fold"
 TOKEN = "has_session"
-# Default titles of fresh agents that have no chat yet
-GENERIC_TITLES = {"", "claude code", "claude", "codex", "openai codex"}
 # A shell's path, e.g. C:\Windows\...\powershell.exe or /bin/zsh: a Windows console shows it as its title
 SHELL_TITLE = re.compile(r"(?i)[\\/][^\\/]*(\.exe|sh)$")
 TAB_NAME = 24          # characters of a chat's name on its tab: herdr's tab row fits several
-WAITING = ("blocked", "done")   # waiting on you: a question, or an answer not seen yet (seen, done turns idle)
 WAIT_TOKEN = "waiting"          # the theme's Space rows show it beside the name ($waiting)
 TICK = 20              # seconds between two looks while an agent waits: a label is late by this much at most
 
@@ -341,7 +338,7 @@ def report_waits(agents, now, focused=None):
                 if was:
                     waits[pane] = was
                     continue
-            if agent.get("agent_status") in WAITING:
+            if agent.get("agent_status") in WAITS_ON_YOU:
                 same = bool(was) and was.get("seq") == seq and isinstance(was.get("since"), (int, float))
                 waits[pane] = {"seq": seq, "since": was["since"] if same else now}
         if waits != known:

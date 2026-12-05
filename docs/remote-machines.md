@@ -276,6 +276,35 @@ asked only for an address none of them lists (2 seconds), each machine logged in
 connect, 30 at most in all); a route's key is read (`ssh-keyscan`, 3 seconds) only to find another route that answers.
 `./machines.sh add`, `prepare` and `remove`, and the questions, say a failed login in the same sentences.
 
+## A machine's restart and updates
+
+A login herdr-fold makes to a machine (the status check, a Check now) also reads, over that SSH and never as root,
+whether the machine waits for a restart and which of its system's updates wait, the security ones apart; nothing is
+installed or changed there. What it found is kept on this Mac with its time (`machine-checks.json` in
+`~/.local/state/herdr-fold/`) and read again at a login that finds it older than half a day: a machine herdr is
+connected to gets a login of its own for it then, which the minute's look never shows. What asks the network is Check
+now's alone.
+
+| System | Restart required | Updates |
+|---|---|---|
+| Debian, Ubuntu | `/run/reboot-required`, and why from `/run/reboot-required.pkgs` (`new kernel 6.8.0-51`) | `/usr/lib/update-notifier/apt-check`'s counts where it is there, the names from `apt list --upgradable`, a `-security` suite's the security ones: the lists the system's own daily apt run fetched (without root nothing fetches new ones: Check now reads them again) |
+| Fedora, RHEL | `dnf needs-restarting -r` and the packages it names | `dnf check-update` and its `--security` list from the system's cache (`-C`); Check now `--refresh` |
+| macOS | an update whose action is a restart, to install it | `softwareupdate -l`, on Check now alone (it asks Apple's servers) |
+| Windows | the registry's RebootRequired (Windows Update), RebootPending (servicing), PendingFileRenameOperations | the Windows Update Agent's own search, no module: its cached catalog, online on Check now |
+
+Other systems (Arch, openSUSE) say nothing yet. The machine's properties are their one home, in both clients: `Restart
+Required` and why, `Updates 23 · 5 security · checked today 9:14`, the security ones in yellow, their names folded
+under it. Elsewhere a sign leads there: the TUI view's row (`restart` in red, else `4 updates` dim), the app's Spaces
+head (`restart` in red) and its graph's node (a red mark at its corner for a restart, a yellow one for security
+updates; plain updates none). Update… runs `./machines.sh update <name>` in a terminal tab: the system's own command
+on the machine (`sudo apt update && sudo apt upgrade`, `sudo dnf upgrade`, `sudo softwareupdate --install --all`), sudo
+asking for its password there, then the machine looked at again. Windows has no such command: its updates go in on it.
+
+The status check's login is `ssh -v`. Where the machine's SSH server agrees no post-quantum key exchange (OpenSSH 9.0
+and later offer one, as this Mac's OpenSSH asks), its properties have an SSH line, `OpenSSH 8.4 · classical key
+exchange` in yellow: traffic recorded now could be decrypted later. It is read from that login's own words, never
+another connection; a server with one has no line, and the graph no sign.
+
 ## In the Herdr app and the TUI
 
 In the Herdr app, Spaces shows each machine with its network's mark, and once five or more are on two networks or more
@@ -289,8 +318,9 @@ Settings → Machines read by its address, never a login.
 
 The app's Machines tab (Spaces' waypoints button, or a press on the status bar's machine) draws how this Mac reaches
 each machine: the networks, the machines on them and those behind another, each edge direct, relayed, a standby route or
-away, and the chosen machine's properties and actions (Status, Set up again, Remove…, Look around from here…, each
-`./machines.sh` in a terminal tab); its Refresh is the status check, a login to each machine, on your press alone
+away, and the chosen machine's properties and actions (Update…, Status, Check now, and under ⋯ Set up again, Remove…,
+Look around from here…, each `./machines.sh` in a terminal tab but Check now, which looks again); its Refresh is the
+status check, a login to each machine, on your press alone
 ([Machines](app.md#machines)). In the TUI, More's Machines… shows them by network over the tab, with the chosen
 machine's properties and the same actions, its `r` the same Refresh, and its `g` (or More's Machines graph) the way to
 each as a tree in the preview tab ([The Machines view](sidebar.md#the-machines-view)).
@@ -319,6 +349,7 @@ In the `herdr-fold` folder:
 ./machines.sh add alpha         # set one machine up again
 ./machines.sh prepare           # push changed settings out to the machines
 ./machines.sh remove alpha      # take a machine off the list and the package off the machine
+./machines.sh update alpha      # install its system updates in this terminal on it (sudo asks), then look again
 ./machines.sh include           # the line in ~/.ssh/config for herdr-fold's Hosts, asked again after a no
 herdr machine list              # the connected machines
 ```

@@ -33,7 +33,7 @@ class Chats(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.home)
-        set_env(self, HOME=self.home)
+        set_env(self, HOME=self.home, CODEX_HOME=None)
         self.state = os.path.join(self.home, ".local", "state", "herdr", "plugins", "herdr-fold.sidebar")
 
     def claude(self, session, *lines, folder="-repo-app", changed=None):
@@ -149,6 +149,23 @@ class Chats(unittest.TestCase):
         found = self.listed()
         self.assertEqual({k: (c.agent, c.title) for k, c in found.items()},
                          {"c1": ("codex", "Price list"), "c2": ("codex", "Invoices")})      # no helper (subagent)
+
+    def test_codexs_chats_and_names_are_its_codex_homes_alone(self):
+        self.codex("a", {"id": "c1", "cwd": "/repo/app"},
+                   jsonl({"payload": {"type": "message", "role": "user",
+                                     "content": [{"type": "input_text", "text": "Elsewhere"}]}}))
+        own = os.path.join(self.home, "codex-own")
+        set_env(self, CODEX_HOME=own)
+        path = os.path.join(own, "sessions", "2026", "10", "26", "rollout-2026-10-26T10-00-00-c2.jsonl")
+        os.makedirs(os.path.dirname(path))
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(jsonl({"type": "session_meta", "payload": {"id": "c2", "cwd": "/repo/app"}})
+                    + jsonl({"payload": {"type": "message", "role": "user",
+                                         "content": [{"type": "input_text", "text": "Old prompt"}]}}))
+        with open(os.path.join(own, "session_index.jsonl"), "w") as f:
+            f.write(jsonl({"id": "c2", "thread_name": "Invoices"}))
+        self.assertEqual({k: c.title for k, c in self.listed().items()}, {"c2": "Invoices"})
+        self.assertEqual(chats.session_files("codex", "c2"), [path])
 
     def test_a_name_given_in_herdr_wins(self):
         self.claude("s1", prompt("Fix the login"), jsonl({"type": "custom-title", "customTitle": "safari"}))

@@ -1,7 +1,7 @@
 # Generated from core/agent_state.py by tools/build.py: change it there, then run /usr/bin/python3 tools/build.py
 """The agents on this machine, for the Agent panel's list and Usage: which are installed, signed in and on which plan
-(each asked with its own command, nothing of its account kept), what stands in the place of a setup that cannot show,
-and Claude's own look at an MCP server. Only read. agent_setup.py reads the setups, and finds and runs the programs."""
+(each one's own command, Claude's other accounts' too, nothing of an account kept), what stands in a setup's place, and
+Claude's own look at an MCP server. Only read; agent_setup.py reads the setups, finds and runs the programs."""
 import glob
 import json
 import os
@@ -12,6 +12,7 @@ import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import agent_setup as setup     # noqa: E402
+import usage  # noqa: E402
 from jsonl import newest_first, obj, open_regular, parse  # noqa: E402
 from words import THIS_COMPUTER  # noqa: E402
 
@@ -32,7 +33,7 @@ API_KEYS = ("api_key", "api_key_helper")    # `claude auth status`'s authMethod 
 # how `codex login status` starts for one on an API key (on stderr; Codex 0.169)
 CODEX_API_KEY = b"Logged in using an API key"
 KEEP = 60                       # seconds an agent's answer is kept (the panel reads again every 30 s)
-KEPT = {}                       # each agent's answer by its program's path: (when, (signed in, plan))
+KEPT = {}                       # each answer by its program's path (and account's folder): (when, (signed in, plan))
 TAIL = 4 << 20                  # bytes from a Codex chat's end looked through for its plan
 # an agent whose own mark the app lacks (its icon a stand-in): connectors.py's BRANDS key of the mark it wears
 BRANDED = {"gemini": "gemini-cli"}
@@ -55,11 +56,14 @@ SIGNS_IN = ("It signs in its own way: Sign in opens it in a terminal tab, and yo
 INSTALLS = "It installs its own way: run its command in a terminal, then choose it in the list."
 
 
-def claude_state(binary):
+def claude_state(binary, folder=None, home=None):
     """Whether Claude is signed in, and its plan's word (`claude auth status --json`: loggedIn, authMethod and
-    subscriptionType read, its e-mail and organization never kept): (signed in, plan), None where it does not tell."""
+    subscriptionType read, its e-mail and organization never kept): (signed in, plan), None where it does not tell.
+    FOLDER: another account's, asked as its CLAUDE_CONFIG_DIR (HOME's .claude, the default, with none)."""
+    mine = folder is not None and usage.account_key("claude", folder, home) != "claude"
     try:
-        _, out, _ = setup.run([binary, "auth", "status", "--json"])
+        _, out, _ = setup.run([binary, "auth", "status", "--json"], env=None if folder is None else {
+            "CLAUDE_CONFIG_DIR": folder if mine else None})
     except (OSError, subprocess.TimeoutExpired):
         return None, None
     told = parse(out)
@@ -114,22 +118,29 @@ def opencode_state(binary):
 
 
 def machine_agents(home, which=None, fresh=False):
-    """The agents herdr-fold knows, in its order: installed (WHICH finds its program; else the usual places), signed in
-    and on which plan (None where it does not tell: Copilot and Gemini CLI never do), how it signs in and is installed.
-    An answer is kept KEEP seconds; FRESH asks again (after a sign-in)."""
-    found = []
+    """The agents herdr-fold knows, in its order: installed (WHICH finds it), signed in, on which plan (None where not
+    told), how it signs in and installs; "accounts": Claude's other accounts' plans by key (usage.accounts()), where
+    any. An answer is kept KEEP seconds; FRESH asks again (after a sign-in)."""
+    def asked(place, ask):
+        kept = KEPT.get(place)
+        if fresh or not kept or time.monotonic() - kept[0] >= KEEP:
+            kept = KEPT[place] = (time.monotonic(), ask())
+        return kept[1]
+
+    found, accounts = [], usage.accounts(home)
     for key, known in setup.KNOWN.items():
         how = HOW[key]
         binary, state = (which or setup.find)(how["program"]), (None, None)
         if binary and key in ("claude", "codex", "opencode"):
-            kept = KEPT.get(binary)
-            if fresh or not kept or time.monotonic() - kept[0] >= KEEP:
-                kept = KEPT[binary] = (time.monotonic(), claude_state(binary) if key == "claude" else
-                                       codex_state(binary, home) if key == "codex" else opencode_state(binary))
-            state = kept[1]
+            state = asked(binary, lambda: claude_state(binary) if key == "claude" else codex_state(binary, home)
+                          if key == "codex" else opencode_state(binary))
         found.append({"key": key, "name": known["name"], "installed": bool(binary), "signed_in": state[0],
                       "plan": state[1], "login": list(how["login"]), "install": how["install"],
                       "page": how["page"]})
+        others = [one for one in accounts if one["agent"] == key and not one["own"]] if binary else []
+        if others:
+            found[-1]["accounts"] = {one["key"]: asked((binary, one["folder"]), lambda: claude_state(
+                binary, one["folder"], home))[1] for one in others}
     return found
 
 

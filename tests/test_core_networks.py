@@ -21,6 +21,7 @@ from support import (DNS_SD_FOUND, FAKE_DNS_SD, FAKE_NETBIRD, FAKE_SCUTIL, PACKA
                      netbird_status, set_attrs, set_env, stubs, tailscale_json)
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
+import machine_updates  # noqa: E402
 import machines  # noqa: E402
 import networks  # noqa: E402
 
@@ -578,6 +579,14 @@ class Figures(unittest.TestCase):
         lumen = next(one for one in found["machines"] if one["name"] == "lumen-api")
         self.assertEqual((lumen["why"], lumen["figures"]["path"], type(lumen["figures"]["login_ms"])),
                          (None, "direct", int))
+        with open(logins) as f:            # its updates never looked at: right after the login, on its keys
+            self.assertEqual(said_after_bound(f.read()),
+                             [f"-o BatchMode=yes -- root{AT}lumen-api.tail0000.ts.net exit",
+                              f"-o BatchMode=yes -- root{AT}lumen-api.tail0000.ts.net exec sh -s -- 0"])
+        # it said nothing it knows: tried then, so the next login looks again half a day on
+        self.assertEqual(lumen["updates"]["tried"], found["checked"])
+        os.remove(logins)
+        read("--login", "--", "-o", "BatchMode=yes")
         with open(logins) as f:
             self.assertEqual(said_after_bound(f.read()),
                              [f"-o BatchMode=yes -- root{AT}lumen-api.tail0000.ts.net exit"])
@@ -590,6 +599,7 @@ class ForTheApp(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)
+        set_env(self, HOME=self.tmp)                    # what it keeps of the machines: here, never the real one's
 
     def test_the_app_finds_the_clients_where_machines_sh_does(self):
         bin_dir = stubs(os.path.join(self.tmp, "bin"), {"tailscale": "#!/bin/sh\nexit 0\n"})
@@ -673,10 +683,12 @@ class ForTheApp(unittest.TestCase):
         self.assertFalse(os.path.exists(logins))
         found = look("--login", *vps)
         options = " ".join(networks.LOGIN_OPTIONS)
-        with open(logins) as f:            # harbor-web is offline on Tailscale: no login; the others at once
-            self.assertEqual(sorted(said_after_bound(f.read())),
-                             [f"{options} -- root{AT}lumen-api.tail0000.ts.net exit",
-                              f"{options} -- root{AT}vps-edge.tail0000.ts.net exit"])
+        with open(logins) as f:            # harbor-web is offline on Tailscale: no login; the others at once, each
+            self.assertEqual(sorted(said_after_bound(f.read())), [   # one's updates looked at after it
+                f"{options} -- root{AT}lumen-api.tail0000.ts.net exec sh -s -- 0",
+                f"{options} -- root{AT}lumen-api.tail0000.ts.net exit",
+                f"{options} -- root{AT}vps-edge.tail0000.ts.net exec sh -s -- 0",
+                f"{options} -- root{AT}vps-edge.tail0000.ts.net exit"])
         self.assertEqual((found["lumen-api"]["why"], type(found["lumen-api"]["figures"]["login_ms"])), (None, int))
         self.assertEqual(found["harbor-web"]["why"]["key"], "machines.why_offline")
         # the options are src/remote.sh's SSH_OPTS: nothing forwarded, no question asked
@@ -684,6 +696,59 @@ class ForTheApp(unittest.TestCase):
             remote = f.read()
         start = remote.index("SSH_OPTS=(") + len("SSH_OPTS=(")
         self.assertEqual(tuple(shlex.split(remote[start:remote.index(")", start)])), networks.LOGIN_OPTIONS)
+
+    def test_a_connected_machines_updates_are_looked_at_when_due_and_check_now_asks_the_network(self):
+        # the 60 s look of both clients: a machine herdr is connected to (--connected) whose updates are due gets a
+        # login of their own, never shown (no time, no sentence); Check now (--now=NAME) logs in to NAME alone, its
+        # look asking the network; what they said comes back with the machine, its SSH server's key exchange too
+        logins = os.path.join(self.tmp, "logins")
+        said = "\n".join(["@@ system apt", "@@ reboot-required", "linux-image-6.8.0-51-generic", "@@ list",
+                          "openssl/noble-security 3.0.13-0ubuntu3.4 amd64 [upgradable from: 3.0.13-0ubuntu3.1]",
+                          "@@ listed"])
+        folder = stubs(os.path.join(self.tmp, "stubs"), {
+            "tailscale": "#!/bin/sh\ncat <<'JSON'\n" + tailscale_json(TAILNET) + "\nJSON\n",
+            "ssh": (f"#!/bin/sh\n[ \"$1\" = -G ] && exit 0\necho \"$*\" >> '{logins}'\ncase \"$*\" in\n"
+                    "*' exit') echo 'debug1: kex: algorithm: curve25519-sha256' >&2 ;;\n"
+                    f"*'exec sh -s -- '*) cat >/dev/null; cat <<'END'\n{said}\nEND\n;;\nesac\nexit 0\n"),
+            "route": "#!/bin/sh\nexit 68\n"})
+        set_env(self, PATH=f"{folder}:/usr/bin:/bin")
+        set_attrs(self, networks, here=lambda: {"tailscale": os.path.join(folder, "tailscale"), "netbird": None,
+                                                "zerotier": None, "wireguard": None})
+        listed = os.path.join(self.tmp, "machines.txt")
+        with open(listed, "w") as f:
+            f.write(f"lumen-api | root{AT}lumen-api.tail0000.ts.net | linux\n"
+                    f"vps-edge | root{AT}vps-edge.tail0000.ts.net | linux\n")
+
+        def look(*flags):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(networks.main(["networks.py", "here", listed, *flags]), 0)
+            return {one["name"]: one for one in json.loads(out.getvalue())["machines"]}
+
+        def logged():
+            with contextlib.suppress(FileNotFoundError), open(logins) as f:
+                found = said_after_bound(f.read())
+                os.remove(logins)
+                return [line.split(" -- ", 1)[1] for line in found]
+            return []
+        found = look("--connected=lumen-api,-oProxyCommand=x")      # a name of no shape: the flag is none
+        self.assertEqual(logged(), [])
+        found = look("--connected=lumen-api")
+        self.assertEqual(logged(), [f"root{AT}lumen-api.tail0000.ts.net exit",
+                                    f"root{AT}lumen-api.tail0000.ts.net exec sh -s -- 0"])
+        lumen = found["lumen-api"]
+        self.assertEqual((lumen["why"], lumen["figures"]["login_ms"]), (None, None))          # its login unshown
+        self.assertEqual((lumen["updates"]["restart"], lumen["updates"]["count"], lumen["updates"]["security"]),
+                         (True, 1, 1))
+        self.assertEqual(lumen["ssh"], {"software": None, "kex": "curve25519-sha256"})
+        self.assertIsNone(found["vps-edge"]["updates"])
+        look("--connected=lumen-api")                               # looked at now: not again for half a day
+        self.assertEqual(logged(), [])
+        found = look("--now=vps-edge", "--connected=lumen-api")
+        self.assertEqual(logged(), [f"root{AT}vps-edge.tail0000.ts.net exit",
+                                    f"root{AT}vps-edge.tail0000.ts.net exec sh -s -- 1"])
+        self.assertEqual(type(found["vps-edge"]["figures"]["login_ms"]), int)               # asked: shown
+        self.assertEqual(found["vps-edge"]["updates"]["count"], 1)
 
     def test_each_machine_carries_its_key_from_the_list(self):
         # the TUI's Machines view shows it (cut); one of the app's own, or a line with none, has none
@@ -770,18 +835,18 @@ class StatusLogin(unittest.TestCase):
         self.assertEqual(self.given, f"herdr-fold.build-01 {key}\n")
         self.assertLess(argv.index("StrictHostKeyChecking=yes"), argv.index("BatchMode=yes"))
         found, _ = self.login(one, code=255, said="Host key verification failed.")
-        self.assertEqual(found, {"ok": False, "said": networks.LIST_KEY, "ms": None})
+        self.assertEqual(found, {"ok": False, "said": networks.LIST_KEY, "ms": None, "ssh": None})
 
     def test_a_login_that_shows_no_key_to_check_is_refused(self):
         # ssh told nothing it took (a KnownHostsCommand of one's own, say): the list's key unchecked, not a login
         _, listed = host_key("build-01")
         found, _ = self.login(machine("build-01", "herdr-fold.build-01", key=listed))
-        self.assertEqual(found, {"ok": False, "said": networks.LIST_KEY, "ms": None})
+        self.assertEqual(found, {"ok": False, "said": networks.LIST_KEY, "ms": None, "ssh": None})
 
     def test_another_key_than_the_lists_is_refused_though_ssh_let_it_in(self):
         _, listed = host_key("build-01")
         found, _ = self.login(machine("build-01", "herdr-fold.build-01", key=listed), shows=host_key("other")[0])
-        self.assertEqual(found, {"ok": False, "said": networks.LIST_KEY, "ms": None})
+        self.assertEqual(found, {"ok": False, "said": networks.LIST_KEY, "ms": None, "ssh": None})
         said = networks.said("build-01", "herdr-fold.build-01", found["said"])
         self.assertEqual((said["key"], said["action"]["key"], said["action"]["command"]),
                          ("machines.why_host_key", "machines.why_do_list_key", "./machines.sh remove build-01"))
@@ -799,6 +864,22 @@ class StatusLogin(unittest.TestCase):
         key, listed = host_key("build-01")
         found, _ = self.login(machine("build-01", "herdr-fold.build-01", key=listed), shows=key, code=255)
         self.assertEqual((found["ok"], found["said"], found["ms"]), (False, "Permission denied (publickey).", None))
+
+    def test_its_ssh_v_tells_the_servers_key_exchange_kept_and_never_a_sentence(self):
+        # the status login itself (ssh -v): the server's version and the key exchange agreed, kept on this Mac; what
+        # -v adds never reaches the ladder's words (a home folder's path among its debug lines)
+        verbose = ("OpenSSH_10.0p2, LibreSSL 3.3.6\ndebug1: Reading configuration data /Users/dev/.ssh/config\n"
+                   "debug1: Remote protocol version 2.0, remote software version OpenSSH_8.4p1 Raspbian-5\n"
+                   "debug1: kex: algorithm: curve25519-sha256\n")
+        found, argv = self.login(machine("lab-pi", "pi.local"), code=255,
+                                 said=verbose + f"pi{AT}lab-pi.local: Permission denied (publickey).\n")
+        self.assertIn("-v", argv)
+        self.assertEqual((found["said"], found["ssh"]), (f"pi{AT}lab-pi.local: Permission denied (publickey).",
+                                                        {"software": "OpenSSH_8.4p1", "kex": "curve25519-sha256"}))
+        self.assertEqual(machine_updates.kept()["lab-pi"]["ssh"], found["ssh"])
+        said = networks.said("lab-pi", "pi.local", networks.own_words(
+            verbose + "Connection closed by 192.0.2.1 port 22\nTransferred: sent 2392, received 2648 bytes\n"))
+        self.assertEqual(said["args"], ["lab-pi", "Connection closed by 192.0.2.1 port 22"])     # as without -v
 
     def test_the_machines_are_looked_at_eight_at_a_time_in_their_order(self):
         import threading

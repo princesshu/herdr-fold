@@ -29,7 +29,8 @@ AGENTS = [{"key": "claude", "name": "Claude", "plan": "Max", "installed": True},
 def month(today=18.4, pace=46.0, budget=50):
     line = f"~${today:.2f}{f' of ${budget}' if budget else ''} · on pace for ~${pace:.0f}"
     over = bool(budget) and max(pace, today) > budget
-    return {"agent": "codex", "name": "Codex", "key": "Codex · API key", "id": "2026-11", "label": "November",
+    return {"account": "codex", "agent": "codex", "own": True, "plan": "API key", "folder": None, "name": "Codex",
+            "key": "Codex · API key", "id": "2026-11", "label": "November",
             "budget": budget, "days": 30, "day": 12, "today": today, "pace": pace, "line": line, "over": over,
             "level": ("bad" if today >= budget else "warn" if over else "ok") if budget else None,
             "pace_line": {"text": f"on pace for ~${pace:.0f} by November 30",
@@ -96,8 +97,15 @@ class View(unittest.TestCase):
         time.tzset()
         self.addCleanup(end_jobs)
         self.asked, self.answer, self.left = [], reported(), [0]
-        read = mock.patch.object(usage_view, "figures", lambda period, agents, theme, home, agent=None, state=None: (
-            self.asked.append((period, agent)), {"report": self.answer, "left": self.left[0]})[1])
+
+        def figures(period, agents, theme, home, agent=None, state=None):
+            """core's report as the view reads it: its budgets each API-key account's, as kept in STATE."""
+            self.asked.append((period, agent))
+            kept = core.budget(state)
+            budgets = [{"key": one["key"], "name": one["name"], "budget": kept.get(one["key"])} for one in agents
+                       if one.get("plan") == core.API_KEY]
+            return {"report": {**self.answer, "budgets": budgets}, "left": self.left[0]}
+        read = mock.patch.object(usage_view, "figures", figures)
         agents = mock.patch.object(usage_view.agent_state, "machine_agents", lambda home: [dict(one) for one in AGENTS])
         # the report's week is November's (usage.html's): the month's chip says it on any day the tests run
         real = time.localtime
@@ -328,6 +336,37 @@ class View(unittest.TestCase):
         self.assertEqual((self.look(app, "Claude  "), self.asked[-1]), (lit, ("month", "claude")))
         self.press(app, "a", "a")
         self.assertEqual((app.agent, self.asked[-1]), (None, ("month", None)))
+
+    def test_a_second_account_is_a_chip_of_its_own_and_its_open_usage_opens_on_it(self):
+        work = "claude:0123456789ab"
+        self.answer["filters"]["agents"].insert(2, {"id": work, "label": "Claude work"})
+        app = self.open(100)
+        self.assertIn("  All agents   Claude   Claude work   Codex ", self.rows(app)[0])
+        self.press(app, "a", "a")
+        self.assertEqual((app.agent, self.asked[-1]), (work, ("7d", work)))
+        self.press(app, "a", "a")
+        self.assertEqual(app.agent, None)
+        # the Agent view's Open Usage on that account's row: the view opens on it; a key it does not know, on all
+        set_env(self, HERDR_FOLD_USAGE_ACCOUNT=work)
+        self.asked.clear()
+        self.assertEqual((self.open(100).agent, self.asked), (work, [("7d", work)]))
+        set_env(self, HERDR_FOLD_USAGE_ACCOUNT="../claude")
+        self.assertIsNone(self.open(100).agent)
+
+    def test_the_budgets_form_has_a_field_an_api_key_account_named_as_core_names_it(self):
+        work = {"key": "claude:0123456789ab", "name": "Claude work", "plan": core.API_KEY}
+        agents = mock.patch.object(usage_view.agent_state, "machine_agents", lambda home: [dict(one) for one in AGENTS]
+                                   + [dict(work)])
+        agents.start()
+        self.addCleanup(agents.stop)
+        core.set_budget(os.path.join(self.tmp, "state"), work["key"], 20)
+        app = self.open()
+        self.press(app, "enter")
+        y = self.at(app, "Monthly budget")[0]
+        self.assertEqual(self.rows(app)[y + 1:y + 3], [" Codex        $              a month",
+                                                        " Claude work  $ 20           a month"])
+        self.press(app, "tab", "3", "enter")
+        self.assertEqual(self.kept(), {work["key"]: 203})
 
     def test_a_press_on_a_chip_chooses_it_and_the_chosen_one_asks_nothing(self):
         app = self.open()

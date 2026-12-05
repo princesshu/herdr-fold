@@ -1,6 +1,6 @@
 """Tests for core/agent_state.py in a temporary home and folder, with stand-in agents: which are installed, signed in
-and on which plan, what stands in the place of a setup that cannot show, a server checked by a stand-in claude; nothing
-of theirs written, nothing of an account kept."""
+and on which plan (Claude's other accounts' too), what stands in the place of a setup that cannot show, a server
+checked by a stand-in claude; nothing of theirs written, nothing of an account kept."""
 import contextlib
 import io
 import json
@@ -17,6 +17,7 @@ from support import PACKAGE, set_env, stubs
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
 import agent_setup    # noqa: E402
 import agent_state    # noqa: E402
+import usage          # noqa: E402
 
 # `claude auth status --json` signed in on a plan, as Claude 2.1.325 prints it: its account's fields never kept
 SIGNED_IN = {"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": False,
@@ -136,18 +137,21 @@ class AgentState(unittest.TestCase):
         self.assertEqual(self.calls(log), [])
 
     def programs(self, answers):
-        """Stand-in agents in the test's bin, one for each of ANSWERS ({program: {its arguments: [out, error, exit code]
-        or [out, error, exit code, seconds it waits first]}}), read at each call; each call's program, folder and
-        arguments go to the log, whose path it returns."""
+        """Stand-in agents in the test's bin for ANSWERS ({program: {its arguments, after its CLAUDE_CONFIG_DIR where
+        set: [out, error, exit code, seconds it waits first (optional)]}}), read at each call; each call's program,
+        folder, arguments and CLAUDE_CONFIG_DIR go to the log, whose path it returns."""
         log, self.answers = os.path.join(self.home, "agent-calls"), os.path.join(self.home, "agent-answers.json")
         self.answer(answers)
         script = "\n".join([
             "#!/usr/bin/python3 -B", "import json, os, sys, time",
-            "name = os.path.basename(sys.argv[0])",
+            "name, args = os.path.basename(sys.argv[0]), ' '.join(sys.argv[1:])",
+            "config = os.environ.get('CLAUDE_CONFIG_DIR')",
             "with open(os.environ['AGENT_STAND_IN_LOG'], 'a') as f:",
-            "    f.write(json.dumps({'program': name, 'cwd': os.getcwd(), 'argv': sys.argv[1:]}) + '\\n')",
+            "    f.write(json.dumps({'program': name, 'cwd': os.getcwd(), 'argv': sys.argv[1:],",
+            "                        **({'config': config} if config else {})}) + '\\n')",
             "with open(os.environ['AGENT_STAND_IN_ANSWERS']) as f:",
-            "    out, error, code, *wait = json.load(f).get(name, {}).get(' '.join(sys.argv[1:]), ['', 'unknown', 2])",
+            "    told = json.load(f).get(name, {})",
+            "    out, error, code, *wait = told.get(f'{config} {args}' if config else args, ['', 'unknown', 2])",
             "time.sleep(wait[0] if wait else 0)",
             "sys.stdout.write(out)", "sys.stderr.write(error)", "sys.exit(code)", ""])
         stubs(self.bin, dict.fromkeys(answers, script))
@@ -224,6 +228,29 @@ class AgentState(unittest.TestCase):
                                                                code]}})
                 claude = agent_state.machine_agents(self.home, fresh=True)[0]
                 self.assertEqual((claude["signed_in"], claude["plan"]), expected)
+
+    def test_claudes_other_accounts_each_its_plan_asked_in_its_own_folder(self):
+        set_env(self, CLAUDE_CONFIG_DIR=None)
+        work = os.path.join(self.home, ".claude-work")
+        os.makedirs(work)
+        key = usage.account_key("claude", work, self.home)
+        self.put(usage.kept_path(self.home, "claude", work), json.dumps({"folder": work}))
+        team = {**SIGNED_IN, "subscriptionType": "team", "configDirectory": "~/.claude-work"}
+        log = self.programs({"claude": {"auth status --json": [json.dumps(SIGNED_IN), "", 0],
+                                        f"{work} auth status --json": [json.dumps(team), "", 0]}})
+        claude = agent_state.machine_agents(self.home)[0]
+        self.assertEqual((claude["plan"], claude["accounts"]), ("Max", {key: "Team"}))
+        self.assertEqual([call.get("config") for call in self.calls(log)], [None, work])
+        agent_state.machine_agents(self.home)                       # kept a minute, as the agent's own
+        self.assertEqual(len(self.calls(log)), 2)
+        # the app on that account: the default one asked with no CLAUDE_CONFIG_DIR, as Claude takes it
+        os.makedirs(os.path.join(self.home, ".claude"))
+        self.put(usage.kept_path(self.home, "claude", os.path.join(self.home, ".claude")), "{}")
+        set_env(self, CLAUDE_CONFIG_DIR=work)
+        self.answer({"claude": {"auth status --json": [json.dumps({**SIGNED_IN, "subscriptionType": "pro"}), "", 0],
+                                f"{work} auth status --json": [json.dumps(team), "", 0]}})
+        claude = agent_state.machine_agents(self.home, fresh=True)[0]
+        self.assertEqual((claude["plan"], claude["accounts"]), ("Team", {"claude": "Pro"}))
 
     def test_codex_signed_in_by_exit_code_alone(self):
         log = self.programs({"codex": {"login status": ["", "Logged in using ChatGPT\n", 0]}})

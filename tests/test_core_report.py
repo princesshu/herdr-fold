@@ -1,4 +1,4 @@
-"""Tests for core/report.py in a temporary HOME: what the agents used in a period, as value on a plan and as spent
+"""Tests for core/report.py in a temporary HOME: what each account used in a period, as value on a plan and as spent
 with an API key, by day, model, project and conversation, the month against its budget and its pace, the chat's notice
 and the CSV. The sessions and prices are invented; nothing here reaches the network or runs git."""
 import contextlib
@@ -22,6 +22,7 @@ import usage  # noqa: E402
 DAY = 86400
 NOW = 1794484800                # Thursday, 12 November 2026, 12:00 UTC
 SESSION, OTHER, THREAD = made.SESSION, made.OTHER, made.THREAD
+WORK = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f"         # a chat of Claude's second account
 LUMEN, HARBOR, TIDEPOOL = "/Users/dev/lumen-api", "/Users/dev/harbor-web", "/Users/dev/tidepool"
 OPUS, HAIKU, GPT, REVIEW = "claude-opus-5-5", "claude-haiku-5-5", "gpt-6-astra", "codex-auto-review"
 AGENTS = [{"key": "claude", "name": "Claude", "plan": "Max"}, {"key": "codex", "name": "Codex", "plan": "API key"}]
@@ -135,8 +136,9 @@ class Summary(Used):
     def test_a_plans_figure_is_api_value_never_spent(self):
         found = self.report()
         cell = self.cell(found, "Claude")
-        self.assertEqual(cell, {"key": "Claude · Max plan", "agent": "claude", "value": cell["value"],
-                                "text": "~$4.78", "unit": "API value", "line": "no charge on the plan"})
+        self.assertEqual(cell, {"key": "Claude · Max plan", "account": "claude", "agent": "claude",
+                                "value": cell["value"], "text": "~$4.78", "unit": "API value",
+                                "line": "no charge on the plan"})
         self.assertAlmostEqual(cell["value"], 4.78)
         claude = self.report(agent="claude")
         self.assertNotIn("spent", json.dumps(claude))
@@ -332,7 +334,8 @@ class Month(Used):
         self.assertEqual(report.pace(5, 0, 30), 150)         # never by nothing: the first day counts whole
 
     def month(self, today, pace, budget=50, day=12):
-        return {"agent": "codex", "name": "Codex", "id": "2026-11", "budget": budget, "today": today, "pace": pace,
+        return {"account": "codex", "agent": "codex", "name": "Codex", "id": "2026-11", "budget": budget,
+                "today": today, "pace": pace,
                 "day": day, "end": "Nov 30", "to": NOW + 18 * DAY}
 
     def test_no_pace_before_the_months_seventh_day(self):
@@ -370,11 +373,11 @@ class Month(Used):
 
     def test_the_notices_of_this_home_and_one_dismissed(self):
         report.set_budget(self.state, "codex", 20)
-        found = report.notices(self.state, NOW, agents=AGENTS, table=TABLE)
+        found = report.notices(self.state, self.home, NOW, agents=AGENTS, table=TABLE)
         self.assertEqual(found, [{"key": "codex:2026-11", "agent": "codex",
                                   "text": "Codex has spent ~$18.40 of $20 this month · on pace for ~$46 by Nov 30"}])
         report.dismiss(self.state, "codex:2026-11")
-        self.assertEqual(report.notices(self.state, NOW, agents=AGENTS, table=TABLE), [])
+        self.assertEqual(report.notices(self.state, self.home, NOW, agents=AGENTS, table=TABLE), [])
         self.assertEqual(report.budget(self.state), {"codex": 20})      # the budget stays
         for key in ("codex", "gemini:2026-11", "codex:2026-13", "codex:2026-11\n", 7):
             with self.subTest(key=key), self.assertRaises(ValueError):
@@ -415,6 +418,73 @@ class Budget(Used):
             with self.subTest(kept=kept):
                 self.write(".local/state/herdr-fold/usage.json", kept)
                 self.assertEqual(report.budget(self.state), {})
+
+
+class Accounts(Used):
+    """A second Claude account (its own CLAUDE_CONFIG_DIR, known once its status line ran): its chats' cost its own, a
+    segment and a summary cell of its own, its plan and its budget apart."""
+
+    def setUp(self):
+        super().setUp()
+        self.work = os.path.join(self.home, ".claude-work")
+        self.key = usage.account_key("claude", self.work, self.home)
+        self.write(f".local/state/herdr-fold/limits/{self.key.replace(':', '-')}.json",
+                   json.dumps({"folder": self.work}))
+        self.write(f".claude-work/projects/-Users-dev-tidepool/{WORK}.jsonl",
+                   said("msg_21", at(11, 9), session=WORK, folder=TIDEPOOL, input=50_000, output=2_000))
+        tokens.index(self.state, self.home)
+        self.agents = [{**AGENTS[0], "accounts": {self.key: "Team"}}, AGENTS[1]]
+
+    def test_an_account_a_segment_and_a_summary_cell_of_its_own(self):
+        found = self.report(agents=self.agents)
+        self.assertEqual(found["filters"]["agents"], [
+            {"id": None, "label": "All agents"}, {"id": "claude", "label": "Claude"},
+            {"id": self.key, "label": "Claude work"}, {"id": "codex", "label": "Codex"}])
+        self.assertEqual([one["key"] for one in found["summary"]],
+                         ["Claude · Max plan", "Claude work · Team plan", "Codex · API key", "Tokens"])
+        self.assertAlmostEqual(self.cell(found, "Claude work")["value"], 0.6)
+        self.assertAlmostEqual(self.cell(found, "Claude ·")["value"], 4.78)      # the app's own as it was
+
+    def test_its_segment_filters_every_block(self):
+        found = self.report(agent=self.key, agents=self.agents)
+        self.assertEqual([one["key"] for one in found["summary"]], ["Claude work · Team plan", "Tokens"])
+        self.assertEqual(([one["session"] for one in found["chats"]], [one["name"] for one in found["projects"]],
+                          [one["agent"] for one in found["models"]], found["months"]),
+                         ([WORK], ["tidepool"], ["Claude work"], []))
+        self.assertAlmostEqual(sum(day["total"] for day in found["daily"]), 0.6)
+        self.assertNotIn(WORK, [one["session"] for one in self.report(agent="claude", agents=self.agents)["chats"]])
+        self.assertEqual(self.report(agent="claude:0123456789ab")["summary"][0]["key"], "Tokens")    # gone: none
+        for key in ("claude:0123", "claude:0123456789AB", "codex:0123456789ab"):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.report(agent=key)
+
+    def test_on_an_api_key_its_own_month_budget_and_spend(self):
+        agents = [{**AGENTS[0], "accounts": {self.key: "API key"}}, AGENTS[1]]
+        report.set_budget(self.state, self.key, 1)
+        found = self.report(agents=agents)
+        self.assertEqual([(one["account"], one["agent"], one["own"], one["key"], one["budget"])
+                          for one in found["months"]],
+                         [(self.key, "claude", False, "Claude work · API key", 1),
+                          ("codex", "codex", True, "Codex · API key", None)])
+        self.assertEqual(found["budgets"], [{"key": self.key, "name": "Claude work", "budget": 1},
+                                            {"key": "codex", "name": "Codex", "budget": None}])
+        self.assertEqual((self.cell(found, "Claude work")["unit"], self.cell(found, "Claude ·")["unit"]),
+                         ("spent in 7 days", "API value"))           # a plan's value never added to a key's spend
+        # the app's chats run on its own accounts: another one's month has no notice there
+        self.assertEqual(report.notices(self.state, self.home, NOW, agents=agents, table=TABLE), [])
+        self.assertEqual(report.budget(self.state), {self.key: 1})
+        with open(os.path.join(self.state, "usage.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f), {"budgets": {self.key: 1}})
+
+    def test_a_dismissed_notice_is_its_accounts(self):
+        report.dismiss(self.state, f"{self.key}:2026-11")
+        report.dismiss(self.state, "codex:2026-11")
+        report.dismiss(self.state, f"{self.key}:2026-12")
+        self.assertEqual(report.dismissed(self.state), [f"{self.key}:2026-12", "codex:2026-11"])
+
+    def test_the_csv_names_the_account(self):
+        lines = report.csv(self.state, self.home, "7d", now=NOW, agents=self.agents, table=TABLE).split("\r\n")
+        self.assertTrue(any(line.startswith("2026-11-11,Claude work,Opus 5.5,Untitled,tidepool,") for line in lines))
 
 
 class Csv(Used):

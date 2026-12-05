@@ -11,10 +11,9 @@ import { AGENT_SETUP, AGENT_STATE, CHAT, CHATS, CHECKPOINTS, CONNECTORS, COSTS, 
 import { ADAPTERS, agentChoices, AGENTS_OPEN, agentsOpen, atTyped, barFolds, budgetNotice, cardFor, claudeArgv,
   limitsOf,
   contextColor, contextLine, contextParts, costBlock, DRAWABLE, effortAt, effortLabel, exportName, limitNotice,
-  defaultRan, mentionMenu, mentionPick, mentionQuery, menuSkills, modelName, modelOf, modelRows, modeOf, modeRows,
-  nearEffort,
-  newAgent, panelStep, promptText, readableOn, RECENT_AGENTS, rememberAgent, screenChoices, screenMode, shellsOnly,
-  skillCommand,
+  defaultRan, historyStep, mentionMenu, mentionPick, mentionQuery, menuSkills, modelName, modelOf, modelRows, modeOf,
+  modeRows, nearEffort, newAgent, panelStep, promptText, readableOn, RECENT_AGENTS, rememberAgent, screenChoices,
+  screenMode, shellsOnly, skillCommand,
   skillOf, slashMenu, slashQuery, SLIDER, switchCommand, switchRefused, terminalSpace, terminalTab, uploadPaths,
   withFiles } from "./agents.js";
 import { Answer } from "./card.js";
@@ -254,6 +253,9 @@ export class Chat {
     this.since = null;
     /** @type {"request" | "terminal" | null} how it waits on you (logic.js's chatWait) */
     this.waits = null;
+    /** @type {number | null} since when its agent is done and not seen yet; the chat in front since: seen */
+    this.doneSince = null;
+    this.seen = false;
     /** @type {string | null | undefined} the wait last told by a sound and a toast; undefined: as kept, if kept */
     this.told = undefined;
     this.given = false;                           // its terminal given a pane of its tab by the way out
@@ -303,6 +305,8 @@ export class Chat {
     this.hidden = false;                          // that terminal hidden by hand while the agent still asks there
     /** @type {string[]} the files attached to the next message (Upload from computer…), chips over the prompt */
     this.files = [];
+    /** @type {[string, number | null]} the message ↑ or ↓ put in the prompt, and its place (null: none) */
+    this.recalled = ["", null];
     this.choosing = false;                        // macOS's chooser open
     /** @type {{ changed: string[], files: string[] } | null} Add context's list, paths from the chat's folder */
     this.listed = null;
@@ -646,13 +650,14 @@ export class Chat {
     });
   }
 
-  /** How the chat waits on you after a look: its card (a request), or its agent asking in its own terminal (blocked, or
-   * before it says any state a dialog's choices at its screen's foot: a new folder's trust question) for WAY_OUT ms;
-   * kept for the tab bar, Spaces and Chats, told once by a sound and a toast, the terminal shown for it in front. */
+  /** How the chat waits on you after a look: its card, or its agent asking in its own terminal (blocked, or a dialog's
+   * choices at its foot: a trust question) for WAY_OUT ms, else done and not seen yet; kept for the tab bar, Spaces,
+   * Chats and Waiting for you, a question told once by a sound and a toast, the terminal shown for it in front. */
   async asking() {
     const kept = /** @type {any} */ (shared(CHAT_WAITS) ?? {})[String(this.tab)];
-    if (this.told === undefined && kept?.address === this.address) {
-      [this.since, this.told] = [kept.since, kept.told];            // a copy drawn anew: the wait told already
+    if (this.told === undefined && kept?.address === this.address) {           // a copy drawn anew: as kept
+      if (kept.done) this.doneSince = kept.since;
+      else [this.since, this.told] = [kept.since, kept.told];         // the wait told already
     }
     const status = this.agent?.status, said = ["working", "blocked", "done", "idle"].includes(status);
     const dialog = !this.pending && !said
@@ -660,6 +665,8 @@ export class Chat {
     this.blocked = !this.pending && (status === "blocked" || dialog) ? this.blocked ?? Date.now() : null;
     this.waits = chatWait(this.pending, this.blocked, Date.now());
     this.since = this.waits ? this.since ?? Date.now() : null;
+    this.seen = status === "done" && (this.seen || (this.inFront() && Boolean(window()?.active)));   // as herdr's
+    this.doneSince = status === "done" && !this.seen && !this.waits ? this.doneSince ?? Date.now() : null;
     const wait = this.waits === "request" ? `request:${this.pending?.id}` : this.waits && `terminal:${this.blocked}`;
     if (wait && wait !== this.told) this.alert(this.waits === "request" ? cardFor(this.pending).title
       : "Asks in its terminal");
@@ -675,12 +682,13 @@ export class Chat {
     }
   }
 
-  /** The chat's wait as the tab bar, Spaces and Chats read it (CHAT_WAITS), written only when it changed. */
+  /** The chat's wait as the tab bar, Spaces, Chats and Waiting for you read it (CHAT_WAITS; DONE: not seen yet),
+   * written only when it changed. */
   keepWait() {
     if (!this.tab) return;
-    const kept = /** @type {any} */ (shared(CHAT_WAITS) ?? {});
-    const wait = this.since ? { space: this.props.space, address: this.address, since: this.since, told: this.told }
-      : null;
+    const kept = /** @type {any} */ (shared(CHAT_WAITS) ?? {}), at = { space: this.props.space, address: this.address };
+    const wait = this.since ? { ...at, since: this.since, told: this.told }
+      : this.doneSince ? { ...at, since: this.doneSince, done: true } : null;
     const live = new Set(terminals().filter((t) => t.state === "live").map((t) => t.address));
     const next = keepWait(kept, this.tab, wait, live);
     if (JSON.stringify(next) !== JSON.stringify(kept)) setShared(CHAT_WAITS, next);
@@ -806,8 +814,22 @@ export class Chat {
     if (this.fresh) this.begin(text, cx);
     else this.tell(text);
     this.files = [];
+    this.recalled = ["", null];
     this.input.set_value("");
     cx.notify();
+  }
+
+  /** ↑ or ↓ (STEP) on a prompt empty or showing a message it recalled, unchanged: the chat's message before or after
+   * it (historyStep's), the prompt empty past the last; whether the key was the history's. @param {-1 | 1} step */
+  recall(step) {
+    const value = this.input.value(), [shown, at] = this.recalled;
+    if (value && (at === null || value !== shown)) return false;       // a draft: the keys move its cursor
+    const sent = this.rows.filter((row) => row.kind === "user").map((row) => String(row.text ?? ""));
+    const found = historyStep(sent, value ? at : null, step);
+    if (!found) return Boolean(value);
+    this.recalled = found;
+    this.input.set_value(found[0]);
+    return true;
   }
 
   /** The chat's folder: its own, else its space's; "" where neither is. */
@@ -1177,6 +1199,8 @@ export class Chat {
     if (rows.length && (e.key === "up" || e.key === "down")) {
       this.cursor = panelStep(rows.length, this.cursor, e.key === "down" ? 1 : -1, () => false, 0);
       keepInView(this);                           // a long list: the keys' row in view
+    } else if ((e.key === "up" || e.key === "down") && this.recall(e.key === "up" ? -1 : 1)) {
+      // the person's earlier messages, as a terminal's prompt walks them
     } else if ((rows.length || this.open === "mention") && e.key === "escape") this.shutMenu(true, cx);
     else return void (e.key === "escape" && working && hc(["interrupt", String(this.address)]));
     cx.stop_propagation();

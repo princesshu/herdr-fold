@@ -228,6 +228,17 @@ export function claudeArgv({ python, session, resume = false, model, mode, effor
  * no spaces at its end. @param {string} raw */
 export const promptText = (raw) => raw.replace(ESCAPES, "").replace(/\r\n?/g, "\n").replace(CONTROLS, "").trimEnd();
 
+/** ↑ ↓ through SENT (the chat's messages, oldest first, a repeat once) from AT (null: none) by STEP: [text, index],
+ * the prompt empty past the last; null where nothing moves. @param {string[]} sent @param {number | null} at
+ * @param {-1 | 1} step @returns {[string, number | null] | null} */
+export function historyStep(sent, at, step) {
+  const kept = sent.filter((text, n) => text && text !== sent[n - 1]);
+  const from = at === null ? kept.length : Math.min(at, kept.length);
+  const next = from + step;
+  if (next < 0 || (at === null && step > 0)) return null;
+  return next >= kept.length ? ["", null] : [kept[next], next];
+}
+
 /** The context ring's color at PERCENT, by the status line's thresholds (core's statusline level). @param {number}
  * percent @returns {"green" | "yellow" | "red"} */
 export const contextColor = (percent) => (percent >= 80 ? "red" : percent >= 50 ? "yellow" : "green");
@@ -556,12 +567,12 @@ export function limitNotice(status, dismissed, now = new Date()) {
   return used.find((notice) => !dismissed.has(notice.key)) ?? null;
 }
 
-/** AGENT's usage windows as core read them (ANSWER: report.py notice's limits, usage.py's), in a status line's shape
- * for limitNotice(); null for an agent with no reading (herdr-fold reads none of it: nothing said).
- * @param {any} answer @param {string} agent */
+/** AGENT's usage windows as core read them (ANSWER: report.py notice's limits, usage.py's), its own account's (the
+ * app's chats run on it), in a status line's shape for limitNotice(); null for an agent with no reading (herdr-fold
+ * reads none of it: nothing said). @param {any} answer @param {string} agent */
 export function limitsOf(answer, agent) {
   const found = (Array.isArray(answer?.limits) ? answer.limits : []).find((/** @type {any} */ one) =>
-    one?.agent === agent && (one.five_hour || one.week));
+    one?.agent === agent && one.own === true && (one.five_hour || one.week));
   return found ? { limits: { five_hour: found.five_hour ?? null, week: found.week ?? null } } : null;
 }
 

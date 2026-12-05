@@ -1,6 +1,6 @@
-"""What the preview draws: an image (sips), a PDF's page (PDFKit), an SVG or a page (WebKit, offline), a clip's frame
-and waveform (AVFoundation), through Swift helpers compiled once; what opens them; which files are text to edit. In
-JSON: media.py picture PATH PAGE WIDTH [HEIGHT], committed ROOT PATH WIDTH, open PATH, reveal PATH, text ROOT PATH."""
+"""What the preview draws (an image by sips, a PDF's page by PDFKit, an SVG or a page by WebKit, a clip by
+AVFoundation, a zoomed part), what opens them, which files are text to edit. In JSON: media.py picture PATH PAGE WIDTH
+[HEIGHT], region PATH PAGE X Y W H OUTW OUTH, committed ROOT PATH WIDTH, open PATH, reveal PATH, text ROOT PATH."""
 import contextlib
 import glob
 import hashlib
@@ -31,9 +31,13 @@ DENSITY = 2                   # a drawn SVG's or page's pixels to a point: a Mac
 LEVELS = 160                  # an audio file's loudness steps, its waveform's bars
 CLIPS = (b"ID3", b"RIFF", b"FORM", b"caff", b"fLaC", b"OggS", b"\x1a\x45\xdf\xa3")    # a clip's first bytes
 BOXES = (b"ftyp", b"moov", b"mdat", b"wide", b"free", b"skip")        # an MP4's or a MOV's first box, at byte 4
-# the Swift helpers, each compiled once: pdf-pages `sizes PDF` prints each page's size in points, `render PDF N WIDTH
-# OUT` writes page N (from 0) WIDTH pixels wide; page-shot `PATH WIDTH OUT RULES [HEIGHT]` draws a page or an SVG;
-# media-still `PATH OUT WIDTH COUNT` prints a clip's seconds, a video's pixels (writing its frame), audio's levels
+ZOOMS = (25, 50, 75, 100, 150, 200, 300, 400, 600, 800)     # the preview's zoom levels (%) that + and − step through
+ZOOM_MENU = (100, 200, 400, 800)                            # its level's menu, after Fit
+KEPT_PARTS = 2                # a picture's zoomed parts kept made (the one shown and the one before it)
+LARGEST = 8192                # pixels: a zoomed part's side at most
+# the Swift helpers, each compiled once: pdf-pages `sizes PDF`, `render PDF N WIDTH OUT`, `region PDF N X Y W H OUTW
+# OUTH OUT` (points from the page's top left); page-shot `PATH WIDTH OUT RULES [HEIGHT [SCALE LEFT TOP]]` draws a page
+# or an SVG, printing an SVG's own size; media-still `PATH OUT WIDTH COUNT` reads a clip's seconds, frame and levels
 HELPERS = {"pdf-pages": """import AppKit
 import PDFKit
 let a = CommandLine.arguments
@@ -46,28 +50,40 @@ if a[1] == "sizes" {
   for n in 0..<doc.pageCount { let s = shown(doc.page(at: n)!); print(Int(s.width.rounded()), Int(s.height.rounded())) }
   exit(0)
 }
-guard a[1] == "render", a.count == 6, let n = Int(a[3]), let width = Double(a[4]), n >= 0, n < doc.pageCount,
+let region = a[1] == "region"                            // a part of the page, as the preview's zoom shows it
+guard a[1] == "render" && a.count == 6 || region && a.count == 11, let n = Int(a[3]), n >= 0, n < doc.pageCount,
       let page = doc.page(at: n) else { exit(2) }
+let numbers = a[4..<(a.count - 1)].compactMap { Double($0) }
+guard numbers.count == a.count - 5, numbers.allSatisfy({ $0 >= 0 }) else { exit(2) }
 let box = shown(page)
-let size = NSSize(width: width, height: (box.height * width / box.width).rounded())
+let part = region ? CGRect(x: numbers[0], y: numbers[1], width: numbers[2], height: numbers[3])
+  : CGRect(origin: .zero, size: box)
+let size = region ? NSSize(width: numbers[4].rounded(), height: numbers[5].rounded())
+  : NSSize(width: numbers[0], height: (box.height * numbers[0] / box.width).rounded())
+guard part.width > 0, part.height > 0, size.width >= 1, size.height >= 1 else { exit(2) }
 let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height),
                            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
 rep.size = size
 NSGraphicsContext.saveGraphicsState()
-NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+let context = NSGraphicsContext(bitmapImageRep: rep)!
+NSGraphicsContext.current = context
 NSColor.white.setFill()
 NSRect(origin: .zero, size: size).fill()
-page.thumbnail(of: size, for: .cropBox).draw(in: NSRect(origin: .zero, size: size))
+context.cgContext.scaleBy(x: size.width / part.width, y: size.height / part.height)
+context.cgContext.translateBy(x: -part.minX, y: part.maxY - box.height)     // the part's top left at the PNG's
+page.draw(with: .cropBox, to: context.cgContext)
 NSGraphicsContext.restoreGraphicsState()
 guard let png = rep.representation(using: .png, properties: [:]) else { exit(3) }
-do { try png.write(to: URL(fileURLWithPath: a[5])) } catch { exit(3) }
+do { try png.write(to: URL(fileURLWithPath: a[a.count - 1])) } catch { exit(3) }
 """, "page-shot": r"""import AppKit
 import WebKit
 let a = CommandLine.arguments
-guard a.count == 5 || a.count == 6, let width = Double(a[2]), width > 0 else { exit(2) }
-let room = a.count == 6 ? Double(a[5]) ?? 0 : 0                  // the room's height, else 5/4 of its width
+guard [5, 6, 9].contains(a.count), let width = Double(a[2]), width > 0 else { exit(2) }
+let room = a.count >= 6 ? Double(a[5]) ?? 0 : 0                  // the room's height, else 5/4 of its width
 let file = URL(fileURLWithPath: a[1]), svg = file.pathExtension.lowercased() == "svg"
+let part = a.count == 9 ? a[6...8].compactMap { Double($0) } : []   // an SVG zoomed: SCALE px its px, from LEFT TOP
+guard a.count < 9 || svg && room > 0 && part.count == 3 && part[0] > 0 else { exit(2) }
 let points = width / 2, box = room > 0 ? room / 2 : points * 5 / 4      // twice as sharp as laid out (DENSITY)
 NSApplication.shared.setActivationPolicy(.prohibited)
 var done = false, failed = false
@@ -80,9 +96,10 @@ final class Shot: NSObject, WKNavigationDelegate {
   func end(_ ok: Bool) { failed = !ok; done = true }
   func webView(_ view: WKWebView, didFinish _: WKNavigation!) {
     view.evaluateJavaScript(measure) { rect, _ in
-      guard let r = rect as? [NSNumber], r.count == 2, r[0].doubleValue >= 1, r[1].doubleValue >= 1 else {
+      guard let r = rect as? [NSNumber], r.count == 4, r[0].doubleValue >= 1, r[1].doubleValue >= 1 else {
         return self.end(false)
       }
+      if svg { print("own", r[2].doubleValue, r[3].doubleValue) }       // its own size, its zoom's 100%
       let config = WKSnapshotConfiguration()
       config.rect = CGRect(x: 0, y: 0, width: r[0].doubleValue, height: r[1].doubleValue)
       view.takeSnapshot(with: config) { image, _ in
@@ -105,11 +122,14 @@ final class Shot: NSObject, WKNavigationDelegate {
   func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError _: Error) { end(false) }
 }
 
-// a page's first screen; an SVG whole at its own size, never larger, smaller where it does not fit that
+// a page's first screen; an SVG whole at its own size, never larger, smaller where it does not fit that, or its part
+let fitted = "k = Math.min(1, \(points) / w, \(box) / h), x = 0, y = 0; "
+let zoomed = part.isEmpty ? "" : "k = \(part[0] / 2), x = \(part[1]) * k, y = \(part[2]) * k; "
 let measure = svg ? "(() => { const i = document.images[0], w = i.naturalWidth || 300, h = i.naturalHeight || 150, " +
-  "k = Math.min(1, \(points) / w, \(box) / h); i.style.width = w * k + 'px'; i.style.height = h * k + 'px'; " +
-  "return [w * k, h * k]; })()"
-  : "[\(points), Math.min(document.documentElement.scrollHeight, \(box))]"
+  (part.isEmpty ? fitted : zoomed) + "i.style.width = w * k + 'px'; i.style.height = h * k + 'px'; " +
+  "i.style.position = 'absolute'; i.style.left = -x + 'px'; i.style.top = -y + 'px'; " +
+  (part.isEmpty ? "return [w * k, h * k, w, h]; })()" : "return [\(points), \(box), w, h]; })()")
+  : "[\(points), Math.min(document.documentElement.scrollHeight, \(box)), 0, 0]"
 let shot = Shot(width: width, points: points, out: URL(fileURLWithPath: a[3]), measure: measure)
 let rules = "[" + #"{"trigger":{"url-filter":".*"},"action":{"type":"block"}}"# + ["file", "data", "about"].map {
   #",{"trigger":{"url-filter":"^\#($0):"},"action":{"type":"ignore-previous-rules"}}"# }.joined() + "]"
@@ -129,7 +149,8 @@ WKContentRuleListStore(url: URL(fileURLWithPath: a[4]))!
   kept = [view, window]
   if svg {                                       // as an image, from its bytes: it runs nothing and reads nothing
     guard let data = try? Data(contentsOf: file) else { return shot.end(false) }
-    view.loadHTMLString("<body style='margin:0'><img src='data:image/svg+xml;base64,\(data.base64EncodedString())'"
+    view.loadHTMLString("<body style='margin:0;overflow:hidden'><img src='data:image/svg+xml;base64,"
+                        + "\(data.base64EncodedString())'"
                         + " style='display:block'>", baseURL: nil)
     view.setValue(false, forKey: "drawsBackground")       // what it leaves empty stays clear, not white
   } else {
@@ -300,10 +321,59 @@ def drawn_png(path, width, folder, height=None):
     if tool:
         with tempfile.TemporaryDirectory(dir=folder) as work:            # its rules, gone even when it hung
             done = run([tool, path, str(width), made, os.path.join(work, "rules"), *([str(height)] if height else [])],
-                       TIMEOUT)
+                       TIMEOUT, text=True)
             if done and done.returncode == 0 and size(made):
+                told = re.search(r"^own (\S+) (\S+)$", done.stdout or "", re.M)
+                if told:
+                    with open(own_file(path, folder), "w", encoding="utf-8") as f:
+                        f.write(f"{told[1]} {told[2]}")
                 return made
     return as_png(path, folder, width) if kind_of(path) == "svg" else None
+
+
+def own_file(path, folder):
+    return os.path.join(folder, f"{named(path)}-own-{revision('page-shot')}.txt")
+
+
+def own_size(path, folder):
+    """An SVG's own size in its px, as WebKit lays it out (its zoom's 100%), which its drawing in FOLDER told; None
+    before it was drawn there."""
+    try:
+        with open(own_file(path, folder), encoding="utf-8") as f:
+            wide, tall = (float(n) for n in f.read().split())
+    except (OSError, ValueError):
+        return None
+    return [wide, tall] if wide > 0 and tall > 0 else None
+
+
+def region(path, page, part, out, folder):
+    """PART (x, y, w, h, whole numbers from its top left: an image's pixels, a PDF page's points, an SVG's own px) of
+    PATH as a PNG OUT (w, h) pixels, made in FOLDER (the last KEPT_PARTS of it kept): the preview's zoom drawn sharp;
+    None where it cannot be."""
+    kind, (x, y, w, h), (wide, tall) = kind_of(path), part, out
+    drawer = {"pdf": "pdf-pages", "svg": "page-shot"}.get(kind)            # an image's is sips
+    tool = helper(drawer) if drawer else None
+    made = os.path.join(folder, f"{named(path)}-part-{page}-{x}-{y}-{w}-{h}-{wide}x{tall}"
+                                f"{f'-{revision(drawer)}' if drawer else ''}.png")
+    if not size(made) and kind == "pdf" and tool:
+        run([tool, "region", path, str(page), *(str(n) for n in (x, y, w, h, wide, tall)), made], TIMEOUT)
+    elif not size(made) and kind == "svg" and tool:
+        with tempfile.TemporaryDirectory(dir=folder) as work:
+            run([tool, path, str(wide), made, os.path.join(work, "rules"), str(tall), str(wide / w), str(x), str(y)],
+                TIMEOUT)
+    elif not size(made) and kind == "image" and shutil.which("sips"):     # cut from the original, then sized
+        done = run(["sips", "-s", "format", "png", "-c", str(h), str(w), "--cropOffset", str(y), str(x), path,
+                    "--out", made], TIMEOUT)
+        if done and done.returncode == 0 and size(made) and size(made) != (wide, tall):
+            run(["sips", "-z", str(tall), str(wide), made], TIMEOUT)
+    if size(made) != (wide, tall):
+        return None
+    os.utime(made)
+    parts = sorted(glob.glob(os.path.join(folder, f"{named(path)}-part-*.png")), key=os.path.getmtime)
+    for old in parts[:-KEPT_PARTS]:
+        with contextlib.suppress(OSError):
+            os.remove(old)
+    return made
 
 
 def drawable(path):
@@ -441,7 +511,7 @@ def app_pictures():
     home = os.environ.get("HERDR_APP_HOME") or os.path.join(os.path.expanduser("~"), ".config", "herdr-app")
     made = os.path.join(home, APP_PICTURES)
     os.makedirs(made, exist_ok=True)
-    for old in glob.glob(os.path.join(made, "*.png")):
+    for old in glob.glob(os.path.join(made, "*")):
         try:
             if os.path.getmtime(old) < time.time() - 86400:
                 os.remove(old)
@@ -492,7 +562,7 @@ def picture(path, page, width, height=None):
     if made and os.path.dirname(made) != folder:          # an image already small enough: a copy in the app's home
         made = shutil.copyfile(made, os.path.join(folder, f"{named(path)}.png"))
     density = DENSITY if made and "-drawn-" in os.path.basename(made) else 1     # WebKit's: drawn twice as sharp
-    shape = pixels(path) if made and kind == "image" else None
+    shape = pixels(path) if made and kind == "image" else own_size(path, folder) if made and kind == "svg" else None
     return {**blank(kind), "pages": pages(path) if kind == "pdf" else None,
             "png": made and f"{APP_PICTURES}/{os.path.basename(made)}",
             "size": made and [n // density for n in size(made)], "pixels": shape and list(shape)}
@@ -531,6 +601,10 @@ def main(argv):
     command, args = (argv[1], argv[2:]) if len(argv) > 1 else ("", [])
     if command == "picture" and len(args) in (3, 4) and all(arg.isdigit() for arg in args[1:]):
         answer = picture(args[0], *(int(arg) for arg in args[1:]))
+    elif command == "region" and len(args) == 8 and all(arg.isdigit() for arg in args[1:]) \
+            and all(0 < int(n) <= LARGEST for n in args[4:]):
+        made = region(args[0], int(args[1]), [int(n) for n in args[2:6]], [int(n) for n in args[6:]], app_pictures())
+        answer = {"png": made and f"{APP_PICTURES}/{os.path.basename(made)}", "size": made and list(size(made))}
     elif command == "committed" and len(args) == 3 and args[2].isdigit():
         answer = committed_picture(args[0], args[1], int(args[2]))
     elif command == "open" and len(args) == 1:
@@ -540,8 +614,8 @@ def main(argv):
     elif command == "text" and len(args) == 2:
         answer = text(*args)
     else:
-        print("usage: media.py picture PATH PAGE WIDTH [HEIGHT] | committed ROOT PATH WIDTH | open PATH"
-              " | reveal PATH | text ROOT PATH", file=sys.stderr)
+        print("usage: media.py picture PATH PAGE WIDTH [HEIGHT] | region PATH PAGE X Y W H OUTW OUTH"
+              " | committed ROOT PATH WIDTH | open PATH | reveal PATH | text ROOT PATH", file=sys.stderr)
         return 2
     print(json.dumps(answer))
     return 0

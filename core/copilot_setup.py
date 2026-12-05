@@ -1,6 +1,6 @@
 """What Copilot CLI starts with in a folder, in the rows Claude's and Codex's setups take: the instructions it reads,
-its model and its MCP servers (yours as `copilot mcp list` gives them in the home folder, a project's files read as
-text, never run). Only read; a module of its own, so the graph's and harness's helpers skip it."""
+its skills, its model and its MCP servers (yours as `copilot mcp list` gives them in the home folder, a project's files
+read as text, never run). Only read; a module of its own, so the graph's helper skips it."""
 import glob
 import json
 import os
@@ -10,9 +10,9 @@ import sys
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import agent_setup  # noqa: E402  (its find and run by the module: what a test stands in for)
 from agent_setup import (BUILT_IN, EFFORTS, GLOBAL, NOT_CHECKED, OFF, PROJECT, front_matter,  # noqa: E402
-                         project_folders, read_text, repo_top, server, strings, tokens, unread)
+                         project_folders, read_text, repo_top, server, skills_in, strings, tokens, unread)
 from jsonl import obj  # noqa: E402
-from opencode_setup import jsonc  # noqa: E402
+from opencode_setup import read  # noqa: E402
 
 # the instructions a folder holds that Copilot reads in the repository's top, then in the folder below it, and the
 # folders of those it reads at any depth there
@@ -20,6 +20,7 @@ NAMED = ("AGENTS.md", "CLAUDE.md", os.path.join(".claude", "CLAUDE.md"), "GEMINI
 INSTRUCTIONS, RULES = os.path.join(".github", "instructions"), os.path.join(".claude", "rules")
 # the settings a repository can override, in its .github/copilot, the later over the earlier (over the user's own)
 REPO_SETTINGS = ("settings.json", "settings.local.json")
+SKILLS = (os.path.join(".github", "skills"), os.path.join(".claude", "skills"))    # a repository's: its own, Claude's
 
 
 def copilot_home(home):
@@ -48,19 +49,19 @@ def rule_paths(folder, home):
     return found
 
 
+def skills(folder, home):
+    """The skills Copilot can use in FOLDER, as GitHub's docs place them: its home's and ~/.claude/skills (Global),
+    then the repository's top's (else FOLDER's) and FOLDER's .github/skills and .claude/skills (Project)."""
+    places = [(os.path.join(copilot_home(home), "skills"), GLOBAL), (os.path.join(home, ".claude", "skills"), GLOBAL)]
+    for here in dict.fromkeys([repo_top(os.path.abspath(folder)) or os.path.abspath(folder), os.path.abspath(folder)]):
+        places += [(os.path.join(here, under), PROJECT) for under in SKILLS]
+    return skills_in(places)
+
+
 def applied(path, text):
     """The globs an .instructions.md file is read for (its applyTo, a list or comma-separated); [] for always."""
     told = front_matter(text).get("applyTo") if path.endswith(".instructions.md") else None
     return [one.strip() for one in (told.split(",") if isinstance(told, str) else strings(told)) if one.strip()]
-
-
-def read(path):
-    """PATH's settings, a JSON or JSONC file as Copilot reads it; {} where it is none."""
-    text = read_text(path)
-    try:
-        return obj(jsonc(text)) if text is not None else {}
-    except (ValueError, RecursionError):
-        return {}
 
 
 def settings(folder, home):
@@ -69,7 +70,7 @@ def settings(folder, home):
     top = repo_top(os.path.abspath(folder)) or os.path.abspath(folder)
     paths = [os.path.join(copilot_home(home), "settings.json")] + [os.path.join(top, ".github", "copilot", name)
                                                                      for name in REPO_SETTINGS]
-    return [(path, read(path)) for path in paths]
+    return [(path, read(path) or {}) for path in paths]
 
 
 def listed(binary, home):
@@ -97,7 +98,7 @@ def workspace(folder):
     for here in project_folders(folder):
         path = next((one for one in (os.path.join(here, ".mcp.json"), os.path.join(here, ".github", "mcp.json"))
                      if os.path.isfile(one)), None)
-        for name, config in obj(read(path).get("mcpServers") if path else None).items():
+        for name, config in obj((read(path) or {}).get("mcpServers") if path else None).items():
             found[name] = (obj(config), path)
     return found
 
@@ -124,7 +125,7 @@ def servers(own, folder, home, off):
 def setup(folder, home):
     """What Copilot starts with in FOLDER for the user whose home is HOME, in the rows Claude's take: {"model", "effort"
     (its settings', the repository's over the user's), "rules" (an .instructions.md file's applyTo its paths),
-    "servers" ("unlisted": no list), "unread"}, the rest empty: nothing of it read; None: not here."""
+    "skills", "servers" ("unlisted": no list), "unread"}, the rest empty: nothing of it read; None: not here."""
     binary = agent_setup.find("copilot")
     if not binary:
         return None
@@ -134,7 +135,7 @@ def setup(folder, home):
               if isinstance(info.get(key), str) and info[key]}
     off = {name for _, info in told for name in strings(info.get("disabledMcpServers"))}
     return {"model": chosen.get("model"), "effort": chosen.get("effortLevel") if chosen.get("effortLevel") in EFFORTS
-            else None, "skills": [],
+            else None, "skills": skills(folder, home),
             "rules": [{"path": path, "scope": where, "tokens": tokens(text), "paths": applied(path, text), "via": None}
                       for path, where, text in texts if text is not None],
             "permissions": None, "sandbox": None, "hooks": [], "agents": [],

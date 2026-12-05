@@ -115,9 +115,13 @@ class View(unittest.TestCase):
         self.addCleanup(time.tzset)
         set_attrs(self, machines_view, BESIDE=self.beside)
         set_attrs(self, sys.modules["theme"], STATE=os.path.join(SRC, "no-theme"))    # the tree: no theme set
-        self.said, self.looked = here(), []
-        patch = mock.patch.object(machines_view, "look", lambda folder, listed, login=False: (
-            self.looked.append((folder, listed) + (("login",) if login else ())), self.said)[1])
+        self.said, self.looked, self.connected = here(), [], None
+
+        def look(folder, listed, login=False, now=None, connected=()):
+            self.looked.append((folder, listed) + ((("now", now),) if now else ()) + (("login",) if login else ()))
+            self.connected = connected
+            return self.said
+        patch = mock.patch.object(machines_view, "look", look)
         patch.start()
         self.addCleanup(patch.stop)
         self.addCleanup(end_jobs)
@@ -222,7 +226,7 @@ class View(unittest.TestCase):
             self.line((4, "Path"), (14, "This computer › Tailscale › lumen-api › build-01")),
             self.line((4, "Key"), (14, "SHA256:Qm9vZ0x1…a7Fk")),
             self.line((4, "Runs"), (14, "1 space, Codex waiting 4m")),
-            self.line((4, " Status   Set up again   Remove…   ⋯ "))])
+            self.line((4, " Status   Check now   ⋯ "))])
         y, head = self.row(app, "Runs "), self.rows(app).index("", 1) + 1
         self.assertEqual(app.canvas.rows[y][27][1].fg, "modified")              # Codex waiting: yellow
         self.assertEqual(app.canvas.rows[head][89][1].fg, "added")              # connected: green
@@ -346,23 +350,25 @@ class View(unittest.TestCase):
         self.keys(app, "up", "s")
         self.assertEqual(self.ran(), ("Status lumen-api", ["/bin/bash", SCRIPT, "status", "lumen-api"]))
 
-    def test_set_up_again_and_remove_once_asked(self):
+    def test_set_up_again_and_remove_are_in_its_more_menu_remove_once_asked(self):
         app = self.open()
-        self.keys(app, "right", "enter")
+        self.keys(app, "right", "right", "enter")              # ⋯: its menu
+        self.assertIn("Set up again", "\n".join(self.rows(app)))
+        self.keys(app, "enter")
         self.assertEqual(self.ran(), ("Set up again lab-pi", ["/bin/bash", SCRIPT, "add", "lab-pi"]))
         self.herdr.calls.clear()
-        self.keys(app, "right", "enter")                        # Remove asks first; Enter alone is Cancel
+        self.keys(app, "enter", "down", "enter")                # Remove asks first; Enter alone is Cancel
         self.assertIn("Take lab-pi off the list", "\n".join(self.rows(app)))
         self.keys(app, "enter")
         self.assertEqual([call for call in self.herdr.calls if call[:2] == ("pane", "run")], [])
-        self.keys(app, "enter", "left", "enter")
+        self.keys(app, "enter", "down", "enter", "left", "enter")
         self.assertEqual(self.ran(), ("Remove lab-pi", ["/bin/bash", SCRIPT, "remove", "lab-pi"]))
 
     def test_look_around_from_here_is_in_its_more_menu(self):
         app = self.open()
-        self.keys(app, "right", "right", "right", "enter")
+        self.keys(app, "right", "right", "enter")
         self.assertIn("Look around from here…", "\n".join(self.rows(app)))
-        self.keys(app, "enter")
+        self.keys(app, "down", "down", "enter")
         self.assertEqual(self.ran(), ("Look around from lab-pi", ["/bin/bash", SCRIPT, "through", "lab-pi"]))
 
     def test_a_click_chooses_a_machine_and_presses_its_button_esc_closes(self):
@@ -371,6 +377,9 @@ class View(unittest.TestCase):
         app.draw()
         self.assertEqual(self.properties(app)[0], self.line((1, "harbor-web"), right="connected"))
         y = self.row(app, " Status ")
+        app.handle(Mouse("press", self.rows(app)[y].index("⋯"), y, 0))
+        app.draw()
+        y = self.row(app, "Set up again")
         app.handle(Mouse("press", self.rows(app)[y].index("Set up again"), y, 0))
         self.settle(app)
         self.assertEqual(self.ran(), ("Set up again harbor-web", ["/bin/bash", SCRIPT, "add", "harbor-web"]))
@@ -463,11 +472,11 @@ class View(unittest.TestCase):
             with self.subTest(cells=cells):
                 app = self.open(cells=cells)
                 y = app.canvas.height - 1
-                self.assertEqual(self.rows(app)[y], self.line((1, "g Graph   r Refresh   s Status   Esc"),
+                self.assertEqual(self.rows(app)[y], self.line((1, "g Graph   r Refresh   s Status   u Update   Esc"),
                                                               cells=cells))
-                row = app.canvas.rows[y]
-                self.assertEqual([(row[x][1].fg, row[x][1].bold) for x in (1, 3, 11, 13, 23, 25, 34)],
-                                 [("text", True), ("subtext", False)] * 3 + [("text", True)])
+                row = app.canvas.rows[y]                # u muted: lab-pi has no updates to install
+                self.assertEqual([(row[x][1].fg, row[x][1].bold) for x in (1, 3, 11, 13, 23, 25, 34, 36, 45)],
+                                 [("text", True), ("subtext", False)] * 3 + [("muted", False)] * 2 + [("text", True)])
         app.handle(Mouse("move", 4, y, 0))                      # the word under the mouse lit
         app.draw()
         self.assertEqual(app.canvas.rows[y][3][1].fg, "text")
@@ -480,7 +489,7 @@ class View(unittest.TestCase):
         self.assertEqual(opened.call_args.args[3]["title"], "machines")
         self.assertTrue(app.quit)
         app = self.open(cells=60)
-        app.handle(Mouse("press", 35, app.canvas.height - 1, 0))       # Esc: closed
+        app.handle(Mouse("press", 46, app.canvas.height - 1, 0))       # Esc: closed
         self.assertTrue(app.quit)
 
     def test_r_refreshes_as_the_apps_refresh_a_login_to_each_and_no_poll_over_it(self):
@@ -494,6 +503,104 @@ class View(unittest.TestCase):
         looks, app.read_at = len(self.looked), app.read_at - machines_view.POLL
         app.tick()
         self.assertEqual(len(self.looked), looks)               # its logins' look stays till asked again
+
+    # --- a machine's restart and updates, its SSH server's key exchange (machines.html#updates)
+
+    def updated(self):
+        """machines.html#updates' machines: lumen-api's restart and 23 updates (5 security), harbor-web's 4 plain ones,
+        lab-pi's SSH server with a classical key exchange, studio's a post-quantum one."""
+        self.said = here()
+        by = {one["name"]: one for one in self.said["machines"]}
+        by["lumen-api"]["updates"] = {"system": "apt", "restart": True, "because": ["linux-image-6.8.0-51-generic"],
+                                      "count": 23, "security": 5, "checked": NOW - 3600,
+                                      "packages": ["openssl", "libssl3t64"] + [f"lib{n}" for n in range(21)]}
+        by["harbor-web"]["updates"] = {"system": "apt", "restart": False, "because": [], "count": 4, "security": 0,
+                                       "packages": ["curl", "git", "vim", "zsh"], "checked": NOW - 3600}
+        by["lab-pi"]["ssh"] = {"software": "OpenSSH_8.4p1", "kex": "curve25519-sha256"}
+        by["studio"]["ssh"] = {"software": "OpenSSH_9.9p1", "kex": "mlkem768x25519-sha256"}
+        return self.open()
+
+    def test_a_machines_row_signs_its_restart_red_and_its_plain_updates_muted(self):
+        app = self.updated()
+        shown = self.rows(app)
+        self.assertIn(self.line((4, "●"), (6, "harbor-web"), (20, "linux"), right="4 updates  relayed"), shown)
+        self.assertIn(self.line((4, "●"), (6, "lumen-api"), (20, "linux"), right="restart  direct"), shown)
+        restart, plain = self.row(app, "lumen-api"), self.row(app, "harbor-web")
+        self.assertEqual(app.canvas.rows[restart][shown[restart].index("restart")][1].fg, "deleted")
+        self.assertEqual(app.canvas.rows[plain][shown[plain].index("4 updates")][1].fg, "muted")
+        # the updates of the machines herdr is connected to are looked at when due: core told which
+        self.assertEqual(self.connected, list(Herdr().saved))
+
+    def test_its_properties_say_the_restart_and_the_updates_and_update_opens_a_tab(self):
+        app = self.updated()
+        self.keys(app, "down", "down", "down")                  # lab-pi, studio, harbor-web, lumen-api
+        got = self.properties(app)
+        self.assertEqual(got[:9], [
+            self.line((1, "lumen-api"), right="connected"),
+            self.line((4, "Address"), (14, "lumen-api.tail0000.ts.net")),
+            self.line((4, "User"), (14, "root")),
+            self.line((4, "Network"), (14, "Tailscale")),
+            self.line((4, "Restart"), (14, "Required · new kernel 6.8.0-51")),
+            self.line((4, "Updates"), (14, "23 · 5 security · checked today 10:06")),
+            self.line((14, "\ueab6"), (16, "openssl, libssl3t64 and 21 more")),
+            self.line((4, "Runs"), (14, "1 space")),
+            self.line((4, " Update…   Status   Check now   ⋯ "))])
+        rows, cells = self.rows(app), app.canvas.rows
+        restart, updates = self.row(app, "Restart "), self.row(app, "Updates ")
+        self.assertEqual([cells[restart][x][1].fg for x in (14, 25)], ["deleted", "muted"])
+        self.assertEqual(cells[updates][rows[updates].index("5 security")][1].fg, "modified")
+        self.assertEqual(cells[self.row(app, " Update… ")][5][1].bg, "button")          # the first, Enter's
+        self.keys(app, "u")                                     # u, as the first button: machines.sh in a tab
+        self.assertEqual(self.ran(), ("Update lumen-api", ["/bin/bash", SCRIPT, "update", "lumen-api"]))
+        y = app.canvas.height - 1
+        self.assertEqual(cells[y][34][1].fg, "text")
+        # a click on its names unfolds them all, wrapped under each other; again folds them
+        names = self.row(app, "and 21 more")
+        app.handle(Mouse("press", 20, names, 0))
+        app.draw()
+        rows = self.rows(app)
+        self.assertEqual(rows[names], self.line((14, "\ueab4"), (16, "openssl, libssl3t64, lib0, lib1, lib2, lib3, "
+                                                                     "lib4, lib5, lib6, lib7, lib8, lib9,")))
+        self.assertEqual(rows[names + 1], self.line((16, "lib10, lib11, lib12, lib13, lib14, lib15, lib16, lib17, "
+                                                         "lib18, lib19, lib20")))
+        app.handle(Mouse("press", 20, names, 0))
+        app.draw()
+        self.assertIn("and 21 more", self.rows(app)[names])
+
+    def test_check_now_looks_at_its_updates_again_asking_the_network(self):
+        app = self.updated()
+        self.keys(app, "down", "down", "down")
+        y = self.row(app, " Check now ")
+        app.handle(Mouse("press", self.rows(app)[y].index("Check now"), y, 0))
+        app.draw()
+        self.assertIn(" Checking… ", self.rows(app)[y])         # its own word while its look runs
+        self.settle(app)
+        self.assertEqual(self.looked[-1][-1], ("now", "lumen-api"))
+        self.assertIn(" Check now ", self.rows(app)[y])
+        looks = len(self.looked)                                # pressed while the minute's look runs: it comes next
+        app.running.add("look")
+        app.act("now", app.chosen())
+        app.draw()
+        self.assertIn(" Checking… ", self.rows(app)[y])
+        app.running.discard("look")
+        app.got(None)
+        self.settle(app)
+        self.assertEqual(self.looked[looks:], [(PACKAGE, os.path.join(self.beside, "machines.txt"), ("now",
+                                                                                                    "lumen-api"))])
+
+    def test_an_ssh_server_with_a_classical_key_exchange_has_its_row_a_post_quantum_one_none(self):
+        app = self.updated()
+        got = self.properties(app)
+        self.assertEqual(got[1:6], [
+            self.line((4, "Address"), (14, "lab-pi.local")),
+            self.line((4, "User"), (14, "pi")),
+            self.line((4, "Network"), (14, "Local network")),
+            self.line((4, "SSH"), (14, "OpenSSH 8.4 · classical key exchange")),
+            self.line((4, "Runs"), (14, "1 space"))])
+        y = self.row(app, "SSH ")
+        self.assertEqual([app.canvas.rows[y][x][1].fg for x in (14, 28)], ["text", "modified"])
+        self.keys(app, "down")
+        self.assertNotIn("SSH", "\n".join(self.properties(app)))
 
     # --- what reaches a command, and the screen
 
@@ -536,8 +643,8 @@ class View(unittest.TestCase):
         app = self.open()
         self.assertIn("herdr-fold's installer", "\n".join(self.rows(app)))
         self.assertEqual(self.looked, [])
-        y = app.canvas.height - 1                               # nothing to graph, check, choose: g, r and s muted
-        self.assertEqual([app.canvas.rows[y][x][1].fg for x in (1, 3, 11, 23, 34)], ["muted"] * 4 + ["text"])
+        y = app.canvas.height - 1                       # nothing to graph, check, choose: g, r, s and u muted
+        self.assertEqual([app.canvas.rows[y][x][1].fg for x in (1, 3, 11, 23, 34, 45)], ["muted"] * 5 + ["text"])
         with mock.patch.object(machines_view.preview, "open_preview") as opened:
             self.keys(app, "g")
             app.handle(Mouse("press", 4, y, 0))
@@ -609,7 +716,8 @@ class InTheSidebar(unittest.TestCase):
         with open(os.path.join(self.beside, "setup-folder"), "w") as f:
             f.write(PACKAGE + "\n")
         self.app.open_menu(0, 0)
-        self.assertEqual(self.app.menu[0].choices[-4:], [None, "Machines…", "Machines graph", "Settings…"])
+        self.assertEqual(self.app.menu[0].choices[-5:], [None, "Waiting for you…", "Machines…", "Machines graph",
+                                                          "Settings…"])
         menu = self.app.menu[0]
         menu.index = menu.choices.index("Machines…")
         self.app.answer_menu(Key("enter"))
@@ -624,7 +732,7 @@ class InTheSidebar(unittest.TestCase):
         self.app.open_menu(0, 0)
         menu = self.app.menu[0]
         menu.index = menu.choices.index("Machines graph")
-        with mock.patch.object(machines_view, "look", lambda folder, listed, login=False: here()), \
+        with mock.patch.object(machines_view, "look", lambda *args, **kwargs: here()), \
                 mock.patch.object(self.app, "open_preview") as opened:
             self.app.answer_menu(Key("enter"))
             self.assertEqual(self.app.note, "Loading machines…")
@@ -652,16 +760,6 @@ class InTheSidebar(unittest.TestCase):
         self.app.note_due(300.0)
         self.assertTrue(self.app.note_due(300.0 + sidebar.NOTE))
         self.assertIsNone(self.app.note)
-
-
-class WaitSince(unittest.TestCase):
-    def test_since_when_an_agent_waits_is_its_ai_sessions_token_of_a_times_shape(self):
-        # an older AI Sessions there tells none: the row and the graph then say waiting alone
-        for tokens, since in (({"waiting_since": "1794999750"}, 1794999750), ({}, None), (None, None), ("x", None),
-                              ({"waiting_since": "\u00b2"}, None), ({"waiting_since": "-5"}, None),
-                              ({"waiting_since": "1" * 12}, None), ({"waiting_since": 7}, None)):
-            with self.subTest(tokens):
-                self.assertEqual(machines_view.wait_since({"tokens": tokens}), since)
 
 
 if __name__ == "__main__":

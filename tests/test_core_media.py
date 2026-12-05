@@ -2,6 +2,7 @@
 once), a video's frame and audio's waveform (AVFoundation), and what opens them (LaunchServices' https handler, the
 player, the Finder). The clips are made here: a WAV by Python's wave, an MP4 of one JPEG frame put together by hand."""
 import http.server
+import json
 import os
 import plistlib
 import shutil
@@ -410,6 +411,19 @@ class ForTheApp(unittest.TestCase):
         self.assertEqual(first_pixel(made)[3], 0)                              # its corner: nothing drawn there
 
     @unittest.skipUnless(MAC and shutil.which("swiftc"), "WebKit and swiftc: macOS")
+    def test_an_svg_tells_its_own_size_and_a_part_of_it_is_drawn_sharp(self):
+        """Its zoom's 100% is its own size, as WebKit lays it out; a zoomed part is drawn as large as asked from the
+        SVG itself, never a picture made larger."""
+        svg = os.path.join(self.tmp, "mark.svg")
+        with open(svg, "w", encoding="utf-8") as f:
+            f.write('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"><rect x="20" y="10" width="20"'
+                    ' height="20" fill="#7c6cd8"/></svg>\n')
+        self.assertEqual(media.picture(svg, 0, 100)["pixels"], [60.0, 40.0])   # drawn smaller, its own size told
+        part = media.region(svg, 0, (20, 10, 20, 20), (160, 160), self.tmp)
+        self.assertEqual((media.size(part), first_pixel(part)), ((160, 160), (0x7c, 0x6c, 0xd8, 255)))
+        self.assertIsNone(media.own_size(os.path.join(self.tmp, "never-drawn.svg"), self.tmp))
+
+    @unittest.skipUnless(MAC and shutil.which("swiftc"), "WebKit and swiftc: macOS")
     def test_a_tall_svg_is_drawn_whole_and_narrower(self):
         """An SVG too large is drawn whole and smaller, at most WIDTH wide and 5/4 of it high: a tall one narrower."""
         svg = os.path.join(self.tmp, "tall.svg")
@@ -500,9 +514,31 @@ class ForTheApp(unittest.TestCase):
 
     def test_an_old_picture_goes(self):
         old = png(os.path.join(media.app_pictures(), "old.png"), 4, 4)
-        os.utime(old, (1, 1))
+        told = os.path.join(media.app_pictures(), "old-own.txt")                # an SVG's own size beside its picture
+        with open(told, "w", encoding="utf-8") as f:
+            f.write("60.0 40.0")
+        for path in (old, told):
+            os.utime(path, (1, 1))
         media.app_pictures()
-        self.assertFalse(os.path.exists(old))
+        self.assertFalse(os.path.exists(old) or os.path.exists(told))
+
+    def test_a_zoomed_part_of_an_image_is_cut_from_its_original(self):
+        """The preview's zoom draws what shows sharp: its part of the original, at the size asked, never larger than
+        it is; the last two parts are kept, the app's view of them."""
+        shot = png(os.path.join(self.tmp, "shot.png"), 400, 300)
+        folder = media.app_pictures()
+        half = media.region(shot, 0, (100, 50, 200, 100), (100, 50), folder)
+        self.assertEqual(media.size(half), (100, 50))
+        whole = media.region(shot, 0, (100, 50, 200, 100), (200, 100), folder)
+        self.assertEqual(first_pixel(whole)[:3], (100 * 255 // 400, 90, 50 * 255 // 300))   # from its x 100, y 50
+        media.region(shot, 0, (0, 0, 40, 30), (40, 30), folder)
+        self.assertEqual(len([name for name in os.listdir(folder) if "-part-" in name]), media.KEPT_PARTS)
+        with mock.patch("sys.stdout") as out:
+            self.assertEqual(media.main(["media.py", "region", shot, "0", "0", "0", "40", "30", "40", "30"]), 0)
+        answer = json.loads("".join(call.args[0] for call in out.write.call_args_list))
+        self.assertEqual((answer["png"].startswith("herdr-fold-pictures/"), answer["size"]), (True, [40, 30]))
+        with mock.patch("sys.stderr"):
+            self.assertEqual(media.main(["media.py", "region", shot, "0", "0", "0", "40", "30", "99999", "30"]), 2)
 
     def test_no_picture_for_anything_else(self):
         self.assertEqual(media.picture("/w/notes.md", 0, 100), {"kind": None, "pages": None, "png": None,
@@ -578,6 +614,16 @@ class Pages(unittest.TestCase):
         self.assertIsNone(media.page_png(self.pdf, 2, 400, self.tmp))       # no third page
         turned = pdf(os.path.join(self.tmp, "turned.pdf"), 2, turned=(1,))
         self.assertEqual(media.size(media.page_png(turned, 1, 400, self.tmp)), (400, 309))
+
+    def test_a_part_of_a_page_is_drawn_as_large_as_asked_a_turned_one_turned(self):
+        """The preview's zoom draws what shows of a page sharp: its part in points from its top left, at any size."""
+        inside = media.region(self.pdf, 0, (100, 400, 50, 50), (400, 400), self.tmp)     # inside its gray box
+        self.assertEqual((media.size(inside), first_pixel(inside)), ((400, 400), (128, 128, 128, 255)))
+        beside = media.region(self.pdf, 0, (0, 0, 50, 50), (100, 100), self.tmp)         # its white margin
+        self.assertEqual(first_pixel(beside), (255, 255, 255, 255))
+        turned = pdf(os.path.join(self.tmp, "turned.pdf"), 2, turned=(1,))
+        self.assertEqual(media.size(media.region(turned, 1, (0, 0, 792, 612), (792, 612), self.tmp)), (792, 612))
+        self.assertIsNone(media.region(self.pdf, 2, (0, 0, 50, 50), (100, 100), self.tmp))   # no third page
 
     def test_a_page_made_is_kept_for_its_version(self):
         """The preview draws a page again as it scrolls: one already made as wide is taken as it is."""

@@ -36,6 +36,7 @@ from screen import (CHOSEN_ROW, DONE, INSET, MARGIN, ROOMY, Canvas, Style, short
                     truncate, width)
 from tree import git_marks  # noqa: E402
 from vt import Focus, Key, Mouse, Resize  # noqa: E402
+from waiting_view import LINE as WAITING_LINE, open_popup as open_waiting  # noqa: E402
 from widgets import Menu, wrap  # noqa: E402
 import watch  # noqa: E402
 
@@ -726,9 +727,9 @@ class App(Loop):
 
     @staticmethod
     def windows():
-        """More's last lines, herdr-fold's own windows over the tab: Machines… and Machines graph (the preview tab's
-        tree) where its package is (this Mac), Settings… (herdr's popup)."""
-        return ([MACHINES, MACHINES_GRAPH] if machines_package() else []) + [SETTINGS]
+        """More's last lines, herdr-fold's own windows over the tab: Waiting for you… (herdr's popup, every machine's),
+        Machines… and Machines graph (the preview tab's tree) where its package is (this Mac), Settings… (a popup)."""
+        return [WAITING_LINE] + ([MACHINES, MACHINES_GRAPH] if machines_package() else []) + [SETTINGS]
 
     def machines_graph(self):
         """More's Machines graph: how the machines connect, as a tree in the preview tab, read afresh, then made by
@@ -783,6 +784,9 @@ class App(Loop):
             return None
         if choice == MACHINES_GRAPH:
             self.machines_graph()
+            return None
+        if choice == WAITING_LINE:
+            self.job("waiting", lambda: open_waiting(self.herdr.call))
             return None
         what, kinds = panels.chosen(choice, present) or (None, None)
         if what == "close":

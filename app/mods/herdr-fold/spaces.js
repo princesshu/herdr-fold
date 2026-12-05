@@ -6,7 +6,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, focused, hc, home, machines, openOverlay, panes, pickFolder, setShared, shared, spaces, watchFolder,
   window, run as command } from "herdr";
 import { chatWaits, newSpace } from "./chat.js";
-import { GIT } from "./helper.js";
+import { GIT, MACHINE_RESTART, THIS_COMPUTER } from "./helper.js";
 import { atHome, avatarFill, CENTRED, folderKey, HOME_NAME, homeFirst, homeId, homesEmpty, homesSeen, importCommand,
   LIST, listHeight, nested, NETWORKS_FOLDED, NETWORKS_SEEN, nextWaits, placeKey, placeLabel, spaceColor, spaceColors,
   spaceLabel, spacesItems, spaceWaits, toAddWords, toggleUnread, hovering, waited, withHomes }
@@ -467,9 +467,9 @@ export class SpacesView {
     command(name, args);
   }
 
-  /** A machine's head: its icon, network's mark or corner (item.lead), its name, how it is, + for a space there (shown
-   * on hover), its dot, its chevron folding its spaces; folded, its longest wait; its tip the way it is reached where
-   * its group does not say it. @param {Item} item */
+  /** A machine's head: its icon, network's mark or corner (item.lead), its name, how it is, restart in red while one
+   * is required, + for a space there (on hover), its dot, its chevron folding its spaces; folded, its longest wait; its
+   * tip the way it is reached where its group does not say it. @param {Item} item */
   head(t, item) {
     const g = item.group, m = g.machine, id = m ?? "local";
     return h_flex().id(`machine-${id}`).h(LIST.machine).flex_none().when(item.gap, (e) => e.mt(LIST.gap))
@@ -487,8 +487,9 @@ export class SpacesView {
         : "monitor", CENTRED.headMark[1])))
       .when(item.lead === "mark", (e) => e.child(networkMark(t, item.network, CENTRED.headMark[1])))
       .when(item.lead === "corner", (e) => e.child(icon("corner-down-right", CENTRED.headCorner[1])))
-      .child(div().flex_1().truncate().child(m ?? "This computer"))
+      .child(div().flex_1().truncate().child(m ?? THIS_COMPUTER))
       .when(!g.connected && !g.rebuilt, (e) => e.child(div().flex_none().child(g.state.replace(/_/g, " "))))
+      .when(Boolean(item.restart), (e) => e.child(div().flex_none().text_color(t.ansi1).child(MACHINE_RESTART)))
       .when(g.rebuilt, (e) => e.child(h_flex().flex_none().gap(4).items_center()
         .child(div().max_w(140).truncate().child(g.error || "rebuilt"))
         .child(div().id(`machine-connect-${id}`).text_color(g.error ? t.ansi1 : t.muted)

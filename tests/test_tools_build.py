@@ -197,8 +197,10 @@ class Runnable(unittest.TestCase):
         made = json.loads(done.stdout)
         self.assertEqual([one["id"] for one in made["nodes"]], ["mac", "network:public", "machine:vps-edge"])
         self.assertEqual(made["nodes"][1]["title"], "Public")
-        # no networks.py: the look is given; words.py for counted and this computer's name (its windows' table, small)
-        self.assertEqual(build.imports("machine_graph.py"), ["icons", "model_windows", "words"])
+        # no networks.py: the look is given; words.py for counted and this computer's name (its windows' table, small),
+        # machine_updates.py for what a machine's updates are checked against (statefile.py with it)
+        self.assertEqual(build.imports("machine_graph.py"), ["icons", "statefile", "machine_updates", "model_windows",
+                                                             "words"])
 
     def test_what_an_imported_module_imports_is_made_first_too(self):
         # chat.py imports plan.py, which imports chats.py, which imports fileops.py, statefile.py, jsonl.py and
@@ -284,7 +286,7 @@ class Runnable(unittest.TestCase):
         # the agents on this machine and a server's check are agent_state.py's: the graph's helper leaves them out,
         # and every helper keeps HELPER_ROOM free for what its modules gain next
         self.assertNotIn("agent_state", build.imports("graph.py"))
-        self.assertEqual(build.imports("agent_state.py")[-1], "agent_setup")
+        self.assertIn("agent_setup", build.imports("agent_state.py"))
         for sources in build.HELPERS.values():
             self.assertIn("agent_state.py", sources.values())
             for const, name in sources.items():

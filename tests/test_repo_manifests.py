@@ -213,6 +213,7 @@ class Panes(unittest.TestCase):
         found = {table["id"].strip('"'): (ast.literal_eval(table["command"]), ast.literal_eval(table["platforms"]))
                  for table in tables("sidebar", "panes")}
         self.assertEqual(found, {"settings": (["/usr/bin/python3", "settings.py"], ["macos", "linux"]),
+                                 "waiting": (["/usr/bin/python3", "waiting_view.py"], ["macos", "linux"]),
                                  "add-machine": (["/usr/bin/python3", "../../add_machine.py"], ["macos", "linux"]),
                                  "usage": (["/usr/bin/python3", "usage_view.py"], ["macos", "linux"]),
                                  "runs": (["/usr/bin/python3", "runs_view.py"], ["macos", "linux"]),

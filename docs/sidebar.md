@@ -96,10 +96,14 @@ the rail.
 ## The Agent view
 
 Agent, the row's fifth button, shows what the agent in the tab starts with in the folder, changes a part of it from a
-form, and leads to the Usage view (`U`), the Runs view (`r`: what the agents ran in the background) and the agent's
-graph as a tree in the preview tab (`g`). All of it, for both clients: [The agent's harness](harness.md). A known
-service's connector has its letter or glyph after its name, and a media service's says what it makes and its calls
-today; More's `Add fal…`, `Add ElevenLabs…` and the like fill the add form ([Media
+form, and leads to the Usage view (`U`; Open Usage on one of an agent's accounts opens it on that account), the Runs
+view (`r`: what the agents ran in the background) and the agent's
+graph as a tree in the preview tab (`g`). All of it, for both clients: [The agent's harness](harness.md). A rule's
+and a skill's row names the other agents that read its file before its tag (`OpenCode Copilot`, narrow `Codex +2`),
+and its properties' `Read by` turns one on or off ([Who reads a rule or a
+skill](harness.md#who-reads-a-rule-or-a-skill)). A known service's connector has its letter or glyph after its name,
+and a media service's says what it makes and its calls today; More's `Add fal…`, `Add ElevenLabs…` and the like fill
+the add form ([Media
 services](harness.md#media-services)). What such a service made shows in the preview tab with where it came from
 ([Pictures, audio and video an agent made](usage.md#pictures-audio-and-video-an-agent-made)).
 
@@ -125,27 +129,35 @@ Plain marks, a plain one), its name, its state while it is not on (`off` and `no
 none of its own). A machine behind another stands under it after `└`; one on two routes is one row, under the route in
 use. A machine's row has its dot (green, dim while away), its name, its system in one column for all, and at its right
 the way to it as its network tells (`direct`, `relayed`, NetBird's own time), `waiting 4m` in yellow while an agent
-there waits on you (the longest wait, as that machine's AI Sessions tells it; `waiting` alone where it tells none), or
-`unreachable`. A network with none of its machines added yet: Tailscale and NetBird offer theirs (`+ Add 4 machines…`: a
-click, or ↓ onto it and Enter, asks about each in a terminal tab, then sets up the ones you took); ZeroTier and
-WireGuard, which name none, say one is added by its address. With no machine on the list it says so at its top (`No
-machine on the list yet.`, and `Ctrl+B, Shift+M adds one` where no network offers any), and nothing is chosen that would
-start those questions: Enter does nothing until you move onto a row.
+there waits on you (blocked, done and not seen yet, or marked unread: [Waiting for you](#waiting-for-you)'s one rule;
+the longest wait, as that machine's AI Sessions tells it; `waiting` alone where it tells none), or `unreachable`; before
+it, `restart` in red while the machine waits for one, else how many system updates wait (`4 updates`, dim). A network
+with none of its machines added yet: Tailscale and NetBird offer theirs (`+ Add 4 machines…`: a click, or ↓ onto it and
+Enter, asks about each in a terminal tab, then sets up the ones you took); ZeroTier and WireGuard, which name none, say
+one is added by its address. With no machine on the list it says so at its top (`No machine on the list yet.`, and
+`Ctrl+B, Shift+M adds one` where no network offers any), and nothing is chosen that would start those questions: Enter
+does nothing until you move onto a row.
 
 The chosen machine's properties: its name with `connected`, `not connected` (herdr keeps no such machine) or
 `unreachable`, then, label left and value right, why it is away and what to do, in the sentences `./machines.sh` says
 ([When a machine is away](remote-machines.md#when-a-machine-is-away)); its address and user, or its routes, the one in
 use first; its network, the way to it behind another (`This computer › Tailscale › lumen-api › build-01`), its host key
-cut short, when it was last seen, and what runs there as herdr's own list tells (its spaces, an agent working or
-waiting, for how long). Its buttons run `./machines.sh` in a terminal tab on this Mac, so the questions and a
-fingerprint stay in a terminal: Status, Set up again (`add`), Remove (asked first: `Take build-01 off the list, and
-herdr-fold off it?`) and, on a Linux or macOS machine, ⋯'s Look around from here (`through`); an unreachable one has
-Check again and Copy command (its sentence's command) in their place. ↑ ↓ choose, ← → a button, Enter presses it, `r`
-Refresh, `s` Status, `g` the graph; Esc, `q`, its × or a click outside closes it. Its foot says `g Graph`, `r Refresh`,
-`s Status` and `Esc`, each a click away too (one it cannot do yet dim). It looks when it opens and once a minute while
-open, never in the background, with no login and nothing scanned: `core/networks.py`'s look, the app's, and herdr's own
-list of its machines. `r` is the app's Refresh: a login to each machine (`Checking…` meanwhile), and the look it gives
-stays till asked again.
+cut short, its SSH server's `OpenSSH 8.4 · classical key exchange` in yellow where it agrees no post-quantum one, when
+it was last seen, `Restart Required` (red) and why (`new kernel 6.8.0-51`), its updates
+(`23 · 5 security · checked today 9:14`, the security ones yellow) with their names folded under them (a click unfolds
+them), and what runs there as herdr's own list tells (its spaces, an agent working or waiting, for how long) ([A
+machine's restart and updates](remote-machines.md#a-machines-restart-and-updates)). Its buttons run `./machines.sh` in a
+terminal tab on this Mac, so the questions and a fingerprint stay in a terminal: Update… while updates wait (`update`:
+their own command on the machine, sudo asking there), Status, Check now (its updates looked at again, asking the
+network; `Checking…` meanwhile), and under ⋯ Set up again (`add`), Remove (asked first:
+`Take build-01 off the list, and herdr-fold off it?`) and, on a Linux or macOS machine, Look around from here
+(`through`); an unreachable one has Check again and Copy command (its sentence's command) in their place. ↑ ↓ choose, ←
+→ a button, Enter presses it, `r` Refresh, `s` Status, `u` Update, `g` the graph; Esc, `q`, its × or a click outside
+closes it. Its foot says `g Graph`, `r Refresh`, `s Status`, `u Update` and `Esc`, each a click away too (one it cannot
+do yet dim). It looks when it opens and once a minute while open, never in the background, with no login and nothing
+scanned: `core/networks.py`'s look, the app's, and herdr's own list of its machines (a machine herdr is connected to
+whose updates were looked at over half a day ago gets a login of its own for them, unshown). `r` is the app's Refresh: a
+login to each machine (`Checking…` meanwhile), and the look it gives stays till asked again.
 
 `g` shows how the machines connect, as a tree in the preview tab (as the Agent view's `g` shows the agent's graph), and
 the view closes; More's Machines graph, under Machines…, opens the same tree without the view (`Loading machines…` on
@@ -157,19 +169,41 @@ off), and a machine's second route dim under that network (`standby, in use: Loc
 from the same graph as the Herdr app's Machines tab, the last look's (More's line looks afresh), and the preview's keys
 are its own (`q` or Esc closes it).
 
+## Waiting for you
+
+Cmd + Shift + A, or More's Waiting for you… (on every machine), opens herdr's popup, framed as Settings, with every
+agent that waits on you, on this computer and on the machines herdr keeps: one blocked (it asks you something or asks
+for a permission), one done and not seen yet, or one marked unread with Cmd + Shift + U. The blocked come first, then
+the done and the unread, each the one waiting longest first. An agent takes two rows, as in herdr's Agents panel: its
+state's mark (yellow blocked, teal done), its chat's name (the agent's name where the chat has none yet), the agent's
+name in a column of its own and `waiting 1h` in yellow; under it why it waits (`Blocked`, `Done`, `Unread`), its space
+and its machine (`This computer`), muted. This computer's agents come from herdr's own list with AI Sessions' token
+(`waiting_since`), each machine's from that machine's herdr in the same way, asked when it opens; a machine's rows come
+with its answer, and one that does not answer has none. While open it looks again every 5 seconds here and every
+minute on the machines; a row goes as soon as its agent waits no more, and the keys move to the next.
+
+The first row is lit; ↑ ↓ choose, Enter or a click goes to the agent (its space, its tab, its pane: `herdr agent focus`,
+on its machine for a remote one), which makes a done one seen, and the popup closes. Its foot says `Enter Go to agent`
+and `Esc`, each a click away too; with none waiting it says `No agents waiting for you` and Enter is dim. Esc, `q`, its
+× or a click outside closes it.
+
 ## Keys
 
 Cmd + Shift + G (Changes), Cmd + Shift + I (Issues), Cmd + Shift + R (Chats), Cmd + Shift + E, Cmd + Shift + O and Cmd +
-Option + B (the rail) reach it from anywhere: [Keys](keybindings.md#panes-and-tabs). Cmd + Shift + L opens a file the
+Option + B (the rail) reach it from anywhere: [Keys](keybindings.md#panes-and-tabs); Cmd + Shift + A opens [Waiting for
+you](#waiting-for-you). Cmd + Shift + L opens a file the
 focused pane's output names at that line, a text file in your editor and a picture in the preview ([Opening a file the
-agent named](usage.md#opening-a-file-the-agent-named)).
+agent named](usage.md#opening-a-file-the-agent-named)). There an image, an SVG's picture and a PDF zoom as in the Herdr
+app: − level + at the status row's start, `+` `-` `0` `1`, Ctrl + wheel, a drag
+([its keys](keybindings.md#panes-and-tabs)).
 
 More at the row's end (or a right click on the row) lists the shown view's own lines first (the Agent view's Open Usage,
 Open Runs, Show graph, its ways to add a connector and Refresh; the open Chats list's Show archived), then the views,
 each with a ✓ while shown, as Adobe's Window menu: one unchecked leaves the row in every tab, and a check or its key
 brings it back; one view always stays. Below them it closes or shows back the tab's terminal and offers Restore panels
-while a pane is closed. Last, on this Mac, Machines… opens [the Machines view](#the-machines-view), Machines graph its
-tree in the preview tab, and Settings… herdr-fold's own Settings in herdr's popup, as the Herdr app's: its sections in a
+while a pane is closed. Last, herdr-fold's own windows: Waiting for you… (on every machine) opens [Waiting for
+you](#waiting-for-you); on this Mac, Machines… opens [the Machines view](#the-machines-view), Machines graph its tree in
+the preview tab; and Settings… herdr-fold's own Settings in herdr's popup, as the Herdr app's: its sections in a
 list at the left, General, Notifications and About (↑ ↓ or a click), the chosen one beside it, in a window of one size;
 it opens where it was last (at About while a newer version is out). General has Icons, Nerd Font or Plain marks (← → or
 a click): the one lit is in use, within a second in every tab's sidebar; `i` in Files switches it too. Notifications has

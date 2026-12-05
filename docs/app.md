@@ -66,10 +66,10 @@ an agent in a space waits on you, as the TUI's Space rows do:
 
 | Part | What it does |
 |---|---|
-| A space | its avatar in the color every app mod gives it (a worktree's, the branch icon, under its checkout's space), its name, then its branch (where its folder only holds a repository, that one's: the active pane's among several), main too, as the TUI shows it, with the repository where it is not the name (never what its name says already), ↑ the commits to push and ↓ to pull; and `waiting 12m` in yellow while an agent there waits on you, blocked or done and not seen yet, or a chat tab there asks you something, the longest wait when several do; at its end its most urgent agent's state, as the TUI's Spaces marks it (working, blocked, done, a ring when idle). A click shows it, a drag puts it elsewhere among its machine's spaces, a right click opens the app's own menu for it |
+| A space | its avatar in the color every app mod gives it (a worktree's, the branch icon, under its checkout's space), its name, then its branch (where its folder only holds a repository, that one's: the active pane's among several), main too, as the TUI shows it, with the repository where it is not the name (never what its name says already), ↑ the commits to push and ↓ to pull; and `waiting 12m` in yellow while an agent there waits on you, blocked or done and not seen yet, or a chat tab there asks you something or is done and not seen yet (until it is in front), the longest wait when several do; at its end its most urgent agent's state, as the TUI's Spaces marks it (working, blocked, done, a ring when idle). A click shows it, a drag puts it elsewhere among its machine's spaces, a right click opens the app's own menu for it |
 | Home | each machine's home folder is always a row, `home` (its avatar `~`), first among its machine's spaces: this computer's, and each connected machine's. The app ends a space with its last tab (it asks first), so with no space there the row stays as a stand-in with nothing open: its avatar an outline, its name dim, no branch. A click opens a terminal there, the space the app calls `~`; the stand-in has no menu, and it is never dragged, nor anything dropped above it. Any other space closed is gone, as the app has it. Folded to its dock, the floating list shows the same rows |
 | A root | a space on a machine's root, which the app names by its path (`/`, `C:\`), is named by a word, as in the TUI: `root`, or the drive, `C:`. Its avatar is home's kind: a glyph tile in home's color, `/` or the drive's letter |
-| A machine | once another machine is known, a head for each: this computer first, then the others by name, each 8 under the one above it and wearing its network's mark ([Remote machines](remote-machines.md#networks)) while they stand under no network's head (below), how each is (asleep, unreachable…), + for a new space there on its hover, its dot green while connected; a click folds its spaces away, and folded, it says their longest wait. A machine with no space yet shows `Loading…` while its layout loads, then `New space there`, a click making one. A machine rebuilt or replaced says so, and Connect adds it again the way it was added. One behind another stands under it, a step further in, its tip the way to it (`Through lumen-api (198.51.100.30)`); one on several routes is one head under the route in use, its tip naming the others |
+| A machine | once another machine is known, a head for each: this computer first, then the others by name, each 8 under the one above it and wearing its network's mark ([Remote machines](remote-machines.md#networks)) while they stand under no network's head (below), how each is (asleep, unreachable…), `restart` in red while it waits for one ([A machine's restart and updates](remote-machines.md#a-machines-restart-and-updates): its properties in the Machines tab say why), + for a new space there on its hover, its dot green while connected; a click folds its spaces away, and folded, it says their longest wait. A machine with no space yet shows `Loading…` while its layout loads, then `New space there`, a click making one. A machine rebuilt or replaced says so, and Connect adds it again the way it was added. One behind another stands under it, a step further in, its tip the way to it (`Through lumen-api (198.51.100.30)`); one on several routes is one head under the route in use, its tip naming the others |
 | A network | once five remote machines or more are on two networks or more, they stand under their network's head (its mark, its name, its machines' count, none while it has none of its own), in the routes' order: the local network, Tailscale, NetBird, ZeroTier, WireGuard, another tunnel, Cloudflare, public; those no network tells last, as before. While its client on this Mac is not on, its head says so (`off`, `signed out`…) and its tip says why and what to do, in `./machines.sh`'s words (`NetBird is not running on this computer.`, `Start it: netbird up`). A click folds its machines away, and folded, it says their longest wait. A network on with none of its machines added yet shows its head all the same, with `Add 3 machines…` (its tip names them): a click asks about each in a terminal tab on this Mac (`./machines.sh new netbird`, from the package's folder the installer kept), then sets up the ones you took |
 | + | a new space, its agent started as + after the last tab starts one ([New chats](#new-chats)) |
 | The waypoints button | beside +, the [Machines](#machines) tab, how this Mac reaches each machine |
@@ -114,18 +114,19 @@ Claude runs in a terminal of the app's core with no pane of its own, and ends wi
 steps, `Show earlier` the ones before; scrolled back, `Jump to latest` returns.
 
 The prompt sits at the timeline's foot, `Message Claude` while it is empty; while Claude works, what you type waits for
-its turn (`Queue another message · esc to interrupt`). What Claude waits on (a command, a change, a question, its plan)
-takes the prompt's place as a card: its answers numbered, a digit or ⏎ picks one, Esc says no; No first asks for words
-to Claude (`Tell Claude what to do instead`, Enter sends them, Esc goes back), an answer that keeps a rule says where
-(`Kept for` this chat, this project or all projects, ← →), and ⌥ ↓ folds the card to its head. When Claude asks in its
-own terminal instead (a new folder's trust question), a card in the prompt's place says `Claude asks in its terminal`,
-and that terminal shows under the chat until it is answered (`Hide terminal` puts it away, `Show terminal` brings it
-back). The prompt's bar holds the + ([The + menu](#the--menu-files-and-connectors)), the / ([The /
-menu](#the--menu-commands-and-skills)), Claude's own terminal shown or put away, the context meter ([Context and
-cost](#context-and-cost)), the clock, the model chip and the mode chip ([Model, mode and
-effort](#model-mode-and-effort)), then send or stop. The clock (`This folder's chats`) shows the dock's [Chats](#chats)
-list, the chats' one home, with this folder's group open and scrolled to; while the dock is a rail, the list floats
-beside it. Each part's look and states: [The chat](styleguide.md#the-chat).
+its turn (`Queue another message · esc to interrupt`). ↑ in an empty prompt brings back your last message in the chat,
+and the ones before it, ↓ the next, the prompt empty again after the last; once you change it, the arrows move the
+cursor. What Claude waits on (a command, a change, a question, its plan) takes the prompt's place as a card: its answers
+numbered, a digit or ⏎ picks one, Esc says no; No first asks for words to Claude (`Tell Claude what to do instead`,
+Enter sends them, Esc goes back), an answer that keeps a rule says where (`Kept for` this chat, this project or all
+projects, ← →), and ⌥ ↓ folds the card to its head. When Claude asks in its own terminal instead (a new folder's trust
+question), a card in the prompt's place says `Claude asks in its terminal`, and that terminal shows under the chat until
+it is answered (`Hide terminal` puts it away, `Show terminal` brings it back). The prompt's bar holds the + ([The +
+menu](#the--menu-files-and-connectors)), the / ([The / menu](#the--menu-commands-and-skills)), Claude's own terminal
+shown or put away, the context meter ([Context and cost](#context-and-cost)), the clock, the model chip and the mode
+chip ([Model, mode and effort](#model-mode-and-effort)), then send or stop. The clock (`This folder's chats`) shows the
+dock's [Chats](#chats) list, the chats' one home, with this folder's group open and scrolled to; while the dock is a
+rail, the list floats beside it. Each part's look and states: [The chat](styleguide.md#the-chat).
 
 ### New chats
 
@@ -417,8 +418,10 @@ row moves for it. A list that cannot be read says why where its first row will b
 ### Agent
 
 The dock's fifth view: what the space's agent, Claude, Codex, OpenCode or Copilot, starts with in the space's folder,
-as a design tool's layers, with a form on each row that can be changed. Its sections, each edit and what it writes are
-in [The agent's harness](harness.md#the-agent-panel), for both clients.
+as a design tool's layers, with a form on each row that can be changed. A rule's and a skill's row ends with the
+other agents that read its file, each in its own slot, and its properties with `Read by`: every agent here, how it
+gets the file and its switch ([Who reads a rule or a skill](harness.md#who-reads-a-rule-or-a-skill)). Its sections,
+each edit and what it writes are in [The agent's harness](harness.md#the-agent-panel), for both clients.
 
 What is the app's own: the Agent tab carries a dot after its name, and the rail's Agent one on its corner, while the
 setup has a problem, red for a server that failed, else yellow for one to sign in to. A chat's Context panel leads
@@ -491,16 +494,25 @@ Request changes need a summary) and says above the summary what went (Review sen
 comment's or a reply's button is lit only with words in it. An image on this Mac (any macOS reads, HEIC, AVIF, PSD, EXR
 and a camera's raw file too) is drawn, fitted to the tab and never larger than it is; a PDF's pages one under another at
 their own size (smaller in a narrower tab), a gap apart and clear of the scrollbar, scrolled, each drawn as it comes
-into view, the page in view and Open in Browser above them; one on another machine is not. An SVG or an HTML page on
-this Mac shows its code and its picture side by side, as VS Code's preview to the side, or its code above its picture in
-a tab taller than wide: the divider between them drags, and the page is drawn for its side as a browser that size shows
-it, once the divider is let go, on the canvas as a design tool's artboard (an SVG at its own size, never larger, what it
-leaves empty clear); Code, Split and Picture above them show either alone or both again, and the button beside them sets
-the two side by side or one under the other. WebKit draws it offline, as in the TUI. Markdown is drawn the same way
-beside its code, as the issues' text is (no image fetched, no HTML). Their code is the editor ([Editing
-files](#editing-files)): a page or an SVG saved is drawn again, Markdown as you type. A right click in the tab offers
-those (Code, Split, Picture, then Side by side or Stacked), Open in Browser and Close Preview. Herdr-fold's panel stays
-beside it.
+into view, the page at the middle and Open in Browser above them; one on another machine is not. An image, a PDF and an
+SVG's picture zoom and move, as in the TUI: the bar's − level + before Open in Browser (at an image's bar's end), the
+end reached dim, + and − stepping 25 · 50 · 75 · 100 · 150 · 200 · 300 · 400 · 600 · 800% from Fit (100%: a pixel or a
+point a point, Fit never larger), the level's menu Fit (0), 100% (1), 200%, 400% and 800%, the level shown checked, as
+the right click offers them; while the picture has the keys (a press on it gives them) + or =, −, 0 and 1, the arrows
+and h j k l, Space and the page keys, never with ⌘ (the app's own zoom); ⌘ or Ctrl + wheel and a pinch zoom about the
+pointer, the wheel moves it (Shift: sideways), and while it is larger than its room a drag moves it (the hand, closed
+while it drags), two thin bars saying where, a bar's thumb dragged too. A file opens at Fit, a resize keeps the level
+and the middle, and once the zoom has stayed 250 ms what shows is drawn again sharp (`media.py region`: an image's part
+cut from the original, never past its pixels, a PDF page's part or an SVG's drawn at the screen's pixels). An SVG or
+an HTML page on this Mac shows its code and its picture side by side, as VS Code's preview to the side, or its code
+above its picture in a tab taller than wide: the divider between them drags, and the page is drawn for its side as a
+browser that size shows it, once the divider is let go, on the canvas as a design tool's artboard (an SVG at its own
+size, never larger, what it leaves empty clear); Code, Split and Picture above them show either alone or both again,
+and the button beside them sets the two side by side or one under the other. WebKit draws it offline, as in the TUI.
+Markdown is drawn the same way beside its code, as the issues' text is (no image fetched, no HTML). Their code is the
+editor ([Editing files](#editing-files)): a page or an SVG saved is drawn again, Markdown as you type. A right click
+in the tab offers those (Code, Split, Picture, then Side by side or Stacked), an SVG's zoom levels, Open in Browser and
+Close Preview. Herdr-fold's panel stays beside it.
 
 An image, audio or a video on this Mac shows under a bar with its path, its pixels or length (`1920×1080 · 0:05`) and,
 where an agent made it, the chat it came from (`from the chat “Landing hero”`). A video shows a frame a tenth in, and
@@ -547,8 +559,8 @@ Graph, how the space's agent is wired in the folder, Usage, what the agents used
 they ran in the background. All are in [The agent's harness](harness.md#the-graph), with [the Usage
 view](harness.md#the-usage-view) and [the Runs view](harness.md#the-runs-view). The palette's Agents opens the tab on
 its graph and the Agent panel's `Show in graph` on a row's node; the palette's Usage, the panel's Open Usage and a
-chat's `Usage` open it on Usage; the palette's Runs and the status bar's `1 run working` on Runs; opened again, the
-same tab is shown.
+chat's `Usage` open it on Usage (Open Usage on one of an agent's [accounts](harness.md#usage) on that account); the
+palette's Runs and the status bar's `1 run working` on Runs; opened again, the same tab is shown.
 
 ![The Agents tab's graph, Wiring: Claude in lumen-api, Opus 5.5 at High, Edit automatically, its hooks on it, between
 the project's CLAUDE.md, AGENTS.md, its SessionStart hook and five skills on the left and Read · Edit · Write and Bash
@@ -564,9 +576,12 @@ per day by model, December against Codex's $150 budget, and by project](../asset
 A tab of the main area, one a window, under Lucide's waypoints icon: how this Mac reaches each machine on herdr-fold's
 list ([Remote machines](remote-machines.md)), as a graph in four columns: This computer, the networks (each with its
 mark, its state while it is not on, its machines' count), the machines on them with what runs there (`2 spaces, Claude
-working`, `Codex waiting 4m` in yellow), and the machines behind another, beside their jump host. Each edge goes the way
+working`, `Codex waiting 4m` in yellow: blocked, done and not seen yet, or marked unread, [Waiting for
+you](#waiting-for-you)'s rule), and the machines behind another, beside their jump host. Each edge goes the way
 a machine is reached: solid where the network says direct, dashed where it relays, dotted and faint for a machine's
-other route (`standby route`), red and dashed where it is away; its label says the way and the time a login took. The
+other route (`standby route`), red and dashed where it is away; its label says the way and the time a login took. A
+machine's node wears a mark at its corner, ringed in the canvas's color, while it waits for a restart (red) or security
+updates wait there (yellow); plain updates mark nothing, and the legend names the marks shown. The
 Spaces head's waypoints button opens it, and the status bar's machine opens it on that machine; opened again, the same
 tab is shown, in whichever space it is.
 
@@ -574,10 +589,15 @@ A press on a node chooses it: its properties stand at the canvas's lower left, a
 head anywhere on the canvas, where they stay; a double click on it puts them back), the same rows the TUI's Machines
 view lists ([The Machines view](sidebar.md#the-machines-view)): a machine's name with `connected`, `not connected` or
 `unreachable`, its address or routes (the one in use first), its user, network, the way to it behind another (`This
-computer › Tailscale › lumen-api › build-01`), its key, when it was seen and what runs there, then Status, Set up again,
-Remove… (asked first in its place: `Take build-01 off the list, and herdr-fold off it?`, Cancel then Remove) and ⋯ with
-Show in Spaces (its head unfolded there) and, on a Linux or macOS machine, Look around from here…, in one row as the TUI
-view has them. Each of those but Show in Spaces runs `./machines.sh` in a terminal tab on this Mac, from the package's
+computer › Tailscale › lumen-api › build-01`), its key, its SSH server's `OpenSSH 8.4 · classical key exchange` in
+yellow where it agrees no post-quantum one (its tip: why it matters, what to do), when it was seen, `Restart Required`
+in red and why, its updates (`23 · 5 security · checked today 9:14`, the security ones yellow) with their names folded
+under them (a click unfolds them), and what runs there; then Update… while updates wait (their own command on the
+machine, sudo asking there), Status, Check now (its updates looked at again, asking the network; `Checking…`
+meanwhile) and ⋯ with Show in Spaces (its head unfolded there), Set up again, Remove… (asked first in the buttons'
+place: `Take build-01 off the list, and herdr-fold off it?`, Cancel then Remove) and, on a Linux or macOS machine, Look
+around from here…, in one row as the TUI view has them. Each of those but Show in Spaces and Check now runs
+`./machines.sh` in a terminal tab on this Mac, from the package's
 folder the installer kept, so its questions and fingerprints stay there (with that folder gone, they stay faint, their
 tip saying why). A machine or a network that is away says why in `./machines.sh`'s words (`NetBird is not running on
 this computer.`) with the command to run in a box (`Start it: netbird up`, Copy), and Check again in place of the other
@@ -590,26 +610,43 @@ first).
 Refresh stands at the canvas's top left (`Checking…` while it runs, its tip saying when the graph was looked at), the
 edges' legend at its top right (direct, relayed, standby route, away), and each column's head over it (This computer,
 Networks, Machines, Through). The tab looks at the networks as it opens and every minute while it shows, as the status
-bar does: the networks' own status, the list and the app's own machines, never a login. Refresh is the status check: a
-login to each machine whose network lets it through, eight at a time, with `./machines.sh`'s own ssh options, two
-minutes at most, only on your press; its times label the edges, and a machine that does not answer says so. Its result
-stays until the next Refresh.
+bar does: the networks' own status, the list and the app's own machines, never a login shown (a machine herdr is
+connected to whose updates were looked at over half a day ago gets a login of its own for them). Refresh is the status
+check: a login to each machine whose network lets it through, eight at a time, with `./machines.sh`'s own ssh options,
+two minutes at most, only on your press; its times label the edges, and a machine that does not answer says so. Its
+result stays until the next Refresh.
 
 ## The status bar
 
 The window's foot is herdr-fold's own status bar, where the app's was, as the mockups draw it: on the side's level under
 a hairline, the shown space's machine (This computer, else its name with its network's mark; a press shows it in the
-[Machines](#machines) tab) and branch, then its agents, a dot and their words: those waiting on you first (`1 of 3
-agents waiting for you`, the dot yellow), else those working (`2 agents working`, the dot in the accent), else how many
-(`1 agent`, `2 agents`, `No agents`); while a run works in the background, `1 run working` after them, a press opening
-the Agents tab on [Runs](harness.md#the-runs-view). While Herdr has an update ready, a quiet item stands at its right
-end: a dot in the accent and `Update ready: Herdr 0.1.16`, a press restarting into it, herdr-core with it when it waits
-too, else `Update ready: herdr-core 0.1.21`, a press updating herdr-core while the terminals keep running (a spinner and
-`Updating herdr-core to 0.1.21…` meanwhile); its tip says which. A herdr-core a package manager owns shows none (it
-updates there). With neither ready, a newer herdr-fold stands there the same way, `herdr-fold 0.5.0 is out`: a press
-updates nothing, it opens [Settings](#settings) at About, which says how. One item shows at a time, in that order. This
-is the one place herdr-fold says it: the sidebar's Settings has no dot. The app's own notice in the window's corner is
-Herdr's: a layout cannot turn it off, and its × closes it.
+[Machines](#machines) tab) and branch, then its agents, a dot and their words: those waiting on you first, as many as
+[Waiting for you](#waiting-for-you) lists (`3 of 4 agents waiting for you`, the dot yellow), else those working (`2 of 4
+agents working`, the dot in the accent), else how many (`1 agent`, `2 agents`, `No agents`); a press opens Waiting for
+you, and the item keeps its fill while it is open. While a run works in the background, `1 run working` after them, a
+press opening the Agents tab on [Runs](harness.md#the-runs-view). While Herdr has an update ready, a quiet item stands
+at its right end: a dot in the accent and `Update ready: Herdr 0.1.16`, a press restarting into it, herdr-core with it
+when it waits too, else `Update ready: herdr-core 0.1.21`, a press updating herdr-core while the terminals keep running
+(a spinner and `Updating herdr-core to 0.1.21…` meanwhile); its tip says which. A herdr-core a package manager owns
+shows none (it updates there). With neither ready, a newer herdr-fold stands there the same way, `herdr-fold 0.5.0 is
+out`: a press updates nothing, it opens [Settings](#settings) at About, which says how. One item shows at a time, in
+that order. This is the one place herdr-fold says it: the sidebar's Settings has no dot. The app's own notice in the
+window's corner is Herdr's: a layout cannot turn it off, and its × closes it.
+
+### Waiting for you
+
+Every agent waiting on you, on this Mac and on the connected machines, in one list: one blocked (it asks you something),
+one done and not seen yet, one marked unread (Cmd + Shift + U), and a chat tab that asks you something or is done and
+not seen yet. The status bar's agents item opens it upward, 8 px over the item, its left edge on the item's fill, even
+when none waits; so do Cmd + Shift + A and the palette's `Waiting for you…`. Under its name a row an agent, 32 px high:
+its state's mark (yellow blocked, teal done), the agent's icon, its chat's name (a chat tab's name; the agent's name
+where it has none), then, muted, why it waits (`Blocked`, `Done`, `Unread`), its space and its machine (`This
+computer`), and at the end how long, in yellow (`waiting 1h`). The blocked come first, then the done and the unread,
+each the one waiting longest first, the rule the TUI's has too; the list is as wide as its rows. The first row is lit:
+↑ ↓ move it, Enter or a click goes to the agent (its space, tab and pane; a chat tab's tab) and closes the list, which
+makes a done one seen; a row goes as soon as its agent waits no more. With none waiting it says `No agents waiting for
+you`. Esc, the item again or a press beside it closes it. It lists what the Spaces rows' waits come from: the app's
+own waits for the agents in panes (every machine's, as the app sees them) and the chat tabs'.
 
 ## Keys
 
@@ -642,13 +679,14 @@ The mod takes commands for keys of your own: `herdr-fold.commit-push`, `herdr-fo
 Changes' new pull request form, `herdr-fold.chats`, which opens Chats with the keys in its filter,
 `herdr-fold.new-agent`, which starts an agent as + does, `herdr-fold.sidebar` and `herdr-fold.panels`, which fold or
 open the left sidebar and the dock (Cmd + B, Cmd + Option + B), `herdr-fold.unread`, which marks the focused agent
-unread, `herdr-fold.palette`, which opens or closes the command palette, `herdr-fold.new-space`,
-`herdr-fold.add-machine`, `herdr-fold.column`, `herdr-fold.restore`, `herdr-fold.open-file` and `herdr-fold.theme`, the
-six commands the TUI has too, `herdr-fold.agents`, which shows the space's [Agents](#agents) tab, `herdr-fold.usage`,
-which shows that tab's [Usage](harness.md#the-usage-view), `herdr-fold.runs`, which shows its
-[Runs](harness.md#the-runs-view), and `herdr-fold.settings`, which opens Settings; they reach a herdr-fold that shows,
-and in its layout the tab bar hands a view's on to it, the view shown first. `herdr-fold.styleguide` opens the mod's
-parts, each in each of its states, in a tab, an index of them at its side: [Styleguide](styleguide.md).
+unread, `herdr-fold.waiting`, which opens or closes [Waiting for you](#waiting-for-you), `herdr-fold.palette`, which
+opens or closes the command palette, `herdr-fold.new-space`, `herdr-fold.add-machine`, `herdr-fold.column`,
+`herdr-fold.restore`, `herdr-fold.open-file` and `herdr-fold.theme`, the six commands the TUI has too,
+`herdr-fold.agents`, which shows the space's [Agents](#agents) tab, `herdr-fold.usage`, which shows that tab's
+[Usage](harness.md#the-usage-view), `herdr-fold.runs`, which shows its [Runs](harness.md#the-runs-view), and
+`herdr-fold.settings`, which opens Settings; they reach a herdr-fold that shows, and in its layout the tab bar hands a
+view's on to it, the view shown first. `herdr-fold.styleguide` opens the mod's parts, each in each of its states, in a
+tab, an index of them at its side: [Styleguide](styleguide.md).
 
 ## On another machine
 
@@ -718,14 +756,16 @@ Without the layout, herdr-fold also opens beside a terminal, as a pane of that t
   file, to the Trash, once you answer its question: [A chat you delete](../SECURITY.md#a-chat-you-delete). A closed one
   reopens only by an id that is one (letters, digits, `.`, `_`, `-`): read from a file, it is never taken for an option
   or a control code.
-- Agent reads the agent's own files as text, and writes one of its settings files only on a form's Save, one key at
-  a time; every other change is the agent's own command, run on your press. It starts no server and keeps no token:
-  [What it reads and writes](harness.md#what-it-reads-and-writes).
+- Agent reads the agent's own files as text, and writes only on a form's Save: one key of its settings files at a
+  time, or a Read by switch's `@AGENTS.md` line, `opencode.json` entry or skill's link; every other change is the
+  agent's own command, run on your press. It starts no server and keeps no token: [What it reads and
+  writes](harness.md#what-it-reads-and-writes).
 - An SVG or a page is drawn with nothing asked of the network and none of its scripts run, so a file cannot learn who
   opened it.
 - The Machines tab reads this Mac's network clients and the machine list on this Mac, as the status bar's look does, and
-  checks what they say before it shows; it logs in to the machines only on Refresh (each against the key on the list,
-  never writing `~/.ssh/known_hosts`: [Remote machines](../SECURITY.md#remote-machines)), and adds, changes or removes
+  checks what they say before it shows; it logs in to the machines on Refresh and Check now, and to one herdr is
+  connected to whose updates are due, read-only and never as root (each against the key on the list, never writing
+  `~/.ssh/known_hosts`: [Remote machines](../SECURITY.md#remote-machines)), and adds, changes, installs or removes
   nothing itself: its buttons run `./machines.sh` in a terminal tab, where you answer its questions.
 - The mod itself sends nothing anywhere but two daily looks, each the request alone: for a newer herdr-fold
   (api.github.com) and for the model prices Usage's costs are counted with (LiteLLM's public table,

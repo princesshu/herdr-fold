@@ -193,12 +193,15 @@ test("the report is asked for with its period, agent, folder, the agents' plans 
     theme: null }), ["csv", "month", "codex", "/home/dev/lumen-api", "--agents=[]"]);
 });
 
-test("a budget has a field for each agent on an API key, and no other", () => {
-  const agents = [{ key: "claude", name: "Claude", plan: "Max" }, { key: "codex", name: "Codex", plan: "API key" }];
-  assert.deepEqual(budgetRows(agents, { codex: 50 }), [{ key: "codex", name: "Codex", value: "50" }]);
-  assert.deepEqual(budgetRows(agents, {}), [{ key: "codex", name: "Codex", value: "" }]);
-  assert.deepEqual(budgetRows(agents, { codex: 1250.5 }), [{ key: "codex", name: "Codex", value: "1250.50" }]);
-  assert.deepEqual(budgetRows(null, { codex: 50 }), []);
+test("a budget has a field for each account on an API key, as core's report names them", () => {
+  const work = { key: "claude:0123456789ab", name: "Claude work", budget: null };
+  assert.deepEqual(budgetRows([{ key: "codex", name: "Codex", budget: 50 }, work]), [
+    { key: "codex", name: "Codex", value: "50" }, { key: "claude:0123456789ab", name: "Claude work", value: "" }]);
+  assert.deepEqual(budgetRows([{ key: "codex", name: "Codex", budget: 1250.5 }]),
+    [{ key: "codex", name: "Codex", value: "1250.50" }]);
+  assert.deepEqual(budgetRows([{ name: "stray" }, { key: "codex", budget: "50" }]),
+    [{ key: "codex", name: "codex", value: "" }]);
+  assert.deepEqual(budgetRows(null), []);
 });
 
 test("the row asked for is found among the chats by its session", () => {

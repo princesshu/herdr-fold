@@ -341,7 +341,8 @@ const APP_KEYS = [...Object.entries({ "cmd-t": "tab.new", "cmd-p": "mod.open:pic
 ...Object.entries({ "cmd-n": "herdr-fold.new-agent", "cmd-,": "herdr-fold.settings",
   "cmd-shift-p": "herdr-fold.palette", "cmd-shift-f": "herdr-fold.search", "cmd-shift-g": "herdr-fold.changes",
   "cmd-shift-i": "herdr-fold.issues",
-  "cmd-shift-r": "herdr-fold.chats", "cmd-shift-u": "herdr-fold.unread", "cmd-shift-c": "herdr-fold.commit-push",
+  "cmd-shift-r": "herdr-fold.chats", "cmd-shift-u": "herdr-fold.unread", "cmd-shift-a": "herdr-fold.waiting",
+  "cmd-shift-c": "herdr-fold.commit-push",
   "ctrl-b shift-n": "herdr-fold.new-space", "ctrl-b shift-m": "herdr-fold.add-machine",
   "cmd-shift-e": "herdr-fold.column", "cmd-shift-o": "herdr-fold.restore", "cmd-shift-l": "herdr-fold.open-file",
   "cmd-k cmd-t": "herdr-fold.theme",
@@ -372,14 +373,14 @@ const TITLES = [["On macOS: the traffic lights at its start, the field on the wi
   field: fieldWidth(240, LIGHTS), buttons: null }, 240],
 ["Off macOS: the palette's search mark, the window's buttons at the row's end", { mac: false, name: "lumen-api",
   key: PALETTE_KEY(false), field: fieldWidth(2 * PANEL, WINDOW_BUTTONS), buttons: { maximized: false } }, 2 * PANEL]];
-/** The status bar on MACHINE (null: this computer) and BRANCH, its agents' STATUSES, U Herdr's updates as updates()
- * has them, FOUND herdr-fold's own check. @param {string | null} machine @param {string} branch
- * @param {(string | null)[]} statuses @param {any} [found] */
-const bar = (machine, branch, statuses, u = {}, found = null) => ({ machine, branch, agents: agentsSaid(statuses),
-  update: updateReady(u, found) });
+/** The status bar on MACHINE (null: this computer) and BRANCH, its agents' STATUSES (WAITING of them Waiting for
+ * you's rows), U Herdr's updates as updates() has them, FOUND herdr-fold's own check. @param {string | null} machine
+ * @param {string} branch @param {(string | null)[]} statuses @param {any} [found] @param {number} [waiting] */
+const bar = (machine, branch, statuses, u = {}, found = null, waiting = 0) => ({ machine, branch,
+  agents: agentsSaid(statuses, waiting), update: updateReady(u, found) });
 const BARS = [["This computer, its branch, two agents", bar(null, "main", ["idle", "idle"])],
   ["One of two agents working", bar(null, "main", ["working", "idle"])],
-  ["On another machine, one waiting for you", bar("lab", "spike", ["blocked", "working", "idle"])],
+  ["On another machine, one waiting for you", bar("lab", "spike", ["blocked", "working", "idle"], {}, null, 1)],
   ["herdr-core's update ready: a press updates it, the terminals running", bar(null, "main", ["idle", "idle"],
     { core: { ready: "0.1.21" } })],
   ["Herdr's update ready: a press restarts into it", bar(null, "main", ["idle", "idle"], { app: { ready: "0.1.16" } })],
@@ -526,10 +527,13 @@ const MADE = (/** @type {string} */ path) => ({ n: 0, kind: "file", path, root: 
 // a voice-over's loudness, step by step (core/media.py's 160): words and the breaths between them
 const LEVELS = Array.from({ length: 160 }, (_, n) => Math.round(n % 23 < 3 ? 4 : 30 + 55 * Math.abs(Math.sin(n / 3))
   * (0.6 + 0.4 * Math.sin(n / 11))));
-/** The preview tab with FIELDS: what it shows, loading, or why nothing; its board's size draws nothing anew here. */
-function previewOf(fields) {
-  return Object.assign(new Preview("styleguide", null), { what: { n: 0, level: 1, ranked_by: "priority: high" },
-    fit: () => {} }, fields);
+/** The preview tab with FIELDS: what it shows, loading, or why nothing, its ZOOM's level and place; its board's size
+ * draws nothing anew here. */
+function previewOf({ zoom = {}, ...fields }) {
+  const preview = Object.assign(new Preview("styleguide", null), { what: { n: 0, level: 1,
+    ranked_by: "priority: high" }, fit: () => {} }, fields);
+  Object.assign(preview.zoom, zoom);
+  return preview;
 }
 
 /** What Claude asks: TOOL with its INPUT and SUGGESTIONS (core/chat_hook.py's request.json), in KIND's way. */
@@ -930,14 +934,14 @@ const windowOf = (label, one, at) => one && { label, used: one[0], text: one[0] 
 /** Fable's own week as core words it: [used, level], its reset a day after the week's. @param {[number, string]} one */
 const fableOf = (one) => ({ label: "Fable", used: one[0], text: `${one[0]}%`, level: one[1],
   resets: { at: FABLE_RESETS, words: "Fable resets {day} {time}" } });
-/** An agent's row: its windows (OVER's models: its models' own), the tighter, its reset while yellow or red.
- * @param {string} key @param {string} name @param {string | null} plan @param {[number | null, string] | null} five
- * @param {[number | null, string] | null} week @param {Record<string, any>} [over] */
+/** An agent's own account's row: its windows (OVER's models: its models' own), the tighter, its reset while yellow or
+ * red. @param {string} key @param {string} name @param {string | null} plan @param {[number | null, string] | null}
+ * five @param {[number | null, string] | null} week @param {Record<string, any>} [over] */
 const meter = (key, name, plan, five, week, over = {}) => {
   const told = { five: windowOf("5h", five, RESETS), week: windowOf("wk", week, WEEK_RESETS), models: [] };
   const known = [told.five, told.week, ...over.models ?? []].filter((one) => one && one.used !== null);
   const tight = known.reduce((most, one) => (!most || Number(one?.used) > Number(most.used) ? one : most), null);
-  return { key, name, plan, current: key === "claude", ...told, tight,
+  return { key, agent: key, name, plan, own: true, current: key === "claude", folder: null, ...told, tight,
     reset: tight && ["warn", "bad"].includes(String(tight.level)) ? tight.resets : null, age: "Read 3 min ago",
     ...over };
 };
@@ -1278,7 +1282,11 @@ export function guide(proto, cx) {
     ["Diff", previewOf({ rows: DIFF }), 200], ["Commit", previewOf({ rows: COMMIT }), 200],
       ["Loading", previewOf({ loading: true }), 52], ["Error", previewOf({ note: "HTTP 404: Not Found" }), 52],
       ["A PDF, scrolled to its second page", previewOf({ pdf: { sizes: Array(12).fill([612, 792]), count: 12,
-        made: Array(12).fill(PAGE), range: null, making: false, page: 1, room: null } }), 320]],
+        made: Array(12).fill(PAGE), range: null, making: false, page: 1 }, zoom: { anchor: { page: 1, fx: 0.5,
+        fy: 0.1 } } }), 320],
+      ["A PDF at 800%, moved to a heading: + dim at the end, the thumbs both ways", previewOf({ pdf: {
+        sizes: Array(12).fill([612, 792]), count: 12, made: Array(12).fill(PAGE), range: null, making: false,
+        page: 0 }, zoom: { level: 8, anchor: { page: 0, fx: 0.3, fy: 0.25 } } }), 320]],
     pageViews: [["Its code and picture side by side", "split", false, 280],
       ["Its code above its picture", "split", true, 400], ["Its code alone", "code", null, 280],
       ["Its picture alone", "picture", null, 280]]
@@ -1857,7 +1865,8 @@ const LEGEND = MODELS_IN.map((key, m) => ({ model: MODEL[key][0], name: MODEL[ke
 const monthOf = (today, pace, budget = 50) => {
   const over = Boolean(budget) && Math.max(today, pace) > Number(budget);
   const said = `on pace for ${whole(pace, true)}`;
-  return { agent: "codex", name: "Codex", key: "Codex · API key", id: "2026-11", label: "November", budget, days: 30,
+  return { account: "codex", agent: "codex", own: true, name: "Codex", plan: "API key", folder: null,
+    key: "Codex · API key", id: "2026-11", label: "November", budget, days: 30,
     day: 9, today, pace, over, end: "Nov 30", color: MODEL.codex[2], spent: [1.2, 3.0, 4.1, 6.8, 8.0, 9.9, 12.3,
       15.1, 18.4].map((sum, n) => [n + 1, sum * today / 18.4]), line: "",
     level: budget ? (today >= budget ? "bad" : over ? "warn" : "ok") : null,
@@ -1899,6 +1908,7 @@ const REPORT = { period: { id: "7d", label: "7 days" }, prices_as_of: "Nov 9, 20
     { id: "codex", label: "Codex" }], spaces: "All spaces" },
   summary: [CLAUDE_CELL, CODEX_CELL, TOKENS_CELL], daily: dailyOf(SPENT, 3), legend: LEGEND,
   top: { day: "2026-11-07", label: "Nov 7", total: 33.5 }, month: monthOf(18.4, 46), months: [monthOf(18.4, 46)],
+  budgets: [{ key: "codex", name: "Codex", budget: 50 }],
   projects: [{ folder: "/work/lumen-api", name: "lumen-api", cost: 84.2, tokens: 20_700_000 },
     { folder: "/work/harbor-web", name: "harbor-web", cost: 41.1, tokens: 12_100_000 },
     { folder: "/work/tidepool", name: "tidepool", cost: 14.2, tokens: 5_400_000 }],
@@ -2048,18 +2058,33 @@ const BUDGET_NOTICE = { notices: [{ key: "codex:2026-11", agent: "codex",
 // --- the Machines tab (remote-machines-mockups/graph.html's App frames): graph.html's lumen-api world as
 // core/machine_graph.py draws it, every word core's; after Refresh (a login to each) its times on the edges
 
-/** Core's actions ([id, label]) in its shape, the first primary. @param {string[][]} list */
-const machineActs = (list) => list.map(([id, label], n) => ({ id, label, path: null, server: null, primary: !n }));
-/** A node's properties as core gives them. @param {string} title @param {any} state @param {any[]} [lines]
- * @param {string[][]} [acts] @param {any[]} [why] @param {string | null} [command] */
-const machineProps = (title, state, lines = [], acts = [], why = [], command = null) => ({ title, state, why, command,
-  lines, text: null, error: null, tip: null, actions: machineActs(acts) });
+/** Core's actions ([id, label, under ⋯]) in its shape, the first primary. @param {any[][]} list */
+const machineActs = (list) => list.map(([id, label, menu = false], n) => ({ id, label, path: null, server: null,
+  primary: !n && !menu, menu }));
+/** A node's properties as core gives them, MORE its folded names' line and its tips. @param {string} title
+ * @param {any} state @param {any[]} [lines] @param {any[][]} [acts] @param {any[]} [why]
+ * @param {string | null} [command] @param {Record<string, any>} [more] */
+const machineProps = (title, state, lines = [], acts = [], why = [], command = null, more = {}) => ({ title, state,
+  why, command, lines, text: null, error: null, tip: null, actions: machineActs(acts), packages: null, tips: {},
+  ...more });
 /** A properties line: [label, [[words, tone]], what it says at its right, a route's network]. @param {string} label
  * @param {string} words */
 const mline = (label, words, right = /** @type {string[][]} */ ([]), mark = /** @type {string | null} */ (null)) =>
   [label, [[words, "text"]], right, mark];
-const UP_ACTS = [["status", "Status"], ["again", "Set up again"], ["remove", "Remove…"],
-  ["through", "Look around from here…"]];
+const UP_ACTS = [["status", "Status"], ["now", "Check now"], ["again", "Set up again", true],
+  ["remove", "Remove…", true], ["through", "Look around from here…", true]];
+// machines.html#updates: lumen-api's restart and 23 updates, 5 of them security fixes, their names folded under them;
+// lab-pi's SSH server with a classical key exchange
+const LUMEN_UPDATES = [["Restart", [["Required", "bad"], [" · ", "muted"], ["new kernel 6.8.0-51", "muted"]], [], null],
+  ["Updates", [["23", "text"], [" · ", "muted"], ["5 security", "warn"], [" · ", "muted"],
+    ["checked today 9:14", "muted"]], [], null],
+  ["", [["openssl", "text"], [", ", "muted"], ["libssl3t64", "text"], [" and 21 more", "muted"]], [], null]];
+const LUMEN_NAMES = ["openssl", "libssl3t64", "libc-bin", "libc6", "curl", "libcurl4t64", "git", "git-man",
+  "linux-firmware", "linux-image-generic", "openssh-client", "openssh-server", "python3.12", "python3.12-minimal",
+  "snapd", "sudo", "systemd", "systemd-resolved", "tzdata", "udev", "vim", "vim-common", "xxd"];
+const LAB_SSH = ["SSH", [["OpenSSH 8.4", "text"], [" · ", "muted"], ["classical key exchange", "warn"]], [], null];
+const SSH_TIP = "Its key exchange is not post-quantum: traffic recorded now could be decrypted later.\n"
+  + "OpenSSH 9.0 or newer on the machine offers one.";
 const AWAY_ACTS = [["check", "Check again"], ["copy", "Copy command"]];
 const LINKED = { text: "connected", tone: "ok" }, UNREACHABLE = { text: "unreachable", tone: "muted" };
 const NETBIRD_OFF = [[["NetBird is not running on this computer.", "warn"]], [["Start it: ", "muted"],
@@ -2099,16 +2124,19 @@ function machineWorld({ logged = true, netbird = "on" } = {}) {
       mline("Checked", "today 9:14")], AWAY_ACTS, NETBIRD_OFF, "netbird up") } : {}),
   mnetwork("zerotier", "ZeroTier", "none yet: add one by its address", null),
   mnetwork("public", "Public", "1 machine", "vps-edge"),
-  mmachine("lab-pi", "network:local", mlines("lab-pi.local", "pi", "Local network", [], logged)),
+  mmachine("lab-pi", "network:local", [], [], { properties: machineProps("lab-pi", LINKED, mlines("lab-pi.local",
+    "pi", "Local network", [LAB_SSH], logged), UP_ACTS, [], null, { tips: { SSH: SSH_TIP } }) }),
   mmachine("studio", "network:local", [mline("Routes", "studio.local", [["in use", "text"],
     ...(logged ? [["  ", "text"], ["3 ms", "muted"]] : [])], "local"), mline("", "studio.tail0000.ts.net",
     [["standby", "muted"]], "tailscale"), mline("User", "dev"), mline("Key", "SHA256:Lb3sT0dI…9qXe"),
   ...(logged ? [mline("Last seen", "today 9:14")] : []), mline("Runs", "1 space")], [["1 space", "text"]],
   { tag: "macos" }),
   mmachine("harbor-web", "network:tailscale", mlines("harbor-web.tail0000.ts.net", "root", "Tailscale", [], logged)),
-  mmachine("lumen-api", "network:tailscale", mlines("lumen-api.tail0000.ts.net", "root", "Tailscale", logged ? []
-    : [], logged).concat([["Runs", [["2 spaces", "text"], [", ", "text"], ["Claude working", "text"]], [], null]]),
-  [["2 spaces", "text"], [", ", "text"], ["Claude working", "text"]]),
+  mmachine("lumen-api", "network:tailscale", [], [["2 spaces", "text"], [", ", "text"], ["Claude working", "text"]],
+    { corner: "bad", properties: machineProps("lumen-api", LINKED, mlines("lumen-api.tail0000.ts.net", "root",
+      "Tailscale", [], logged).concat(LUMEN_UPDATES, [["Runs", [["2 spaces", "text"], [", ", "text"],
+      ["Claude working", "text"]], [], null]]), [["update", "Update…"], ...UP_ACTS], [], null,
+    { packages: { at: logged ? 6 : 5, names: LUMEN_NAMES } }) }),
   mmachine("build-01", "machine:lumen-api", [mline("Address", "198.51.100.30"), mline("User", "root"),
     mline("Network", "through lumen-api"), ...behind("build-01"), mline("Key", "SHA256:Qm9vZ0x1…a7Fk"),
     ...(logged ? [mline("Last seen", "today 9:14")] : []), ["Runs", [["1 space", "text"], [", ", "text"],
@@ -2138,7 +2166,8 @@ function machineWorld({ logged = true, netbird = "on" } = {}) {
   medge("network:tailscale", "machine:studio", "standby")];
   return { columns: ["mac", "networks", "machines", "through"], checked: 1795683240, nodes, edges,
     words: { columns: { mac: "This computer", networks: "Networks", machines: "Machines", through: "Through" },
-      legend: [["always", "direct"], ["demand", "relayed"], ["standby", "standby route"], ["failed", "away"]] } };
+      legend: [["always", "direct"], ["demand", "relayed"], ["standby", "standby route"], ["failed", "away"]],
+      marks: [["bad", "restart required"], ["warn", "security updates"]] } };
 }
 /** No machine on the list yet (the owner's empty state): This computer says so, Tailscale offers its four, ZeroTier
  * names none; no count of 0 anywhere. */
@@ -2161,7 +2190,7 @@ function machinesOf(found, fields = {}) {
   const view = Object.assign(Object.create(MachinesView.prototype), { found, error: null, busy: false,
     checking: false, logged: true, size: { width: 0, height: 0 }, sizes: {}, drag: null, chosen: null,
     answered: null, wants: null, removing: null, copiedAt: 0, folder: "/work/herdr-fold", menuOpen: false,
-    still: true }, fields);
+    asked: null, unfolded: new Set(), still: true }, fields);
   return { view, draw: (/** @type {any} */ t) => view.draw(t) };
 }
 
@@ -2207,8 +2236,16 @@ function machineInspectors() {
   const offering = { ...world, nodes: world.nodes.map((one) => (one.id === "network:netbird" ? { ...one,
     sub: "Add 3 machines…", parts: [["Add 3 machines…", "muted"]],
     properties: machineProps("NetBird", null, [], [["add", "Add 3 machines…"]]) } : one)) };
-  return [["A machine behind another: its way with its network's mark, its key, what runs there; Status, Set up "
-    + "again, Remove…, ⋯", inspectorOf(world, "machine:build-01"), 290],
+  return [["A machine behind another: its way with its network's mark, its key, what runs there; Status, Check now, "
+    + "⋯ (Set up again, Remove…, Look around from here…)", inspectorOf(world, "machine:build-01"), 290],
+  ["Its restart required and why, its updates (the security ones yellow, when looked at), their names folded; "
+    + "Update… first", inspectorOf(world, "machine:lumen-api"), 300],
+  ["Their names unfolded, a click on them", inspectorOf(world, "machine:lumen-api",
+    { unfolded: new Set(["lumen-api"]) }), 330],
+  ["Check now pressed: Checking… while its look asks the network", inspectorOf(world, "machine:lumen-api",
+    { busy: true, asked: "lumen-api" }), 300],
+  ["An SSH server with no post-quantum key exchange: its row, its tip says why", inspectorOf(world,
+    "machine:lab-pi"), 240],
   ["Away: its sentence, Check again", inspectorOf(world, "machine:db-02"), 240],
   ["A network off: why, the command with Copy, when it was checked, Check again",
     inspectorOf(off, "network:netbird"), 200],

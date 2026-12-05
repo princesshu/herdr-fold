@@ -101,6 +101,34 @@ class Waits(unittest.TestCase):
             with self.subTest(seconds):
                 self.assertEqual(words.waited(seconds), said)
 
+    def test_since_when_an_agent_waits_is_its_ai_sessions_token_of_a_times_shape(self):
+        # an older AI Sessions there tells none: the row and the graph then say waiting alone
+        for tokens, since in (({"waiting_since": "1794999750"}, 1794999750), ({}, None), (None, None), ("x", None),
+                              ({"waiting_since": "\u00b2"}, None), ({"waiting_since": "-5"}, None),
+                              ({"waiting_since": "1" * 12}, None), ({"waiting_since": 7}, None)):
+            with self.subTest(tokens):
+                self.assertEqual(words.wait_since({"tokens": tokens}), since)
+
+    def test_one_rule_for_waiting_blocked_done_or_marked_unread(self):
+        # done is herdr's not seen yet; a wait told for an idle or a working one is Cmd+Shift+U's mark
+        for status, since, why in (("blocked", None, "blocked"), ("done", 1000, "done"), ("idle", 1000, "unread"),
+                                   ("working", 1000, "unread"), ("idle", None, None), ("working", None, None),
+                                   ("unknown", None, None)):
+            with self.subTest(status=status, since=since):
+                self.assertEqual(words.why_waits(status, since), why)
+
+    def test_the_blocked_first_then_the_done_and_the_unread_each_the_oldest_first(self):
+        # navigation.html's: tidepool's Claude 1h, build-01's Codex 4m, then lumen-api's done Claude 4m; one whose
+        # since no one told last in its part
+        waits = [("done", 900), ("blocked", 700), ("unread", 800), ("blocked", None), ("blocked", 100)]
+        self.assertEqual(sorted(waits, key=lambda one: words.wait_order(*one)),
+                         [("blocked", 100), ("blocked", 700), ("blocked", None), ("unread", 800), ("done", 900)])
+
+    def test_why_where_and_on_which_machine_under_a_rows_title(self):
+        self.assertEqual(words.why_words("blocked", "tidepool"), "Blocked · tidepool · This computer")
+        self.assertEqual(words.why_words("done", "home", "build-01"), "Done · home · build-01")
+        self.assertEqual(words.why_words("unread", "lumen-api"), "Unread · lumen-api · This computer")
+
 
 if __name__ == "__main__":
     unittest.main()

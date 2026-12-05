@@ -451,6 +451,43 @@ class Switches(Harness):
             with self.assertRaises(ValueError):
                 self.plan("skill", **asked)
 
+    def test_a_skills_switch_from_another_agents_panel_is_claudes_own(self):
+        # the Read by's Claude line on Codex's panel: the same skillOverrides, its edits Claude's file's
+        self.put(os.path.join(self.folder, ".claude", "skills", "release-notes", "SKILL.md"),
+                 "---\nname: release-notes\n---\n")
+        made = self.save("skill", agent="codex", name="release-notes", on=False)
+        self.assertEqual(made["edits"], [{"agent": "claude", "layer": "Local", "key": ["skillOverrides",
+                                                                                     "release-notes"],
+                                          "before": None, "after": "off"}])
+        self.assertEqual(self.read("local"), {"skillOverrides": {"release-notes": "off"}})
+        self.assertTrue(harness_edit.apply("codex", self.folder, self.home, made["saved"]["undo"])["applied"])
+        self.assertFalse(os.path.exists(self.paths["local"]))
+
+    def test_a_read_by_switch_plans_the_edits_its_line_carries_and_checks_each(self):
+        claude_md = self.put(os.path.join(self.folder, "CLAUDE.md"), "# lumen-api\n")
+        self.put(os.path.join(self.folder, "AGENTS.md"), "# Agents\n")
+        line = {"file": claude_md, "line": "@AGENTS.md", "add": True}
+        made = self.plan("reader", agent="copilot", reader="claude", was=False, edits=[line])
+        self.assertEqual((self.field(made, "on")["value"], made["edits"], made["submit"]), (False, [], None))
+        made = self.save("reader", agent="copilot", reader="claude", was=False, edits=[line], on=True)
+        self.assertEqual((self.lines(made), made["when"], made["done"]), (
+            [("CLAUDE.md", [["+", "@AGENTS.md"]])], "From Claude's next session",
+            "Saved in Project, from Claude's next session"))
+        self.assertTrue(made["saved"]["applied"])
+        # planned again on what changed since: core's words, nothing to save
+        made = self.plan("reader", reader="claude", was=False, edits=[line], on=True)
+        self.assertEqual((made["error"], made["edits"]), ("CLAUDE.md changed since: nothing saved", []))
+        for asked in ({"reader": "gemini-x", "was": False, "edits": [line], "on": True},
+                      {"reader": "claude", "was": "no", "edits": [line], "on": True},
+                      {"reader": "claude", "was": False, "edits": [], "on": True},
+                      {"reader": "claude", "was": False, "edits": [line], "on": "yes"},
+                      {"reader": "claude", "was": False, "on": True, "edits": [
+                          {**line, "file": os.path.join(self.folder, "README.md")}]},
+                      {"reader": "codex", "was": False, "on": True, "edits": [
+                          {"link": os.path.join(self.folder, "src", "x"), "to": "../y"}]}):
+            with self.assertRaises(ValueError, msg=asked):
+                self.plan("reader", **asked)
+
     def test_a_plugins_skill_turns_off_with_its_plugin(self):
         root = os.path.join(self.home, ".claude", "plugins", "cache", "acme-tools", "pr-review")
         self.put(os.path.join(root, "skills", "review-pr", "SKILL.md"), "---\nname: review-pr\n---\n")
