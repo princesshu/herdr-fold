@@ -7,8 +7,8 @@ import { agents, hc, home, machines, readTextFile, setShared, shared, spaces, te
   run as command } from "herdr";
 import { chatWaits } from "./chat.js";
 import { NETWORKS, RUNS } from "./helper.js";
-import { agentsSaid, appMachines, barStatuses, CENTRED, networkOf, networksSeen, NETWORKS_SEEN, setupFolder,
-  updateReady } from "./logic.js";
+import { agentsSaid, appMachines, barStatuses, CENTRED, networkOf, networksSeen, NETWORKS_SEEN, SETUP_FILE,
+  setupFolder, updateReady } from "./logic.js";
 import { openAgents, openMachines } from "./panel.js";
 import { networkMark, SPINNER } from "./parts.js";
 import { runsWorking } from "./runs.js";
@@ -57,7 +57,7 @@ export function watchNetworks(core, cx) {
         const own = listed.code === 0 ? appMachines(JSON.parse(listed.stdout)) : [];
         const said = await core(NETWORKS, ["here", `${home()}/.config/herdr-fold/machines.txt`, ...own.flat()], home(),
           null);
-        const found = setupFolder(await readTextFile(`${home()}/.config/herdr-fold/setup-folder`));
+        const found = setupFolder(await readTextFile(`${home()}/${SETUP_FILE}`));
         if (found !== folder) {                   // its machines.sh looked for once a folder
           runs = Boolean(found && await readTextFile(`${found}/machines.sh`));
           folder = found;

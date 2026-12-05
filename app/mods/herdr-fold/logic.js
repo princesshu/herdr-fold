@@ -1722,8 +1722,10 @@ export const appMachines = (listed) => listOf(listed?.machines).filter((one) => 
   && isName(one.name) && typeof one.target === "string" && TARGET_SHAPE.test(one.target)).slice(0, APP_MOST)
   .map((one) => [one.name, one.target]);
 
-/** The package's folder ~/.config/herdr-fold/setup-folder names (install.sh writes it, the TUI's Add machine reads
- * it): one absolute path; null for none or anything else. @param {string | null} text */
+export const SETUP_FILE = ".config/herdr-fold/setup-folder";      // under HOME: install.sh's record of its folder
+
+/** The package's folder SETUP_FILE names (install.sh writes it, the TUI's Add machine reads it): one absolute path;
+ * null for none or anything else. @param {string | null} text */
 export function setupFolder(text) {
   const folder = typeof text === "string" ? text.trim() : "";
   return folder.startsWith("/") && folder.length <= 1024 && !folder.match(CONTROLS) ? folder : null;

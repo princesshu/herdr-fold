@@ -12,7 +12,7 @@ import { boxes, dashOf, dragTo, dropLayout, edgePath, extent, GRAPH_LAYOUT, HEAD
 import { MACHINE_GRAPH, MACHINE_WORDS, NETWORKS } from "./helper.js";
 import { toneInk } from "./layers.js";
 import { appMachines, graphPipe, importCommand, lastLine, machineCommand, machineRuns, machinesKept, NOTE_MS, said,
-  setupFolder } from "./logic.js";
+  SETUP_FILE, setupFolder } from "./logic.js";
 import { panelSurface } from "./menus.js";
 import { actButton, BUTTON, codeFont, icon, networkMark, PAD, viewId } from "./parts.js";
 import { addMachine, showInSpaces } from "./sidebar.js";
@@ -32,7 +32,7 @@ const STATE_EDGE = /** @type {Record<string, [string, string]>} */ ({ bad: ["ans
 const TONES = /** @type {Record<string, string>} */ ({ muted: "muted", warn: "warn", ok: "allow", bad: "bad" });
 const PAINTED = ["standby", "always", "demand", "failed"];       // the edges drawn in this order: the faint ones first
 const LIT = 2;                     // px: the chosen machine's route in use, in the accent over the others (.lit)
-const LIST_FILE = ".config/herdr-fold/machines.txt", SETUP_FILE = ".config/herdr-fold/setup-folder";
+const LIST_FILE = ".config/herdr-fold/machines.txt";
 const LOADING = "Loading machines…", FAILED = "Couldn't read the machines";       // the TUI view's words
 const NO_PACKAGE = "herdr-fold's package is not found here: this comes with herdr-fold's installer";
 const REFRESH_TIP = "Log in to each machine to see how it answers, two minutes at most";
