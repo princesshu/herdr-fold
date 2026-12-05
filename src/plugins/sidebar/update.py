@@ -14,7 +14,11 @@ import statefile  # noqa: E402
 
 LATEST = "https://api.github.com/repos/princesshu/herdr-fold/releases/latest"
 RELEASES = "https://github.com/princesshu/herdr-fold/releases"
-HOW = "git pull in its folder, then ./install.sh"             # README's Updating, in a line
+# how to update (README's Updating, in a line) by the folder install.sh ran from: herdr's marketplace's (install.sh's
+# KEPT_MARK in it), a git checkout, or any other (a zip's)
+HOW = {"marketplace": "herdr plugin update herdr-fold", "git": "git pull in its folder, then ./install.sh",
+       "folder": "the newer folder in its place, then ./install.sh"}
+KEPT_MARK = ".kept-by-herdr-fold"
 DAY = 86400
 FAILED = "GitHub did not answer"
 NOT_HERE = "Not installed by herdr-fold's installer here"      # About's state with no install to check, both clients
@@ -29,6 +33,20 @@ def kept():
 def keep(**changes):
     """CHANGES made to update.json as it is then (statefile.update): every sidebar and the app write it."""
     statefile.update(os.path.join(statefile.folder(), "update.json"), lambda found: {**found, **changes})
+
+
+def how():
+    """How this install updates (HOW), by the folder install.sh's setup-folder names; the git line where it names
+    none."""
+    record = os.path.join(os.path.expanduser("~"), ".config", "herdr-fold", "setup-folder")
+    try:
+        with open(record, encoding="utf-8") as f:
+            folder = f.read().strip()
+    except OSError:
+        return HOW["git"]
+    if folder and os.path.exists(os.path.join(folder, KEPT_MARK)):
+        return HOW["marketplace"]
+    return HOW["folder"] if folder and not os.path.exists(os.path.join(folder, ".git")) else HOW["git"]
 
 
 def installed():
@@ -87,7 +105,7 @@ def check(now=None, ask=ask, force=False):
     return {"version": version, "latest": latest, "newer": found, "on": on,
             "checked": data.get("checked") if version else None, "error": data.get("error") if version else None,
             "updated": version if version and data.get("seen") != version else None,
-            "releases": f"{RELEASES}/tag/v{latest}" if found else RELEASES, "how": HOW,
+            "releases": f"{RELEASES}/tag/v{latest}" if found else RELEASES, "how": how(),
             "said": None if version else NOT_HERE}
 
 

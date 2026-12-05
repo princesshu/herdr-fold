@@ -23,7 +23,8 @@ WIDE, HIGH = 64, 13                       # the popup's inside: herdr-plugin.tom
 LIST, AT = 17, 19                         # the section list's cells; the section's first column, past the rule
 NOON = time.mktime(time.localtime()[:3] + (12, 30, 0, 0, 0, -1))                 # 12:30 today, this Mac's zone
 FOUND = {"version": "0.3.0", "latest": "0.3.0", "newer": False, "on": True, "checked": NOON, "error": None,
-         "updated": None, "releases": "https://github.com/princesshu/herdr-fold/releases", "how": settings.update.HOW}
+         "updated": None, "releases": "https://github.com/princesshu/herdr-fold/releases",
+         "how": settings.update.HOW["git"]}
 CLOSE = ""                          # Codicons' close
 
 

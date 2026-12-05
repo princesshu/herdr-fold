@@ -278,11 +278,13 @@ The sidebar and the Herdr app look for a newer herdr-fold once a day: they ask a
 with the request alone (no id, no cookie), and keep the answer in `~/.local/state/herdr-fold/update.json`. While a newer
 one is out, the sidebar has a dot on More (its Settings… then opens at About), and the app's status bar says `herdr-fold
 0.5.0 is out` (a press opens herdr-fold's Settings at About): About names the version installed and the newer one, how
-to update and its release notes; Check now there looks at once, and says Couldn't check, with the time of the last look
-that answered, when GitHub does not. After an update, one notice says it (a herdr notification; the app's toast opens
-What's new when clicked). About's Check for updates automatically turns the daily look off and on again;
-`HERDR_FOLD_NO_UPDATE_CHECK=1`, where the sidebar or the app starts, keeps it off; Check now still looks. The
-installer's last line names the version too. A machine the installer never ran on (a remote one) does not ask.
+to update (`herdr plugin update herdr-fold` where herdr's marketplace installed it, and the installer opens in a herdr
+tab; else `git pull` in a checkout, or the newer folder in a zip's place, then `./install.sh`) and its release notes;
+Check now there looks at once, and says Couldn't check, with the time of the last look that answered, when GitHub does
+not. After an update, one notice says it (a herdr notification; the app's toast opens What's new when clicked). About's
+Check for updates automatically turns the daily look off and on again; `HERDR_FOLD_NO_UPDATE_CHECK=1`, where the sidebar
+or the app starts, keeps it off; Check now still looks. The installer's last line names the version too. A machine the
+installer never ran on (a remote one) does not ask.
 
 The same switch and the same variable hold the other daily request: the model prices Usage's costs are counted with
 (LiteLLM's public table from raw.githubusercontent.com, the request alone, kept in

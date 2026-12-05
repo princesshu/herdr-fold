@@ -28,6 +28,21 @@ class Check(unittest.TestCase):
         self.installed("0.3.0")
         self.asked = []
 
+    def test_how_to_update_follows_where_the_installer_ran_from(self):
+        # herdr's marketplace's folder (install.sh's mark in it), a git checkout, a zip's folder; none recorded: git's
+        record = os.path.join(self.tmp, ".config", "herdr-fold", "setup-folder")
+        self.assertEqual(update.how(), update.HOW["git"])
+        for name, made, said in (("market", update.KEPT_MARK, "marketplace"), ("clone", ".git", "git"),
+                                 ("zip", None, "folder")):
+            with self.subTest(name):
+                folder = os.path.join(self.tmp, name)
+                os.makedirs(os.path.join(folder, made) if made else folder)
+                os.makedirs(os.path.dirname(record), exist_ok=True)
+                with open(record, "w") as f:
+                    f.write(f"{folder}\n")
+                self.assertEqual(update.how(), update.HOW[said])
+        self.assertEqual(update.HOW["marketplace"], "herdr plugin update herdr-fold")     # README's Updating
+
     def test_two_changes_at_once_are_both_kept(self):
         # one sidebar says a version was told while another, or the app, switches the check off
         at_once(update.statefile, lambda: update.keep(seen="0.4.0"), lambda: update.keep(on=False))
