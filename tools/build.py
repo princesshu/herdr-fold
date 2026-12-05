@@ -118,15 +118,29 @@ def imports(name):
 
 def slim(source, keep=False):
     """SOURCE without what Python never runs: the blank lines, those of a comment alone, a comment after code and the
-    docstrings, a body that was one alone left a pass (a string's own lines stay); KEEP: each such line left blank, so
-    every statement stays on its own line number."""
-    rows, rewritten = set(), {}
+    docstrings, a body that was one alone left a pass, each level indented by one space (a line that goes on another's
+    one; a string's own lines stay); KEEP: each such line left blank, so every statement stays on its own line."""
+    rows, rewritten, strings, starts, last = set(), {}, set(), set(), None
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
         if token.type == tokenize.COMMENT and token.line.lstrip().startswith("#") \
                 or token.type == tokenize.NL and not token.line.strip():
             rows.add(token.start[0])
         elif token.type == tokenize.COMMENT:
             rewritten[token.start[0]] = token.line[:token.start[1]].rstrip()
+        if token.type == tokenize.STRING:
+            strings.update(range(token.start[0] + 1, token.end[0] + 1))
+        if token.type not in (tokenize.NL, tokenize.COMMENT, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER):
+            if last is None or last.type == tokenize.NEWLINE and last.start[0] < token.start[0]:
+                starts.add(token.start[0])                  # a statement's first line: its indentation counts
+            last = token
+    lines = source.split("\n")
+    levels = {n: len(lines[n - 1]) - len(lines[n - 1].lstrip(" ")) for n in starts}
+    four = all(level % 4 == 0 for level in levels.values())
+
+    def level(n, line):
+        if not four or n in strings or not line.strip():
+            return line
+        return " " * (levels[n] // 4 if n in starts else 1) + line.lstrip(" ")
     for node in ast.walk(ast.parse(source)):
         body = getattr(node, "body", None)
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and body \
@@ -135,8 +149,8 @@ def slim(source, keep=False):
             rows.update(range(body[0].lineno, body[0].end_lineno + 1))
             if len(body) == 1:
                 rewritten[body[0].lineno] = " " * body[0].col_offset + "pass"
-    return "\n".join(rewritten.get(n, line) if n not in rows or n in rewritten else "" for n, line in
-                     enumerate(source.split("\n"), 1) if keep or n not in rows or n in rewritten).rstrip("\n")
+    return "\n".join(level(n, rewritten.get(n, line)) if n not in rows or n in rewritten else "" for n, line in
+                     enumerate(lines, 1) if keep or n not in rows or n in rewritten).rstrip("\n")
 
 
 def runnable(name):

@@ -235,7 +235,7 @@ class Runnable(unittest.TestCase):
         # a helper is one argument of 120 KiB at most: what Python never runs of a module made first stays in core/;
         # a string's own lines stay; a comment after code goes, its code staying
         source = 'A = 1\n\n# alone\nB = """a\n\n# kept\n"""  # after\nC = [\n    # inside\n\n    2]  # "#"\nD = "#"\n'
-        self.assertEqual(build.slim(source), 'A = 1\nB = """a\n\n# kept\n"""\nC = [\n    2]\nD = "#"')
+        self.assertEqual(build.slim(source), 'A = 1\nB = """a\n\n# kept\n"""\nC = [\n 2]\nD = "#"')
         for name in sorted(os.listdir(CORE)):
             if name.endswith(".py"):
                 with self.subTest(name):
@@ -255,8 +255,18 @@ class Runnable(unittest.TestCase):
         source = ('"""The module."""\nimport os\n\n\ndef f():\n    """What f does,\n    on two lines."""\n'
                   '    return 1\n\n\nclass C:\n    """Only this."""\n\n\ndef g():\n    x = """not a docstring"""\n'
                   '    return x\n')
-        self.assertEqual(build.slim(source), 'import os\ndef f():\n    return 1\nclass C:\n    pass\ndef g():\n'
-                                             '    x = """not a docstring"""\n    return x')
+        self.assertEqual(build.slim(source), 'import os\ndef f():\n return 1\nclass C:\n pass\ndef g():\n'
+                                             ' x = """not a docstring"""\n return x')
+
+    def test_a_made_module_is_indented_one_space_a_level(self):
+        # a helper's bytes: a line that goes on another's, in brackets or after a backslash, one space; a string's own
+        # lines as written; a module not indented by fours stays as it is
+        source = ('def f(x):\n    if x:\n        y = [1,\n             2]\n        z = 1 + \\\n            2\n'
+                  '        return """a\n    b"""\n    return y\n')
+        self.assertEqual(build.slim(source), 'def f(x):\n if x:\n  y = [1,\n 2]\n  z = 1 + \\\n 2\n'
+                                             '  return """a\n    b"""\n return y')
+        odd = 'def f():\n  return 1\n'
+        self.assertEqual(build.slim(odd), odd.rstrip())
 
     def test_a_background_jobs_prepare_fits_one_command_line_on_windows(self):
         # the mod's star writes through job.py on any machine: prepare carries job.py and the commit message helper in
