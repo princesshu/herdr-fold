@@ -358,6 +358,14 @@ class Panel(AppScreen, unittest.TestCase):
             "tab focus w1:t3"])
         self.assertEqual(noted, [("w1:p9", "s2")])                 # its row marked before herdr knows the session
 
+    def test_another_claude_accounts_chat_reopens_with_its_folder_in_the_tabs_environment(self):
+        # ~/.claude-work's, its own CLAUDE_CONFIG_DIR: Claude finds the chat there alone; the default one's has none
+        work = chats.Chat("claude", "s2", "Tide chart", "/repo/app", 0, account="Claude work", config="/u/.claude-work")
+        creates = [next(c for c in self.reopen(item) if c[:2] == ("tab", "create"))
+                   for item in (work, chats.Chat("claude", "s2", "Tide chart", "/repo/app", 0))]
+        self.assertEqual(creates[0][creates[0].index("--env") + 1], "CLAUDE_CONFIG_DIR=/u/.claude-work")
+        self.assertNotIn("--env", creates[1])
+
     def test_an_opencode_chat_reopens_in_opencode_by_its_session(self):
         self.start()
         self.app.work["chats"].reopen(chats.Chat("opencode", "ses_2150a9850001", "Health check", "/repo/app", 0))

@@ -59,7 +59,7 @@ class Chats(Family):
         self.views = {"chats": self.view}
         self.read_at = None                   # when the list was last read
         self.here = os.environ.get("HERDR_WORKSPACE_ID")
-        self.folders = {}                     # a folder a workspace's pane is in → that workspace
+        self.folders = {}                     # a folder → the workspace its chats stand under (chats.places')
         self.plans = {}                       # the chosen chat's list as last read (plan.read's), by "<agent>:<id>"
         self.clipboard = system_clipboard(sys.platform)
 
@@ -82,8 +82,8 @@ class Chats(Family):
         return True
 
     def read(self):
-        """On the job's thread: the chats, the workspaces in the Spaces list's order, each folder's workspace, the
-        archived ones and the agents' panes in each workspace's active tab."""
+        """On the job's thread: the chats, the workspaces in the Spaces list's order, each folder's workspace by Chats'
+        one rule (chats.places'), the archived ones and the agents' panes in each workspace's active tab."""
         state, call = self.host.state_dir, self.host.herdr.call
         reopened = panes.resumed(state)
         try:
@@ -100,10 +100,11 @@ class Chats(Family):
                 chats.change(state, lambda kept: {**kept, "resumed": {
                     pane: id for pane, id in panes.reopened(kept).items() if pane not in gone}})
         names = {space["workspace_id"]: space.get("label") or space["workspace_id"] for space in spaces}
-        folders = {}
+        cwds = {}                               # herdr's workspace has no folder of its own: its panes' alone
         for pane in found:
-            if pane.get("cwd") and pane.get("workspace_id") in names:
-                folders.setdefault(pane["cwd"], pane["workspace_id"])
+            if pane.get("cwd"):
+                cwds.setdefault(pane.get("workspace_id"), []).append(pane["cwd"])
+        folders = chats.places([[space, None, cwds.get(space, [])] for space in names])
         active = {space.get("active_tab_id") for space in spaces}
         return {"found": chats.local(state, agents, reopened), "names": names, "folders": folders,
                 "order": [names[s["workspace_id"]] for s in spaces],
@@ -332,16 +333,18 @@ class Chats(Family):
             self.host.job(f"reopen-{item.id}", lambda: self.reopen(item))
 
     def reopen(self, item):
-        """A new tab with ITEM in the workspace of its folder: the agent resuming it on the left, the right column
-        beside it."""
+        """A new tab with ITEM in the workspace of its folder: the agent resuming it on the left (another Claude
+        account's chat with that account's CLAUDE_CONFIG_DIR, in the tab's own environment), the right column beside
+        it."""
         if not SESSION.fullmatch(item.id):     # from a file's content: never an option, a space or a control code
             raise RuntimeError("not a chat's id")
         workspace = self.folders.get(item.folder)
         if not workspace:                       # its workspace closed since the list was read
             raise RuntimeError("its space is gone")
         call, state = self.host.herdr.call, self.host.state_dir
+        account = ("--env", f"CLAUDE_CONFIG_DIR={item.config}") if item.config else ()
         made = call("tab", "create", "--workspace", workspace, "--cwd", item.folder, "--label", tab_name(item.title),
-                    "--no-focus")
+                    *account, "--no-focus")
         pane = made["root_pane"]["pane_id"]
         call("pane", "rename", pane, item.agent)       # named, so the new-tab plugin leaves it alone
         panes.build(call, pane, item.folder, state)    # the right column, as elsewhere

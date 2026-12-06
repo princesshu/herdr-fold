@@ -7,8 +7,8 @@ import { appHome, closeOverlay, home, openOverlay, props, readTextFile, setShare
   run as command } from "herdr";
 import { AGENTS_OPEN, agentsOpen } from "./agents.js";
 import { UPDATE } from "./helper.js";
-import { ABOUT, aboutState, APP_SECTIONS, layoutToast, licenseOf, SECTIONS, sectionStep, SETTINGS, settingsSection,
-  settingsTargets, soundsFor } from "./logic.js";
+import { ABOUT, aboutState, APP_SECTIONS, layoutToast, licenseOf, NOTE_SWITCHES, SECTIONS, sectionStep, SETTINGS,
+  settingsSection, settingsTargets, soundsFor, switchOn } from "./logic.js";
 import { button, choices, icon, iconButton, SPINNER } from "./parts.js";
 import { showPreview } from "./preview.js";
 
@@ -20,33 +20,32 @@ const SWITCH = "Check for updates automatically";
 const OPENS = /** @type {[string, string][]} */ ([["chat", "Chat"], ["terminal", "Terminal"]]);
 const OPENS_NOTE = "+, Chats, Issues' To the agent and the agent list open agents this way, and a space starts on one. "
   + "Codex, OpenCode and Copilot have no chat yet and always open in a terminal.";
-const NOTES = "herdr-fold.agent-notes";           // shared: false while An agent waits on you is off
-const SOUNDS_KEPT = "herdr-fold.sounds-kept";     // shared: the app's sounds as the switch found them, given back on
-const NOTES_NOTE = "A note at the window's corner and a sound, when an agent in another tab asks or finishes. Errors "
-  + "always show.";
+const SOUNDS_KEPT = "herdr-fold.sounds-kept";     // shared: the app's sounds as herdr-fold found them, given back on
 /** @type {Promise<any> | null} the mod's own LICENSE, read once: its holder's name and page for the version line */
 let license = null;
 
-/** Whether An agent waits on you is on (the default): the app's notes and sounds, and a chat's own. */
-export const notesOn = () => shared(NOTES) !== false;
+/** Whether Notifications' switch ID is on, as kept (switchOn's). @param {string} id */
+const isOn = (id) => switchOn(id, shared(NOTE_SWITCHES[id].key));
 
-/** herdr-fold's layout file with its root's toast as the switch has it (layoutToast's): from the tab bar's copy at
- * start too, as an install writes the file anew. */
+/** Whether An agent waits on you is on (the default): the app's notes, and a chat's own. */
+export const notesOn = () => isOn("notes");
+
+/** Whether a note comes with a sound, the app's own and a chat's: Sound on (off by default), An agent waits on you
+ * too. */
+export const soundsOn = () => notesOn() && isOn("sound");
+
+/** What Notifications' switches steer, as they are: herdr-fold's layout file's root toast (layoutToast's), the app's
+ * sounds (soundsFor's); from the tab bar's copy at start too, as an install writes the layout anew and an update's
+ * first start turns off the app's sounds the note alone let play. */
 export async function followNotes() {
-  const path = `${appHome()}/layouts/herdr-fold.json`, text = await readTextFile(path);
-  const next = text && layoutToast(text, notesOn(), "herdr-fold");
-  if (next) await writeTextFile(path, next, text);
-}
-
-/** An agent waits on you turned ON or off: kept, the layout's toast following, the app's sounds with it (the person's
- * own value kept while off, soundsFor's). @param {boolean} on */
-async function setNotes(on) {
-  setShared(NOTES, on);
-  await followNotes();
-  const path = `${appHome()}/settings.json`, text = await readTextFile(path);
-  const next = soundsFor(text, on, /** @type {boolean | null} */ (shared(SOUNDS_KEPT) ?? null));
-  setShared(SOUNDS_KEPT, next.kept);
-  await writeTextFile(path, next.text, text);
+  const layout = `${appHome()}/layouts/herdr-fold.json`, text = await readTextFile(layout);
+  const toast = text && layoutToast(text, notesOn(), "herdr-fold");
+  if (toast) await writeTextFile(layout, toast, text);
+  const path = `${appHome()}/settings.json`, was = await readTextFile(path);
+  const sounds = soundsFor(was, soundsOn(), /** @type {boolean | null} */ (shared(SOUNDS_KEPT) ?? null));
+  if (!sounds) return;
+  await writeTextFile(path, sounds.text, was);
+  setShared(SOUNDS_KEPT, sounds.kept);                // once written: a failed write is tried again at the next start
 }
 
 /** Settings opened over the window at SECTION (none: the one last looked at); open already, it shows SECTION.
@@ -102,8 +101,9 @@ export class SettingsView {
     this.found = undefined;
     /** @type {string | undefined} how agents open, as the styleguide gives it; undefined: as kept */
     this.opens = undefined;
-    /** @type {boolean | undefined} An agent waits on you, as the styleguide gives it; undefined: as kept */
-    this.notes = undefined;
+    /** @type {Record<string, boolean> | undefined} Notifications' switches, as the styleguide gives them; undefined: as
+     * kept */
+    this.switches = undefined;
   }
 
   /** The section shown: the styleguide's, else the one last looked at. */
@@ -175,7 +175,7 @@ export class SettingsView {
    * author's page, its buttons, the box, the notices. @param {string} target */
   act(target, cx) {
     if (target === "opens") return this.open(this.opening() === "chat" ? "terminal" : "chat", cx);
-    if (target === "notes") return this.note(!this.noting(), cx);
+    if (Object.hasOwn(NOTE_SWITCHES, target)) return this.turn(target, !this.switched(target), cx);
     if (target === "alerts") return this.appSection("alerts");
     if (!this.core) return;                       // the styleguide's copies: About's presses go nowhere
     const shown = aboutState(this.shown(), { license: this.license });
@@ -284,16 +284,26 @@ export class SettingsView {
       .when(out, (e) => e.child(icon("external-link", 12).text_color(t.dim)));
   }
 
-  /** Whether An agent waits on you is on: the styleguide's, else as kept. */
-  noting() {
-    return this.notes ?? notesOn();
+  /** Whether Notifications' switch ID is on: the styleguide's, else as kept. @param {string} id */
+  switched(id) {
+    return this.switches?.[id] ?? isOn(id);
   }
 
-  /** An agent waits on you turned ON or off (a styleguide's copy: its own picture's). @param {boolean} on */
-  note(on, cx) {
-    if (this.notes !== undefined) this.notes = on;
-    else if (on !== notesOn()) setNotes(on).catch(() => {});
+  /** Notifications' switch ID turned ON or off, what it steers following (followNotes'); a styleguide's copy: its own
+   * picture's. @param {string} id @param {boolean} on */
+  turn(id, on, cx) {
+    if (this.switches) this.switches = { ...this.switches, [id]: on };
+    else if (on !== this.switched(id)) {
+      setShared(NOTE_SWITCHES[id].key, on);
+      followNotes().catch(() => {});
+    }
     cx.notify();
+  }
+
+  /** What a setting steers, under it: 8 down, 12 on a 16 line in the dim color, 360 wide at most.
+   * @param {string} words */
+  hint(t, words) {
+    return div().mt(8).max_w(360).flex_none().text_size(12).line_height("16px").text_color(t.dim).child(words);
   }
 
   /** A setting's row, Tab's ID: its NAME, a choice of OPTIONS at its end (VALUE lit, ACT picking), NOTE under it.
@@ -301,8 +311,7 @@ export class SettingsView {
    * @param {(value: string, cx: any) => void} act @param {string} note */
   setting(t, id, name, options, value, act, note) {
     return [h_flex().h(28).flex_none().gap(16).items_center().child(div().flex_1().min_w(0).child(name))
-      .child(this.ringed(t, id, choices(t, `settings-${id}`, options, value, act))),
-    div().mt(8).max_w(360).flex_none().text_size(12).line_height("16px").text_color(t.dim).child(note)];
+      .child(this.ringed(t, id, choices(t, `settings-${id}`, options, value, act))), this.hint(t, note)];
   }
 
   /** General: how agents open. */
@@ -321,12 +330,12 @@ export class SettingsView {
       .child(label);
   }
 
-  /** Notifications: An agent waits on you, a yes or no (checkbox's), its note under it, then the app's own alerts (its
-   * sounds), a quiet row 16 under it. */
+  /** Notifications: its switches (An agent waits on you, Sound), each a yes or no (checkbox's) with its note under it,
+   * 16 apart, then the app's own alerts (its sounds), a quiet row 16 under them. */
   notifications(t) {
-    return [h_flex().h(28).flex_none().items_center().child(this.ringed(t, "notes", this.checkbox(t,
-      "settings-notes", "An agent waits on you", this.noting(), (cx) => this.note(!this.noting(), cx)))),
-    div().mt(8).max_w(360).flex_none().text_size(12).line_height("16px").text_color(t.dim).child(NOTES_NOTE),
+    return [...Object.entries(NOTE_SWITCHES).flatMap(([id, { label, note }], n) => [h_flex().h(28).flex_none()
+      .items_center().when(n > 0, (e) => e.mt(16)).child(this.ringed(t, id, this.checkbox(t, `settings-${id}`, label,
+        this.switched(id), (cx) => this.turn(id, !this.switched(id), cx)))), this.hint(t, note)]),
     div().mt(16).mx(-8).flex_none().child(this.ringed(t, "alerts",
       this.row(t, "app-alerts", "Herdr app alerts", false, () => this.appSection("alerts"), true)))];
   }

@@ -60,7 +60,7 @@ class Offer(unittest.TestCase):
         self.offer()
         self.assertEqual([call for call in self.calls() if call.startswith("plugin ")], [OPEN])
         self.assertEqual(self.notified(), [f"notification show {catalog_text('offer.ready')} "
-                                           f"--body {catalog_text('offer.ready_body')}"])
+                                           f"--body {catalog_text('offer.ready_body')} --sound none"])
         self.assertEqual(len(self.marks()), 1)
 
     def test_herdrs_start_and_a_focus_run_it_as_the_manifest_says(self):

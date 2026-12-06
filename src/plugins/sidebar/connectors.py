@@ -153,6 +153,12 @@ def brand(label, url=None):
     return next((key for domain, key in HOSTS.items() if host == domain or host.endswith("." + domain)), None)
 
 
+def shown_name(label, key=None):
+    """A connector's name as both clients show it: its brand's own (KEY, BRANDS': GitHub, fal) where known, else LABEL
+    with a capital first (context7: Context7)."""
+    return BRANDS.get(key or "", {}).get("name") or label[:1].upper() + label[1:]
+
+
 def main(argv):
     """The Herdr app mod runs this, answering in JSON: a command's argv, the add form's, toggle's words, a brand's
     key, the address in a sign-in's output; a refused name, address, agent or scope is the usage."""

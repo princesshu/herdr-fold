@@ -184,12 +184,12 @@ class AgentsList(unittest.TestCase):
         canvas = self.draw()
         rule = "─" * (len(text(canvas, 2).split("│")[1]) - 2)
         self.assertEqual(self.listed(canvas, 10), ["", "Agents on this computer", "✓ Claude Max", "Codex Plus",
-                                                   "Gemini CLI sign in", rule, "Not installed", "Aider", ""])
+                                                   "Gemini CLI", rule, "Not installed", "Aider", ""])
         self.assertEqual({self.style(canvas, words).fg for words in ("Agents on this computer", "Not installed",
                                                                      "Aider")}, {"muted"})
         y = next(y for y in range(canvas.height) if "Not installed" in text(canvas, y)) - 1
         self.assertEqual(canvas.rows[y][text(canvas, y).index(rule)][1].fg, "muted")    # a quiet rule, not the frame's
-        self.assertEqual((self.style(canvas, "Plus").fg, self.style(canvas, "sign in").fg), ("muted", "modified"))
+        self.assertEqual(self.style(canvas, "Plus").fg, "muted")             # signed out (Gemini CLI): no word
         self.assertTrue(text(canvas, 3).split("│")[1].endswith("Max "))         # the plan at the row's right end
         self.assertNotIn("Add an agent", "\n".join(self.lines(canvas)))
 
@@ -198,14 +198,14 @@ class AgentsList(unittest.TestCase):
         self.press("home")
         self.press("enter")
         self.assertEqual(self.listed(self.draw(), 7), ["", "Agents on this computer", "✓ Claude Max", "Codex Plus",
-                                                       "Gemini CLI sign in", ""])
+                                                       "Gemini CLI", ""])
 
-    def test_a_narrow_list_drops_a_plans_word_before_it_cuts_a_name_and_keeps_sign_in(self):
+    def test_a_narrow_list_drops_a_plans_word_before_it_cuts_a_name(self):
         self.press("home")
         self.press("enter")
         canvas = self.draw(20)
         self.assertEqual(self.listed(canvas, 10)[1:8], ["Agents on thi…", "✓ Claude Max", "Codex Plus",
-                                                        "Ge… sign in", "─" * 14, "Not installed", "Aider"])
+                                                        "Gemini CLI", "─" * 14, "Not installed", "Aider"])
         self.assertTrue(all(len(line) <= 20 for line in self.lines(canvas)))
         self.view.set({**lumen(), "agents": [machine("claude", "Claude", plan="Enterprise"), *MACHINE[1:]]})
         self.press("esc")
@@ -247,7 +247,7 @@ class AgentsList(unittest.TestCase):
         self.assertEqual(self.press("enter"), Action("open_url", ("https://lumen.example/aider",)))
         self.press("home")
         self.press("enter")
-        self.assertEqual(self.listed(self.draw(), 10)[2:8], ["Claude Max", "Codex Plus", "Gemini CLI sign in",
+        self.assertEqual(self.listed(self.draw(), 10)[2:8], ["Claude Max", "Codex Plus", "Gemini CLI",
                                                              "─" * 23, "Not installed", "✓ Aider"])
         self.assertEqual(self.press("enter"), None)                             # the keys start on it: looked at still
         self.assertEqual(self.lines(self.draw())[0], "  Aider in lumen-api  ⌄")
@@ -281,12 +281,11 @@ class AgentsList(unittest.TestCase):
     def test_the_lists_lines_are_cores_the_installed_first(self):
         gone = machine("aider", "Aider", installed=False)
         found = layers.agent_choices([gone, *MACHINE[:3]], "codex")
-        self.assertEqual([(one["kind"], one["key"], one["check"], one["group"], one["right"], one["role"])
-                          for one in found], [
-            ("agent", "claude", False, "Agents on this computer", "Max", "muted"),
-            ("agent", "codex", True, "Agents on this computer", "Plus", "muted"),
-            ("agent", "gemini", False, "Agents on this computer", "sign in", "modified"),
-            ("install", "aider", False, "Not installed", "", "muted")])
+        self.assertEqual([(one["kind"], one["key"], one["check"], one["group"], one["right"]) for one in found], [
+            ("agent", "claude", False, "Agents on this computer", "Max"),
+            ("agent", "codex", True, "Agents on this computer", "Plus"),
+            ("agent", "gemini", False, "Agents on this computer", ""),           # signed out: no word
+            ("install", "aider", False, "Not installed", "")])
         self.assertEqual(layers.agent_choices(None, "claude"), [])
 
 
@@ -1338,7 +1337,7 @@ class Reading(unittest.TestCase):
         self.assertEqual((answer["agent"], answer["head"]["name"], [s["id"] for s in answer["sections"]]),
                          ("opencode", "OpenCode", ["rules", "connectors"]))
         self.assertEqual([r["name"] for r in answer["sections"][0]["rows"]], ["AGENTS.md"])   # its own: not CLAUDE.md
-        self.assertEqual([r["name"] for r in answer["sections"][1]["rows"]], ["docs"])
+        self.assertEqual([r["name"] for r in answer["sections"][1]["rows"]], ["Docs"])
         self.assertEqual([u["key"] for u in answer["usage"]["rows"]], ["opencode"])
         self.assertEqual(answer["usage"]["rows"][0]["untold"]["why"], usage.WHY["opencode"])
         self.assertFalse(app.views["agent"].graphs())
@@ -1366,7 +1365,7 @@ class Reading(unittest.TestCase):
         self.assertEqual([r["name"] for r in answer["sections"][0]["rows"]],          # the project's CLAUDE.md too
                          ["copilot-instructions.md", "CLAUDE.md"])
         self.assertEqual([r["name"] for r in answer["sections"][1]["rows"]],          # the project's .mcp.json too
-                         ["Sentry", "tracker"])
+                         ["Sentry", "Tracker"])
         self.assertEqual(answer["usage"]["rows"][0]["untold"]["why"], usage.WHY["copilot"])
         self.assertFalse(app.views["agent"].graphs())
 

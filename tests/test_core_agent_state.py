@@ -331,8 +331,7 @@ class AgentState(unittest.TestCase):
                                    "page": "https://docs.github.com/copilot/how-tos/copilot-cli"})
         self.assertEqual(self.calls(log), [])
         self.assertIsNone(agent_state.standing(copilot))                      # its setup shows, never "sign in"
-        self.assertEqual(agent_state.listed(copilot), {"group": "Agents on this computer", "dim": False, "word": None,
-                                                       "tone": None})
+        self.assertEqual(agent_state.listed(copilot), {"group": "Agents on this computer", "dim": False, "word": None})
 
     def test_gemini_has_no_state(self):
         log = self.programs({"gemini": {}})
@@ -378,14 +377,14 @@ class AgentState(unittest.TestCase):
     def test_an_agents_row_in_the_heads_list(self):
         agent = {"key": "codex", "name": "Codex", "installed": True, "signed_in": True, "plan": "Plus"}
         here = {"group": "Agents on this computer", "dim": False}
-        self.assertEqual(agent_state.listed(agent), {**here, "word": "Plus", "tone": None})
-        # signed out: sign in, never a plan beside it; not told (Gemini CLI's): no word at all
-        self.assertEqual(agent_state.listed({**agent, "signed_in": False}), {**here, "word": "sign in", "tone": "warn"})
-        self.assertEqual(agent_state.listed({**agent, "signed_in": None, "plan": None}),
-                         {**here, "word": None, "tone": None})
+        self.assertEqual(agent_state.listed(agent), {**here, "word": "Plus"})
+        self.assertEqual(agent_state.listed({**agent, "plan": "Business"}), {**here, "word": "Business"})
+        # signed out: no word, never a plan kept from before; not told (Gemini CLI's): no word either
+        self.assertEqual(agent_state.listed({**agent, "signed_in": False}), {**here, "word": None})
+        self.assertEqual(agent_state.listed({**agent, "signed_in": None, "plan": None}), {**here, "word": None})
         # not installed: its own group, dim, whatever it last told
         self.assertEqual(agent_state.listed({**agent, "installed": False, "signed_in": False}),
-                         {"group": "Not installed", "dim": True, "word": None, "tone": None})
+                         {"group": "Not installed", "dim": True, "word": None})
 
     def test_an_answer_is_kept_a_minute(self):
         log = self.programs({"claude": {"auth status --json": [json.dumps(SIGNED_IN), "", 0]},

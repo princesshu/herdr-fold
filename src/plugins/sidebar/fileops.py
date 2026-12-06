@@ -196,10 +196,10 @@ class Ops:
         return self.clipboard(path)
 
 
-def chat_parts(kind, session, path, home):
-    """KIND's chats' folder under HOME, and what of chat SESSION may go: its file PATH by its real place, a regular
-    one (.claude/projects/<folder>/<id>.jsonl, .codex/sessions/<y>/<m>/<d>/rollout-…<id>.jsonl), and beside Claude's
-    its subagents' folder <id>. Refused: another name or depth, a link in its place or leading out, a folder."""
+def chat_parts(kind, session, path, home, claude=None):
+    """KIND's chats' folder (Claude's account's CLAUDE, else HOME's .claude; HOME's .codex), and what of chat SESSION
+    may go: its file PATH by its real place, a regular one (projects/<folder>/<id>.jsonl, sessions/<y>/<m>/<d>/rollout-…
+    <id>.jsonl), and Claude's subagents' folder <id>. Refused: another name or depth, a link in it or leading out."""
     wrong = Refused(f"not a chat's file: {path}")
     if not CHAT_ID.fullmatch(session):
         raise Refused(f"not a chat's id: {session!r}")
@@ -207,7 +207,7 @@ def chat_parts(kind, session, path, home):
         raise wrong
     folder, name = os.path.split(os.path.realpath(path))
     if kind == "claude":
-        base = os.path.realpath(os.path.join(home, ".claude", "projects"))
+        base = os.path.realpath(os.path.join(claude or os.path.join(home, ".claude"), "projects"))
         fits = os.path.dirname(folder) == base and name == f"{session}.jsonl"
     elif kind == "codex":
         base = os.path.realpath(os.path.join(home, ".codex", "sessions"))
@@ -222,11 +222,12 @@ def chat_parts(kind, session, path, home):
     return base, [os.path.join(folder, name)] + ([beside] if helpers else [])
 
 
-def trash_chat(kind, session, path, home=None, system=sys.platform, recycle=None):
-    """Chat SESSION's file PATH (KIND: claude or codex) to the system's Trash, Claude's subagents' folder with it:
-    the one exception to PROTECTED, for chat_parts() alone. Where it went; Refused when it is not such a file."""
+def trash_chat(kind, session, path, home=None, system=sys.platform, recycle=None, claude=None):
+    """Chat SESSION's file PATH (KIND: claude, in its account's folder CLAUDE, or codex) to the system's Trash,
+    Claude's subagents' folder with it: the one exception to PROTECTED, for chat_parts() alone. Where it went;
+    Refused when it is not such a file."""
     home = home or os.path.expanduser("~")
-    base, parts = chat_parts(kind, session, path, home)
+    base, parts = chat_parts(kind, session, path, home, claude)
     ops = Ops(base, home=home, system=system, recycle=recycle)
     where = ops.send(parts[0])
     for part in parts[1:]:

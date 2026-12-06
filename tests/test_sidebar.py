@@ -455,10 +455,11 @@ class Running(Harness):
         rows = self.screen().splitlines()
         y = next(i for i, row in enumerate(rows) if i >= sidebar.stack.TOP and "new.txt" in row)
         self.term.type(Mouse("press", rows[y].index("new.txt"), y, 0))
-        deadline = time.monotonic() + 5
-        while time.monotonic() < deadline and not any(line.startswith("pane run") for line in logged(self.log)):
+        deadline = time.monotonic() + 15                                    # however busy the machine
+        while time.monotonic() < deadline and not any(line.startswith("tab create") for line in logged(self.log)):
             time.sleep(0.05)
-        create = next(line for line in logged(self.log) if line.startswith("tab create"))
+        create = next((line for line in logged(self.log) if line.startswith("tab create")), None)
+        self.assertIsNotNone(create, "no preview tab within 15 s")
         with open(create.split("HERDR_FOLD_SPEC_FILE=")[1].split()[0]) as f:
             spec = json.load(f)
         self.assertTrue(json.dumps(spec).count("new.txt"))

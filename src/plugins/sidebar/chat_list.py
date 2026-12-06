@@ -76,7 +76,8 @@ class ChatList:
 
     def set(self, items, spaces, place, here):
         """ITEMS (the chats), SPACES (the workspaces' names in the Spaces list's order), PLACE (a folder's
-        workspace, or None), HERE (the workspace this pane is in). The first time, HERE is the one chosen."""
+        workspace, chats.places'; None: its chats are not listed), HERE (the workspace this pane is in). The first time,
+        HERE is the one chosen."""
         first = self.items is None
         self.items, self.spaces, self.place, self.here = items, spaces, place, here
         self.gone &= {self.archive_key(item) for item in items}     # read without it: its file is in the Trash
@@ -302,14 +303,19 @@ class ChatList:
             return "Loading chats…"
         if self.list.items:
             return None
-        return "No chat matches" if self.typed else "No chats"
+        return "No chat matches" if self.typed else "No chats in these spaces"
 
     def columns(self):
         """The cells of the chats' two columns at the right, the agent's and the age's (or "archived"), as wide as
         their widest in sight."""
         items = [row[1] for row in self.list.items if row[0] == "item"]
-        return (max([width(KNOWN[item.agent]["name"]) for item in items] or [0]),
+        return (max([width(self.agent_name(item)) for item in items] or [0]),
                 max([width(self.age(item)) for item in items] or [0]))
+
+    @staticmethod
+    def agent_name(item):
+        """ITEM's agent as its column names it: another Claude account's chat by that account's name (Claude work)."""
+        return item.account or KNOWN[item.agent]["name"]
 
     def age(self, item):
         """How long ago ITEM was written to, or that it is archived."""
@@ -317,8 +323,8 @@ class ChatList:
 
     def draw_row(self, canvas, y, index, widths):
         """A workspace: its fold chevron dim, its name (the current one's bold), how many chats it holds at the right
-        edge; a chat under its name: its mark, its name (a closed one's faint), the agent and how long ago in two
-        right-aligned muted columns (WIDTHS, columns()'s), the agent's gone where the pane is narrow."""
+        edge; a chat under its name: its mark, its name (a closed one's faint), the agent (agent_name()) and how long
+        ago in two right-aligned muted columns (WIDTHS, columns()'s), the agent's gone where the pane is narrow."""
         row, cells = self.list.items[index], canvas.width
         bg = "selection" if index == self.list.index else ("hover" if index == self.hover else None)
         faint = "muted_row" if bg else "muted"
@@ -342,7 +348,7 @@ class ChatList:
                    Style(fg="archived" if archived else faint, bg=bg))
         if start - agent - 2 - TITLE - 2 >= TITLE_LEAST:        # room for the agent's column too
             start -= agent + 2
-            name = KNOWN[item.agent]["name"]
+            name = self.agent_name(item)
             canvas.put(y, start + agent - width(name), name, Style(fg=faint, bg=bg))
         if self.markable(row):                                  # its box, under the groups' chevrons
             canvas.region(y, 0, CONTENT + 2, ("mark", index))

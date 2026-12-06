@@ -1,7 +1,8 @@
 """The agents' JSON-lines files, read safely: a regular file only, a damaged line as none, the newest first, where
-Claude keeps a folder's chats and Codex its own. Kept small: the chat list's, Usage's and the agents' setup readers
-share it, and each helper the Herdr app mod runs carries it whole (Linux takes one argument of 128 KiB at most)."""
+Claude and Codex keep their chats in an account's folder. Kept small: the chat list's, Usage's and the agents' setup
+readers share it, and each helper the Herdr app mod runs carries it whole (one argument of 128 KiB at most on Linux)."""
 import errno
+import glob
 import json
 import os
 import re
@@ -48,10 +49,26 @@ def newest_first(paths):
     return [path for _, path in sorted(found, key=lambda pair: pair[0], reverse=True)]
 
 
+SUBAGENTS = os.path.join("*", "subagents", "agent-*")   # chat_files()' SESSION for a Claude chat's subagents' files
+
+
+def chat_files(agent, folder, session="*", project="*"):
+    """The chat files AGENT keeps in its account's FOLDER: Claude's projects/<project>/<id>.jsonl (PROJECT's, as
+    claude_project() names it, and SESSION's alone where given), Codex's sessions/<y>/<m>/<d>/rollout-…<id>.jsonl."""
+    place = ("projects", project, f"{session}.jsonl") if agent == "claude" else \
+        ("sessions", "*", "*", "*", f"rollout-*{session}.jsonl")
+    return glob.glob(os.path.join(glob.escape(folder), *place))
+
+
+def claude_project(folder):
+    """The name of Claude's folder for the chats started in FOLDER, in an account's projects: every character but a
+    letter, digit or - becomes -."""
+    return re.sub(r"[^A-Za-z0-9-]", "-", folder)
+
+
 def claude_project_dir(folder, home=None):
-    """Claude's folder for the chats started in FOLDER (HOME's, else this user's): every character but a letter, digit
-    or - becomes -."""
-    return os.path.join(home or os.path.expanduser("~"), ".claude", "projects", re.sub(r"[^A-Za-z0-9-]", "-", folder))
+    """Claude's folder for the chats started in FOLDER, in the default account's (HOME's, else this user's .claude)."""
+    return os.path.join(home or os.path.expanduser("~"), ".claude", "projects", claude_project(folder))
 
 
 def codex_home(home):

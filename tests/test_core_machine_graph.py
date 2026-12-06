@@ -384,6 +384,18 @@ class Updates(unittest.TestCase):
                                                       "tried": None})
         self.assertEqual(by["studio"]["ssh"], {"software": None, "kex": None})
 
+    def test_the_notices_a_look_claimed_come_through_checked_for_the_app_to_say(self):
+        said = updated()
+        said["notices"] = [{"machine": "lumen-api", "title": "lumen-api needs a restart", "tone": "bad"},
+                           {"machine": "harbor-web", "title": "harbor-web: 5\x1b]0;x\x07 security updates",
+                            "tone": "warn"},
+                           {"machine": "a;b", "title": "x", "tone": "bad"}, {"machine": "lab-pi", "title": 7},
+                           {"machine": "lab-pi", "title": "lab-pi", "tone": "ok"}, "lumen-api"]
+        self.assertEqual(drawn(said)["notices"], [
+            {"machine": "lumen-api", "title": "lumen-api needs a restart", "tone": "bad"},
+            {"machine": "harbor-web", "title": "harbor-web: 5]0;x security updates", "tone": "warn"}])
+        self.assertEqual(drawn()["notices"], [])
+
 
 class NetworkStates(unittest.TestCase):
     def test_a_signed_out_network_warns_and_an_empty_one_offers_its_machines(self):

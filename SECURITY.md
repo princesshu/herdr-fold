@@ -185,7 +185,8 @@ list of keys, in the layer you choose, never your organization's:
 the list, once you answer its question. Its own file is then moved to the system's Trash, never unlinked (on a Mac
 the Finder's Put Back restores it):
 
-- Claude's: `~/.claude/projects/<folder>/<id>.jsonl`, and the folder `<id>` beside it, where its subagents' files are;
+- Claude's: `~/.claude/projects/<folder>/<id>.jsonl` (another account's in its own `CLAUDE_CONFIG_DIR`'s `projects`,
+  the folder Usage knows it by), and the folder `<id>` beside it, where its subagents' files are;
 - Codex's: `~/.codex/sessions/<year>/<month>/<day>/rollout-…<id>.jsonl`, whose first line names that id.
 
 The file is checked by its real place first (`core/fileops.py`, `trash_chat`): the id is one (letters, digits, `.`,

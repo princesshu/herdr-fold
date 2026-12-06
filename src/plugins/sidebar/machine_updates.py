@@ -1,7 +1,7 @@
 # Generated from core/machine_updates.py by tools/build.py: change it there, then run /usr/bin/python3 tools/build.py
 """A remote machine's restart and system updates and its SSH server's key exchange, as herdr-fold's logins see them:
-read over that ssh, never as root, nothing changed there; every value checked; kept on this Mac with its time. Usage
-(machines.sh update's): machine_updates.py command NAME (the command that installs NAME's updates)."""
+read over that ssh, never as root, nothing changed there; every value checked; kept on this Mac with its time, said once
+as it turns worse. Usage (machines.sh update's): machine_updates.py command NAME (what installs NAME's updates)."""
 import base64
 import os
 import re
@@ -9,8 +9,9 @@ import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import statefile  # noqa: E402
+from words import counted  # noqa: E402
 
-KEPT = "machine-checks.json"    # in herdr-fold's state folder: {name: {"ssh": …, "updates": …}}
+KEPT = "machine-checks.json"    # in herdr-fold's state folder: {name: {"ssh": …, "updates": …, "told": …}}
 HALF_DAY = 12 * 3600            # a look at the updates older than this is made again at the next login (on connect)
 SECONDS = 45                    # a look's at most, from the cached lists alone
 NETWORK_SECONDS = 90            # Check now's at most: apt's and dnf's lists asked again, softwareupdate's catalog
@@ -303,6 +304,71 @@ def due(entry, now, system):
         return False
     entry = entry or {}
     return now - max(entry.get("checked") or 0, entry.get("tried") or 0) >= HALF_DAY
+
+
+# --- said once: a machine's state turned worse
+
+def told_state(entry):
+    """What was last said of a machine's state (kept under "told"): {restart, security} each a yes or a no; no for
+    anything else, and for a machine never told."""
+    entry = entry if isinstance(entry, dict) else {}
+    return {key: entry.get(key) is True for key in ("restart", "security")}
+
+
+def state_now(updates, before):
+    """A machine's state as its last look (UPDATES: checked()'s) tells it: a restart required, security updates
+    waiting; a part that look told nothing of (None) as said BEFORE."""
+    return {"restart": before["restart"] if updates["restart"] is None else updates["restart"],
+            "security": before["security"] if updates["security"] is None else updates["security"] > 0}
+
+
+def notice(name, updates, before, now):
+    """The one notice of machine NAME's state turned worse since BEFORE (NOW: state_now()'s), the stronger alone as the
+    graph's mark: NAME needs a restart (bad), else NAME: 5 security updates (warn); None where it did not."""
+    if now["restart"] and not before["restart"]:
+        return {"machine": name, "title": f"{name} needs a restart", "tone": "bad"}
+    if now["security"] and not before["security"]:
+        return {"machine": name, "title": f"{name}: {counted(updates['security'], 'security update')}",
+                "tone": "warn"}
+    return None
+
+
+def told(kept, names):
+    """KEPT (the store as read) with NAMES' states as their last looks tell them, and the notices of those turned worse
+    since last told; a machine first seen counts as told nothing."""
+    out, said = dict(kept), []
+    for name in names:
+        one = kept.get(name) if isinstance(kept.get(name), dict) else {}
+        updates = checked(one.get("updates"))
+        if not updates:
+            continue
+        before = told_state(one.get("told"))
+        now = state_now(updates, before)
+        found = notice(name, updates, before, now)
+        said += [found] * bool(found)
+        if now != before:
+            out[name] = {**one, "told": now}
+    return out, said
+
+
+def tell(names):
+    """The notices of NAMES' states turned worse since last told (told()'s), for the client whose look claims them:
+    kept as told under the store's lock first, so neither client says one twice; none where nothing changed (the store
+    left unwritten) or it cannot be kept (else said at every look)."""
+    path, said = kept_path(), []
+    first = statefile.read(path)
+    if told(first, names)[0] == first:
+        return []
+
+    def change(kept):
+        out, found = told(kept, names)
+        said[:] = found
+        return out
+    try:
+        statefile.update(path, change)
+    except OSError:
+        return []
+    return said
 
 
 def main(argv):

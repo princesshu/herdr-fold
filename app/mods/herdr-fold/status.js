@@ -9,7 +9,7 @@ import { chatWaits } from "./chat.js";
 import { NETWORKS, RUNS, THIS_COMPUTER, WAITING } from "./helper.js";
 import { agentsSaid, appMachines, barStatuses, CENTRED, lookFlags, machinesKept, networkOf, networksSeen,
   NETWORKS_SEEN, SETUP_FILE, setupFolder, STATUS, updateReady } from "./logic.js";
-import { openAgents, openMachines } from "./panel.js";
+import { openAgents, openMachines, tellMachines } from "./panel.js";
 import { networkMark, SPINNER } from "./parts.js";
 import { runsWorking } from "./runs.js";
 import { openSettings, UPDATES } from "./settings.js";
@@ -42,8 +42,8 @@ export function watchRuns(core, cx) {
 }
 
 /** The networks looked at while the app shows a remote machine, every NETWORKS_EVERY and soon after one comes or goes:
- * networks.py's here (CORE: main.js's python) with the app's machines and lookFlags(), checked, shared with the folder.
- * @param {(source: string, args: string[], root: string, on: string | null) => Promise<any>} core */
+ * networks.py's here (CORE: main.js's python) with the app's machines and lookFlags(), checked, shared with the folder,
+ * its notices said. @param {(source: string, args: string[], root: string, on: string | null) => Promise<any>} core */
 export function watchNetworks(core, cx) {
   let asked = 0, names = "", asking = false, folder = /** @type {string | null} */ (null), runs = false;
   const look = (/** @type {any} */ cx) => {
@@ -64,6 +64,7 @@ export function watchNetworks(core, cx) {
           folder = found;
         }
         setShared(NETWORKS_SEEN, { ...networksSeen(said), at: Date.now(), setup: runs ? folder : null });
+        tellMachines(said);
       } catch {
         // the networks as they were: looked at again next time
       } finally {
@@ -102,13 +103,13 @@ export function statusBar(t, { machine, network = null, branch, agents: said, up
     .px(STATUS.press).gap(6).items_center().rounded(4).cursor_pointer()
     .hover((/** @type {any} */ s) => s.bg(t.hover).text_color(t.foreground));
   return h_flex().id("status").size_full().min_w(0).px(STATUS.pad).gap(STATUS.gap).items_center().bg(t.chrome)
-    .border_t(1).border_color(t.border).text_size(12).text_color(t.muted)
-    .child(h_flex().id("status-lead").flex_shrink(1).gap(STATUS.gap).items_center()
+    .border_t(1).border_color(t.border).text_size(12).text_color(t.muted).whitespace_nowrap()
+    .child(h_flex().id("status-lead").flex_none().gap(STATUS.gap).items_center()      // as wide as it says, never less
       .when(Boolean(lead), (e) => e.on_size_change((/** @type {any} */ size) => lead?.(size)))
       .child(press("status-machine").tooltip("Show it in the Machines tab")
         .on_click(() => openMachines(machine ? `machine:${machine}` : "mac"))
         .when(Boolean(mark), (e) => e.child(mark)).child(machine ?? THIS_COMPUTER))
-      .when(Boolean(branch), (e) => e.child(div().flex_shrink(1).min_w(0).truncate().child(String(branch)))))
+      .when(Boolean(branch), (e) => e.child(div().max_w(STATUS.branch).truncate().child(String(branch)))))
     .child(press("status-agents").tooltip(WAITING.title).on_click(toggleWaiting)
       .when(open, (e) => e.bg(t.hover).text_color(t.foreground)).child(dot(role)).child(said.words))
     .when(runs > 0, (e) => e.child(h_flex().id("status-runs").h(20).flex_none().px(6).items_center().rounded(4)

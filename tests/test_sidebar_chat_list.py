@@ -158,6 +158,14 @@ class List(unittest.TestCase):
         self.assertTrue(text(self.canvas, self.row_of("Login")).rstrip().endswith(" 2h"))
         self.assertNotIn("Claude", text(self.canvas, self.row_of("Login")))
 
+    def test_another_claude_accounts_chat_names_its_account_where_its_agent_stands(self):
+        work = Chat("claude", "s6", "Tide chart", "/repo/shop", NOW - 3600, account="Claude work", config="/w")
+        self.view.set([LOGIN, PRICES, work], SPACES, PLACES.get, "shop")
+        self.draw()
+        self.assertTrue(text(self.canvas, self.row_of("Tide")).rstrip().endswith("Claude work  1h"))
+        self.assertTrue(text(self.canvas, self.row_of("Login")).rstrip().endswith("     Claude  2h"))
+        self.assertEqual(self.style("Claude work", at="Tide").fg, "muted")
+
     def test_enter_opens_a_chat_and_toggles_a_group(self):
         self.draw()                                                         # chosen: the current space
         self.press("down")
@@ -519,7 +527,7 @@ class List(unittest.TestCase):
         self.assertIn("Loading chats…", shown())
         view.set([], [], PLACES.get, None)                                  # no workspace (outside herdr)
         view.draw(canvas, 0, 10, False)
-        self.assertIn("No chats", shown())
+        self.assertIn("No chats in these spaces", shown())
         view.set([LOGIN], SPACES, PLACES.get, "shop")
         view.field.insert("zzz")
         view.rebuild()

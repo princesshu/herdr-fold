@@ -18,19 +18,21 @@ view, and twelve themes.
   Herdr's mark and name at its start, 16 px in, Go to space or tab and the sidebar's toggle at its end), then Spaces
   taking the rest, its foot (69 px: Settings…, Add machine…, as the app's own foot).
 - Beside it, 42 px: herdr-fold's own tab bar, the space's tabs as pills 28 px high, radius 6, then + (a new agent: New
-  chat) and >_ (New terminal: the machine's shell); at the end, over the dock, Chats (✦, a dot while chats wait on
-  you), More (⋯) and » (« while the dock is a rail), » in the row of the left sidebar's own toggle.
+  chat) and >_ (New terminal: the machine's shell); at the end, over the dock, More (⋯) and » (« while the dock is a
+  rail), » in the row of the left sidebar's own toggle.
 - Middle, the active tab's panes, 8 px apart and from the edges, radius 10, a 1 px border, the focused one in the
-  accent color; terminals in herdr-fold Mono 13, as the TUI's (padding 12 on every side).
+  accent color; terminals in herdr-fold Mono 12, the TUI's font a point smaller, which looks as large in the app
+  (padding 12 on every side).
 - Right, the dock, 368 px (76 to 900): one card (five sevenths of the height), its top level with the tab's, rounded 10
-  with a 1 px border: on top its views' text tabs, 8 px over and under them and a hairline under them (45 px): Files,
-  Search, Changes, Issues (a repository on GitHub), Agent (its agent's icon before its name), each as wide as its name,
-  28 px high, radius 8, the shown one on a raised pill; Changes' changed files in a small round accent badge (18 px)
-  after its name, short when large (1.2k, 18k); narrower, the last tabs left out, never the shown one. Under it the view
-  chosen, or the Chats list in its place, 12 px inside on every side. Then, 8 px under it, the tab's own terminal on a
-  card of its own (two sevenths at first, 120 px at least; the boundary between the two drags). The dock is open or its
-  rail, hidden by Cmd + Shift + E alone; folded, the tab's terminal stands under the tab instead, the centre's width,
-  240 px high at first (then as dragged), 8 px under it.
+  with a 1 px border: on top its views' icon tabs, 8 px over and under them and a hairline under them (45 px): Files,
+  Search, Changes, Issues (a repository on GitHub), Agent (the TUI's robot), each a 28 px square, radius 8, its
+  icon 16, its name in its tip, the shown one on a raised pill; then Chats (✦, a dot at its corner while chats wait on
+  you), as the TUI's row has it after its views; Changes' changed files in a small round accent badge (14 px) on its
+  icon, as on the rail, short when large (1.2k, 18k); under 192 px, the last tabs left out, never the shown one nor
+  Chats. Under it the view chosen, or the Chats list in its place, 12 px inside on every side. Then, 8 px under it, the
+  tab's own terminal on a card of its own (two sevenths at first, 120 px at least; the boundary between the two
+  drags). The dock is open or its rail, hidden by Cmd + Shift + E alone; folded, the tab's terminal stands under the
+  tab instead, the centre's width, 240 px high at first (then as dragged), 8 px under it.
 - Bottom, beside the sidebar, herdr-fold's status bar, 28 px, on the side's level under a hairline, 16 px in and its
   items 16 apart, 12 px text in the captions' tone: the shown space's machine (This computer, else its name after its
   network's mark) and branch, the agents behind a 6 px dot, `1 run working` while one does, and at the end an update
@@ -46,8 +48,8 @@ view, and twelve themes.
   it works), on its space's row and on its chat; a space where one waits says `waiting 12m` in yellow, the
   longest wait when several do, until you come back to it after leaving it. A chat tab whose Claude asks something
   (its card in the prompt's place) says so the same way, its tab blocked, Chats' dot marking it, with the app's
-  blocked sound and, while you look elsewhere, a toast that shows its tab; Claude asking in its own terminal (a new
-  folder's trust question) shows that terminal under the chat until it is answered.
+  blocked sound (while Settings' Sound is on) and, while you look elsewhere, a toast that shows its tab; Claude asking
+  in its own terminal (a new folder's trust question) shows that terminal under the chat until it is answered.
 - The title row drags the window (a double click maximizes it); its field, or Cmd + Shift + P (`herdr-fold.palette` in
   the layout's keys, in place of the app's `app.palette`: one palette), opens herdr-fold's command palette onto it, the
   field drawn empty while it is open; its tip `Command palette`, its key the palette's as bound (`keys()`: the layout's
@@ -70,12 +72,13 @@ view, and twelve themes.
   machine's home folder always a row, first; with another machine known, a head per machine that folds its spaces,
   wearing its network's mark, and once five remote machines or more are on two networks or more, a head per network
   over them.
-- Chats: Chats at the tab bar's end shows them in the view's place, its filter taking the keys, as the TUI sidebar's
-  does: by space (a folder with no space open under its name), the running ones marked; a click goes to a running one or
-  reopens a closed one in a new tab (a Claude chat as a chat tab; with Open agents in: Terminal, and Codex's,
-  OpenCode's and Copilot's always, `claude --resume`, `codex resume`, `opencode --session`, `copilot --resume`) and the
-  view comes back, as with Chats again, Esc or a tab; right click: Open, Copy chat, Rename, Archive, Delete… (asked in
-  its row, then its file to the Trash; never an OpenCode or Copilot chat's, kept in the agent's own store).
+- Chats: Chats, the star after the dock's tabs, shows them in the view's place, its filter taking the keys, as the TUI
+  sidebar's does: by space, in the Spaces list's order (a folder with no space has no group), the running ones marked; a
+  click goes to a running one or reopens a closed one in a new tab (a Claude chat as a chat tab; with Open agents in:
+  Terminal, and Codex's, OpenCode's and Copilot's always, `claude --resume`, `codex resume`, `opencode --session`,
+  `copilot --resume`) and the view comes back, as with Chats again, Esc or a tab; right click: Open, Copy chat, Rename,
+  Archive, Delete… (asked in its row, then its file to the Trash; never an OpenCode or Copilot chat's, kept in the
+  agent's own store).
 - New agents: + after the tabs (Cmd + N) opens a new chat with the agent used last that a chat draws: New chat and
   `in <space> · <branch>` in its middle, the prompt with the agent's chip; the chip's list (the Agent panel's form, the
   recent first, not installed dim, `terminal` for one no chat draws) picks another, one marked terminal opening in a
@@ -132,13 +135,14 @@ view, and twelve themes.
   Set up again, Remove… and Look around from here…, each `./machines.sh` in a terminal tab on this Mac; Refresh logs in
   to each machine, on its press alone.
 - A tab shows its view; each space keeps its own, a new one starting on Files, Issues coming back on GitHub. More shows
-  or hides each view (one always stays) and opens Settings at About; the sidebar's Settings and Cmd + , open the one
-  Settings (General: agents open in a chat or a terminal; Notifications: an agent waiting on you; About: the version,
-  the update check, What's new; under Application the app's own sections, each opening the app's Settings there; a newer
-  herdr-fold is the status bar's item); » at the tab bar's end folds the dock to a rail of icons, the views, then the
-  terminal, and « in the same place opens it again; a press floats a view beside the rail, its icon lit (pressed again,
-  Esc, × or a press beside it closes it; another icon, «, More or ✦ closes it and acts at once; Esc in its field is the
-  view's first), as tall as last dragged, Chats from the tab bar floats its list there, and Terminal shows or hides the
+  or hides each view (one always stays), closes or shows the tab's terminal (Close terminal, Show terminal) and opens
+  Settings at About; the sidebar's Settings and Cmd + , open the one Settings (General: agents open in a chat or a
+  terminal; Notifications: an agent waiting on you, and Sound, off by default; About: the version, the update check,
+  What's new; under Application the app's own sections, each opening the app's Settings there; a newer herdr-fold is the
+  status bar's item); » at the tab bar's end folds the dock to a rail of icons, the views, Chats, then the terminal, and
+  « in the same place opens it again; a press floats a view beside the rail, its icon lit (pressed again, Esc, × or a
+  press beside it closes it; another icon, « or More closes it and acts at once; Esc in its field is the view's first),
+  as tall as last dragged, Chats opens the dock on its list, as the TUI's rail does, and Terminal shows or hides the
   tab's terminal under the tab, lit while it shows. Let go after a drag, a side under 160 px is its rail, and a rail
   dragged 24 px wider opens. The left sidebar folds the same way, to Spaces, its toggle in its head over the rail; both
   rails on the side's level.
@@ -161,10 +165,10 @@ view, and twelve themes.
   and while the dock is a rail the `fold-terminals` stack) and `fold-panel` (column: the `fold-views` stack of `files`,
   `search`, `changes`, `issues`, `agent` and `fold-chats`, the tabs its header, the `fold-terminals` stack, `panel-rail`
   block), `status` block). Theme `herdr-fold` (or `herdr-fold-<theme>` from herdr-fold's installer), font herdr-fold
-  Mono 13, no titlebar, traffic lights at 17, 9.5 (their circles 18 px in, on the title row's middle line).
+  Mono 12, no titlebar, traffic lights at 17, 9.5 (their circles 18 px in, on the title row's middle line).
 - `mods/herdr-fold/`, one mod drawn by its `props.part`: `title` (the title row), `head` (the sidebar's head, its toggle
-  over the dock while folded), `footer` (the open sidebar's foot), `spaces` (folded, its dock), `tabs` (with Chats and
-  More at its end), `dock-head` (the views' tabs, their stack's header), `files`, a view (no part, its `view`:
+  over the dock while folded), `footer` (the open sidebar's foot), `spaces` (folded, its dock), `tabs` (with More and »
+  at its end), `dock-head` (the views' tabs and Chats, their stack's header), `files`, a view (no part, its `view`:
   `changes`, `search`, `issues`, `agent`), `chats` (the list in the view's place), `terminal` (the terminals' stack's
   header), `none`, `rail`, `status` (the window's status bar); as overlays `float`, `menu` (every menu, a find field on
   top where its list is long: Cmd + Shift + L's files, the filters' labels), `palette` (a popup with no frame at the
@@ -223,8 +227,8 @@ view, and twelve themes.
 - Agent shows the agent's name and the folder, then its sections; its chip lists the agents on this Mac; the search in
   its head filters the rows; a row pressed shows its properties under them.
 - A text file clicked in Files opens in an editor tab; an image or a PDF opens in the preview tab, drawn there.
-- Spaces says `waiting` beside a space whose agent waits on you; the tab bar's Chats shows the list in the view's place,
-  a closed chat reopens from it, and Esc brings the view back.
+- Spaces says `waiting` beside a space whose agent waits on you; the dock's Chats shows the list in the view's
+  place, a closed chat reopens from it, and Esc brings the view back.
 - + after the tabs opens New chat with the agent's chip; >_ opens a terminal; with Settings' Open agents in:
   Terminal, + opens the agent used last in a terminal tab.
 - The sidebar's Settings and Cmd + , open herdr-fold's Settings, titled Settings; its Look opens the app's own Settings

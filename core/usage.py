@@ -13,7 +13,7 @@ import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import statefile  # noqa: E402
-from jsonl import codex_home, obj, open_regular  # noqa: E402
+from jsonl import chat_files, codex_home, newest_first, obj, open_regular  # noqa: E402
 
 AGENTS = ("claude", "codex")
 WINDOWS = {"five_hour": 5 * 3600, "week": 7 * 86400}    # each window's length: one with no reset time lasts as long
@@ -137,7 +137,7 @@ def account_name(agent, folder, home):
 def kept_path(home, agent, folder=None):
     """AGENT's readings kept in HOME, a file an account named as its key: a Claude account's in FOLDER, else the one
     this process runs for (claude_dir())."""
-    key = account_key(agent, folder or claude_dir(home), home) if agent == "claude" else agent
+    key = account_key(agent, folder or claude_dir(home), home)
     return os.path.join(home, *LIMITS, f"{key.replace(':', '-')}.json")
 
 
@@ -316,13 +316,7 @@ def codex_readings(path):
 def codex_newest(home):
     """Codex's reading in its newest chat that has any: the last with a window (a premium model's own limit has none);
     None where that chat's readings have no window (an API key's)."""
-    found = []
-    for path in glob.glob(os.path.join(glob.escape(codex_home(home)), "sessions", "*", "*", "*", "rollout-*.jsonl")):
-        try:
-            found.append((os.stat(path).st_mtime, path))
-        except OSError:
-            continue
-    for _, path in sorted(found, reverse=True)[:NEWEST]:
+    for path in newest_first(chat_files("codex", codex_home(home)))[:NEWEST]:
         try:
             readings = list(codex_readings(path))
         except OSError:
@@ -349,10 +343,8 @@ def current(reading, now, used):
 def last_used(agent, home, folder=None):
     """When AGENT last wrote one of its chats, in seconds since 1970; 0 for never: a Claude account's in its FOLDER
     (else the one this process runs for), Codex's in its CODEX_HOME."""
-    place = (folder or claude_dir(home), "projects", "*", "*.jsonl") if agent == "claude" else \
-        (codex_home(home), "sessions", "*", "*", "*", "rollout-*.jsonl")
     found = 0
-    for path in glob.glob(os.path.join(glob.escape(place[0]), *place[1:])):
+    for path in chat_files(agent, (folder or claude_dir(home)) if agent == "claude" else codex_home(home)):
         try:
             found = max(found, os.stat(path).st_mtime)
         except OSError:

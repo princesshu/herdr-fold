@@ -154,6 +154,12 @@ class Brands(unittest.TestCase):
             with self.subTest(label=label):
                 self.assertEqual(connectors.brand(label, None), key)
 
+    def test_a_connector_is_shown_by_its_brands_name_else_with_a_capital_first(self):
+        self.assertEqual([connectors.shown_name("github", "github"), connectors.shown_name("fal-ai", "fal"),
+                          connectors.shown_name("context7"), connectors.shown_name("Sentry"),
+                          connectors.shown_name("7zip")],
+                         ["GitHub", "fal", "Context7", "Sentry", "7zip"])
+
     def test_a_name_that_only_holds_a_brands_is_not_it(self):
         for label in ("Sandbox", "boxer", "notional", "linear-algebra", "harbor-api", "Google", "Drive", "falcon",
                       "fluxion", "runway-lights", "", None, 7):

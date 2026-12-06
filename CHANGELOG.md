@@ -6,7 +6,7 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-12-05
+## [0.5.0] - 2026-12-06
 
 The whole environment `herdr-fold 0.5.0` and its plugins `herdr-fold.sidebar 0.5.0`, `herdr-fold.sessions-view 0.5.0`
 and `herdr-fold.spaces 0.5.0`, with herdr-fold's mod for herdr's desktop app.
@@ -34,6 +34,14 @@ and `herdr-fold.spaces 0.5.0`, with herdr-fold's mod for herdr's desktop app.
   in the machine's properties in both clients (Restart, Updates, the names folded), a sign elsewhere (the TUI row's
   word, the Spaces machine head, the graph node's corner mark), Update… (`./machines.sh update`) and Check now. An SSH
   line where the machine's server offers no post-quantum key exchange (`OpenSSH 8.4 · classical key exchange`).
+- A remote machine whose state turns worse is said once, in both clients: `lumen-api needs a restart` when a restart
+  becomes required, `lumen-api: 5 security updates` when security updates appear where none waited. The TUI says it in
+  herdr's own notification, the app in a toast whose press opens the machine in the Machines tab; what was said is
+  kept with the machine's updates, so neither client says it again.
+- Chats lists every Claude account's chats in both clients: a second account's (its own `CLAUDE_CONFIG_DIR`, as Usage
+  knows it) says its account's name where the agent is named (`Claude work`) and reopens with that account, so Claude
+  finds it; rename, archive, Delete…, Copy chat and its checkpoints work as for the default account's, and Usage's
+  Chats table shows its title.
 
 ### Changed
 
@@ -45,6 +53,32 @@ and `herdr-fold.spaces 0.5.0`, with herdr-fold's mod for herdr's desktop app.
 - The app's status bar counts the agents waiting on you as Waiting for you lists them: done and not seen yet, and
   marked unread, count too. The Machines view and graph in both clients say waiting for them as for a blocked one, and
   in the app a chat tab whose agent is done and not seen yet waits on you until you bring it to the front.
+- The Herdr app's terminals, its editor and the preview's code use herdr-fold Mono 12, the TUI's font a point
+  smaller: its 13 looked larger there than Ghostty's.
+- An empty chat in the app has no New chat and in … words over its prompt: its tab names it, Spaces shows the
+  space; one whose agent is not signed in still shows Sign in to an agent.
+- The agents' list says an agent's plan beside it while it is signed in (`Max`, `Plus`, `API key`, a company's
+  `Team`, `Business` or `Enterprise`) and nothing while it is not, in both clients; the chat's list no longer says
+  `terminal` for Codex.
+- A connector of a service herdr-fold does not know shows its name with a capital first (`context7`:
+  `Context7`), its own name in its properties; a known one keeps its brand's (`GitHub`, `fal`).
+- The app's More (⋯) has the TUI's terminal line after the views, Close terminal or Show terminal, and the choice
+  holds with the dock open and folded.
+- The app's Chats moves into the dock, as in the TUI: its sparkle button stands after the views in the dock's tab
+  row and on the rail, with its waiting dot, and shows the list in the view's place; it no longer floats, and the
+  tab bar's end keeps More and ».
+- Chats lists only the chats of the spaces open now, in both clients, in the Spaces list's order: a chat stands under
+  the space it was started in, and a folder with no space has no group until it is opened again (the Start tab's
+  Recent, Open project…, a new space); with none, `No chats in these spaces`.
+- The app's dock tabs are icons, as the TUI's row and the rail: Files, Search, Changes, Issues, Agent (the TUI's robot,
+  its tip naming the agent) and the Chats sparkle, each a 28 px square with its name in its tip; Changes' count and the
+  Agent and Chats dots sit on the icon's corner, and all six fit from 192 px.
+- The app's Spaces head keeps only its +: the Machines tab opens from the status bar's machine, as before, and from a
+  machine's notice.
+- The Herdr app's Settings, Notifications, has Sound under An agent waits on you, off by default: the app's own
+  sounds and a chat's play only while it is on. An install whose sounds played through the note turns them off once
+  at its next start, your own setting given back when Sound is turned on; herdr-fold's own notes in the TUI never
+  play a sound.
 
 ### Fixed
 
@@ -54,6 +88,15 @@ and `herdr-fold.spaces 0.5.0`, with herdr-fold's mod for herdr's desktop app.
   row on Claude's panel. A skill's "On here" switch is its Read by's Claude line, from any agent's panel.
 - A trackpad's sideways swipe no longer scrolls the TUI's views up or down (a PDF in the preview tab, a list):
   it is a wheel of its own.
+- Changes in the Herdr app: outside a repository (a home folder) it says Not a git repository alone, as the TUI does,
+  instead of a lone accent dot; a failed sync or commit says why at the card's foot again.
+- The app's status bar no longer draws its machine and its agents over each other.
+- A new tab in the TUI gets its right column also when its shell is slow to start, as on a busy machine; it was
+  sometimes left without one.
+- An account's folder made as a copy of another's lists each chat once, by its newest copy, and Delete… moves every
+  copy to the Trash.
+- Codex's status line items go into its own `config.toml`, its `CODEX_HOME`'s where that is set, as Codex reads it,
+  not always `~/.codex`'s.
 
 ## [0.4.2] - 2026-12-04
 

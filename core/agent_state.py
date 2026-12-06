@@ -1,7 +1,6 @@
 """The agents on this machine, for the Agent panel's list and Usage: which are installed, signed in and on which plan
 (each one's own command, Claude's other accounts' too, nothing of an account kept), what stands in a setup's place, and
 Claude's own look at an MCP server. Only read; agent_setup.py reads the setups, finds and runs the programs."""
-import glob
 import json
 import os
 import re
@@ -12,7 +11,7 @@ import time
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import agent_setup as setup     # noqa: E402
 import usage  # noqa: E402
-from jsonl import newest_first, obj, open_regular, parse  # noqa: E402
+from jsonl import chat_files, newest_first, obj, open_regular, parse  # noqa: E402
 from words import THIS_COMPUTER  # noqa: E402
 
 CHECK_TIMEOUT = 25              # seconds `claude mcp get` may take: the app's exec stops a program after 30
@@ -76,7 +75,7 @@ def claude_state(binary, folder=None, home=None):
 def codex_plan(home):
     """Codex's plan's word as the newest of its LOOKED newest chats that names one tells it (a token count's
     rate_limits.plan_type, in its last TAIL bytes); None where none does (an API key's), or for an id with no word."""
-    paths = glob.glob(os.path.join(setup.codex_home(home), "sessions", "*", "*", "*", "rollout-*.jsonl"))
+    paths = chat_files("codex", setup.codex_home(home))
     for path in newest_first(paths)[:setup.LOOKED]:
         try:
             with open_regular(path, "rb") as f:
@@ -145,13 +144,11 @@ def machine_agents(home, which=None, fresh=False):
 
 def listed(agent):
     """AGENT's (machine_agents()'s) row in the head's list, in both clients' words: its group (the installed first, the
-    others dim under theirs) and the word at its right: sign in where it says it is signed out, else its plan's where
-    it tells one."""
+    others dim under theirs) and the word at its right: its plan's, as the service names it, while signed in; else
+    none (the empty chat's card and the Agent panel say how to sign in)."""
     if not agent["installed"]:
-        return {"group": ABSENT, "dim": True, "word": None, "tone": None}
-    out = agent["signed_in"] is False
-    return {"group": HERE, "dim": False, "word": setup.SIGN_IN if out else agent["plan"],
-            "tone": "warn" if out else None}
+        return {"group": ABSENT, "dim": True, "word": None}
+    return {"group": HERE, "dim": False, "word": agent["plan"] if agent["signed_in"] is not False else None}
 
 
 def told(home, fresh=False):

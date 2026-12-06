@@ -112,7 +112,7 @@ def number(value, most):
 def seen(said):
     """What core/networks.py's here answered (SAID), checked as everything a network or a machine says is: a name, an
     address, a user, a key, a network and a state of their shapes, a sentence by its catalog key with its arguments
-    cleaned, each list capped; anything else dropped."""
+    cleaned, a notice its machine, words and tone (a mark's), each list capped; anything else dropped."""
     said = said if isinstance(said, dict) else {}
     machines, names = [], set()
     for one in (one for one in listed(said.get("machines")) if isinstance(one, dict)):
@@ -137,7 +137,11 @@ def seen(said):
                           "state": one.get("state") if one.get("state") in STATES else None,
                           "why": checked_why(one.get("why")),
                           "offered": list(dict.fromkeys(name for name in listed(one.get("offered")) if name_ok(name)))}
-    return {"checked": number(said.get("checked"), 10 ** 11), "machines": machines, "networks": networks}
+    notices = [{"machine": one["machine"], "title": clean(one["title"], 120), "tone": one["tone"]}
+               for one in listed(said.get("notices")) if isinstance(one, dict) and name_ok(one.get("machine"))
+               and isinstance(one.get("title"), str) and one.get("tone") in MARKS]
+    return {"checked": number(said.get("checked"), 10 ** 11), "machines": machines, "networks": networks,
+            "notices": notices}
 
 
 def checked_runs(value):
@@ -515,8 +519,8 @@ def machine_id(name):
 
 def graph(found, t, runs=None, kept=None, now=None):
     """FOUND (seen()'s) as the machines' graph: this Mac, each network with machines, some to add or a standby route
-    (Other: none tells), each machine (behind another in Through), an edge by each route. T: the catalog's words; RUNS
-    what runs on each machine; KEPT the machines herdr keeps (None: not told)."""
+    (Other: none tells), each machine (behind another in Through), an edge by each route, the look's notices. T: the
+    catalog's words; RUNS what runs on each machine; KEPT the machines herdr keeps (None: not told)."""
     now, runs = time.time() if now is None else now, runs or {}
     machines, groups = {one["name"]: one for one in found["machines"]}, grouped(found)
     by_kind = {group["network"]: group for group in groups}
@@ -566,7 +570,8 @@ def graph(found, t, runs=None, kept=None, now=None):
                 if start and (start, machine_id(one["name"])) not in drawn:
                     drawn.add((start, machine_id(one["name"])))
                     edges.append(edge(start, machine_id(one["name"]), "standby"))
-    return {"columns": COLUMNS, "words": WORDS, "checked": found.get("checked"), "nodes": nodes, "edges": edges}
+    return {"columns": COLUMNS, "words": WORDS, "checked": found.get("checked"), "nodes": nodes, "edges": edges,
+            "notices": found.get("notices") or []}
 
 
 # --- the app's command

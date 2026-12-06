@@ -750,6 +750,30 @@ class ForTheApp(unittest.TestCase):
         self.assertEqual(type(found["vps-edge"]["figures"]["login_ms"]), int)               # asked: shown
         self.assertEqual(found["vps-edge"]["updates"]["count"], 1)
 
+    def test_a_machine_turned_worse_is_claimed_by_the_look_of_either_client_once(self):
+        # here is both clients' look: its notices are those of the machines on it whose state turned worse, kept as
+        # told before it answers, so the next look of either has none; machines.sh's own look claims nothing
+        folder = stubs(os.path.join(self.tmp, "stubs"), {"route": "#!/bin/sh\nexit 68\n"})
+        set_env(self, PATH=f"{folder}:/usr/bin:/bin")
+        set_attrs(self, networks, here=lambda: dict.fromkeys(networks.CLIENTS))
+        listed = os.path.join(self.tmp, "machines.txt")
+        with open(listed, "w") as f:
+            f.write(f"build-01 | root{AT}198.51.100.30 | linux\n")
+        for name in ("build-01", "vps-edge", "kelp-ci"):
+            machine_updates.keep_look(name, {"system": "apt", "restart": True, "because": [], "count": 0,
+                                             "security": 0, "packages": []}, 1_795_000_000)
+
+        def notices(*args):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(networks.main(["networks.py", *args]), 0)
+            return [one["title"] for one in json.loads(out.getvalue())["notices"]]
+        self.assertEqual(notices("machines", listed, "", "", "", ""), [])
+        app = ["vps-edge", "root" + AT + "203.0.113.40"]
+        self.assertEqual(notices("here", listed, *app), ["build-01 needs a restart", "vps-edge needs a restart"])
+        self.assertEqual(notices("here", listed, *app), [])
+        self.assertEqual(machine_updates.tell(["kelp-ci"])[0]["machine"], "kelp-ci")      # on neither: left as it was
+
     def test_each_machine_carries_its_key_from_the_list(self):
         # the TUI's Machines view shows it (cut); one of the app's own, or a line with none, has none
         folder = stubs(os.path.join(self.tmp, "stubs"), {"route": "#!/bin/sh\nexit 68\n"})

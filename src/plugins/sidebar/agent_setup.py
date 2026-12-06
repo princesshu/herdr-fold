@@ -18,7 +18,7 @@ import urllib.parse
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import words  # noqa: E402
 from connectors import brand  # noqa: E402
-from jsonl import claude_project_dir, codex_home, newest_first, obj, open_regular, parse  # noqa: E402
+from jsonl import chat_files, claude_project_dir, codex_home, newest_first, obj, open_regular, parse  # noqa: E402
 from locate import dot_git, find, repo_top, tool_env  # noqa: E402
 
 CHARS_PER_TOKEN = 4             # the tokens a file costs, estimated: Claude's own count is not at hand
@@ -838,7 +838,7 @@ def server_rows(folder, home, calls, denied=()):
     entry = obj(obj(config.get("projects")).get(project_key(folder)))
     project, read = mcpjson(folder, home, entry), {}
     here = telling(glob.glob(os.path.join(claude_project_dir(folder, home), "*.jsonl")), read)
-    anywhere = telling(glob.glob(os.path.join(home, ".claude", "projects", "*", "*.jsonl")), read)
+    anywhere = telling(chat_files("claude", os.path.join(home, ".claude")), read)
     found = defined(folder, home, config, connectors(config, (here, anywhere)))
     keys = {tool_key(one["name"]) for one in found}
     off = set(strings(entry.get("disabledMcpServers"))) | set(denied)
@@ -1139,8 +1139,7 @@ def codex_setup(folder, home):
 
 def rollout(folder, home):
     """Codex's newest chat started in FOLDER (its own, no helper's), or None."""
-    place = os.path.join(glob.escape(codex_home(home)), "sessions", "*", "*", "*", "rollout-*.jsonl")
-    for path in newest_first(glob.glob(place))[:ROLLOUTS]:
+    for path in newest_first(chat_files("codex", codex_home(home)))[:ROLLOUTS]:
         try:
             with open_regular(path, "rb") as f:
                 meta = obj(parse(f.readline(FIRST_LINE)).get("payload"))

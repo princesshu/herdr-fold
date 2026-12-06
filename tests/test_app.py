@@ -71,12 +71,14 @@ class Shape(unittest.TestCase):
         with open(os.path.join(APP, "preview.png"), "rb") as f:
             self.assertEqual(f.read(8), b"\x89PNG\r\n\x1a\n")
 
-    def test_the_layouts_terminals_are_the_tuis_font_and_size(self):
+    def test_the_layouts_terminals_are_the_tuis_font_a_point_smaller(self):
+        """The TUI's font in Ghostty, a point smaller: the app's 13 looked larger than Ghostty's 13 (the owner,
+        2026-12-05)."""
         with open(os.path.join(APP, "layouts", "herdr-fold.json"), encoding="utf-8") as f:
             root = json.load(f)
         with open(os.path.join(PACKAGE, "config", "ghostty", "config"), encoding="utf-8") as f:
             ghostty = f.read()
-        self.assertEqual(root.get("font_size"), int(re.search(r"^font-size = (\d+)$", ghostty, re.M).group(1)))
+        self.assertEqual(root.get("font_size"), int(re.search(r"^font-size = (\d+)$", ghostty, re.M).group(1)) - 1)
         self.assertEqual(root.get("font"), re.search(r"^font-family = (.+)$", ghostty, re.M).group(1))
 
     def test_fixed_width_text_has_one_font(self):
@@ -166,9 +168,9 @@ class Shape(unittest.TestCase):
             self.assertEqual(json.load(f)["terminal"], {"shift-enter": "send:\x1b\r"})
 
     def test_the_icons_are_the_ones_the_mod_draws(self):
-        """icons/ holds each icon the mod's views name (icon("name"), or its name passed on to it), or a network's mark
-        names (icons.js's NETWORKS, which networkMark draws), and no other; the styleguide shows them all, so it names
-        none."""
+        """icons/ holds each icon the mod's views name (icon("name"), its name passed on to it, or ICONS.name), or a
+        network's mark names (icons.js's NETWORKS, which networkMark draws), and no other; the styleguide shows them
+        all, so it names none."""
         names = {name.removesuffix(".svg") for name in os.listdir(os.path.join(MOD, "icons", "lucide"))}
         code = ""
         for name in os.listdir(MOD):
@@ -179,7 +181,8 @@ class Shape(unittest.TestCase):
             networks = json.loads(re.search(r"^export const NETWORKS = (\{.*?^\});$", f.read(), re.M | re.S).group(1))
         marks = {os.path.basename(one["icon"]).removesuffix(".svg") for one in networks.values() if one["icon"]}
         self.assertIn("networkMark(", code)
-        self.assertEqual(names - set(re.findall(r'"([\w-]+)"', code)) - marks, set(), "not drawn: delete it")
+        named = set(re.findall(r'"([\w-]+)"', code)) | set(re.findall(r"\bICONS\.(\w+)", code))
+        self.assertEqual(names - named - marks, set(), "not drawn: delete it")
         self.assertEqual(set(re.findall(r'\bicon\("([^"]+)"', code)) - names, set(), "no such file in icons/")
 
     def test_the_dock_first_opens_at_its_ideal_width_and_keeps_the_width_dragged(self):
@@ -239,31 +242,34 @@ class Shape(unittest.TestCase):
         self.assertIn('.border_color(t.ansi3 + "59").bg(t.chrome)', card)
         self.assertEqual(re.findall(r"\.bg\(t\.background\)", chat + card), [])
 
-    def test_chats_and_more_stand_at_the_tab_bars_end_over_the_dock_whose_tabs_and_rail_are_its_views(self):
-        """As center-chat.html's: the dock's text tabs are its views; Chats (Lucide's sparkle), More and » stand at the
-        tab bar's end, open or folded, so the rail has the views and the terminal alone."""
+    def test_the_dock_has_its_views_then_the_star_as_the_tuis_row_and_more_stands_at_the_tab_bars_end(self):
+        """As the TUI's row: the dock's icon tabs are its views, then the ✦ (Lucide's sparkle) that opens Chats in the
+        view's place, one table of icons with its rail; More and » stand at the tab bar's end, open or folded."""
         panel = pathlib.Path(MOD, "panel.js").read_text(encoding="utf-8")
         tabs = pathlib.Path(MOD, "tabs.js").read_text(encoding="utf-8")
         end = tabs[tabs.index("export const barEnd"):tabs.index("export class TabsView")]
-        self.assertLess(end.index('"bar-chats", "sparkle"'), end.index('"bar-more", "ellipsis"'))
+        self.assertNotIn("sparkle", tabs)                       # the ✦ has one home: the dock
         self.assertLess(end.index('"bar-more", "ellipsis"'), end.index("panelToggle("))
+        self.assertIn('const STAR = "chats";', panel)
         dock = panel[panel.index("export function dockTabs"):panel.index("export function liveDockTabs")]
-        self.assertIn("views.map((id) => [id, TAB_PX.get(id) ?? 0])", dock)  # the views alone, in their order
-        railed = re.findall(r'\["(\w+)", "([\w-]+)", "\w+"\]', panel[panel.index("const RAILED"):])[:6]
-        self.assertEqual(railed, [("files", "files"), ("search", "search"), ("changes", "git-branch"),
-                                  ("issues", "circle-dot"), ("agent", "bot"), ("terminal", "square-terminal")])
-        self.assertIn('mark: id === "agent" ? agentMark(agent, 14) ?? icon("bot") : null', dock)    # its agent's icon
+        self.assertIn("tabFit(px, [...views, STAR], [lit, STAR])", dock)  # the views, then the ✦
+        railed = re.findall(r'\[("\w+"|STAR), "([\w-]+)", "\w+"\]', panel[panel.index("const MARKS"):])[:7]
+        self.assertEqual(railed, [('"files"', "files"), ('"search"', "search"), ('"changes"', "git-branch"),
+                                  ('"issues"', "circle-dot"), ('"agent"', "bot"), ("STAR", "sparkle"),
+                                  ('"terminal"', "square-terminal")])
+        self.assertIn("mark: icon(name, TAB_ICON)", dock)      # every tab the rail's icon, Agent the TUI's robot too
         self.assertNotIn("groupHead", panel)
 
-    def test_a_count_hangs_off_its_icon_on_the_rail(self):
+    def test_a_count_hangs_off_its_icon_on_the_rail_and_the_docks_row(self):
         """A badge coming, going or growing never moves its own icon, its name or another button: it hangs off the
         icon's corner out of the flow (parts.js's countBadge, absolute), as VS Code's activity bar has it."""
         parts = pathlib.Path(MOD, "parts.js").read_text(encoding="utf-8")
-        at = parts.index("export function iconTab")
-        body = parts[at:parts.index("\n}\n", at)]
-        self.assertIn("countBadge(t, count", body)
-        self.assertNotIn("badge(t,", body)
-        self.assertIn("export const countBadge = (t, count, x, y, spot = badgeSpot(x, y)) => div().absolute()", parts)
+        panel = pathlib.Path(MOD, "panel.js").read_text(encoding="utf-8")
+        for source, start in ((parts, "export function iconTab"), (panel, "const viewTab")):
+            body = source[source.index(start):source.index("\n\n", source.index(start))]
+            self.assertIn("countBadge(t, count", body)
+            self.assertNotIn("badge(t,", body)
+        self.assertIn("export const countBadge = (t, count, inset, at = badgeSpot(inset)) => div().absolute()", parts)
 
     def test_every_script_has_its_types_checked(self):
         # the app loads JavaScript only; // @ts-check has an editor (and tsc) check it against the app's own types

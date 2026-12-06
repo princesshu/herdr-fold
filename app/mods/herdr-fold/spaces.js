@@ -11,8 +11,7 @@ import { atHome, avatarFill, CENTRED, folderKey, HOME_NAME, homeFirst, homeId, h
   LIST, listHeight, nested, NETWORKS_FOLDED, NETWORKS_SEEN, nextWaits, placeKey, placeLabel, spaceColor, spaceColors,
   spaceLabel, spacesItems, spaceWaits, toAddWords, toggleUnread, hovering, waited, withHomes }
   from "./logic.js";
-import { openMachines } from "./panel.js";
-import { GAP, icon, iconButton, listHead, networkMark, stateMark } from "./parts.js";
+import { icon, iconButton, listHead, networkMark, stateMark } from "./parts.js";
 
 const WAITS = "herdr-fold.waits";                  // each agent waiting on you: since when, and Cmd + Shift + U's mark
 export const FOLDED = "herdr-fold.machines-folded";       // the machines whose spaces are folded away
@@ -399,9 +398,8 @@ export class SpacesView {
    * networks FOLDED. @param {Group[]} groups @param {any} [seen] @param {any} [folded] */
   draw(t, groups, seen = shared(NETWORKS_SEEN) ?? null, folded = shared(NETWORKS_FOLDED)) {
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)               // the left sidebar's level
-      .child(listHead(t, "Spaces", h_flex().gap(GAP).child(iconButton(t, "spaces-machines", "waypoints", "Machines",
-        () => openMachines())).child(iconButton(t, "space-new", "plus", "New space",
-        () => void newSpace().catch(() => {})))))
+      .child(listHead(t, "Spaces", iconButton(t, "space-new", "plus", "New space",
+        () => void newSpace().catch(() => {}))))
       .child(this.list(t, groups, seen, folded));
   }
 

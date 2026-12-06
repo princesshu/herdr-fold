@@ -15,6 +15,7 @@ import { appMachines, graphPipe, importCommand, lastLine, lookFlags, machineComm
   NOTE_MS, said, SETUP_FILE, setupFolder } from "./logic.js";
 import { panelSurface } from "./menus.js";
 import { actButton, appZoom, BUTTON, codeFont, icon, networkMark, PAD, viewId } from "./parts.js";
+import { tellMachines } from "./panel.js";
 import { addMachine, showInSpaces } from "./sidebar.js";
 import { agentWaits } from "./spaces.js";
 
@@ -109,8 +110,8 @@ export class MachinesView {
   }
 
   /** The networks looked at on this Mac and drawn by core: the list and the app's own machines, what runs there, those
-   * herdr keeps (lookFlags()); LOGIN a login to each (the status check, on a press alone), NOW Check now's machine. One
-   * at a time. @param {boolean} login @param {string | null} [now] */
+   * herdr keeps (lookFlags()); LOGIN a login to each (the status check, on a press alone), NOW Check now's machine; the
+   * notices the look claimed said. One at a time. @param {boolean} login @param {string | null} [now] */
   look(login, cx, now = null) {
     if (this.busy) return;
     Object.assign(this, { busy: true, checking: login, asked: now });
@@ -128,6 +129,7 @@ export class MachinesView {
         const done = await exec(name, args, { cwd: home(), timeout: login || now ? CHECK_MS : LOOK_MS });
         if (done.code !== 0) throw new Error(lastLine(done) || `exit ${done.code}`);
         Object.assign(this, { found: JSON.parse(done.stdout), error: null, logged: login, folder });
+        tellMachines(this.found);
       } catch (e) {
         this.error = said(e);
       } finally {

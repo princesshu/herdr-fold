@@ -28,10 +28,10 @@ space on another machine says `On <machine>: with a later version` in the app.
 
 - The first row names the agent and the folder, `Claude in lumen-api ⌄`. A press on it (the TUI: Enter too) opens
   `Agents on this computer`: the installed agents, ✓ on the one shown, each with its plan's word (`Max`, `Plus`,
-  `API key`; never an e-mail) where the agent tells one, or `sign in` in yellow where it says it is signed out. A pick
-  makes the whole panel that agent's. Under a rule, dim, `Not installed`: the agents herdr-fold knows that are not on
-  this machine; a pick shows how that one is installed, and the space keeps its agent. Narrow, a plan's word goes before
-  a name is cut. The list's words are core's (`agent_state.py`'s `listed()`).
+  `API key`, a company's `Team`, `Business`, `Enterprise`; never an e-mail) while it is signed in and tells one; signed
+  out, none. A pick makes the whole panel that agent's. Under a rule, dim, `Not installed`: the agents herdr-fold knows
+  that are not on this machine; a pick shows how that one is installed, and the space keeps its agent. Narrow, a plan's
+  word goes before a name is cut. The list's words are core's (`agent_state.py`'s `listed()`).
 - Under it, muted, the model, the effort and what the agent starts with of its window: `Opus 5.5 · High · starts at
   34.2k of 1M`, measured from the first turn of the folder's newest chat, `starts at ~21.9k` estimated where the
   folder has none. A press on the model or the effort opens their form.
@@ -150,7 +150,9 @@ Codex's are its newest chat's. A limit past its reset is left out. What the stat
 line](usage.md#the-status-line). Each account keeps its own reading: a Claude account in its own `CLAUDE_CONFIG_DIR`
 has its own file in herdr-fold's `limits` folder (named by its folder's hash, the folder kept in it), its own Claude
 cache (its folder's `.claude.json`) and its own chats, which tell when it last ran. Its plan is what `claude auth
-status` says run with that `CLAUDE_CONFIG_DIR`, as the app's own account's is told without it.
+status` says run with that `CLAUDE_CONFIG_DIR`, as the app's own account's is told without it. Chats lists its chats
+with the default account's, named by the account, and reopens one with its `CLAUDE_CONFIG_DIR`
+([Chats](usage.md#chats)).
 
 ### A row and its properties
 
@@ -452,7 +454,8 @@ account's `projects` too), and a plan's value is never added to an API key's spe
 - For each account on an API key, its month against its budget, with the pace it is on from the month's seventh day
   (`~$18.40 of $50 · on pace for ~$46`; before it, what was spent alone).
 - `By project`, a bar a folder.
-- `Chats` by cost: its space, turns, tokens, the cache's share and its cost.
+- `Chats` by cost, each by its title as Chats has it (any account's): its space, turns, tokens, the cache's share and
+  its cost.
 - `Models`: each with its input, cache write, cache read and output tokens and its cost; one with no price says `no
   price`, never $0.
 - The foot says once where the prices come from: `~ estimated from token counts at Anthropic's and OpenAI's list

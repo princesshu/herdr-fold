@@ -2,14 +2,13 @@
 tokens): each MCP tool call in today's Claude chats (their subagents' too) and Codex chats on this machine, counted by
 its server, each once by its id. Only read; a module of its own, so the graph's helper does not carry it."""
 import calendar
-import glob
 import os
 import re
 import sys
 import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
-from jsonl import obj, open_regular, parse  # noqa: E402
+from jsonl import SUBAGENTS, chat_files, obj, open_regular, parse  # noqa: E402
 
 # what each media service makes (connectors.py's brands), its row's note
 MEDIA = {"bfl": "image", "cartesia": "voice", "elevenlabs": "voice", "fal": "image, video",
@@ -49,10 +48,9 @@ def called(entry):
 def today(home, now=None):
     """Each server's calls since midnight, {its key: calls}."""
     since, found, seen = midnight(now), {}, set()
-    projects = os.path.join(glob.escape(home), ".claude", "projects", "*")
-    for path, mark in [(one, CLAUDE) for one in glob.glob(os.path.join(projects, "*.jsonl")) + glob.glob(
-            os.path.join(projects, "*", "subagents", "agent-*.jsonl"))] + [(one, CODEX) for one in glob.glob(
-            os.path.join(glob.escape(home), ".codex", "sessions", "*", "*", "*", "rollout-*.jsonl"))]:
+    claude = os.path.join(home, ".claude")
+    for path, mark in [(one, CLAUDE) for one in chat_files("claude", claude) + chat_files(
+            "claude", claude, SUBAGENTS)] + [(one, CODEX) for one in chat_files("codex", os.path.join(home, ".codex"))]:
         try:
             if os.stat(path).st_mtime < since:
                 continue

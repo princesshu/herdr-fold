@@ -1,6 +1,6 @@
 """The status line items of Claude Code and Codex, one checkbox list; a group turned off gives the user's own status
 line back. The installer runs it (and its --claude-settings / --claude-restore); --apply skips the questions. Claude's
-line reads statusline.json; Codex's items are written into ~/.codex/config.toml's [tui] status_line."""
+line reads statusline.json; Codex's items go into its config.toml's [tui] status_line (CODEX_HOME's, else ~/.codex)."""
 import glob
 import json
 import os
@@ -12,10 +12,11 @@ import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 from i18n import line, t
+from jsonl import codex_home
 
 HOME = os.path.expanduser("~")
 CONFIG = os.path.join(HOME, ".config", "herdr-fold", "statusline.json")
-CODEX = os.path.join(HOME, ".codex", "config.toml")
+CODEX = os.path.join(codex_home(HOME), "config.toml")         # its CODEX_HOME's, as Codex reads it
 SETTINGS = os.path.join(HOME, ".claude", "settings.json")
 STATE = os.path.join(HOME, ".local", "state", "herdr-fold")
 SAVED = "claude-statusLine.json"                    # an own Claude status line, saved before herdr-fold's went in
@@ -86,7 +87,7 @@ def write_whole(path, text):
 
 
 def has_codex():
-    return bool(shutil.which("codex")) or os.path.isdir(os.path.join(HOME, ".codex"))
+    return bool(shutil.which("codex")) or os.path.isdir(codex_home(HOME))
 
 
 def checkboxes(tty_fd, sections):

@@ -60,7 +60,7 @@ One part goes and the other keeps working: what both use goes with the last.
 
 It never touches your chats (Claude's, Codex's, OpenCode's and Copilot's sessions and their names), herdr's own data, or
 the programs: it prints the `brew uninstall` line for those. Codex keeps the status line items it was given (`[tui]
-status_line` in `~/.codex/config.toml`).
+status_line` in its `config.toml`, its `CODEX_HOME`'s or `~/.codex`'s).
 
 These stay too, because they are yours to keep: the SSH key and the `Host *` block in `~/.ssh/config`, the machines'
 keys in `~/.ssh/known_hosts`, Homebrew's line in `~/.zprofile`, git's commit author and GitHub sign-in, and the

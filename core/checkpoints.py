@@ -10,7 +10,8 @@ import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import statefile  # noqa: E402
-from chats import NOT_A_PROMPT, obj, open_regular, parse, session_files, text, texts_of  # noqa: E402
+from chats import (NOT_A_PROMPT, claude_accounts, claude_root, obj, open_regular, parse, session_files,  # noqa: E402
+                   text, texts_of)
 from locate import find, tool_env  # noqa: E402
 from words import counted  # noqa: E402
 
@@ -85,8 +86,9 @@ def folder_of(path):
 
 
 def claude(session, point):
-    """Claude Code here and the folder chat SESSION ran in; ValueError says what is missing (SESSION and POINT are
-    ids: never an option or a path)."""
+    """Claude Code here, the folder chat SESSION ran in and what Claude runs with there: its account's folder as
+    CLAUDE_CONFIG_DIR where that is another than HOME's .claude. ValueError says what is missing (SESSION and POINT
+    are ids: never an option or a path)."""
     path = session_file(session)
     binary = find("claude")
     if not ID.fullmatch(point):
@@ -98,7 +100,9 @@ def claude(session, point):
     folder = folder_of(path)
     if not folder or not os.path.isdir(folder):
         raise ValueError("the chat's folder is gone")
-    return binary, folder
+    env, config = tool_env(binary), claude_root(path)
+    env.pop("CLAUDE_CONFIG_DIR", None)
+    return binary, folder, {**env, **FLAG, **({"CLAUDE_CONFIG_DIR": config} if claude_accounts().get(config) else {})}
 
 
 def session_file(session):
@@ -112,16 +116,16 @@ def ask(session, point):
     """Claude's dry run of taking chat SESSION's files back to POINT: {files (paths), insertions, deletions}, or
     {error} in Claude's words."""
     try:
-        binary, folder = claude(session, point)
+        binary, folder, env = claude(session, point)
     except ValueError as err:
         return {"error": str(err)}
     request = {"type": "control_request", "request_id": ASK,
                "request": {"subtype": "rewind_files", "user_message_id": point, "dry_run": True}}
     try:
         done = subprocess.run([binary, "-p", "--input-format", "stream-json", "--output-format", "stream-json",
-                               "--verbose", "--strict-mcp-config", "--resume", session], cwd=folder,
-                              env={**tool_env(binary), **FLAG}, input=json.dumps(request) + "\n", capture_output=True,
-                              text=True, encoding="utf-8", errors="replace", timeout=WAIT)
+                               "--verbose", "--strict-mcp-config", "--resume", session], cwd=folder, env=env,
+                              input=json.dumps(request) + "\n", capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=WAIT)
     except (OSError, subprocess.TimeoutExpired) as err:
         return {"error": f"Claude did not answer: {err}"}
     for line in done.stdout.splitlines():
@@ -156,7 +160,7 @@ def restore(session, point, last):
         return asked
     if not asked["files"]:
         return {"error": "The files are already as they were there"}
-    binary, folder = claude(session, point)
+    binary, folder, env = claude(session, point)
     kept = undo_folder(session)
     shutil.rmtree(kept, ignore_errors=True)
     os.makedirs(kept, mode=0o700)
@@ -168,9 +172,9 @@ def restore(session, point, last):
         files.append({"path": path, "copy": copy})
     statefile.write(os.path.join(kept, "undo.json"), {"point": point, "last": last, "files": files})
     try:
-        done = subprocess.run([binary, "-p", "--resume", session, "--rewind-files", point], cwd=folder,
-                              env={**tool_env(binary), **FLAG}, stdin=subprocess.DEVNULL, capture_output=True,
-                              text=True, encoding="utf-8", errors="replace", timeout=WAIT)
+        done = subprocess.run([binary, "-p", "--resume", session, "--rewind-files", point], cwd=folder, env=env,
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=WAIT)
         error = None if done.returncode == 0 else said(done.stderr) or "Claude could not rewind the files"
     except (OSError, subprocess.TimeoutExpired) as err:
         error = f"Claude did not answer: {err}"

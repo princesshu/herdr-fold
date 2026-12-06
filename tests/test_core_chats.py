@@ -17,7 +17,10 @@ from support import PACKAGE, at_once, finished, jsonl, set_env
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
 import chats          # noqa: E402
+import chats_cli      # noqa: E402
 import fileops        # noqa: E402
+import usage          # noqa: E402
+from jsonl import claude_project, claude_project_dir  # noqa: E402
 
 
 def read(path):
@@ -33,11 +36,11 @@ class Chats(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.home)
-        set_env(self, HOME=self.home, CODEX_HOME=None)
+        set_env(self, HOME=self.home, CODEX_HOME=None, CLAUDE_CONFIG_DIR=None)
         self.state = os.path.join(self.home, ".local", "state", "herdr", "plugins", "herdr-fold.sidebar")
 
-    def claude(self, session, *lines, folder="-repo-app", changed=None):
-        path = os.path.join(self.home, ".claude", "projects", folder, f"{session}.jsonl")
+    def claude(self, session, *lines, folder="-repo-app", changed=None, account=".claude"):
+        path = os.path.join(self.home, account, "projects", folder, f"{session}.jsonl")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "a", encoding="utf-8") as f:
             f.write("".join(lines))
@@ -439,13 +442,112 @@ class Deleting(Chats):
         self.assertEqual((chats.archived(self.state), chats.manual_names()), ({"claude:s1"}, {"s1": "Login fix"}))
 
 
+class Accounts(Deleting):
+    """Another Claude account, its own CLAUDE_CONFIG_DIR (~/.claude-work), known once its status line ran there
+    (usage.accounts()'): its chats listed among the default one's under its name, read, copied and deleted in its own
+    folder."""
+
+    def setUp(self):
+        super().setUp()
+        self.work = os.path.join(self.home, ".claude-work")
+        os.makedirs(self.work)
+        self.known = usage.kept_path(self.home, "claude", self.work)
+        os.makedirs(os.path.dirname(self.known))
+        with open(self.known, "w", encoding="utf-8") as f:
+            json.dump({"folder": self.work}, f)                 # as its status line keeps it
+
+    def test_its_chats_are_listed_by_its_name_the_default_ones_as_they_were(self):
+        self.claude("s1", prompt("Fix the login"), changed=100)
+        self.claude("s2", prompt("Price list"), changed=200, account=".claude-work")
+        self.assertEqual([(c.id, c.title, c.account, c.config) for c in chats.local(self.state)],
+                         [("s2", "Price list", "Claude work", self.work), ("s1", "Fix the login", "", "")])
+
+    def test_one_no_longer_known_lists_none(self):
+        self.claude("s2", prompt("Price list"), account=".claude-work")
+        os.remove(self.known)
+        self.assertEqual(self.listed(), {})
+
+    def test_with_herdr_fold_on_it_the_default_ones_are_listed_all_the_same(self):
+        # started with its CLAUDE_CONFIG_DIR, it is the app's own account; ~/.claude stays the default one
+        self.claude("s1", prompt("Fix the login"), changed=100)
+        self.claude("s2", prompt("Price list"), changed=200, account=".claude-work")
+        os.remove(self.known)
+        set_env(self, CLAUDE_CONFIG_DIR=self.work)
+        self.assertEqual([(c.id, c.account) for c in chats.local(self.state)], [("s2", "Claude work"), ("s1", "")])
+
+    def test_the_index_is_kept_as_it_was(self):
+        # an entry is a file's, its account its folder's: one kept before is read on, and none gains a field
+        path = self.claude("s1", prompt("Fix the login"))
+        os.makedirs(self.state)
+        size, changed = os.path.getsize(path), os.path.getmtime(path)
+        with open(os.path.join(self.state, chats.INDEX), "w") as f:
+            json.dump({"version": chats.INDEX_VERSION, "files": {path: {
+                "offset": size, "size": size, "mtime": changed, "prompt": "Kept before", "folder": "/repo/app"}}}, f)
+        work = self.claude("s2", prompt("Price list"), account=".claude-work")
+        self.assertEqual({k: (c.title, c.account) for k, c in self.listed().items()},
+                         {"s1": ("Kept before", ""), "s2": ("Price list", "Claude work")})
+        with open(os.path.join(self.state, chats.INDEX)) as f:
+            kept = json.load(f)["files"]
+        self.assertEqual(sorted(kept), sorted([path, work]))
+        self.assertEqual(sorted(kept[work]), ["folder", "mtime", "offset", "prompt", "size"])
+
+    def test_a_chat_copied_with_its_accounts_folder_is_one_row_the_newest_copys(self):
+        self.claude("s1", prompt("Fix the login"), changed=100)
+        newer = self.claude("s1", prompt("Fix the login"), jsonl({"type": "ai-title", "aiTitle": "Login redirect fix"}),
+                            changed=200, account=".claude-work")
+        self.assertEqual([(c.title, c.account) for c in chats.local(self.state)],
+                         [("Login redirect fix", "Claude work")])
+        self.assertEqual(chats.session_files("claude", "s1")[0], newer)
+
+    def test_it_is_read_copied_and_found_by_its_folder(self):
+        work = self.claude("s2", prompt("Price list"), changed=200, account=".claude-work")
+        default = self.claude("s1", prompt("Fix the login"), changed=100)
+        self.assertEqual(chats.session_files("claude", "s2"), [work])
+        self.assertTrue(chats.markdown(self.listed()["s2"]).startswith("# Price list\n"))
+        self.assertEqual(list(chats.folder_files("claude", "/repo/app")), [work, default])
+
+    def test_it_goes_to_the_trash_from_its_own_folder(self):
+        path = self.claude("s2", prompt("Price list"), account=".claude-work")
+        self.assertEqual(self.delete("claude", "s2"), "Trash")
+        self.assertEqual(os.listdir(self.bin), ["s2.jsonl"])
+        self.assertFalse(os.path.exists(path))
+        self.assertEqual(self.listed(), {})
+
+    def test_each_copy_goes_with_it(self):
+        # its row is the newest copy's: one left behind would list it again
+        copies = [self.claude("s1", prompt("Fix the login"), changed=100),
+                  self.claude("s1", prompt("Fix the login"), changed=200, account=".claude-work")]
+        self.delete("claude", "s1", recycle=lambda path: shutil.move(path, tempfile.mkdtemp(dir=self.bin)))
+        self.assertFalse(any(os.path.exists(path) for path in copies))
+        self.assertEqual(self.listed(), {})
+
+    def test_its_project_folder_linked_out_of_its_folder_is_refused(self):
+        outside = os.path.join(self.bin, "elsewhere")
+        os.makedirs(outside)
+        os.makedirs(os.path.join(self.work, "projects"))
+        os.symlink(outside, os.path.join(self.work, "projects", "-repo-app"))
+        path = self.claude("s2", prompt("Price list"), account=".claude-work")
+        self.assertEqual(list(self.listed()), ["s2"])
+        with self.assertRaises(fileops.Refused):
+            self.delete("claude", "s2")
+        self.assertTrue(os.path.isfile(path))
+
+    def test_the_app_is_told_its_name_and_folder(self):
+        self.claude("s2", prompt("Price list"), account=".claude-work")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            chats_cli.main(["chats_cli.py", "list", "[]", "{}"])
+        self.assertEqual([(c["account"], c["config"]) for c in json.loads(out.getvalue())["chats"]],
+                         [("Claude work", self.work)])
+
+
 class CommandLine(Chats):
     """The app mod's: its answers as JSON on stdout, in the same state folder as the TUI's column."""
 
     def cli(self, *args):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-            code = chats.main(["chats.py", *args])
+            code = chats_cli.main(["chats_cli.py", *args])
         return code, json.loads(out.getvalue()) if code == 0 else None
 
     def test_the_list_marks_the_running_ones_and_names_the_archived(self):
@@ -457,6 +559,21 @@ class CommandLine(Chats):
         self.assertEqual([(c["id"], c["state"], c["pane"]) for c in answer["chats"]],
                          [("s2", "working", "p1"), ("s1", "", "")])            # the newest in the folder runs
         self.assertEqual(answer["archived"], ["claude:s1"])
+
+    def test_the_list_names_each_chats_space_by_the_spaces_given(self):
+        # this Mac's spaces in the app's order (chats.places'): a chat of a folder with none has none, never listed
+        self.claude("s1", prompt("Fix the login"), changed=200)
+        self.claude("s2", jsonl({"type": "user", "isSidechain": False, "cwd": "/old/tidepool",
+                                 "message": {"content": "Tide tables"}}), folder="-old-tidepool", changed=100)
+        spaces = json.dumps([["w1", "/repo/app/", []], ["w2", None, ["/repo/app"]]])
+        self.assertEqual([(c["id"], c["space"]) for c in self.cli("list", "[]", "{}", spaces)[1]["chats"]],
+                         [("s1", "w1"), ("s2", None)])
+        self.assertEqual([c["space"] for c in self.cli("list", "[]", "{}")[1]["chats"]], [None, None])   # Start's
+
+    def test_place_names_the_space_a_folders_chat_opens_in(self):
+        spaces = json.dumps([["w1", "/repo/app", []], ["w2", None, ["/repo/web"]]])
+        self.assertEqual(self.cli("place", "/repo/web", spaces), (0, {"space": "w2"}))
+        self.assertEqual(self.cli("place", "/old/tidepool", spaces), (0, {"space": None}))
 
     def test_the_list_says_how_long_ago_each_changed(self):
         self.claude("s1", prompt("Fix the login"), changed=time.time() - 2 * 3600)
@@ -496,8 +613,36 @@ class CommandLine(Chats):
 
     def test_anything_else_is_a_usage_error(self):
         for args in ((), ("list",), ("list", "{}", "{}"), ("rename", "s1"), ("archive",), ("eat",),
-                     ("delete", "claude", "s1"), ("delete", "claude", "s1", "{}", "{}")):
+                     ("delete", "claude", "s1"), ("delete", "claude", "s1", "{}", "{}"), ("list", "[]", "{}", "{}"),
+                     ("list", "[]", "{}", '[["w1", "/a"]]'), ("list", "[]", "{}", '[["w1", 4, []]]'),
+                     ("place", "/a"), ("place", "/a", '[["w1", null, "/a"]]')):
             self.assertEqual(self.cli(*args)[0], 2, args)
+
+
+class Places(unittest.TestCase):
+    """Chats' one rule, both clients': the space whose group lists the chats started in a folder (invented spaces)."""
+
+    def test_a_folder_is_the_first_space_whose_own_it_is_else_the_first_with_a_pane_there(self):
+        spaces = [["w1", None, ["/repo/app", "/repo/web"]], ["w2", "/repo/web", []],
+                  ["w3", "/repo/docs", ["/repo/app"]]]
+        self.assertEqual(chats.places(spaces), {"/repo/web": "w2", "/repo/docs": "w3", "/repo/app": "w1"})
+
+    def test_only_the_folder_itself_never_one_inside_it(self):
+        # home holds every folder: its space lists home's own chats alone, a worktree's are its own space's
+        where = chats.places([["home", "/Users/dev", ["/Users/dev"]], ["app", "/Users/dev/repo/app", []],
+                              ["tree", None, ["/Users/dev/repo/app/.claude/worktrees/fix"]]])
+        self.assertEqual(where.get("/Users/dev"), "home")
+        self.assertIsNone(where.get("/Users/dev/repo"))
+        self.assertIsNone(where.get("/Users/dev/repo/app/src"))
+        self.assertEqual(where.get("/Users/dev/repo/app/.claude/worktrees/fix"), "tree")
+
+    def test_a_spaces_folder_ending_in_a_separator_is_its_folder_all_the_same(self):
+        self.assertEqual(chats.places([["w1", "/repo/app/", ["/repo/web//", ""]]]), {"/repo/app": "w1",
+                                                                                    "/repo/web": "w1"})
+
+    def test_no_space_no_place(self):
+        self.assertEqual(chats.places([]), {})
+        self.assertEqual(chats.places([["w1", None, []]]), {})
 
 
 class Readers(unittest.TestCase):
@@ -506,7 +651,7 @@ class Readers(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.home)
-        set_env(self, HOME=self.home)
+        set_env(self, HOME=self.home, CLAUDE_CONFIG_DIR=None)
 
     def write(self, rel, text):
         path = os.path.join(self.home, rel)
@@ -516,7 +661,8 @@ class Readers(unittest.TestCase):
         return path
 
     def test_a_folder_maps_to_claudes_project_folder(self):
-        self.assertEqual(chats.claude_project_dir("/Users/a_b/my repo"),
+        self.assertEqual(claude_project("/Users/a_b/my repo"), "-Users-a-b-my-repo")
+        self.assertEqual(claude_project_dir("/Users/a_b/my repo"),
                          os.path.join(self.home, ".claude", "projects", "-Users-a-b-my-repo"))
 
     def test_a_sessions_files_are_found_by_kind(self):
@@ -784,11 +930,11 @@ class OpenCode(unittest.TestCase):
         self.session("ses_a1", 1795600000000, ("user", "Health check"), ("assistant", "In src/health.py."))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertEqual(chats.main(["chats.py", "list", "[]", "{}"]), 0)
+            self.assertEqual(chats_cli.main(["chats_cli.py", "list", "[]", "{}"]), 0)
         self.assertEqual([(c["agent"], c["id"]) for c in json.loads(out.getvalue())["chats"]], [("opencode", "ses_a1")])
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertEqual(chats.main(["chats.py", "markdown", "opencode", "ses_a1"]), 0)
+            self.assertEqual(chats_cli.main(["chats_cli.py", "markdown", "opencode", "ses_a1"]), 0)
         self.assertIn("**OpenCode**\n\nIn src/health.py.", json.loads(out.getvalue())["markdown"])
 
 
@@ -903,12 +1049,12 @@ class Copilot(unittest.TestCase):
         self.session("0cb916db-0001", 1795600000, ("user", "Health check"), ("assistant", "In src/health.py."))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertEqual(chats.main(["chats.py", "list", "[]", "{}"]), 0)
+            self.assertEqual(chats_cli.main(["chats_cli.py", "list", "[]", "{}"]), 0)
         self.assertEqual([(c["agent"], c["id"]) for c in json.loads(out.getvalue())["chats"]],
                          [("copilot", "0cb916db-0001")])
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertEqual(chats.main(["chats.py", "markdown", "copilot", "0cb916db-0001"]), 0)
+            self.assertEqual(chats_cli.main(["chats_cli.py", "markdown", "copilot", "0cb916db-0001"]), 0)
         self.assertIn("**Copilot**\n\nIn src/health.py.", json.loads(out.getvalue())["markdown"])
 
 

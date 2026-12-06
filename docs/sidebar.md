@@ -157,7 +157,10 @@ closes it. Its foot says `g Graph`, `r Refresh`, `s Status`, `u Update` and `Esc
 do yet dim). It looks when it opens and once a minute while open, never in the background, with no login and nothing
 scanned: `core/networks.py`'s look, the app's, and herdr's own list of its machines (a machine herdr is connected to
 whose updates were looked at over half a day ago gets a login of its own for them, unshown). `r` is the app's Refresh: a
-login to each machine (`Checking…` meanwhile), and the look it gives stays till asked again.
+login to each machine (`Checking…` meanwhile), and the look it gives stays till asked again. Where a look finds a
+machine's state turned worse, herdr's own notification says it, once across this view and the app (`lumen-api needs a
+restart`, or `lumen-api: 5 security updates` where none waited), its body the way to it: `Its properties: More ›
+Machines…` ([A machine's restart and updates](remote-machines.md#a-machines-restart-and-updates)).
 
 `g` shows how the machines connect, as a tree in the preview tab (as the Agent view's `g` shows the agent's graph), and
 the view closes; More's Machines graph, under Machines…, opens the same tree without the view (`Loading machines…` on

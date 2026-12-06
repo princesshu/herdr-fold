@@ -51,6 +51,11 @@ test("a reopened chat resumes its session, its mode and effort left as Claude ke
     ["claude", "--resume", SESSION, "--settings", claudeSettings(PYTHON)]);
 });
 
+test("another account's chat runs Claude with its folder as CLAUDE_CONFIG_DIR", () => {
+  assert.deepEqual(claudeArgv({ python: PYTHON, session: SESSION, resume: true, config: "/u/.claude-work" }),
+    ["env", "CLAUDE_CONFIG_DIR=/u/.claude-work", "claude", "--resume", SESSION, "--settings", claudeSettings(PYTHON)]);
+});
+
 test("a session id, a model, a mode and an effort Claude does not know are refused, never passed on", () => {
   for (const bad of [{ session: "--dangerously-skip-permissions" }, { session: SESSION, mode: "bypassPermissions" },
     { session: SESSION, effort: "ultra" }, { session: SESSION, model: "--dangerously-skip-permissions" }]) {

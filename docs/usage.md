@@ -96,8 +96,9 @@ agents item opens the same list ([Waiting for you](app.md#waiting-for-you)).
 An agent in another tab that starts waiting on you says so once, in herdr's own toast at the bottom right:
 `claude needs attention` (blocked) or `claude finished` (done), with its space and tab; never for the tab in front (off
 and on in the sidebar's Settings, Notifications). herdr's sounds stay off (`[ui.sound]` in
-`~/.config/herdr/config.toml`: `enabled = true` there plays them). The sidebar's Chats button has a dot while a chat
-there asks you something.
+`~/.config/herdr/config.toml`: `enabled = true` there plays them); herdr-fold's own notes, as an update's, play none
+either way. In the Herdr app, Sound in [Settings](app.md#settings), off by default, turns its sounds on. The
+sidebar's Chats button has a dot while a chat there asks you something.
 
 ![The Spaces list: lumen-api's Claude done and waiting 2 minutes, tidepool's blocked and waiting 34 minutes, beside
 their names](../assets/screenshots/tui-waiting.webp)
@@ -153,8 +154,9 @@ an API key, about what was spent. A narrower pane drops it right after a model's
 anything is counted. Codex's line is Codex's own and has no such item; what Codex cost is in
 [the Usage view](harness.md#the-usage-view).
 
-Claude's line is drawn by `~/.config/herdr-fold/statusline.py`; Codex's is its own `[tui] status_line` setting in
-`~/.codex/config.toml`, where your own items are kept. The choice carries over to the remote machines.
+Claude's line is drawn by `~/.config/herdr-fold/statusline.py`; Codex's is its own `[tui] status_line` setting in its
+`config.toml` (its `CODEX_HOME`, else `~/.codex`), where your own items are kept. The choice carries over to the remote
+machines.
 
 The weekly reset is written as the machine writes hours: `Monday 13:00`, or `Monday 1pm` with 12 hours (a Mac's
 Language & Region, Windows' short time, else the locale's). The line asks once a day and keeps the answer in
@@ -276,6 +278,18 @@ Every chat of the spaces under Spaces, running or closed, in the list the sideba
 Each space with a chat is a group, its chevron first; under it each chat with its state's mark, its name, and at the
 right its agent and how long ago, in two columns (the agent's goes in a narrow pane).
 
+The groups stand in the Spaces list's order. A chat stands under the space it was started in: a folder one of the
+space's panes is in (in the Herdr app also the folder the space was made in), never a folder inside it, so home lists
+only the chats started in home itself and a worktree's stand under its own space. A folder with no space has no group:
+open it in a space again and its chats come back. While no space holds a chat the list says `No chats in these
+spaces`, and the filter searches only what is listed.
+
+Every Claude account's chats are listed: `~/.claude`'s, and those of each other account Usage knows (its own
+`CLAUDE_CONFIG_DIR`, known once its status line ran there: [Usage](harness.md#usage)), which say that account's name
+in the agent's place (`Claude work`). Such a chat reopens with its account's `CLAUDE_CONFIG_DIR`, so Claude finds it,
+and its rename, archive, Delete…, Copy chat and checkpoints work as the default account's do. With one account the
+list is as it always was.
+
 The chosen chat's task list stands under its row, as its agent keeps it (Claude's tasks, Codex's plan): Plan, with `Open
 the plan` at its right once a plan mode's plan was approved (in the preview tab, read only, as in the Herdr app);
 Codex's note, two rows at most; the done steps in one row, `✓ 3 done` (→ or a click lists them under it, ← folds them
@@ -304,9 +318,10 @@ name and its archive hold. Not listed: the agents' own helpers (subagents, Codex
 through Claude's Agent SDK (a hook's review of each change, a script's question), which name themselves after the
 chat they work for; `claude -p`'s runs are. Nor what [the Runs view](harness.md#the-runs-view) lists: `codex exec`'s
 runs and Claude's background sessions, which come to Chats once Runs' Open as chat or Remove took them off Claude's
-list. A project folder linked to another's (`~/.claude/projects`) lists its
-chats once. Copy chat leaves out what a compacted chat holds twice: the summary Claude wrote in your place, and the
-messages it kept and wrote again.
+list. A project folder linked to another's (`~/.claude/projects`) lists its chats once, and so does an account's
+folder made as a copy of another's: each chat by its newest copy, which Delete… moves to the Trash with the others.
+Copy chat leaves out what a compacted chat holds twice: the summary Claude wrote in your place, and the messages it
+kept and wrote again.
 
 ### Checkpoints
 

@@ -14,7 +14,8 @@ import { browsable, CHAT_LABEL, CHAT_TAB, changeSides, clipTime, commitRows, dif
   TYPES } from "./logic.js";
 import { Menus } from "./menus.js";
 import { Review } from "./review.js";
-import { actButton, appZoom, BUTTON, chip, choices, icon, iconButton, keepNote, small, viewId } from "./parts.js";
+import { actButton, appZoom, BUTTON, chip, choices, codeSize, icon, iconButton, keepNote, small, viewId }
+  from "./parts.js";
 import { anchorAt, centred, glided, levelChoices, levelLabel, overflows, pagesShown, panned, pdfLayout, pictureLayout,
   placedBoxes, serves, sharpParts, stepped, thumbMoved, thumbs, WHEEL_ZOOM, zoomedAbout, zoomEnds } from "./zoom.js";
 
@@ -887,7 +888,7 @@ export class Preview {
         .when(kind === "+", (e) => e.bg(t.ansi2 + "18")).when(kind === "-", (e) => e.bg(t.ansi1 + "18"))
         .child(div().w(44).flex_none().text_right().text_color(t.dim).child(number === undefined ? "" : String(number)))
         .child(div().flex_1().min_w(0).truncate().child(text));
-    return div().flex_1().min_h(0).relative().font_family(code)
+    return div().flex_1().min_h(0).relative().font_family(code).text_size(codeSize())
       .child(v_virtual_list("diff", this.rows.length, 22, (i) => String(i),
         (range) => this.rows.slice(range.start, range.end).map(row)).size_full())
       .child(Scrollbar.vertical("diff").viewport_from_layout().absolute().inset_0());

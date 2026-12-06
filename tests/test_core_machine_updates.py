@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from support import PACKAGE, set_env, stubs
 
@@ -228,6 +229,76 @@ class WhatIsKept(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 self.assertEqual(machine_updates.main(["machine_updates.py", "command", name]), code)
             self.assertEqual(out.getvalue(), said)
+
+
+class SaidOnce(unittest.TestCase):
+    """A machine's state turned worse, said once whichever client looks: a restart now required, else security updates
+    where none waited; told kept in the store beside its updates."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        set_env(self, HOME=self.tmp)
+
+    @staticmethod
+    def kept(name, restart=False, count=0, security=0):
+        machine_updates.keep_look(name, {"system": "apt", "restart": restart, "because": [], "count": count,
+                                         "security": security, "packages": []}, NOW)
+
+    def test_a_restart_now_required_is_said_once_and_again_after_it_was_done(self):
+        tell = machine_updates.tell
+        self.kept("lumen-api", restart=True)                       # first seen needing one: said
+        self.assertEqual(tell(["lumen-api"]), [{"machine": "lumen-api", "title": "lumen-api needs a restart",
+                                                "tone": "bad"}])
+        self.assertEqual(tell(["lumen-api"]), [])                  # the same state: never again, by either client
+        self.kept("lumen-api", restart=None)                       # a look that told nothing of it: as said
+        self.assertEqual(tell(["lumen-api"]), [])
+        self.kept("lumen-api")                                     # restarted: better, nothing said
+        self.assertEqual(tell(["lumen-api"]), [])
+        self.kept("lumen-api", restart=True)                       # required anew: said anew
+        self.assertEqual([one["title"] for one in tell(["lumen-api"])], ["lumen-api needs a restart"])
+
+    def test_security_updates_where_none_waited_are_said_a_plain_update_or_more_of_them_never(self):
+        tell = machine_updates.tell
+        self.kept("harbor-web", count=4)                           # plain updates: nothing
+        self.assertEqual(tell(["harbor-web"]), [])
+        self.kept("harbor-web", count=9, security=5)
+        self.assertEqual(tell(["harbor-web"]), [{"machine": "harbor-web", "title": "harbor-web: 5 security updates",
+                                                 "tone": "warn"}])
+        self.kept("harbor-web", count=12, security=8)              # more of them: the same state
+        self.assertEqual(tell(["harbor-web"]), [])
+        self.kept("harbor-web", count=3)
+        self.assertEqual(tell(["harbor-web"]), [])
+        self.kept("harbor-web", count=3, security=1)
+        self.assertEqual([one["title"] for one in tell(["harbor-web"])], ["harbor-web: 1 security update"])
+
+    def test_both_at_once_say_the_restart_alone_and_a_machine_off_the_names_or_unseen_nothing(self):
+        self.kept("lumen-api", restart=True, count=9, security=5)
+        self.kept("db-02", restart=True)
+        machine_updates.keep_look("vps-edge", None, NOW)           # tried, never seen
+        self.assertEqual(machine_updates.tell(["lumen-api", "vps-edge", "nowhere"]), [
+            {"machine": "lumen-api", "title": "lumen-api needs a restart", "tone": "bad"}])
+        self.kept("lumen-api", count=9, security=5)                # restarted, the security ones told with it
+        self.assertEqual(machine_updates.tell(["lumen-api"]), [])
+        self.assertEqual(len(machine_updates.tell(["db-02"])), 1)  # left out before: told when named
+        self.assertEqual(machine_updates.kept()["lumen-api"]["updates"]["security"], 5)      # its look kept as it was
+
+    def test_nothing_to_tell_leaves_the_store_unwritten_and_one_that_cannot_be_kept_is_not_said(self):
+        self.kept("lumen-api", count=2)
+        with mock.patch.object(machine_updates.statefile, "update", side_effect=AssertionError("written")):
+            self.assertEqual(machine_updates.tell(["lumen-api"]), [])
+        self.kept("lumen-api", restart=True)
+        with mock.patch.object(machine_updates.statefile, "update", side_effect=OSError("read-only")):
+            self.assertEqual(machine_updates.tell(["lumen-api"]), [])
+        self.assertEqual(len(machine_updates.tell(["lumen-api"])), 1)
+
+    def test_what_was_told_is_checked_as_it_is_read(self):
+        os.makedirs(os.path.dirname(machine_updates.kept_path()))
+        with open(machine_updates.kept_path(), "w") as f:
+            f.write('{"lumen-api": {"updates": {"system": "apt", "restart": true, "count": 0}, "told": "yes"}}')
+        self.assertEqual(len(machine_updates.tell(["lumen-api"])), 1)
+        self.assertEqual(machine_updates.told_state({"restart": 1, "security": True}),
+                         {"restart": False, "security": True})
 
 
 class TheSSHServer(unittest.TestCase):

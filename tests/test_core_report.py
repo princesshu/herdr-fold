@@ -10,9 +10,10 @@ import sys
 import time
 from unittest import mock
 
-from support import PACKAGE, set_env
+from support import PACKAGE, jsonl, set_env
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
+import chats  # noqa: E402
 import prices  # noqa: E402
 import report  # noqa: E402
 import test_core_tokens as made  # noqa: E402
@@ -457,6 +458,15 @@ class Accounts(Used):
         for key in ("claude:0123", "claude:0123456789AB", "codex:0123456789ab"):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 self.report(agent=key)
+
+    def test_its_chats_go_by_their_titles_as_chats_lists_them(self):
+        # Chats lists its chats with the default one's, so its index holds their titles too
+        self.write(f".claude-work/projects/-Users-dev-tidepool/{WORK}.jsonl", jsonl(
+            {"type": "user", "isSidechain": False, "cwd": TIDEPOOL, "message": {"content": "Chart the tides"}})
+            + jsonl({"type": "ai-title", "aiTitle": "Tide chart"}), mode="a")
+        chats.local(self.chats)
+        titles = {one["session"]: one["title"] for one in self.report("30d", agents=self.agents)["chats"]}
+        self.assertEqual(titles[WORK], "Tide chart")
 
     def test_on_an_api_key_its_own_month_budget_and_spend(self):
         agents = [{**AGENTS[0], "accounts": {self.key: "API key"}}, AGENTS[1]]

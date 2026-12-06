@@ -147,8 +147,9 @@ class ChatFiles(Files):
     def rollout(self, session="c1"):
         return self.write(f".codex/sessions/2026/10/26/rollout-2026-10-26T10-00-00-{session}.jsonl", root=self.home)
 
-    def trash(self, kind, session, path, system="darwin"):
-        return fileops.trash_chat(kind, session, path, home=self.home, system=system, recycle=self.trashed.append)
+    def trash(self, kind, session, path, system="darwin", claude=None):
+        return fileops.trash_chat(kind, session, path, home=self.home, system=system, recycle=self.trashed.append,
+                                  claude=claude)
 
     def test_a_claude_chat_goes_with_its_sub_agents_folder(self):
         path, other = self.chat(), self.chat("s2")
@@ -189,6 +190,17 @@ class ChatFiles(Files):
             with self.assertRaises(Refused, msg=(kind, session, path)):
                 self.trash(kind, session, path)
         self.assertEqual(self.trashed, [])
+
+    def test_another_claude_accounts_chat_is_of_its_own_folder(self):
+        # its CLAUDE_CONFIG_DIR (~/.claude-work): its projects there, the default one's not
+        work, path = os.path.join(self.home, ".claude-work"), self.chat()
+        other = self.write(".claude-work/projects/-work-app/s2.jsonl", root=self.home)
+        self.trash("claude", "s2", other, claude=work)
+        self.assertEqual(self.trashed, [os.path.realpath(other)])
+        for session, chat, folder in (("s1", path, work), ("s2", other, None)):
+            with self.assertRaises(Refused):
+                self.trash("claude", session, chat, claude=folder)
+        self.assertEqual(len(self.trashed), 1)
 
     def test_a_linked_project_folder_gives_the_real_file_once(self):
         path = self.chat()

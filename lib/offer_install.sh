@@ -14,7 +14,7 @@ herdr=${HERDR_BIN_PATH:-herdr}
 if "$herdr" plugin pane open --plugin herdr-fold --entrypoint install --no-focus >/dev/null 2>&1; then
   CATALOG_DIR="$HERDR_PLUGIN_ROOT/src/lang"
   [ -f "$HERDR_PLUGIN_ROOT/lib/i18n.sh" ] && . "$HERDR_PLUGIN_ROOT/lib/i18n.sh" \
-    && "$herdr" notification show "$(t offer.ready)" --body "$(t offer.ready_body)" >/dev/null 2>&1
+    && "$herdr" notification show "$(t offer.ready)" --body "$(t offer.ready_body)" --sound none >/dev/null 2>&1
 else
   rm -f "$mark"
 fi

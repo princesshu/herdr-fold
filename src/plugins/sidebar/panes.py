@@ -19,6 +19,7 @@ from preview import Herdr, quote_powershell  # noqa: E402
 SETTLE = 2.0                  # seconds a pane the plugin closes itself on the way takes to be back
 SIDEBAR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sidebar.py")
 NEW_TAB = 1.5                 # seconds a new tab is left to whatever made it: a builder names its pane or runs in it
+NEW_SHELL = (0.5, 16)         # a new tab's shell not started yet (a busy machine): looked at again so often, so many
 # Spaces' name for the "new" button's workspace while its folder is chosen, its picker's popup's title as a step under
 # way (no folder gives a space this name): the picker builds the chosen folder's workspace and closes this one
 PLACEHOLDER = "New space…"
@@ -299,7 +300,7 @@ def tell(call, state_dir, workspace, wait=time.sleep):
             tabs.setdefault(pane["tab_id"], set()).add(pane.get("label"))
     if not any(panels.closed(state_dir, tab, labels) for tab, labels in tabs.items()):
         return False
-    call("notification", "show", "Closed panels stay closed in their tab", "--body", restore_hint())
+    call("notification", "show", "Closed panels stay closed in their tab", "--body", restore_hint(), "--sound", "none")
     keep(state_dir, told_closed=True)
     return True
 
@@ -314,15 +315,22 @@ def picking(call, workspace):
 
 def new_tab(call, event, state_dir, wait=time.sleep):
     """herdr's tab.created (EVENT): a new tab still one unnamed pane running only a shell after NEW_TAB s (no builder's
-    or preview tab) gets the right column, on every system, but for the "new" button's workspace while Spaces'
-    picker is open in it. The sidebar's pane id, or None."""
+    or preview tab; its shell waited for while it has not started) gets the right column, on every system, but for
+    the "new" button's workspace while Spaces' picker is open in it. The sidebar's pane id, or None."""
     tab = ((event.get("data") or {}).get("tab") or {}).get("tab_id")
     if not tab:
         return None
     workspace = tab.split(":")[0]
     wait(NEW_TAB)
-    found = [p for p in call("pane", "list", "--workspace", workspace).get("panes") or [] if p.get("tab_id") == tab]
-    if len(found) != 1 or found[0].get("label") or state_of(call, found[0]) != "shell" or picking(call, workspace):
+    for _ in range(NEW_SHELL[1] + 1):
+        found = [p for p in call("pane", "list", "--workspace", workspace).get("panes") or [] if p.get("tab_id") == tab]
+        if len(found) != 1 or found[0].get("label"):
+            return None
+        state = state_of(call, found[0])
+        if state is not None:
+            break
+        wait(NEW_SHELL[0])
+    if state != "shell" or picking(call, workspace):
         return None
     return build(call, found[0]["pane_id"], found[0].get("cwd") or os.path.expanduser("~"), state_dir)
 

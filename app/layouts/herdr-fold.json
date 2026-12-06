@@ -3,7 +3,7 @@
   "type": "column",
   "theme": "herdr-fold",
   "font": "herdr-fold Mono",
-  "font_size": 13,
+  "font_size": 12,
   "titlebar": "none",
   "traffic_lights": [
     17,

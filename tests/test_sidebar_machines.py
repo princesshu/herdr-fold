@@ -588,6 +588,28 @@ class View(unittest.TestCase):
         self.assertEqual(self.looked[looks:], [(PACKAGE, os.path.join(self.beside, "machines.txt"), ("now",
                                                                                                     "lumen-api"))])
 
+    def test_a_notice_its_look_claimed_is_herdrs_own_notification_saying_the_way_to_the_machine(self):
+        # core claimed it for this look (machine_updates.tell(): said once, whichever client looked); herdr's
+        # notification takes no press, so its body says where the machine's properties are
+        told = [{"machine": "lumen-api", "title": "lumen-api needs a restart", "tone": "bad"}]
+        self.said = dict(here(), notices=told)
+        app = self.open()
+        shown = [call for call in self.herdr.calls if call[:2] == ("notification", "show")]
+        self.assertEqual(shown, [("notification", "show", "lumen-api needs a restart", "--body",
+                                  "Its properties: More › Machines…", "--sound", "none")])
+        self.said = here()                                   # the next look claimed none: nothing more said
+        app.ask()
+        self.settle(app)
+        self.assertEqual(len([call for call in self.herdr.calls if call[:2] == ("notification", "show")]), 1)
+
+        class Away(Herdr):
+            def call(self, *args):
+                if args[:1] == ("notification",):
+                    raise RuntimeError("herdr is not running")
+                return super().call(*args)
+        self.said = dict(here(), notices=told)
+        self.assertIn("lumen-api", "\n".join(self.rows(self.open(herdr=Away()))))      # the look shown all the same
+
     def test_an_ssh_server_with_a_classical_key_exchange_has_its_row_a_post_quantum_one_none(self):
         app = self.updated()
         got = self.properties(app)

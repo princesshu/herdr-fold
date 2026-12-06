@@ -109,6 +109,7 @@ class SyncNames(unittest.TestCase):
             self.assertEqual(json.load(f), {"s1": {"name": "Colors of fruits", "given": True}})   # naming goes on
         self.assertEqual(len(self.notes), 1)
         self.assertIn(os.path.basename(aside[0]), self.notes[0].get("body", ""))
+        self.assertEqual(self.notes[0].get("sound"), "none")                     # herdr-fold's notes play no sound
 
     def test_a_name_saved_meanwhile_by_another_run_survives(self):
         self.save_names({"s9": {"name": "Kept by the other run", "given": False}})

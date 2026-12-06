@@ -70,7 +70,8 @@ button and the busy spinner. Text is never `dim` (counts, costs, notes, plan wor
 ![The type scale: a view's name, a section, body, a button, a folder, code and icons](../assets/styleguide/type.webp)
 
 Body text is 13, a button's words 12 bold, a folder or a caption 11, a rail's label 10; code is the TUI's
-herdr-fold Mono (`CODE_FONT` in `parts.js`, the layout's), 13 in the preview tab and 11 for a hit's file.
+herdr-fold Mono (`CODE_FONT` in `parts.js`, the layout's), at the terminals' size in the editor and the preview
+tab (`codeSize()`, the layout's 12) and 11 for a hit's file.
 
 ### Spacing, shape and size
 
@@ -195,17 +196,14 @@ palette: in the layout the app's palette key opens this one.
 ### Tab bar
 
 ![The space's tabs: the first named as the space, an agent working there, one waiting, a shell under the pointer,
-one done, Chats, More and » at its end; the end alone: as it first shows, two chats waiting, Chats' list shown, the
-dock a rail](../assets/styleguide/tab-bar.webp)
+one done, More and » at its end; the end alone: as it first shows, the dock a rail](../assets/styleguide/tab-bar.webp)
 
 herdr-fold's own, in place of the app's, under the title row: a tab 28 high, its × on the active one and under the
-pointer, + after the last tab; at its right end, over the dock, the dock's own actions as center-chat.html draws them:
-Chats (✦), More (⋯) and » (« while the dock is a rail), » in the row of the left sidebar's own toggle and never moving.
-Each is an icon button, 4 apart, its tip opening to the left. Chats' dot (ansi3) says chats wait on you, their number in
-its tip ("Chats · 2 waiting"); Chats is in the accent while its list shows. More has no dot (a newer herdr-fold is the
-status bar's to say); its menu opens under it, its tip quiet till the pointer leaves it. A dot is 7, centred on the
-icon's top-right corner as a count's badge sits, ringed 2 in the bar's fill. With the dock a rail the three stay where
-they are, Chats floating its list beside the rail.
+pointer, + after the last tab; at its right end, over the dock, More (⋯) and » (« while the dock is a rail), » in the
+row of the left sidebar's own toggle and never moving. Each is an icon button, 4 apart, its tip opening to the left.
+More has no dot (a newer herdr-fold is the status bar's to say); its menu opens under it, its tip quiet till the pointer
+leaves it. With the dock a rail the two stay where they are. Chats is the dock's own, its ✦ after the views' tabs
+([The dock's tabs](#the-docks-tabs-and-the-search-field)).
 
 ### Status bar
 
@@ -215,66 +213,70 @@ out](../assets/styleguide/status-bar.webp)
 
 The window's foot, herdr-fold's own in place of the app's, as the mockups' `.status`: 28 high on the side's level
 (`chrome`) under a hairline, 16 in and its items 16 apart, 12 in the captions' tone. The machine (This computer; another
-machine its network's mark 14 before it, 6 apart, none for one behind another), the branch, then the agents behind a 6
-px dot: those waiting on you in ansi3, as many as Waiting for you lists (`1 of 3 agents waiting for you`), else those
-working in the accent (`1 agent working`), else how many (`2 agents`) with a dim dot. The machine and the agents are
-presses: 20 high, 6 inside (their words where they were), rounded 4, the hover fill under the pointer; the machine opens
-the Machines tab on it, the agents Waiting for you, the item on the hover fill in the text's color while it is open.
-Waiting for you stands 8 over the item, its left edge on the item's fill, as wide as its rows (240 at least): the
-panels' surface, 4 inside, its name as a list's part (11, `muted`), then its rows as the panels' list has them, 32 high
-(8 over and under a 16 line, 12 in, rounded 6, the first on the hover fill for the keys): the state's mark (yellow
-blocked, teal done), the agent's icon 16, the chat's name, why, the space and the machine 12 in `muted` after it, and
-the wait 12 in ansi3 at the end, 16 after the words; with none, `No agents waiting for you` 12 in `muted` in their
-place. While a run works in the background, `1 run working` after them in the text's color, 20 high, 6 inside,
-rounded 4, the hover fill under the pointer, a press opening the Agents tab on Runs. At its end, only while Herdr has
-one ready, its update: an accent dot (the TUI's More dot's) and `Update ready: herdr-core 0.1.21` or `Update ready:
-Herdr 0.1.16`, 20 high, 6 inside, rounded 4, on the hover fill in the text's color under the pointer, its tip saying
-what a press does (herdr-core updated, the terminals running; Herdr restarted into it); while herdr-core updates, a
-spinner in the dot's place and no press. With neither ready, a newer herdr-fold is the same item, `herdr-fold 0.5.0 is
+machine its network's mark 14 before it, 6 apart, none for one behind another), the branch (240 at most, cut with …),
+then the agents behind a 6 px dot: those waiting on you in ansi3, as many as Waiting for you lists (`1 of 3 agents
+waiting for you`), else those working in the accent (`1 agent working`), else how many (`2 agents`) with a dim dot. The
+machine and the agents are presses: 20 high, 6 inside (their words where they were), rounded 4, the hover fill under the
+pointer; no word wraps; the machine opens the Machines tab on it, the agents Waiting for you, the item on the hover fill
+in the text's color while it is open. Waiting for you stands 8 over the item, its left edge on the item's fill, as wide
+as its rows (240 at least): the panels' surface, 4 inside, its name as a list's part (11, `muted`), then its rows as the
+panels' list has them, 32 high (8 over and under a 16 line, 12 in, rounded 6, the first on the hover fill for the keys):
+the state's mark (yellow blocked, teal done), the agent's icon 16, the chat's name, why, the space and the machine 12 in
+`muted` after it, and the wait 12 in ansi3 at the end, 16 after the words; with none, `No agents waiting for you` 12 in
+`muted` in their place. While a run works in the background, `1 run working` after them in the text's color, 20 high, 6
+inside, rounded 4, the hover fill under the pointer, a press opening the Agents tab on Runs. At its end, only while
+Herdr has one ready, its update: an accent dot (the TUI's More dot's) and `Update ready: herdr-core 0.1.21` or `Update
+ready: Herdr 0.1.16`, 20 high, 6 inside, rounded 4, on the hover fill in the text's color under the pointer, its tip
+saying what a press does (herdr-core updated, the terminals running; Herdr restarted into it); while herdr-core updates,
+a spinner in the dot's place and no press. With neither ready, a newer herdr-fold is the same item, `herdr-fold 0.5.0 is
 out`: its words say what is true (a press updates nothing, it opens Settings at About), so they are not Update ready.
 One item at a time: Herdr, herdr-core, herdr-fold. It is the mod's one sign of an update.
 
 ### The dock's tabs and the search field
 
-![The dock's tabs: Files shown, Changes shown with its count after its name, Search under the pointer, Chats' list in
-the view's place, no Issues off GitHub, a large count short, a narrow card; and the search field with its
-switches](../assets/styleguide/tabs.webp)
+![The dock's tabs: Files shown, Changes shown with its count on its icon, Search under the pointer, Chats' list in
+the view's place, two chats waiting, no Issues off GitHub, a large count short, the narrowest card; and the search field
+with its switches](../assets/styleguide/tabs.webp)
 
-The right panel is a dock as the TUI sidebar: one card, its top level with the tab's, its views' text tabs on top
+The right panel is a dock as the TUI sidebar: one card, its top level with the tab's, its views' icon tabs on top
 (center-chat.html's: 8 over and under them and 6 at the sides, then a hairline: 45 high, the views' stack's header) over
-one view at a time. A tab is as wide as its words: 28 high, 6 inside each side, so the first tab's name stands 12 in as
-the views' words under it, rounded 8 as a control, its name 13 in the muted color; the shown one on `raised` in the
-text's color, the one under the pointer on `hover`; the tabs stand 2 apart, one control (two separate hover backgrounds
-keep 4, `GAP`). Changes' count follows its name, 6 after it, in the accent badge (`badge`): 18 high and at least as
-wide, 4 inside each side, its number 11 semibold; Agent, the fifth, wears its agent's own icon (the app's for the
-program, 14, 6 before its name; Lucide's `bot` while none is known) and, while its setup has a problem, a dot 6 after
-its name, as a tab's state dot: `ansi1` for a failed server, else `ansi3` for one to sign in, the problems in the tab's
-tip; a count is short when large, as the TUI's: as it is
-to 999, then 1.2k, 18k, 1.3m, four characters at most (`shortCount`). While the Chats list shows in the view's place no
-tab is shown, Chats at the tab bar's end lit instead. Past the card's width the last tabs leave, never the shown one
-(`tabFit`, each tab's width as drawn). The tab bar's » folds the dock to its rail, and the dock is open or a rail, never
-hidden. On the rail a count sits in a smaller badge on its icon, as VS Code's activity bar has it (`countBadge`): 14
-high, its number 10, its centre on the icon's top-right corner, out of the flow, so a count coming, going or growing
-moves no icon. More, at the tab bar's end, opens its menu under it: the views with their checks, a rule, About
-herdr-fold.
+one view at a time. A tab is an icon alone, as the TUI's row has its views: a 28 square, rounded 8 as a control, its
+icon 16 in its middle, so the first one stands 12 in as the views' words under it, the rail's icon for the view
+(`files`, `search`, `git-branch`, `circle-dot`; Agent, the fifth, Lucide's `bot`, the TUI's robot, its tip naming
+the agent), in the muted color; the shown one on `raised` in the text's color, the one under the pointer on `hover`; its
+name in its tip; the tabs stand 2 apart, one control (two separate hover backgrounds keep 4, `GAP`). Their signals are
+the rail's, from one definition: Changes' count in the accent badge on its icon, its tip `Changes · 6`; while Agent's
+setup has a problem a dot on its icon's top-right corner, where a count sits (9, ringed 2 in the card's `surface`, as a
+folded side's state dot): `ansi1` for a failed server, else `ansi3` for one to sign in, the problems in its tip (`Agent
+· 1 failed, 1 sign in`); a count is short when large, as the TUI's: as it is to 999, then 1.2k, 18k, 1.3m, four
+characters at most (`shortCount`). After the views, as the TUI's row has its ✦, Chats: Lucide's `sparkle` in a tab of
+the same square, its tip `Chats`; while chats wait on you its dot in `ansi3` on its icon's corner, their number in its
+tip (`Chats · 2 waiting`); while its list shows in the view's place it is the one raised, no view's tab with it. All six
+fit from 192 px; at the open dock's narrowest the last views' tabs leave, never the shown one nor Chats (`tabFit`). The
+tab bar's » folds the dock to its rail, and the dock is open or a rail, never hidden. On the rail and in the row a count
+sits in a small badge on its icon, as VS Code's activity bar has it (`countBadge`): 14 high, its number 10, a digit's
+centre on the icon's top-right corner, a longer count growing to the left over its own icon, never into the next tab;
+out of the flow, so a count coming, going or growing moves no icon. More, at the tab bar's end, opens its menu under it:
+the views with their checks (their names in words), a rule, Close terminal while the tab's terminal shows (else Show
+terminal), as the TUI's More has it, no check, a rule, About herdr-fold.
 
 ### The panel folded to its rail
 
-![The right panel folded to its rail: on GitHub with changes, the terminal shown under the tab; without GitHub or a
-terminal yet; a problem's dot; Changes floating, its icon lit; a view floating beside it, and
-Chats](../assets/styleguide/rail.webp)
+![The right panel folded to its rail: on GitHub with changes, a chat waiting, the terminal shown under the tab;
+without GitHub or a terminal yet; a problem's dot; Changes floating, its icon lit; a view floating beside
+it](../assets/styleguide/rail.webp)
 
 Folded, the dock is a rail of its views' icons (Agent's Lucide's `bot`, a problem of its setup a dot on its corner as
-a folded side's state dot: 9, ringed 2 in `chrome`, red over yellow), those hidden in More's menu left out, as the
-left sidebar folds (Chats and More stay at the tab bar's end), on the side's level as it (`chrome`, rounded 10, its
-first icon 8 in, level with the left dock's); a press floats a view beside it every time, as wide as the dock, 8 left
-of the rail and level with the centre card's top (under the tab bar), its icon lit meanwhile as Terminal's while it
-shows, the keys in it (Esc, its icon again, its × or a press beside it closes it, never one in a menu it opened; another
-rail icon, Terminal, «, More or ✦ closes it and does its own at once; Esc in its view's field or list is that view's
-first), its head dragging it, the grip at its foot sizing it
-(12 high, a 24 × 4 bar in the border's color, muted under the pointer, the accent while dragged, the resize cursor; its
-head and three rows at least, the rail's height at most, a double click its tallest or back); Chats, from the tab bar's
-✦, floats with its filter taking the keys, ✦ lit. Terminal shows or hides
+a folded side's state dot: 9, ringed 2 in `chrome`, red over yellow), those hidden in More's menu left out, then Chats
+(Lucide's `sparkle`, its dot in `ansi3` while chats wait on you, their number in its tip) and Terminal, as the left
+sidebar folds (More stays at the tab bar's end), on the side's level as it (`chrome`, rounded 10, its first icon 8 in,
+level with the left dock's). Chats opens the dock on its list, as the TUI's rail does. A press floats a view beside it
+every time, as wide as the dock, 8 left of the rail and level with the centre card's top (under the tab bar), its icon
+lit meanwhile as Terminal's while it shows, the keys in it (Esc, its icon again, its × or a press beside it closes it,
+never one in a menu it opened; another rail icon, Chats, Terminal, « or More closes it and does its own at once; Esc in
+its view's field or list is that view's first), its head dragging it, the grip at its foot sizing it (12 high, a 24 ×
+4 bar in the border's color, muted under the pointer, the accent while dragged, the resize cursor; its head and three
+rows at least, the rail's height at most, a double click its tallest or back). Terminal shows or hides
 the tab's terminal under the tab, a card 8 under the tab's, the centre's width, 240 high at first and as dragged after
 (as VS Code's panel); while it shows, Terminal is lit: the selected square, its icon and name in the accent. A tab with
 no terminal shows no card there, Terminal unlit with its tip.
@@ -302,8 +304,8 @@ the button's, above the button where it does not fit under it (the chat's bar), 
 click; it lays over what is below it, and a press beside it closes it. The TUI's menus open the same way.
 A button that opens a list to choose from (Commit's modes, a new chat's agent) carries ⌄ at its right end;
 one that acts at once carries none, nor do the chat's model and mode chips, as center-chat.html draws them. A rule
-parts a menu's kinds of line, as the dock's More its views from About herdr-fold. A line that opens a window ends in
-…, but About.
+parts a menu's kinds of line, as the dock's More its views, Close terminal and About herdr-fold. A line that opens a
+window ends in …, but About.
 A line's note stands at its end, 11 in `muted`, or in its tone's color (a new chat's agent to `sign in`: `ansi3`).
 A line that cannot be chosen now stays in its place in `muted`, its tip saying why (a running chat's Delete…).
 A filter's menu (Issues', Pull requests') is in groups: a group's name 11 `dim` on a 14 line, 6 over and 2 under it,
@@ -365,7 +367,7 @@ The dock's fifth view, as center-chat.html's Agent panel: an agent's setup as la
 | Add | Connectors' +, and Permissions' (a new rule: lit while its form is open): 22 square, rounded 6, Lucide's plus 14 in `muted`, before the costs' column; `raised` with a hairline in the accent while its menu is open. The menu 4 under it, its right edge with the button's, 200 wide, the panels' form (`panelSurface`, `panelRow`: a row 32, its icon 16 in `muted`): `From claude.ai…` under external-link, `By URL…` under link, then each offered service not added yet under its logo 16 (`fal`, `ElevenLabs`, `FLUX`, `Runway`, `Figma`), the form filled |
 | Add form | in the properties' place, their level and padding, 6 apart: the title 20 high (Lucide's link 14 in `muted`, `Add a connector` bold); a field's line 28 high, its label in `muted` in the properties' 64, the field rounded 8 on `canvas` with a hairline, 8 in, the code font 11; the one with the keys edged in the accent, a refused one in `ansi1` with why under the fields, 11; For a two-part switch on `canvas`, 2 in, rounded 6, a part 20 high, 6 in, rounded 4, the chosen one on `raised`, the other in `muted`; `Add and connect` solid (`Adding…` while its command runs), `Cancel` plain |
 | Agent chip | the head's: 26 high, 6 in, rounded 6, its parts 6 apart (the icon 14, the name semibold, `in lumen-api` in `muted`, ⌄ 12 in `dim`); the hover fill under the pointer, `raised` with a hairline in the accent while its list is open |
-| Agents' list | a popover 4 under the chip, 300 wide, the chat bar's panels' form (`panelSurface`, `panelRow`): a group's head 12 semibold in `muted` (12 in, 6 over, 4 under), a row 32 (✓ 12 in the accent on the one shown, whose row stands on `selected`, the agent's icon 16, its name 13, cut where long, 8 apart), at its end its plan's word 12 in `muted`, or `sign in` in `ansi3`; a rule, then `Not installed`: its rows in `muted`, the icon at 0.6. The words are core's (`agent_state.py`'s `listed()`), the TUI's too; narrower than 312 the list is the panel less 12 |
+| Agents' list | a popover 4 under the chip, 300 wide, the chat bar's panels' form (`panelSurface`, `panelRow`): a group's head 12 semibold in `muted` (12 in, 6 over, 4 under), a row 32 (✓ 12 in the accent on the one shown, whose row stands on `selected`, the agent's icon 16, its name 13, cut where long, 8 apart), at its end its plan's word 12 in `muted` while signed in; a rule, then `Not installed`: its rows in `muted`, the icon at 0.6. The words are core's (`agent_state.py`'s `listed()`), the TUI's too; narrower than 312 the list is the panel less 12 |
 | No setup to show | in the layers' place, centered, 24 in, 8 apart: the agent's icon 28, the title 13 semibold, the words 12 in `muted`, 272 wide at most, a line 18; an install line in the code font 11 on `canvas`, 28 high, rounded 6, Copy its icon button (a check for 2 s once copied); Sign in 26 high, 12 in, rounded 8, 12 bold on `solid`; `Open its page` 12 in `muted` with Lucide's external-link 12; the last line 11 in `muted` |
 
 | Form | under the row's lines (one with no row, the head's, the +'s, Hooks' head's: alone in the properties' frame), the properties' 6 apart, core's words (`harness.py`'s plan): a line 28 high, or as high as its control wraps, its label in `muted` in the lines' 64 (none on a form of one control); a switch 28 × 16 at its line's end (`toggle`); a field as the add form's (28 high, rounded 8, the code font 11 on `canvas`, the keys' one edged in the accent); a sandbox's hosts over its field, a line 20: the host in the code font 11, its layer's tag, × 16 square with Lucide's x 12 in `muted` (none on one a rule gives or the organization's); a conflict's ways a list, a row 26 high, 8 in, rounded 6, ✓ 12 in the accent on the chosen one, which is on `raised`, semibold; a hint and a note 11 in `muted`, a sentence; one that cannot be changed is that note alone |
@@ -624,10 +626,9 @@ colors every app mod gives a space), with the TUI's waits: `waiting 12m` in ansi
 sidebar's head, on the tab row's line (as high as the tab bar, under the title row): Herdr's mark and name at its start,
 as the app's own head has them, in the Spaces rows' columns (the mark 18, rounded 4, 16 in over their avatars; the name
 13, semibold, in the text's color, 8 after it); Go to space or tab (the app's picker) and the sidebar's toggle at its
-end, as the mockups draw it, 8 in, the toggle over Spaces' +; Spaces' own head has Lucide's waypoints before its +, 4
-apart (the Machines tab). Under the list the sidebar's foot, as the app's own foot:
-69 high on the side's level under a hairline, Settings and Add machine… each a row 28, 8 in, rounded 8, an icon 14 and
-its name 13, 8 apart, muted, Add machine… dim; Settings opens [Settings](#settings).
+end, as the mockups draw it, 8 in, the toggle over Spaces' +; Spaces' own head has its +. Under the list the sidebar's
+foot, as the app's own foot: 69 high on the side's level under a hairline, Settings and Add machine… each a row 28, 8
+in, rounded 8, an icon 14 and its name 13, 8 apart, muted, Add machine… dim; Settings opens [Settings](#settings).
 
 Each machine's home is its first row, always. With no space there it is a space's row all the same, in its place and at
 its height, saying nothing is open by being dim: the avatar a 1 px outline in `border` with `~` in `dim` where the
@@ -661,15 +662,16 @@ lumen-api](../assets/styleguide/spaces-networks.webp)
 ### Chats
 
 ![Chats in the dock, in the view's place: by space, the running ones marked in herdr's colors, an OpenCode and a Copilot
-chat among them, its agent's name whole; filtered, one renamed in its row, the archived shown, Delete… asked about in
-its row](../assets/styleguide/chats-list.webp)
+chat among them, its agent's name whole; filtered, one renamed in its row, the archived
+shown](../assets/styleguide/chats-list.webp)
 
-![Chats loading, empty, one archived (said under the list), and not read](../assets/styleguide/chats-states.webp)
+![Delete… asked about in a chat's row; Chats loading, empty, one archived (said under the list), and not
+read](../assets/styleguide/chats-states.webp)
 
 Chats shows in the dock in the view's place, on its card, as a view does: its filter on top takes the keys, 12 from the
 card's edges as every view's field, then the spaces with their chats (a space's row 26 high, a chat's 24, its mark under
-its space's name), their highlight 6 in and their first mark 12, as every list's. Its lit button again, esc in the list
-or its filter, or another button brings the view back, and so does a chat opened from it; esc while a chat is renamed
+its space's name), their highlight 6 in and their first mark 12, as every list's. Its raised ✦ again, esc in the list
+or its filter, or a view's tab brings the view back, and so does a chat opened from it; esc while a chat is renamed
 drops the name only. Delete… is asked in the chat's own row, as Files asks Move to Trash: `Move to Trash?` (11,
 `ansi1`) and two row buttons, Cancel then Move, in the time's place, the name staying and Move's tip saying it whole;
 esc drops the question. On Move the row leaves at once, the rows under it sliding up as a fold's do; a Trash that did
@@ -709,9 +711,10 @@ General: a setting is a row 28 high, its name at the start and its control at th
 few, `choices`, Chat or Terminal), what it steers under it, 8 down, 12 on a 16 line in the dim color, 360 wide at
 most.
 
-Notifications: An agent waits on you, a checkbox as About's (every yes or no's: 16, rounded 4, the accent while on),
-its note under it, then Herdr app alerts, 16 under it, a row of the sections' list's kind (muted, the hover's fill, a
-dim external-link at its end, as each row that opens the app's own Settings) that opens the app's Settings at Alerts.
+Notifications: An agent waits on you and Sound under it, 16 apart, each a checkbox as About's (every yes or no's: 16,
+rounded 4, the accent while on) with its note under it as General's, then Herdr app alerts, 16 under them, a row of the
+sections' list's kind (muted, the hover's fill, a dim external-link at its end, as each row that opens the app's own
+Settings) that opens the app's Settings at Alerts.
 
 About: the name (20, bold) and the version line (muted); the state's row, 36 high whatever it says (a mark, ✓ in the
 done color or ↑ in the accent, else none; its words, when it looked under them, 12 and dim; its buttons, the app's

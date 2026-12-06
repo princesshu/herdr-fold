@@ -180,7 +180,8 @@ For either part:
   herdr-fold's own Hosts, once a machine has several routes or is reached through another) and `setup-folder`, where the
   `herdr-fold` folder is (for Add a machine, the Machines view and the app's Machines tab); with the TUI, its plugins
   too.
-- Claude Code's `statusLine` in `~/.claude/settings.json`, and Codex's `[tui] status_line` in `~/.codex/config.toml`.
+- Claude Code's `statusLine` in `~/.claude/settings.json`, and Codex's `[tui] status_line` in its `config.toml` (its
+  `CODEX_HOME`, else `~/.codex`).
 - `~/.cache/herdr-fold/`: the preview's helpers, compiled the first time a PDF, an SVG, a page, a video or an audio
   file is shown.
 - `~/.local/share/herdr-fold`: only when installed from herdr's marketplace, the package itself: herdr keeps its

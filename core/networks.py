@@ -1089,10 +1089,10 @@ def status(argv):
     return 0
 
 
-def machines_json(argv, more=()):
+def machines_json(argv, more=(), tell=False):
     """LIST TAILSCALE NETBIRD ZEROTIER WIREGUARD [--login] [--now=NAME] [--connected=NAME,…] [-- SSH_OPTION…]: as JSON,
     each network's state, rung and offer, each machine's (the list's, then MORE) network, routes, key, why, figures, SSH
-    server and updates as kept; logins: docs/remote-machines.md's (a network's state read again right after one)."""
+    server, updates as kept; TELL its notices; logins: docs/remote-machines.md's (a network's read again after one)."""
     listed, binaries, flags, options = arguments(argv)
     for one in more:
         if all(one["name"] != other["name"] for other in listed):
@@ -1123,24 +1123,26 @@ def machines_json(argv, more=()):
                       "routes": [dict(route, network=probe.network(machine, route, found)[0])
                                  for route in machine["routes"]],
                       "ssh": mine.get("ssh"), "updates": mine.get("updates")})
+    notices = machine_updates.tell([machine["name"] for machine in listed]) if tell else []
     print(json.dumps({"checked": probe.now, "machines": shown,
                       "networks": {kind: {"installed": one["installed"], "state": one["state"],
                                           "why": client_rung(kind, found), "offered": offered(kind, one, listed)}
-                                   for kind, one in found.items()}}))
+                                   for kind, one in found.items()}, "notices": notices}))
     return 0
 
 
 def here_json(argv):
-    """LIST [--login] [--now=NAME] [--connected=NAME,…] [NAME TARGET]…: machines_json()'s for the Herdr app and the
-    TUI's view: this Mac's clients found here, the app's own machines (at most SHOWN) read after the list's; a login
-    with machines.sh's options only where machines_json() makes one (a flag of no shape is none)."""
+    """LIST [--login] [--now=NAME] [--connected=NAME,…] [NAME TARGET]…: machines_json()'s with its notices, for the
+    Herdr app and the TUI's view: this Mac's clients found here, the app's own machines (at most SHOWN) after the
+    list's; a login with machines.sh's options only where machines_json() makes one (a flag of no shape is none)."""
     flags = list(itertools.takewhile(lambda one: one.startswith("--"), argv[1:]))
     named = lambda words: all(NAME.fullmatch(one) for one in words.split(","))        # noqa: E731
     given = [one for one in flags if one == "--login" or one.startswith("--now=") and named(one[len("--now="):])
              or one.startswith("--connected=") and named(one[len("--connected="):])]
     found, pairs = here(), argv[1 + len(flags):1 + len(flags) + 2 * SHOWN]
     more = [one for one in map(app_machine, pairs[::2], pairs[1::2]) if one]
-    return machines_json([argv[0], *(found[kind] or "" for kind in CLIENTS), *given, "--", *LOGIN_OPTIONS], more)
+    return machines_json([argv[0], *(found[kind] or "" for kind in CLIENTS), *given, "--", *LOGIN_OPTIONS], more,
+                         tell=True)
 
 
 def main(argv):

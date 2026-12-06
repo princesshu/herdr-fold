@@ -19,6 +19,9 @@ export const GAP = 4;              // between two hover backgrounds side by side
 export const CODE_FONT = "herdr-fold Mono";
 /** @returns {string} */
 export const codeFont = () => /** @type {any} */ (layout())?.font ?? settings().font_family ?? CODE_FONT;
+/** Code's size as the terminals': the shown layout's (herdr-fold's 12), else the person's, else 12.
+ * @returns {number} */
+export const codeSize = () => Number(/** @type {any} */ (layout())?.font_size ?? settings().font_size ?? 12);
 /** The app's zoom now: what is set (a place, a size, a path's point) is drawn that many times as large, what is
  * measured (on_size_change's, a pointer's) is the window's own px. */
 export const appZoom = () => Number(settings().zoom ?? 1);
@@ -91,25 +94,21 @@ const INSET = new Set(["elevenlabs"]);    // brands whose tall mark at full size
 const INSET_BY = 4;                       // px such a mark is drawn smaller, centred in its square
 
 export const BUTTON = 26;          // an icon button's square
-export const DOT = 7, RINGED = DOT + 4;  // an icon button's dot, ringed 2 round, its centre on the icon's corner
 export const INDENT = 6 + 14 + 6;  // a row's content under its section's name: the head's padding, chevron and gap
 
 /** An icon (NAME) button, 26 square, TIP its tip (LEFT: to its left, as the bar's end has them; null: none); its press
- * (PRESS gets it) never drags what it sits on; LIT in the accent, OFF dim and not pressed (an end reached); DOT a mark
- * in that color on its icon's top-right corner, ringed in the bar's fill. @param {IconName} name @param {any} act */
+ * (PRESS gets it) never drags what it sits on; LIT in the accent, OFF dim and not pressed (an end reached).
+ * @param {IconName} name @param {any} act */
 export const iconButton = (t, id, name, tip, act, { size = 14, color = t.muted, left = false, lit = false, off = false,
-  dot = /** @type {string | null} */ (null), press = /** @type {((e: any) => void) | null} */ (null) } = {}) => {
-  const button = div().id(id).relative().size(BUTTON).flex_none().flex().items_center().justify_center().rounded(6)
+  press = /** @type {((e: any) => void) | null} */ (null) } = {}) => {
+  const button = div().id(id).size(BUTTON).flex_none().flex().items_center().justify_center().rounded(6)
     .text_color(off ? t.dim : lit ? t.accent : color).when(!left && tip !== null, (e) => e.tooltip(String(tip)))
     .when(!off, (e) => e.cursor_pointer().hover((s) => s.bg(t.hover).text_color(lit ? t.accent : t.foreground))
       .on_click((_e, cx) => act(cx)))
     .on_mouse_down("left", (e, cx) => {
       cx.stop_propagation();
       press?.(e);
-    }).child(icon(name, size))
-    .when(Boolean(dot), (e) => e.child(div().absolute().left((BUTTON + size - RINGED) / 2)
-      .top((BUTTON - size - RINGED) / 2).size(RINGED).rounded_full().bg(String(dot)).border_2()
-      .border_color(t.canvas)));
+    }).child(icon(name, size));
   return left && tip !== null ? HoverCard.new(`${id}-tip`).anchor("top_right").open_delay(500).close_delay(0)
     .trigger(button).content(div().mt(4).px(8).py(2).rounded(6).border_1().border_color(t.border)
       .bg(t.popover ?? t.raised).text_size(12).text_color(t.foreground).child(tip)) : button;
@@ -178,30 +177,32 @@ export const fold = (id, open, size = 14, color = undefined, names = ["chevron-r
     .children(names.map((name, n) => icon(name, size).id(`${id}-${n}`).absolute().top_0().left_0()
       .opacity(Number(open) === n ? 1 : 0).spring("opacity", SPRING)));
 
-/** COUNT in a round badge, short when large (1.2k), the accent's: as VS Code's activity bar has them on an icon,
- * BADGE high and at least as wide, its number 10 semibold; after a tab's name HIGH (TAB_COUNT) and its number TEXT.
- * @param {number} count */
-export const badge = (t, count, high = BADGE, text = 10) => div().h(high).min_w(high).px(4).flex().items_center()
-  .justify_center().rounded_full().bg(t.accent).text_color(t.accent_foreground ?? t.background)
-  .text_size(text).line_height(`${high}px`).font_semibold().child(shortCount(count));
+/** COUNT in a round badge on an icon INSET in from its relative box's top and right (logic.js's badgeSpot), short when
+ * large (1.2k), in the accent, BADGE high and at least as wide, its number 10 semibold, as VS Code's; none at 0, out
+ * of the flow, so nothing moves as it comes, goes or grows. @param {number} count @param {number} inset */
+export const countBadge = (t, count, inset, at = badgeSpot(inset)) => div().absolute().top(at).right(at)
+  .when(count > 0, (e) => e.child(div().h(BADGE).min_w(BADGE).px(4).flex().items_center().justify_center()
+    .rounded_full().bg(t.accent).text_color(t.accent_foreground ?? t.background).text_size(10)
+    .line_height(`${BADGE}px`).font_semibold().child(shortCount(count))));
 
-/** COUNT's badge on an icon whose top-right corner is at X, Y in its relative box (logic.js's badgeSpot), none at 0;
- * out of the flow, so the icon, its name and the buttons beside stay as a badge comes, goes or grows.
- * @param {number} count @param {number} x @param {number} y */
-export const countBadge = (t, count, x, y, spot = badgeSpot(x, y)) => div().absolute().left(spot.left).top(spot.top)
-  .when(count > 0, (e) => e.child(badge(t, count)));
+const DOT = 9;                       // px: a tab's state dot, ringed 2
 
-/** A square tab, as the panel heads its views and a folded side shows its panels: CONTENT (a GLYPH square icon), SIZE
- * square, the shown one (ACTIVE) on the selection, a state's DOT at its corner or a COUNT's badge on the icon's; the
- * mouse on it names it (TIP). @param {any} content @param {any} how */
+/** A state's DOT (a color), ringed in RING (the color behind it): at a square tab's top-right corner (the rail's), or
+ * centred on its icon's, INSET in (the dock's flat tabs), as a count's badge. @param {string} dot @param {string} ring
+ * @param {number | null} [inset] */
+export const cornerDot = (dot, ring, inset = null, at = inset === null ? -3 : inset - DOT / 2) => div().absolute()
+  .top(at).right(at).size(DOT).rounded_full().bg(dot).border_2().border_color(ring);
+
+/** A square tab, as a folded side shows its panels: CONTENT (a GLYPH square icon), SIZE square, the shown one (ACTIVE)
+ * on the selection, a state's DOT at its corner or a COUNT's badge on the icon's; the mouse on it names it (TIP).
+ * @param {any} content @param {any} how */
 export function iconTab(t, id, content, { size = 30, glyph = 15, active = false, dot = null, count = 0, tip, act }) {
   return div().id(id).relative().size(size).flex_none().flex().items_center().justify_center().rounded(6)
     .cursor_pointer().tooltip(tip).text_size(15).bg(active ? t.selected : t.raised)
     .text_color(active ? t.foreground : t.muted).hover((s) => s.bg(t.hover)).on_click((_e, cx) => act(cx))
     .child(content)
-    .when(Boolean(dot), (e) => e.child(div().absolute().top(-3).right(-3).size(9).rounded_full()
-      .bg(/** @type {string} */ (dot)).border_2().border_color(t.chrome)))
-    .child(countBadge(t, count, (size + glyph) / 2, (size - glyph) / 2));
+    .when(Boolean(dot), (e) => e.child(cornerDot(/** @type {string} */ (dot), t.chrome)))
+    .child(countBadge(t, count, (size - glyph) / 2));
 }
 
 /** A state's mark, as herdr marks an agent's: a disc in its color (working, blocked, done), a ring when idle, a faint

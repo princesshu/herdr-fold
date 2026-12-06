@@ -332,27 +332,24 @@ test("the properties' words, a pressed chip's and the chosen row's state read 4.
 const MACHINE = [
   { key: "claude", name: "Claude", installed: true, signed_in: true, plan: "Max", login: ["claude", "auth", "login"],
     install: "npm install -g @anthropic-ai/claude-code", page: "https://lumen.example/claude", empty: null,
-    listed: { group: "Agents on this computer", dim: false, word: "Max", tone: null } },
+    listed: { group: "Agents on this computer", dim: false, word: "Max" } },
   { key: "codex", name: "Codex", installed: true, signed_in: false, plan: null, login: ["codex", "login"],
     install: "npm install -g @openai/codex", page: "https://lumen.example/codex",
     empty: { kind: "sign-in", title: "Codex is not signed in" },
-    listed: { group: "Agents on this computer", dim: false, word: "sign in", tone: "warn" } },
+    listed: { group: "Agents on this computer", dim: false, word: null } },
   { key: "gemini", name: "Gemini CLI", installed: false, signed_in: null, plan: null, login: ["gemini"],
     install: "npm install -g @google/gemini-cli", page: "https://lumen.example/gemini",
     empty: { kind: "install", title: "Gemini CLI is not installed" },
-    listed: { group: "Not installed", dim: true, word: null, tone: null } }];
+    listed: { group: "Not installed", dim: true, word: null } }];
 const APP = { claude: { key: "claude", icon: "icons/claude.svg", tint: false },
   codex: { key: "codex", icon: "icons/codex.svg", tint: true } };
 
 test("the agents' list in core's words: the installed first, then the others dim under their head, one checked", () => {
   const here = { group: "Agents on this computer", dim: false }, mark = { icon: null, tint: false };
   assert.deepEqual(agentList([MACHINE[2], ...MACHINE.slice(0, 2)], APP, "claude"), [
-    { key: "claude", name: "Claude", icon: "icons/claude.svg", tint: false, ...here, word: "Max", warn: false,
-      check: true },
-    { key: "codex", name: "Codex", icon: "icons/codex.svg", tint: true, ...here, word: "sign in", warn: true,
-      check: false },
-    { key: "gemini", name: "Gemini CLI", ...mark, group: "Not installed", dim: true, word: null, warn: false,
-      check: false }]);
+    { key: "claude", name: "Claude", icon: "icons/claude.svg", tint: false, ...here, word: "Max", check: true },
+    { key: "codex", name: "Codex", icon: "icons/codex.svg", tint: true, ...here, word: null, check: false },
+    { key: "gemini", name: "Gemini CLI", ...mark, group: "Not installed", dim: true, word: null, check: false }]);
   // one not installed looked at: the check is its own; nothing told yet, or a record core did not word: no rows
   assert.deepEqual(agentList(MACHINE, {}, "gemini").map((a) => [a.key, a.icon, a.check]),
     [["claude", null, false], ["codex", null, false], ["gemini", null, true]]);

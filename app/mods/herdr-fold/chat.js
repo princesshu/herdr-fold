@@ -22,16 +22,16 @@ import { agentRows, groupHead, keepInView, listNote, listWords, panelList, panel
   from "./menus.js";
 import { agentList, checkedOver, chipColors, loginRun, overdue, partColor, plusMenu, signIns, signInTab, switched,
   toneInk, usageAgents } from "./layers.js";
-import { askChats, openAgentPanel, openAgents } from "./panel.js";
+import { openAgentPanel, openAgents, toggleChats } from "./panel.js";
 import { agentMark, brandMark, button, BUTTON, diffBox, fileMark, fold, icon, iconButton, keyCap, ring, savePanel,
   SAVING, spinner, swatch, systemForms, toggle, viewId } from "./parts.js";
 import { showPreview } from "./preview.js";
 import { firstStart } from "./start.js";
-import { notesOn } from "./settings.js";
+import { notesOn, soundsOn } from "./settings.js";
 import { tokens } from "./report.js";
 import { bottomLayout, callWords, CARD_HEAD, clock, connectorRow, planStrip, planWords, RHYTHM as R, setForms,
   signinRow, stepLayout, timeline, timelineMarkdown, userLayout } from "./timeline.js";
-import { CHAT_LABEL, CHAT_TAB, CHAT_WAITS, chatWait, fileIcon, folderGroup, folderSpaces, keepWait,
+import { CHAT_LABEL, CHAT_TAB, CHAT_WAITS, chatWait, fileIcon, keepWait,
   lastLine, said, spaceAt, waiting } from "./logic.js";
 
 const WORKING = 500, IDLE = 2000;     // ms between two reads of the session file, while the agent works and not
@@ -93,14 +93,14 @@ const chatName = (prompt) => {
 };
 
 /** @typedef {{ space: string, agent?: string, session?: string, resume?: boolean, prompt?: string, name?: string,
- *   folder?: string | null, first?: boolean }} NewChat */
+ *   folder?: string | null, config?: string, first?: boolean }} NewChat */
 /** A new chat tab in SPACE (its id): AGENT's chat SESSION in FOLDER (the space's by default), a new one with its first
- * PROMPT, sent at once, or the empty chat (no PROMPT: its agent starts with the first message), or one it resumes;
- * FIRST: the space's first tab. @param {NewChat} chat */
+ * PROMPT, sent at once, or the empty chat (no PROMPT: its agent starts with the first message), or one it resumes
+ * (another Claude account's in its CONFIG, a Chat's); FIRST: the space's first tab. @param {NewChat} chat */
 export function openChat({ space, agent = DRAWABLE[0], session = randomUUID(), resume = false, prompt = "",
-  name = "", folder = null, first = false }) {
+  name = "", folder = null, config = "", first = false }) {
   command("tab.new", { name: name || chatName(prompt), mod: "herdr-fold",
-    props: { part: "chat", space, agent, session, resume, prompt, folder } });
+    props: { part: "chat", space, agent, session, resume, prompt, folder, ...(config ? { config } : {}) } });
   if (first) command("tab.move", { index: 1 });            // the new tab, shown: first of its space
 }
 
@@ -205,13 +205,12 @@ export class Chat {
     this.adapter = ADAPTERS[this.agentKey];
     /** nothing said yet: the empty chat, its agent started by the first message (a prompt given: at once) */
     this.fresh = !props.resume && !props.prompt;
-    /** @type {any[]} the app's agents (knownAgents: its icon, its list); the space's branch, the empty chat's words */
+    /** @type {any[]} the app's agents (knownAgents: its icon, its list) */
     this.known = [];
     /** @type {any} the agents as core tells them (agent_state.py agents): which are to sign in; null: not told */
     this.machine = null;
     /** @type {string | null} why the empty chat's Sign in could not start */
     this.signFailed = null;
-    this.branch = "";
     /** @type {string | null} the model, the mode and the level picked before the agent started: its launch's */
     this.firstModel = null;
     this.firstMode = null;
@@ -256,7 +255,7 @@ export class Chat {
     /** @type {number | null} since when its agent is done and not seen yet; the chat in front since: seen */
     this.doneSince = null;
     this.seen = false;
-    /** @type {string | null | undefined} the wait last told by a sound and a toast; undefined: as kept, if kept */
+    /** @type {string | null | undefined} the wait last told (alert's); undefined: as kept, if kept */
     this.told = undefined;
     this.given = false;                           // its terminal given a pane of its tab by the way out
     /** @type {string | null} the level the slider is on while dragged or stepped, not sent yet */
@@ -421,8 +420,8 @@ export class Chat {
     const resume = Boolean(this.props.resume) || before;
     this.fresh = false;
     const argv = claudeArgv({ python: await this.pythonOn(null), session: this.session, resume,
-      prompt: resume ? "" : prompt, model: this.firstModel ?? undefined, mode: this.firstMode ?? undefined,
-      effort: this.firstEffort ?? undefined, switches: this.switched() });
+      config: this.props.config, prompt: resume ? "" : prompt, model: this.firstModel ?? undefined,
+      mode: this.firstMode ?? undefined, effort: this.firstEffort ?? undefined, switches: this.switched() });
     // --rm: an agent ended (its tab closed, /exit) leaves nothing; it outlives the app quitting all the same
     const done = await hc(["run", "--bg", "--json", "--rm", "--no-parent", "--cwd", folder, "--label",
       `${CHAT_LABEL}=${this.session}`, ...(this.tab ? ["--label", `${CHAT_TAB}=${this.tab}`] : []), "--", ...argv]);
@@ -432,16 +431,11 @@ export class Chat {
     return true;
   }
 
-  /** The empty chat: the keys in its prompt, the space's branch under its words, the app's agents for its list. */
+  /** The empty chat: the keys in its prompt, the app's agents for its list. */
   async empty(cx) {
     this.input.focus();
     cx.notify();
-    const folder = this.props.folder || this.space?.folder;
-    const [branch, known] = await Promise.all([
-      exec("git", ["-C", String(folder), "branch", "--show-current"]).then((done) => (done.code === 0
-        ? done.stdout.trim() : "")).catch(() => ""),
-      knownAgents().catch(() => [])]);
-    [this.branch, this.known] = [branch, known];
+    this.known = await knownAgents().catch(() => []);
     this.readAgents(cx);
   }
 
@@ -562,17 +556,15 @@ export class Chat {
   }
 
   /** The empty chat's agent list, upward from its chip: every agent list's form (menus.js agentRows), core's rows
-   * (agent_state.py's), the installed the RECENT first, one no adapter draws marked terminal; a pick is act()'s.
+   * (agent_state.py's: a plan's word while signed in), the installed the RECENT first; a pick is act()'s.
    * @param {unknown} [recent] */
   agentsPanel(t, recent = shared(RECENT_AGENTS)) {
     const known = Object.fromEntries(this.known.filter((p) => typeof p?.key === "string").map((p) => [p.key, p]));
     const choices = agentChoices(this.known, DRAWABLE, recent, this.machine), order = choices.map((c) => c.key);
     const rank = (/** @type {{ key: string, dim: boolean }} */ row) => (row.dim ? order.length + 1
       : order.includes(row.key) ? order.indexOf(row.key) : order.length);
-    const rows = agentList(this.machine, known, this.agentKey).map((row) => ({ ...row, word: !row.warn
-      && choices.find((c) => c.key === row.key)?.terminal ? "terminal" : row.word }))
-      .sort((a, b) => rank(a) - rank(b)).map((row) => ({ row, act: (/** @type {any} */ cx) => this.act({ kind: "pick",
-        key: row.key }, cx) }));
+    const rows = agentList(this.machine, known, this.agentKey).sort((a, b) => rank(a) - rank(b))
+      .map((row) => ({ row, act: (/** @type {any} */ cx) => this.act({ kind: "pick", key: row.key }, cx) }));
     const none = Array.isArray(this.machine) ? null : listNote(t, "Loading agents…", false, R.inset);
     return this.surface(t, LIST, rows.map(({ row }) => ({ kind: "pick", key: row.key })),
       [...(none ? [none] : []), ...agentRows(t, this, "agent-pick", rows, known)]);
@@ -652,7 +644,7 @@ export class Chat {
 
   /** How the chat waits on you after a look: its card, or its agent asking in its own terminal (blocked, or a dialog's
    * choices at its foot: a trust question) for WAY_OUT ms, else done and not seen yet; kept for the tab bar, Spaces,
-   * Chats and Waiting for you, a question told once by a sound and a toast, the terminal shown for it in front. */
+   * Chats and Waiting for you, a question told once (alert's), the terminal shown for it in front. */
   async asking() {
     const kept = /** @type {any} */ (shared(CHAT_WAITS) ?? {})[String(this.tab)];
     if (this.told === undefined && kept?.address === this.address) {           // a copy drawn anew: as kept
@@ -694,11 +686,11 @@ export class Chat {
     if (JSON.stringify(next) !== JSON.stringify(kept)) setShared(CHAT_WAITS, next);
   }
 
-  /** A new wait told, as Herdr tells an agent's: the blocked sound, and unless the chat is in front a toast (WHAT it
-   * asks, its tab's name) that shows its tab when clicked. @param {string} what */
+  /** A new wait told, as Herdr tells an agent's: the blocked sound while Settings' Sound is on, and unless the chat is
+   * in front a toast (WHAT it asks, its tab's name) that shows its tab when clicked. @param {string} what */
   alert(what) {
     if (!notesOn()) return;                       // Settings' An agent waits on you off: no note, no sound
-    playSound("blocked");
+    if (soundsOn()) playSound("blocked");
     if (this.inFront() && window()?.active) return;
     const tab = spaces().flatMap((s) => s.tabs ?? []).find((c) => c.id === this.tab);
     notify({ title: `${this.adapter.name} needs you`, body: tab ? `${what} · ${tab.name}` : what, level: "error",
@@ -1630,14 +1622,11 @@ export class Chat {
       .when(Boolean(this.address), (e) => e.child(this.bottom(t, code)));
   }
 
-  /** The empty chat's words in its middle, high up, as decisions.html's: New chat, and in the space · its branch;
-   * its agent not signed in, the agents to sign in to under them (signedOut(), signInCard()). */
+  /** The empty chat over its prompt: nothing (the tab says New chat, Spaces the space); its agent not signed in, the
+   * agents to sign in to, high up (signedOut(), signInCard()). */
   welcome(t) {
-    const where = [this.space?.name ?? "", this.branch].filter(Boolean).join(" · "), out = this.signedOut();
-    return v_flex().id("welcome").flex_1().min_h(0).pt(64).px(R.edge).gap(R.pad).items_center()
-      .child(div().text_size(15).font_semibold().child(NEW))
-      .when(Boolean(where), (e) => e.child(div().text_size(12).text_color(t.dim).child(`in ${where}`)))
-      .when(Boolean(out), (e) => e.child(this.signInCard(t)));
+    return v_flex().id("welcome").flex_1().min_h(0).pt(64).px(R.edge).items_center()
+      .when(Boolean(this.signedOut()), (e) => e.child(this.signInCard(t)));
   }
 
   /** The empty chat while its agent is not signed in: no agent taken for granted, every installed one a row of its
@@ -1844,10 +1833,10 @@ export class Chat {
         .on_mouse_down_out((/** @type {any} */ _e, /** @type {any} */ cx) => this.shutMenu(false, cx))));
   }
 
-  /** The clock: this folder's chats, in the dock's Chats list (their one home), its group open and scrolled
-   * to: the space's, else the folder's own, as the list names it. */
+  /** The clock: this folder's chats, in the dock's Chats list (their one home), its space's group open and scrolled
+   * to. */
   history() {
-    askChats({ space: folderGroup(this.folder(), folderSpaces(spaces(), panes())) ?? this.space?.name ?? null });
+    toggleChats({ space: this.space?.name ?? null });
   }
 
   /** The files attached to the next message, chips over what is typed (the plan's Upload): each its type's icon,

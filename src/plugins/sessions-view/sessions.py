@@ -224,7 +224,7 @@ def set_aside_damaged():
         os.replace(names_path(), aside)
     call("notification.show", {"title": "Sessions: the names file could not be read",
                                "body": f"set aside as {os.path.basename(aside)} (its names are kept there); "
-                                       "new names go on"})
+                                       "new names go on", "sound": "none"})
 
 
 def load_names():

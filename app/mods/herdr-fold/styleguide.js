@@ -7,7 +7,8 @@ import { home, knownAgents } from "herdr";
 import { BY_EXTENSION, BY_NAME, FILE, ICONS, NETWORKS } from "./icons.js";
 import { agentsSaid, commitRows, chatRows, diffRows, fieldWidth, findAll, FLOAT_GRIP, floatHeight, foldedSections,
   LIST, listHeight, menuHeight, networksSeen, paletteEntries, paletteKey, PALETTE_NAMED, panelChoices, pushOffer, RAIL,
-  searchRows, SETTINGS, shortCount, TABS_H, updateReady, VIEWS_APP } from "./logic.js";
+  RAIL_BELOW, searchRows, SETTINGS, shortCount, TAB_H, TAB_ICON, TABS_H, terminalChoice, TERMINALS, updateReady,
+  VIEWS_APP } from "./logic.js";
 import { ISSUE_GROUPS, issueSet, PULL_GROUPS } from "./logic.js";
 import { AgentView } from "./agent.js";
 import { AgentsView } from "./agentstab.js";
@@ -45,8 +46,9 @@ const TAB = 540;                    // a specimen of the preview tab, two side b
 const SIDEBAR = 268;                // a specimen as wide as the left sidebar
 const CHAT = 600;                   // a specimen of the chat's column: its prompt, a card, its timeline
 const MENU = 180;                   // a menu's width
-/** A rail's specimen as the layout grounds it (CHILD): RAIL wide, chrome, rounded 10. @param {any} child */
-const onRail = (t, child) => div().w(RAIL).h(380).bg(t.chrome).rounded(10).child(child);
+/** A rail's specimen as the layout grounds it (CHILD): RAIL wide, chrome, rounded 10, as tall as its icons and their
+ * names, 8 under the last as the rail's first icon stands 8 under its top. @param {any} child */
+const onRail = (t, child) => div().w(RAIL).pb(8).bg(t.chrome).rounded(10).child(child);
 const SHOWN = 4;                    // Settings' specimens in a part: two rows of two
 const AGENT_LIST = 240;             // a new chat's agent list (chat.js's)
 const CONTEXT = 430, COMMANDS = 520;  // the Context panel, the / menu (chat.js's)
@@ -78,13 +80,13 @@ const INERT_ISSUES = ["act", "change", "clear", "drop", "load", "open", "openFil
 const INERT_PULLS = ["cancel", "clear", "create", "drop", "load", "look", "open", "openFilters", "start", "toAgent",
   "toggle", "write"];
 const INERT_CHATS = ["ask", "close", "copy", "delete", "load", "look", "open", "pick", "rename", "unask", "watch"];
-const INERT_TABS = { pick: () => {} };       // the dock tabs' clicks
-const INERT_END = { chats: () => {}, more: () => {}, press: () => {}, away: () => {}, fold: () => {} };  // bar end's
-/** The tab bar's end as it first shows: no chat waiting, the dock open, More's menu shut. */
-const END = { waiting: 0, listed: false, open: true, menu: false };
-/** A layout's right dock with Search hidden from More's menu, for its views. */
-const DOCKED = { id: "root", children: VIEWS_APP
-  .map((id) => ({ id, hidden: id === "search" })) };
+const INERT_TABS = { pick: () => {}, chats: () => {} };       // the dock tabs' clicks, the ✦'s
+const INERT_END = { more: () => {}, press: () => {}, away: () => {}, fold: () => {} };  // the bar end's
+/** The tab bar's end as it first shows: the dock open, More's menu shut. */
+const END = { open: true, menu: false };
+/** A layout's right dock with Search hidden from More's menu, for its views, the tab's terminal at its foot. */
+const DOCKED = { id: "root",
+  children: [...VIEWS_APP.map((id) => ({ id, hidden: id === "search" })), { id: TERMINALS }] };
 
 const STAGED = [{ path: "src/lumen/routes/books.py", code: "M" }];
 const CHANGES = [{ path: "docs/api.md", code: "M" }, { path: "src/lumen/pagination.py", code: "?" },
@@ -177,22 +179,22 @@ const OWN = { ...REVIEWED, number: 58, title: "Keep a page past the last one in 
       { kind: "@", old: null, new: null, text: "@@ -30,2 +30,4 @@ def list_books(request):" },
       { kind: " ", old: 30, new: 30, text: "    start = (page - 1) * PAGE" },
       { kind: "+", old: null, new: 31, text: "    end = start + PAGE", threads: [ASKED] }] }] };
+// each in its space (SPACES' lumen-api and harbor-web, as core places it)
 const TALKS = [
   { agent: "claude", id: "s1", title: "Fix the page past the last one", folder: "/work/lumen-api", time: 6,
-    state: "working", pane: "t1", ago: "now" },
+    state: "working", pane: "t1", ago: "now", space: "s1" },
   { agent: "codex", id: "s2", title: "Rate limit the public routes", folder: "/work/lumen-api", time: 5,
-    state: "blocked", pane: "t2", ago: "12m" },
+    state: "blocked", pane: "t2", ago: "12m", space: "s1" },
   { agent: "claude", id: "s3", title: "Document the error format", folder: "/work/lumen-api", time: 4, state: "",
-    pane: "", ago: "2h" },
+    pane: "", ago: "2h", space: "s1" },
   { agent: "claude", id: "s4", title: "Login redirect fix", folder: "/work/lumen-api", time: 3, state: "", pane: "",
-    ago: "1d" },
+    ago: "1d", space: "s1" },
   { agent: "opencode", id: "ses_9a1b2c3d", title: "Shelves as tags, a spike", folder: "/work/lumen-api", time: 1,
-    state: "", pane: "", ago: "3w" },
+    state: "", pane: "", ago: "3w", space: "s1" },
   { agent: "copilot", id: "0cb916db-26aa-40f2-86b5-1ba81b225fd2", title: "Tile cache headers",
-    folder: "/work/harbor-web", time: 1, state: "", pane: "", ago: "4d" },
+    folder: "/work/harbor-web", time: 1, state: "", pane: "", ago: "4d", space: "s2" },
   { agent: "codex", id: "s5", title: "Harbor map tiles", folder: "/work/harbor-web", time: 2, state: "idle",
-    pane: "t5", ago: "5m" }];
-const PLACES = { "/work/lumen-api": "lumen-api", "/work/harbor-web": "harbor-web" };
+    pane: "t5", ago: "5m", space: "s2" }];
 const SPACES = [{ id: "s1", name: "lumen-api", active: true, status: "blocked" },
   { id: "s2", name: "harbor-web", active: false, status: "idle" },
   { id: "s3", name: "notes", active: false, status: null }];
@@ -497,16 +499,16 @@ let chatViews = 0;                    // each drawn list's own slides (ChatsView
 
 /** The Chats list over TALKS with FIELDS (typed, one renamed, the archived shown, loading). */
 function chatsOf(fields = {}) {
-  const view = Object.assign(Object.create(ChatsView.prototype), { slides: `${++chatViews}-`, overlay: "styleguide",
-    items: TALKS, loaded: true, note: null, failed: null, archived: new Set(["claude:s9"]), typed: "",
+  const view = Object.assign(Object.create(ChatsView.prototype), { slides: `${++chatViews}-`, items: TALKS,
+    loaded: true, note: null, failed: null, archived: new Set(["claude:s9"]), typed: "",
     find: InputState.new({ placeholder: "Filter chats" }), opened: new Set(), closed: new Set(), naming: null,
     asking: null, leaving: new Set(), programs: {} }, fields);
   if (view.typed) view.find.set_value(view.typed);
   view.naming?.input.set_value(view.naming.item.title);
   // notes has no chat: left out
-  view.rows = () => chatRows(view.items, ["lumen-api", "harbor-web", "notes"], PLACES, { typed: view.typed,
-    archived: view.archived, showArchived: fields.showArchived === true, opened: view.opened, closed: view.closed,
-    here: "lumen-api", front: new Set(["t1"]) });
+  view.rows = () => chatRows(view.items, SPACES, { typed: view.typed, archived: view.archived,
+    showArchived: fields.showArchived === true, opened: view.opened, closed: view.closed, here: "lumen-api",
+    front: new Set(["t1"]) });
   for (const name of INERT_CHATS) view[name] = () => {};
   return view;
 }
@@ -825,11 +827,12 @@ const CODEX_LAYERS = { head: headOf("Codex", "in tidepool", "GPT-5.2 Codex · Hi
       layer("shield", "git push", { tag: "Global", state: said("ask", "ask") })],
     { summary: [said("1 allow", "allow"), said("1 ask", "ask")] }),
     sectionOf("connectors", "Connectors", 2, "1.2k", [
-      layer("plug", "linear", { tag: "Global", state: said("on", "ok"), tokens: 1200, cost: "1.2k", brand: "linear",
+      layer("plug", "Linear", { tag: "Global", state: said("on", "ok"), tokens: 1200, cost: "1.2k", brand: "linear",
         id: "connector:linear", properties: { lines: [["From", "~/.codex/config.toml", "Global"],
-          ["URL", "mcp.linear.app/mcp", null]], actions: acts(["sign-out", "Sign out", "linear"],
-          ["open", "Open config.toml", "/home/dev/.codex/config.toml"], GRAPHED) } }),
-      layer("plug", "notion", { tag: "Global", state: said("off", "off"), dim: true, brand: "notion" })])] };
+          ["Name", "linear", null], ["URL", "mcp.linear.app/mcp", null]],
+          actions: acts(["sign-out", "Sign out", "linear"],
+            ["open", "Open config.toml", "/home/dev/.codex/config.toml"], GRAPHED) } }),
+      layer("plug", "Notion", { tag: "Global", state: said("off", "off"), dim: true, brand: "notion" })])] };
 // OpenCode in tidepool, as core reads it: its instructions, the model its config sets, a server off and one not
 // checked; no Permissions, no + and no Show in graph (core changes and draws nothing of OpenCode's)
 const OPENCODE_LAYERS = { head: headOf("OpenCode", "in tidepool", "Sonnet 5.5 · High · starts at ~2.1k of 1M", []),
@@ -839,11 +842,11 @@ const OPENCODE_LAYERS = { head: headOf("OpenCode", "in tidepool", "Sonnet 5.5 ·
       layer("file", "~/.config/opencode/AGENTS.md", { tag: "Global", tokens: 900, cost: "900", agents: ["opencode"] }),
       layer("file", "AGENTS.md", { tag: "Project", tokens: 1200, cost: "1.2k", agents: ["opencode"] })]),
     sectionOf("connectors", "Connectors", 2, null, [
-      layer("plug", "docs", { tag: "Project", state: said("not checked", "off"), agents: ["opencode"],
-        id: "connector:docs", properties: { lines: [["From", "opencode.json", "Project"],
+      layer("plug", "Docs", { tag: "Project", state: said("not checked", "off"), agents: ["opencode"],
+        id: "connector:docs", properties: { lines: [["From", "opencode.json", "Project"], ["Name", "docs", null],
           ["URL", "docs.lumen.example/mcp", null]], actions: acts(["open", "Open opencode.json",
           "/work/tidepool/opencode.json"]) } }),
-      layer("plug", "notion", { tag: "Global", state: said("off", "off"), dim: true, brand: "notion",
+      layer("plug", "Notion", { tag: "Global", state: said("off", "off"), dim: true, brand: "notion",
         agents: ["opencode"] })])] };
 // Copilot in harbor-web, as core reads it: its instructions (one for the API's files alone, by its applyTo), the model
 // its settings set, its servers not checked and one off; no Permissions, no + and no Show in graph
@@ -858,11 +861,11 @@ const COPILOT_LAYERS = { head: headOf("Copilot", "in harbor-web", "Sonnet 5.5 ·
       layer("file", "api.instructions.md", { tag: "Project", tokens: 400, cost: "400", agents: ["copilot"],
         note: "when src/api/** is read", dim: true })]),
     sectionOf("connectors", "Connectors", 2, null, [
-      layer("plug", "tiles", { tag: "Project", state: said("not checked", "off"), agents: ["copilot"],
-        id: "connector:tiles", properties: { lines: [["From", ".mcp.json", "Project"],
+      layer("plug", "Tiles", { tag: "Project", state: said("not checked", "off"), agents: ["copilot"],
+        id: "connector:tiles", properties: { lines: [["From", ".mcp.json", "Project"], ["Name", "tiles", null],
           ["Runs", "node tools/tiles-mcp.js", null]], actions: acts(["open", "Open .mcp.json",
           "/work/harbor-web/.mcp.json"]) } }),
-      layer("plug", "linear", { tag: "Global", state: said("off", "off"), dim: true, brand: "linear",
+      layer("plug", "Linear", { tag: "Global", state: said("off", "off"), dim: true, brand: "linear",
         agents: ["copilot"] })])] };
 // Codex where `codex mcp list` gave no list, as core says it: Connectors one dim row, not read, no count
 const UNLISTED = layer("plug", "Codex's servers", { id: "unread:connectors", state: said("not read", "off"),
@@ -1043,14 +1046,14 @@ const NOT_PERMS = ["rules", "skills", "connectors", "subagents"];
 const LOCAL_SKILL = { layers: savedIn("Local", ["Project", "Local"]), when: "From the next session",
   submit: "Save" };
 // the agents on this Mac as core tells them (agent_state.py agents), as agent-picker.html's list: Claude on Max,
-// Codex on Plus, OpenCode and Copilot with nothing to tell, Gemini CLI to sign in, Aider not installed; OVER one
+// Codex on Plus, OpenCode and Copilot with nothing to tell, Gemini CLI signed out, Aider not installed; OVER one
 /** @param {string} key @param {string} name @param {Record<string, any>} [over] */
 const machine = (key, name, over = {}) => {
   const one = { key, name, installed: true, signed_in: true, plan: null, login: [key, "login"],
     install: `npm install -g ${key}`, page: "https://example.com/agent", empty: null, ...over };
   const out = one.signed_in === false;
-  return { ...one, listed: one.installed ? { group: "Agents on this computer", dim: false, word: out ? "sign in"
-    : one.plan, tone: out ? "warn" : null } : { group: "Not installed", dim: true, word: null, tone: null } };
+  return { ...one, listed: one.installed ? { group: "Agents on this computer", dim: false, word: out ? null
+    : one.plan } : { group: "Not installed", dim: true, word: null } };
 };
 const SIGN_IN = { kind: "sign-in", title: "Gemini CLI is not signed in", words: "It signs in its own way: Sign in "
   + "opens it in a terminal tab, and you finish there, or in the browser if it asks.", command: null,
@@ -1168,32 +1171,32 @@ export function guide(proto, cx) {
     /** @type {string | null} the part the page shows, picked in its index; null: its first */
     part: null,
     base: at(),
-    heads: [["Files shown", { shown: "files" }], ["Changes shown, its count after its name", { shown: "changes" }],
+    heads: [["Files shown", { shown: "files" }], ["Changes shown, its count on its icon", { shown: "changes" }],
       ["Search under the pointer", { shown: "files", hovered: "search" }],
-      ["Chats' list in the view's place: no tab shown", { shown: "files", opened: true }],
-      ["Agent shown, wearing its agent's icon", { shown: "agent" }],
-      ["No agent known yet: Lucide's bot", { shown: "files", agent: null }],
-      ["Agent's setup has a problem: a dot after its name, red over yellow", { shown: "changes",
+      ["Chats' list in the view's place: the ✦ raised, no view", { shown: "files", opened: true }],
+      ["Two chats waiting: the ✦'s dot on its icon, its tip says how many", { shown: "files", waiting: 2 }],
+      ["Agent shown: the TUI's robot, its tip naming the agent", { shown: "agent" }],
+      ["Agent's setup has a problem: a dot on its icon, red over yellow", { shown: "changes",
         problems: PROBLEMS }],
       ["A server to sign in alone: yellow", { shown: "agent", problems: { tone: "warn", said: "1 sign in" } }],
       ["Not on GitHub: no Issues", { shown: "changes", views: ["files", "search", "changes", "agent"] }],
       ["A large count, short: 1.2k", { shown: "changes", count: 1234 }],
-      ["A narrow card: the last tabs left out, never the shown one", { shown: "issues", px: 200 }]],
-    // the tab bar's end: as it first shows, two chats waiting, Chats' list shown, the dock a rail
-    ends: [["Chats, More, »", END], ["Two chats waiting: Chats' dot, its tip says how many", { ...END, waiting: 2 }],
-      ["Chats' list shown in the dock: Chats lit", { ...END, listed: true }],
-      ["The dock a rail: « opens it", { ...END, open: false }]],
+      [`The narrowest open card, ${RAIL_BELOW}: the last tabs left out, never the shown one`,
+        { shown: "issues", px: RAIL_BELOW }]],
+    // the tab bar's end: as it first shows, the dock a rail
+    ends: [["More, »", END], ["The dock a rail: « opens it", { ...END, open: false }]],
     // Settings: General and About in its three states; then the states beside them (the keys' ring, a failed look,
     // a look under way)
     settings: [["General: agents open in a chat", "general", {}],
       ["About: up to date", "about", {}], ["About: a newer one out", "about", { latest: "0.5.0", newer: true }],
-      ["Notifications: An agent waits on you, on; under it the app's own alerts", "notifications", {}],
+      ["Notifications: An agent waits on you on, Sound off (the defaults); under them the app's own alerts",
+        "notifications", {}],
       ["General: in a terminal, Tab on the choice (← → or Enter change it)", "general", {}, false, "opens", "terminal"],
       ["About: couldn't check", "about", { error: "GitHub did not answer" }], ["About: checking", "about", {}, true],
       ["About: Tab on the author's link", "about", {}, false, "author"]]
       .map(([name, section, more, checking, chosen, opens = "chat"]) => [name, Object.assign(new SettingsView(null, cx,
         { keys: false, section }), { found: { ...ABOUT_FOUND, ...more }, checking: Boolean(checking),
-        chosen: chosen ?? null, opens, notes: true })]),
+        chosen: chosen ?? null, opens, switches: { notes: true, sound: false } })]),
     repository: [["In sync", at({ status: { ...STATUS, ahead: 0, behind: 0 } })], ["Behind and ahead", at()],
       ["No upstream", at({ status: { ...STATUS, upstream: null } })],
       ["Folded", at({ folded: foldedSections(["repositories"]) })]],
@@ -1319,7 +1322,6 @@ export function guide(proto, cx) {
       ["Archived: said under the list, moving no row", chatsOf({ note: { text: 'Archived "Login redirect fix"',
         error: false } })],
       ["Not read", chatsOf({ loaded: false, items: [], failed: "chats.py: no such file" })]],
-    floating: chatsOf(),
     problem: at({ note: "Sync stopped: pull first, nothing was lost" }),
     search: at({ view: "search", found, results: searchRows(HITS), searched: SEARCHED,
       peek: "src/lumen/routes/books.py:12", peekRows: PEEK }),
@@ -1739,14 +1741,14 @@ export function guide(proto, cx) {
         [["on-request", "Ask on request"], ["never", "Never ask"], ["granular", "Granular",
           "Granular is set in the file"]])]), { touched: false }) }, "codex").draw, 360]],
     // the agents' list and where an agent stands in its setup's place: [name, what draws it, height]
-    agentLists: [["The head's chip pressed: the installed agents, Claude shown, Gemini CLI to sign in; then the one "
-      + "not installed, dim", agentOf(LAYERS, { listing: true, agents: KNOWN_MACHINE }).listed, 308],
+    agentLists: [["The head's chip pressed: the installed agents, Claude shown, a plan by each one signed in; then the "
+      + "one not installed, dim", agentOf(LAYERS, { listing: true, agents: KNOWN_MACHINE }).listed, 308],
     ["The keys on Codex", agentOf(LAYERS, { listing: true, agents: KNOWN_MACHINE, cursor: 1 }).listed, 308],
     ["One not installed looked at: the check its own", agentOf(LAYERS, { listing: true, agents: KNOWN_MACHINE,
       looking: "aider" }).listed, 308],
     ["Every agent installed: one group", agentOf(LAYERS, { listing: true, agents: MACHINE }).listed, 236],
-    ["A narrow panel, 200: a long name cut, its word kept", agentOf(LAYERS, { listing: true, agents: KNOWN_MACHINE,
-      px: 200 }).listed, 308, 200],
+    ["A narrow panel, 200: the list the panel less 12, each name and plan whole", agentOf(LAYERS, { listing: true,
+      agents: KNOWN_MACHINE, px: 200 }).listed, 308, 200],
     ["Before the agents are told", agentOf(LAYERS, { listing: true }).listed, 124]],
     agentStates: [["Gemini CLI, not signed in: Sign in runs its own login in a terminal tab", agentOf(null,
       { agents: MACHINE }, "gemini").draw, 356],
@@ -2375,9 +2377,9 @@ function sections(g, t) {
   const tabs = (id, specimens) => specimens.map(([name, preview, h], i) => specimen(t, `${id}-${i}`, name,
     fixed(h, preview.render(t, CODE_FONT)), { width: TAB, spec: i ? "" : `${CODE_FONT} 13 · h 22 · numbered once` }));
   // the dock's tabs as its stack's header draws them atop the card (a specimen's stage is the card), a view under them
-  const head = ({ shown, opened = false, views = VIEWS_APP, count = CHANGED, px = PANEL, hovered = null,
+  const head = ({ shown, opened = false, waiting = 0, views = VIEWS_APP, count = CHANGED, px = PANEL, hovered = null,
     agent = KNOWN_AGENTS[0], problems = null }) =>
-    div().h(TABS_H).flex_none().child(dockTabs(t, { shown, views, changed: count, opened, px, hovered, agent,
+    div().h(TABS_H).flex_none().child(dockTabs(t, { shown, views, changed: count, opened, waiting, px, hovered, agent,
       problems }, INERT_TABS));
   const framed = (h, content) => fixed(h, v_flex().size_full().rounded(10).overflow_hidden().border_1()
     .border_color(t.border).bg(t.surface).child(content));
@@ -2446,14 +2448,14 @@ function sections(g, t) {
         + "groups, herdr-fold's own (herdr-fold)" })))]],
     ["tab-bar", () => [group(t, "Tab bar", [
       specimen(t, "tab-bar", "The space's tabs: the first named as the space, an agent working there, one waiting, "
-        + "a shell under the pointer, one done; at its end Chats with a chat waiting, More and »",
-        div().h(42).child(tabBar(t, "t3", { ...END, waiting: 1 })),
+        + "a shell under the pointer, one done; at its end More and »",
+        div().h(42).child(tabBar(t, "t3")),
         { width: 2 * PANEL, spec: "h 28 · px 12, 8 by the × · radius 6 · gap 4, 6 inside · × shown and on hover · "
           + "+ New chat, >_ New terminal · « while the dock is a rail" }),
     ]), group(t, "The tab bar's end", g.ends.map(([name, end], i) => specimen(t, `tab-bar-end-${i}`, name,
       h_flex().w_full().h(42).px(12).justify_end().items_center().bg(t.canvas).child(barEnd(t, end, INERT_END)),
       { width: 240, spec: i ? "" : "over the dock, on the window's level · each 26 square, its icon 15, 4 apart · "
-        + "a dot 7 centred on the icon's top-right corner, ringed 2 in the window's level · tips to the left" })))]],
+        + "tips to the left" })))]],
     ["status-bar", () => [group(t, "Status bar", BARS.map(([name, state], i) => specimen(t, `status-bar-${i}`,
       String(name), v_flex().h(28 + PAD).justify_end().bg(t.canvas)          // the window's foot: its hairline 12 down
         .child(div().h(28).child(statusBar(t, /** @type {any} */ (state)))),
@@ -2462,14 +2464,16 @@ function sections(g, t) {
     ["tabs", () => [group(t, "The dock's tabs", g.heads.map(([name, state], i) => specimen(t, `head-${i}`, name,
         fixed(TABS_H + PAD, head(state)), { width: state.px ?? PANEL,
           spec: i ? "" : `h ${TABS_H}, the card's top: 8 over and under the tabs, 6 at the sides, a hairline `
-            + "under · a tab as wide as its words: h 28, px 6, radius 8, 13, 2 apart · the shown one raised · a count "
-            + "after its name, h 18, 11 semibold" }))),
+            + `under · a tab a ${TAB_H} square, radius 8, its icon ${TAB_ICON} alone (the rail's; Agent the TUI's `
+            + "robot), 2 apart, its name in its tip · the shown one raised · a state's dot 9 ringed 2 in the card's "
+            + "color, or a count, on its icon's corner, as the rail's · the ✦ last, never left out" }))),
       group(t, "Search field", g.query.map(([name, state], i) => specimen(t, `query-${i}`, name, state.query(t))))]],
     ["rail", () => [group(t, "The panel folded to its rail", [
-        specimen(t, "rail-github", "On GitHub, with changes, the terminal shown under the tab",
-          onRail(t, rail(t, { github: true, changed: 6 }, "t1", null, true)),
+        specimen(t, "rail-github", "On GitHub, with changes, a chat waiting, the terminal shown under the tab",
+          onRail(t, rail(t, { github: true, changed: 6, waiting: 1 }, "t1", null, true)),
         { width: 120, spec: `w ${RAIL} · chrome, rounded 10: as the left sidebar folded · its first icon 8 in, level `
-          + "with the left's · Terminal lit while shown · Chats at the tab bar's end" }),
+          + "with the left's · Chats after the views, a press opening the dock on its list · Terminal lit while "
+          + "shown" }),
         specimen(t, "rail-plain", "No GitHub, no terminal yet", onRail(t, rail(t,
           { github: false, changed: 0 }, null)), { width: 120 }),
         specimen(t, "rail-problem", "Agent's setup has a problem: its dot", onRail(t, rail(t,
@@ -2479,12 +2483,8 @@ function sections(g, t) {
           { github: true, changed: 6 }, "t1", null, false, null, "changes")), { width: 120,
           spec: "lit as Terminal shown · a press on it, Esc or its × closes it" }),
         specimen(t, "rail-float", "A view floating beside it", div().w(PANEL).child(floatHead(t, "Changes", "", [])),
-          { spec: "as wide as the panel · its head drags it" }),
-        specimen(t, "rail-chats", "Chats floating beside it (the tab bar's ✦), the filter taking the keys",
-          floatPanel(t, "Chats", "", 300, [], g.floating.list(t, g.floating.rows()),
-            { foot: floatGrip(t, new FloatSize("chats")) }),
-        { spec: "its head drags it · × closes it · the grip at its foot sizes it, its head and 3 rows at least, "
-          + "kept for it" })])]],
+          { spec: "as wide as the panel · its head drags it, × closes it · the grip at its foot sizes it, its head "
+            + "and 3 rows at least, kept for it" })])]],
     ["sections", () => [
       group(t, "Section header", g.sections.map(([name, state], i) => specimen(t, `section-${i}`, name,
         div().p(PAD / 2).child(state.section(t, "changes", "Changes", CHANGES)),
@@ -2500,7 +2500,8 @@ function sections(g, t) {
       ["An issue's right click: Priority… and Type… where they can be set", b.issues.picks(t, LISTED[0])],
       ["A file's right click, a preview open", g.files[0][1].items({ path: "docs/pagination.html", dir: false })],
       ["The preview's right click", g.page.items()],
-      ["More: Search hidden", [...panelChoices(DOCKED, true), null, { label: "About herdr-fold" }]],
+      ["More: Search hidden", [...panelChoices(DOCKED, true), null, terminalChoice(DOCKED), null,
+        { label: "About herdr-fold" }]],
       ["A chat's right click", g.chats[0][1].choices(TALKS[3])],
       ["A running chat's: Delete… off, its tip says why", g.chats[0][1].choices(TALKS[0])],
       ["The list's right click", g.chats[0][1].choices(null)]]
@@ -2635,7 +2636,7 @@ function sections(g, t) {
         /** @type {any} */ (draw)(t)), { width: Number(width), spec: i ? "" : "the chip h 26, 6 in, radius 6, ringed "
           + "in the accent while open · the list 300 (the panel less 12 where narrower), 4 under the chip, the "
           + "panels' form, every agent list's (menus.js agentRows): a group's head 12 semibold muted, a row 32 (icon "
-          + "16, the name 13, cut where long; at its end the plan 12 muted, or sign in in yellow, then ✓ 14 in the "
+          + "16, the name 13, cut where long; at its end the plan 12 muted while signed in, then ✓ 14 in the "
           + "accent on the one shown) · a rule, then Not installed: its rows muted, the icon at 0.6" })))]],
     ["agent-states", () => [group(t, "The Agent panel: an agent with no setup to show", g.agentStates.map(
       ([name, draw, h], i) => specimen(t, `agent-states-${i}`, String(name), fixed(Number(h),
@@ -2827,12 +2828,12 @@ function sections(g, t) {
     ["chat-new", () => [group(t, "A new chat", [
       specimen(t, "new-chat", "Nothing said yet: its agent's chip, the agent started by the first message",
         fixed(300, v_flex().size_full().child(g.fresh.welcome(t)).child(g.fresh.bottom(t, CODE_FONT))),
-        { width: CHAT, spec: "15 semibold, 64 down · in the space · its branch, 12 dim · the chip as the mode's" }),
+        { width: CHAT, spec: "no words over the prompt (the tab names it) · the chip as the mode's" }),
       specimen(t, "new-chat-agents", "Its chip's list: the installed, recent first, a terminal's, one not installed",
         div().p(20).child(g.agents.agentsPanel(t, ["claude", "codex"])), { width: AGENT_LIST + 40,
           spec: "upward from the chip, a panel as the model's · the Agent panel's rows (menus.js agentRows) · "
-            + "terminal: no chat draws it · sign in in ansi3 · not installed: under its head, dim, it opens the Agent "
-            + "panel at how it installs" }),
+            + "terminal: no chat draws it · a plan while signed in · not installed: under its head, dim, it opens the "
+            + "Agent panel at how it installs" }),
     ])]]]],
     ["Patterns", [["panels", () => [group(t, "Panels", [
       specimen(t, "panel-changes", "Changes", stack("changes", g.changes.panel(t))),

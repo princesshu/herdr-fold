@@ -56,6 +56,7 @@ HINTS = ((GRAPH_KEY, "Graph"), ("r", "Refresh"), ("s", "Status"), ("u", "Update"
 CHECKING = "Checking…"        # r's word while its logins run, Check now's while its look runs
 MORE = "⋯"                    # the chosen machine's menu: Set up again, Remove…, Look around from here…
 OPENED, COPIED = "Opened in a new tab", "Copied"
+NOTICE_WAY = f"Its properties: More › {MACHINES}"     # a machine's notice's body (tell()): its way, as an update's
 NO_TAB = "It opens in a herdr tab: open Machines in herdr"
 COMMANDS = {"status": "status", "again": "add", "remove": "remove", "through": "through", "update": "update"}
 TABS = {"status": "Status", "again": "Set up again", "remove": "Remove", "through": "Look around from",
@@ -119,11 +120,23 @@ def look(folder, listed, login=False, now=None, connected=()):
 
 def read_machines(folder, beside, herdr, login=False, now=None):
     """On a job's thread: the machines herdr keeps, then core's look over the machine list BESIDE the plugin (LOGIN:
-    logged in to each; NOW: Check now's machine), the updates of those herdr is connected to looked at when due."""
+    logged in to each; NOW: Check now's machine), the updates of those herdr is connected to looked at when due; the
+    notices it claimed said (tell())."""
     held = kept(herdr.text("machine", "list", "--json"))
     connected = [name for name, on in (held or {}).items() if on]
-    return {"found": seen(look(folder, os.path.join(beside, "machines.txt"), login, now, connected)), "kept": held,
-            "login": login}
+    found = seen(look(folder, os.path.join(beside, "machines.txt"), login, now, connected))
+    tell(herdr, found["notices"])
+    return {"found": found, "kept": held, "login": login}
+
+
+def tell(herdr, notices):
+    """Each of NOTICES (core's: a machine's state turned worse, said once whichever client looked) as herdr's own
+    notification, its body the way to the machine's properties: herdr's notification takes no press."""
+    for one in notices:
+        try:
+            herdr.call("notification", "show", one["title"], "--body", NOTICE_WAY, "--sound", "none")
+        except RuntimeError:
+            pass                                # herdr away: it was claimed, and is not said again
 
 
 def kept(text):

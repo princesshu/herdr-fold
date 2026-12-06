@@ -499,12 +499,12 @@ export function keepAgent(kept, space, agent, live) {
 /** Where an agent stands with no setup to show (core's standing()). @typedef {{ kind: string, title: string,
  * words: string, command: string | null, foot: string | null, actions: { id: string, label: string }[] }} Standing */
 /** An agent's row in the list, in core's words (agent_state.py's listed()). @typedef {{ group: string, dim: boolean,
- * word: string | null, tone: string | null }} Told */
+ * word: string | null }} Told */
 /** An agent as core tells it (agent_state.py agents); "empty" null: its setup shows. @typedef {{ key: string,
  * name: string, installed: boolean, signed_in: boolean | null, plan: string | null, login: string[], install: string,
  * page: string, empty: Standing | null, listed: Told }} Machine */
 /** A row of the agents' list. @typedef {{ key: string, name: string, icon: string | null, tint: boolean,
- * group: string, dim: boolean, word: string | null, warn: boolean, check: boolean }} Listed */
+ * group: string, dim: boolean, word: string | null, check: boolean }} Listed */
 
 const PLAN = /^[A-Za-z][A-Za-z ]{0,23}$/;   // a word beside a name: letters alone, so never an e-mail or an id
 
@@ -516,15 +516,15 @@ export const agentOf = (agents, key) => (Array.isArray(agents) ? agents : []).fi
 const mark = (program) => ({ icon: typeof program?.icon === "string" ? program.icon : null,
   tint: Boolean(program?.tint) });
 
-/** The agents' list in core's words (each of AGENTS' "listed"): the installed in its order, its plan's word or sign
- * in (WARN) beside it, then the others dim, each under its GROUP; the app's icon (KNOWN, by key), a check on CURRENT.
+/** The agents' list in core's words (each of AGENTS' "listed"): the installed in its order, its plan's word beside
+ * it while signed in, then the others dim, each under its GROUP; the app's icon (KNOWN, by key), a check on CURRENT.
  * @param {unknown} agents @param {Record<string, any>} known @param {string} current @returns {Listed[]} */
 export function agentList(agents, known, current) {
   const rows = (Array.isArray(agents) ? agents : [])
     .filter((a) => typeof a?.key === "string" && typeof a.listed?.group === "string")
     .map((a) => ({ key: a.key, name: String(a.name ?? a.key), ...mark(known?.[a.key]), group: a.listed.group,
       dim: a.listed.dim === true, word: typeof a.listed.word === "string" && PLAN.test(a.listed.word)
-        ? a.listed.word : null, warn: a.listed.tone === "warn", check: a.key === current }));
+        ? a.listed.word : null, check: a.key === current }));
   return [...rows.filter((row) => !row.dim), ...rows.filter((row) => row.dim)];
 }
 

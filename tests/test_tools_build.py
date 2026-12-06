@@ -161,9 +161,12 @@ def undocumented(tree):
 
 class Runnable(unittest.TestCase):
     def test_a_module_that_imports_another_runs_alone_as_the_mod_runs_it(self):
-        # one source given to Python's -c on the space's machine: the core modules it imports defined there first
+        # one source given to Python's -c on the space's machine: the core modules it imports defined there first.
+        # Chats' commands apart from chats.py, which Runs' helper carries: neither has to make room for the other
+        self.assertEqual(build.HELPERS[os.path.join("app", "mods", "herdr-fold", "helper.js")]["CHATS"], "chats_cli.py")
+        self.assertNotIn("chats_cli", build.imports("runs.py"))
         with tempfile.TemporaryDirectory() as home:
-            done = subprocess.run(["/usr/bin/python3", "-I", "-c", build.runnable("chats.py"), "list", "[]",
+            done = subprocess.run(["/usr/bin/python3", "-I", "-c", build.runnable("chats_cli.py"), "list", "[]",
                                    "{}"], env={"HOME": home, "PATH": "/usr/bin:/bin"}, capture_output=True, text=True,
                                   timeout=30)
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -198,13 +201,13 @@ class Runnable(unittest.TestCase):
         self.assertEqual([one["id"] for one in made["nodes"]], ["mac", "network:public", "machine:vps-edge"])
         self.assertEqual(made["nodes"][1]["title"], "Public")
         # no networks.py: the look is given; words.py for counted and this computer's name (its windows' table, small),
-        # machine_updates.py for what a machine's updates are checked against (statefile.py with it)
-        self.assertEqual(build.imports("machine_graph.py"), ["icons", "statefile", "machine_updates", "model_windows",
-                                                             "words"])
+        # machine_updates.py for what a machine's updates are checked against (statefile.py and words.py with it)
+        self.assertEqual(build.imports("machine_graph.py"), ["icons", "statefile", "model_windows", "words",
+                                                             "machine_updates"])
 
     def test_what_an_imported_module_imports_is_made_first_too(self):
         # chat.py imports plan.py, which imports chats.py, which imports fileops.py, statefile.py, jsonl.py and
-        # words.py (and it model_windows.py): each made once, before what imports it
+        # usage.py: each made once, before what imports it
         with tempfile.TemporaryDirectory() as home:
             session = "5f0c6d9e-1b2a-4c3d-8e9f-0a1b2c3d4e5f"
             done = subprocess.run(["/usr/bin/python3", "-I", "-c", build.runnable("chat.py"), "steps", session, "0"],
@@ -213,10 +216,9 @@ class Runnable(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout)["steps"], [])
         made = re.findall(r"^_sys\.modules\['(\w+)'\] =", build.runnable("chat.py"), re.M)
-        self.assertEqual(sorted(made), ["chats", "fileops", "jsonl", "model_windows", "plan", "statefile", "words"])
+        self.assertEqual(sorted(made), ["chats", "fileops", "jsonl", "plan", "statefile", "usage"])
         self.assertGreater(made.index("chats"), max(made.index(name) for name in ("fileops", "jsonl", "statefile",
-                                                                                  "words")))
-        self.assertGreater(made.index("words"), made.index("model_windows"))
+                                                                                  "usage")))
         self.assertGreater(made.index("plan"), made.index("chats"))
 
     def test_a_made_module_keeps_its_lines(self):

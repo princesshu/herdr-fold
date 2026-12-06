@@ -9,14 +9,14 @@ import { COMMIT_MESSAGE, FILEOPS, GIT, SEARCH } from "./helper.js";
 import { activeTerminal, afterCommit, background, branchLabel, changeColor, changeName, commitMode, excerpt, fileIcon,
   floatStale, foldedSections, hovering, lastLine, launcher, letter, marked, MODES, PANEL_NAMES, panelPx,
   panelsFollow, pushOffer, pythonCommand, railed, railFollow, rowActions, said, searchRows, searchSummary,
-  secretQuestion, shortCount, sidebarFollow, sidebarPx, stuckSection, swapDraft, syncLabel, written, noteShown }
-  from "./logic.js";
+  secretQuestion, shortCount, sidebarFollow, sidebarPx, stuckSection, swapDraft, syncLabel, written, noteShown,
+  MACHINE_NOTICE, noRepository } from "./logic.js";
 import { button, chip, codeFont, END, field, fileMark, fold, footNote, GAP, icon, iconButton, INDENT, noteToast, PAD,
   segmented, small, SPINNER, SPRING } from "./parts.js";
 import { forgetMenus, MENU_LIVE, menuGone, Menus, menuFind, menuPopup } from "./menus.js";
-import { askChats, bottomChoice, checkUpdates, chosenView, FloatSize, followFolder, keepBottom, liveDockTabs, liveRail,
-  foldDock, openAgents, RepoLook, restDock, restFollow, restorePanels, sizedFloat, summon, tell, toggleChats,
-  toggleColumn, SUMMON, tabsState } from "./panel.js";
+import { bottomChoice, checkUpdates, chosenView, FloatSize, followFolder, keepBottom, liveDockTabs, liveRail,
+  foldDock, openAgents, openNoticed, RepoLook, restDock, restFollow, restorePanels, sizedFloat, summon, tell,
+  toggleChats, toggleColumn, SUMMON, tabsState } from "./panel.js";
 import { followNotes, forgetSettings, openSettings, SettingsView, UPDATES, whatsNew } from "./settings.js";
 import { AgentLook, AgentView } from "./agent.js";
 import { AgentsView } from "./agentstab.js";
@@ -169,8 +169,8 @@ async function stage(root, on) {
 export default class HerdrFold extends View {
   init(_props, cx) {
     const shown = props() ?? {};
-    if ("level" in shown && !shown.part) {        // a note, while An agent waits on you is off: an error or a
-      if (noteShown(shown.level)) return void (this.note = shown);  // warning drawn here, the rest closed at once
+    if ("level" in shown && !shown.part) {        // a toast, while An agent waits on you is off: an error or a
+      if (noteShown(shown.level)) return void (this.toast = shown); // warning drawn here, the rest closed at once
       closeOverlay(shown.overlay);
       return void (this.blank = true);
     }
@@ -255,24 +255,22 @@ export default class HerdrFold extends View {
     if (part === "float") {                       // a folded side's panel, floating beside its rail
       this.float = { panel: props().panel, overlay: props().overlay };
       this.pending = props().then;                // the rail's key's command, run once its view has looked
-      const { panel, overlay } = this.float;
+      const { panel } = this.float;
       this.floatFocus = cx.focus_handle();       // the keys as it opens, so Esc closes it, not the agent's terminal
-      if (panel !== "chats") cx.timer.after(0, () => this.floatFocus.focus());       // Chats: its filter takes them
+      cx.timer.after(0, () => this.floatFocus.focus());
       this.floatSize = new FloatSize(panel, { fit: props().fit, most: props().most });   // as dragged, kept for it
       if (panel === "spaces") {                   // the open sidebar's list itself, its machines' heads too
         this.spaces = new SpacesView(python, cx);
         return void cx.timer.every(TICK, (cx) => cx.notify());                    // its waits, a minute on
       }
-      if (panel === "chats" || panel === "files") {
-        const view = panel === "files" ? (this.files = new FilesView(python, cx))
-          : (this.chats = new ChatsView(python, cx, { overlay }));
-        this.chats?.focus();                      // Chats beside the rail with the keys, as the TUI's list opens
+      if (panel === "files") {
+        const files = (this.files = new FilesView(python, cx));
         return void cx.spawn(async (cx) => {
-          for (;;) view.menus.answer(await nextCommand(), cx);                    // its right click's choices
+          for (;;) files.menus.answer(await nextCommand(), cx);                   // its right click's choices
         });
       }                                           // Agent, Search, Changes or Issues: the view below, that one only
     }
-    if (part === "chats") {                       // the list in the dock, in the view's place, Chats lit
+    if (part === "chats") {                       // the list in the dock, in the view's place, the ✦ raised
       const chats = (this.chats = new ChatsView(python, cx, { back: () => toggleChats() }));
       chats.focus();
       return void cx.spawn(async (cx) => {
@@ -343,15 +341,15 @@ export default class HerdrFold extends View {
   }
 
   /** A key's command handed on (VIEWS) by the tab bar, which always shows, once: the view shown, its copy running it;
-   * Chats beside the rail while the dock is one (open, its row's copy opens them in the dock); the focused agent
-   * unread; Cmd+N's new agent, as + starts it. */
+   * Chats in the dock (opened from its rail, as the ✦ there); the focused agent unread; Cmd+N's new agent, as +
+   * starts it. */
   route(asked) {
     if (Object.hasOwn(VIEWS, asked)) summon(VIEWS[asked], asked);
     else if (asked === "new-agent") {
       const space = spaces().find((s) => s.active);
       if (space) newAgentIn(space).catch(() => {});
     }
-    else if (asked === "chats") askChats();                         // Cmd+Shift+R, as the tab bar's Chats
+    else if (asked === "chats") toggleChats();                      // Cmd+Shift+R, as the dock's ✦
     else if (asked === "sidebar") toggleSidebar();                  // Cmd+B: the left dock folded or opened
     else if (asked === "panels") foldDock();                        // Cmd+Option+B: the right one
     else if (asked === "agents") openAgents();                      // the palette's Agents: the space's Agents tab
@@ -370,6 +368,7 @@ export default class HerdrFold extends View {
       const version = /** @type {any} */ (shared(UPDATES))?.version;
       if (version) whatsNew(python, version).catch(() => {});
     }
+    else if (asked === MACHINE_NOTICE) openNoticed();              // a machine's toast: its properties in Machines
     else if (asked === "styleguide") command("tab.new", STYLEGUIDE);
     else if (asked === "palette") togglePalette();                  // the palette's key: onto the title row's field
   }
@@ -428,6 +427,7 @@ export default class HerdrFold extends View {
         this.publish();
         this.runPending(cx);
         cx.notify();
+        if (key !== this.key) this.refresh(cx);     // another space shown meanwhile: its look now, not "No folder"
       }
     });
   }
@@ -717,7 +717,7 @@ export default class HerdrFold extends View {
     }
     if (this.launcher) return div();
     const t = theme();
-    if (this.note) return noteToast(t, this.note);
+    if (this.toast) return noteToast(t, this.toast);       // its own field: Changes' words are this.note
     if (this.blank) return standIn(t);
     if (this.dock) return liveDockTabs(t, cx);
     if (this.popup) return menuPopup(t, this.popup.overlay, this.menuItems(), this.popup.head, this.popup.find);
@@ -741,8 +741,7 @@ export default class HerdrFold extends View {
     const own = { focus: this.floatFocus, panel: float?.panel };       // a float's keys and its side
     if (float?.panel === "spaces" && this.spaces) return sizedFloat(t, this.floatSize, "Spaces", float.overlay,
       this.spaces.list(t), { ...own, buttons: spacesButtons(t) });
-    if (this.chats) return float ? sizedFloat(t, this.floatSize, "Chats", float.overlay, this.chats.render(t, cx), own)
-      : this.chats.render(t, cx);
+    if (this.chats) return this.chats.render(t, cx);
     if (this.spaces) return railed(layout()) ? liveDock(t) : this.spaces.render(t);
     if (this.bar) {
       this.repo.follow(place(), cx);
@@ -798,6 +797,7 @@ export default class HerdrFold extends View {
       .child(this.board === "pulls" ? this.pulls.render(t) : this.issues.render(t));
     if (this.view === "search") return frame.child(this.query(t)).child(this.hits(t)).when(Boolean(this.peek),
       (e) => e.child(this.lines(t)));
+    if (noRepository(this)) return frame.child(this.list(t));      // its empty line alone, as the TUI's Changes
     return frame.relative().child(this.repository(t)).child(this.pull.form ? this.pull.formView(t) : this.composer(t))
       .child(v_flex().flex_1().min_h(0).child(this.list(t)).child(this.graph(t)))
       .when(Boolean(this.note && this.root), (e) => e.child(this.problem(t)));

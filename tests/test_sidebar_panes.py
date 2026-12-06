@@ -147,13 +147,14 @@ class Panes(unittest.TestCase):
         home = os.path.join(self.state, "home")
         set_env(self, HOME=home)
         self.assertEqual(self.closed_tip(), ["notification show Closed panels stay closed in their tab --body "
-                                             "Restore panels in the ⋯ or right-click menu brings them back"])
+                                             "Restore panels in the ⋯ or right-click menu brings them back "
+                                             "--sound none"])
         os.makedirs(os.path.join(home, ".config", "herdr"))
         with open(os.path.join(home, ".config", "herdr", "config.toml"), "w") as f:
             f.write('type = "plugin_action"\ncommand = "herdr-fold.sidebar.restore-panels"\n')
         os.remove(os.path.join(self.state, chats.SETTINGS))                    # told once: shown again here
         self.assertEqual(self.closed_tip(), ["notification show Closed panels stay closed in their tab --body "
-                                             "Cmd+Shift+O brings them back"])
+                                             "Cmd+Shift+O brings them back --sound none"])
 
     def test_the_first_pane_closed_by_hand_brings_a_tip_once(self):
         set_env(self, HOME=os.path.join(self.state, "home"))
@@ -411,7 +412,7 @@ class NewTab(unittest.TestCase):
         if args[:2] == ("pane", "list"):
             return {"panes": [{"pane_id": "w2:p1", "tab_id": "w2:t1", "label": self.named, "cwd": self.cwd}]}
         if args[:2] == ("pane", "process-info"):
-            return {"process_info": {"foreground_processes": [{"name": self.shell}]}}
+            return {"process_info": {"foreground_processes": [{"name": self.shell}] if self.shell else []}}
         return {}
 
     def new_tab(self):
@@ -421,6 +422,24 @@ class NewTab(unittest.TestCase):
         self.new_tab()
         self.assertEqual(self.columns, [("w2:p1", "/work/app", "/state")])
         self.assertEqual(self.waited, [panes.NEW_TAB])                  # looked at once a builder has had its turn
+
+    def test_a_shell_slow_to_start_is_waited_for(self):
+        # a busy machine: the shell not in the pane yet when herdr-fold first looks
+        starts, original = iter([None, None, "zsh"]), self.herdr
+
+        def herdr(*args):
+            if args[:2] == ("pane", "process-info"):
+                self.shell = next(starts)
+            return original(*args)
+        panes.new_tab(herdr, {"data": {"tab": {"tab_id": "w2:t1"}}}, "/state", self.waited.append)
+        self.assertEqual(self.columns, [("w2:p1", "/work/app", "/state")])
+        self.assertEqual(self.waited, [panes.NEW_TAB, panes.NEW_SHELL[0], panes.NEW_SHELL[0]])
+
+    def test_a_shell_that_never_starts_is_given_up_on(self):
+        self.shell = None
+        self.new_tab()
+        self.assertEqual(self.columns, [])
+        self.assertEqual(len(self.waited), 1 + panes.NEW_SHELL[1] + 1)
 
     def test_a_new_tab_on_windows_gets_the_column_too(self):
         os.name, self.cwd, self.shell = "nt", "C:\\Users\\dev\\app", "pwsh.exe"

@@ -13,7 +13,6 @@ import { newSpace } from "./chat.js";
 import { openSettings, settingsOpen } from "./settings.js";
 import { FOLDED, floatFit } from "./spaces.js";
 import { NETWORKS_FOLDED } from "./logic.js";
-import { openMachines } from "./panel.js";
 
 const FLOAT = 300;                 // Spaces floating beside the rail: as wide as the open sidebar
 const EDGE = 8;                    // px a float keeps from the window's foot
@@ -27,8 +26,8 @@ const folded = () => railed(layout());
 /** The width the open sidebar had, which its toggle and a widening drag open it to again. */
 const kept = () => /** @type {number | undefined} */ (shared("sidebar.width") ?? undefined);
 
-/** The tab bar's end over the dock (✦, More and » / «), from the window's edge: the right float's own controls. */
-const barEnd = () => toggleRoom(layout(), BUTTON) + 3 * BUTTON + 2 * GAP;
+/** The tab bar's end over the dock (More and » / «), from the window's edge: the right float's own controls. */
+const barEnd = () => toggleRoom(layout(), BUTTON) + 2 * BUTTON + GAP;
 
 /** Whether a menu or a window of the mod is up: a press there is a float's own, never one beside it. */
 const held = () => menusOpen().length > 0 || settingsOpen();
@@ -183,9 +182,9 @@ function dockButton(t, dot, lit) {
     .child(div().text_size(10).text_color(lit ? t.accent : t.dim).child("Spaces"));
 }
 
-/** The Spaces float's head's buttons, the open list's: the Machines tab, a new space. */
-export const spacesButtons = (t) => [iconButton(t, "float-machines", "waypoints", "Machines", () => openMachines()),
-  iconButton(t, "float-new-space", "plus", "New space", () => void newSpace().catch(() => {}))];
+/** The Spaces float's head's buttons, the open list's: a new space. */
+export const spacesButtons = (t) => [iconButton(t, "float-new-space", "plus", "New space",
+  () => void newSpace().catch(() => {}))];
 
 /** The Machines tab's Show in Spaces: machine NAME's head unfolded in Spaces, its NETWORK's head too (the one it
  * stands under), the sidebar opened from its rail. @param {string} name @param {string | null} network */

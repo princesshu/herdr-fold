@@ -13,7 +13,7 @@ from agent_setup import (APPROVALS, BEHAVIORS, BUILT_IN, CLAUDE, CLAUDE_AI, EFFO
                          KNOWN, LINE, MANAGED, MODE_WORDS, NOT_APPROVED, NOT_CHECKED, OFF, OFF_HERE, ON, PENDING,
                          PROJECT, READ, READ_ONLY, SANDBOXES, SIGN_IN, clean, mode_told, plugged, read_text, rule_name,
                          shown)
-from connectors import AGENTS as ADDS, BRANDS, CLAUDE_AI as CLAUDE_PAGE, OFFERED, logout  # noqa: E402
+from connectors import AGENTS as ADDS, BRANDS, CLAUDE_AI as CLAUDE_PAGE, OFFERED, logout, shown_name  # noqa: E402
 from jsonl import obj  # noqa: E402
 
 # the owner's order (2026-11-20): who works (the subagents), what they read always, then on demand, what they may
@@ -288,7 +288,7 @@ def connector_rows(setup, agent, folder, home):
     for one in sorted(setup["servers"], key=lambda one: rank.get(one["state"], len(rank))):
         word, tone = SAID_AS[one["state"]]
         makes, today = one.get("makes"), one.get("today")            # a media service's (calls.py's)
-        name = BRANDS.get(one["brand"] or "", {}).get("name") or one["label"]
+        name = shown_name(one["label"], one["brand"])
         word = (f"{today or 'no'} call{'s' * (today != 1)} today" if makes and today is not None else
                 f"{one['tools']} tool{'s' * (one['tools'] != 1)}" if one["tools"] else word) if one["state"] == ON \
             else word

@@ -1,15 +1,15 @@
 // @ts-check
-// The Chats list the dock row's Chats opens in the view's place, as the TUI's: this Mac's chats by space under a
+// The Chats list the dock row's ✦ opens in the view's place, as the TUI's: this Mac's chats by space under a
 // filter; a click goes to a running one or reopens a closed one, and it closes; Delete…, asked in its row, trashes one.
 import { div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
-import { agents, closeOverlay, home, knownAgents, layout, openOverlay, panes, setShared, shared, spaces, terminals,
-  watchFolder, run as command } from "herdr";
+import { agents, home, knownAgents, panes, setShared, shared, spaces, terminals, watchFolder, run as command }
+  from "herdr";
 import { AGENTS_OPEN, agentsOpen, reopensAs } from "./agents.js";
 import { chatWaits, openChat, usedAgent } from "./chat.js";
 import { CHATS } from "./helper.js";
 import { NAMES } from "./layers.js";
-import { archiveKey, CHAT_TAB, chatAgents, chatChoices, chatRows, chatsAsked, coreAgents, deleteOff, folderSpaces,
+import { archiveKey, CHAT_TAB, chatAgents, chatChoices, chatRows, chatsAsked, coreAgents, coreSpaces, deleteOff,
   groupPlace, resumeArgv, said, stillLeaving, stillResumed, tabLabel, waitingChats, withoutLeaving } from "./logic.js";
 import { Menus } from "./menus.js";
 import { field, fold, footNote, GAP, keepNote, PAD, small, SPRING, stateMark } from "./parts.js";
@@ -28,6 +28,7 @@ const SPACE_ROW = 26, CHAT_ROW = 24;          // px: a space's row, a chat's
 const CHEVRON = 14;                           // px: a space's chevron, leftmost (Lucide's)
 const UNDER = PAD / 2 + CHEVRON + 6;          // a chat's row in, its mark under its space's name (pad, chevron, gap)
 const AGENT = 54, AGE = 48;                   // px: a chat's two columns at its end, its agent's name and its age
+const ACCOUNT = 108;                          // px: the first at most, another Claude account's name in it
 
 /** Whether the archived ones are shown, as the list's right click or More left it. */
 const showsArchived = () => shared(KEPT)?.showArchived === true;
@@ -47,23 +48,25 @@ export const waiting = () => waitingChats(agents(), local(), chatWaits().agents)
 /** The running chats as core/chats.py marks them: the agents in panes, and the chat tabs' (chat.js's). */
 const running = () => [...coreAgents(agents(), panes(), local()), ...chatAgents(terminals(), chatWaits().agents)];
 
+/** This Mac's spaces as core places a chat in one (chats.places', Chats' one rule), as JSON. */
+const placed = () => JSON.stringify(coreSpaces(spaces(), panes()));
+
 /** The chat tab whose agent is at ADDRESS, if it is one. @param {string} address */
 const chatTab = (address) => terminals().find((t) => t.address === address && t.state === "live")?.labels?.[CHAT_TAB];
 
-/** ITEM shown: a chat tab's its tab, a running one's agent, else a new tab in its folder's space, its agent resuming
- * it as Settings' Open agents in says (a chat; one with no adapter yet, a terminal). Why it could not be, or null.
- * @param {Listed} item @returns {string | null} */
+/** ITEM shown: a chat tab's its tab, a running one's agent, else a new tab in its space (core's), its agent resuming
+ * it (in its account) as Settings' Open agents in says (a chat; one with no adapter yet, a terminal). Why it could not
+ * be, or null. @param {import("./logic.js").Chat} item @returns {string | null} */
 export function showChat(item) {
   const tab = item.pane ? chatTab(item.pane) : null;
   if (tab) return void command("tab.select", { id: tab }) ?? null;
   if (item.state && item.pane) return void command("agent.focus", { terminal: item.pane }) ?? null;
-  const name = folderSpaces(spaces(), panes())[item.folder];
-  const space = spaces().find((s) => s.machine === null && s.name === name);
+  const space = spaces().find((s) => s.machine === null && s.id === item.space);
   if (!space) return "Its space is gone";
   const label = tabLabel(item.title), kept = /** @type {any} */ (shared(KEPT) ?? {});
   if (reopensAs(item, agentsOpen(shared(AGENTS_OPEN))) === "chat") {
     openChat({ space: space.id, agent: item.agent, session: item.id, resume: true, name: label,
-      folder: item.folder });
+      folder: item.folder, config: item.config });
     return null;
   }
   command("tab.new", { space: space.id, name: label, folder: item.folder, argv: resumeArgv(item) });
@@ -77,18 +80,23 @@ export function showChat(item) {
  * python); why it could not be, or null. @param {any} core @param {string} agent @param {string} session */
 export async function reopenChat(core, agent, session) {
   const resumed = stillResumed(shared(KEPT)?.resumed ?? {}, new Set(agents().map((a) => a.address)));
-  const answer = await core(CHATS, ["list", JSON.stringify(running()), JSON.stringify(resumed)], home(), null);
+  const answer = await core(CHATS, ["list", JSON.stringify(running()), JSON.stringify(resumed), placed()], home(),
+    null);
   const item = (answer.chats ?? []).find((/** @type {Listed} */ one) => one.id === session && one.agent === agent);
   return item ? showChat(item) : "Its conversation is not in Chats";
 }
 
+/** The space a chat of FOLDER opens in, by Chats' one rule (core's place): its id, or null for none.
+ * @param {any} core @param {string} folder @returns {Promise<string | null>} */
+export async function chatSpace(core, folder) {
+  return (await core(CHATS, ["place", folder, placed()], home(), null)).space ?? null;
+}
+
 export class ChatsView {
-  /** CORE runs core/'s code on this Mac (main.js's python); OVERLAY, the window beside the right rail it shows in,
-   * closed once a chat is opened; in the dock (none), BACK brings the view it stands in for back (Esc, a chat opened).
-   * @param {any} core @param {{ overlay?: string | null, back?: (() => void) | null }} [how] */
-  constructor(core, cx, { overlay = null, back = null } = {}) {
+  /** CORE runs core/'s code on this Mac (main.js's python); BACK brings the view it stands in for in the dock back
+   * (Esc, a chat opened). @param {any} core @param {{ back?: (() => void) | null }} [how] */
+  constructor(core, cx, { back = null } = {}) {
     this.core = core;
-    this.overlay = overlay;
     this.back = back;
     this.slides = "";            // its slides' ids' prefix: a slide is kept by its element's id (the styleguide's own)
     /** @type {Listed[]} */
@@ -135,11 +143,16 @@ export class ChatsView {
         cx.notify();
       }
     });
+    /** @type {Set<string>} the folders watched: WATCHED, and another Claude account's projects once it has a chat */
+    this.watched = new Set();
     for (const rel of WATCHED) this.watch(`${home()}/${rel}`, cx);
   }
 
-  /** FOLDER's changes, each a new look; a folder that is not there (no Codex) is not watched. */
+  /** FOLDER's changes (once, however often asked), each a new look; a folder that is not there (no Codex) is not
+   * watched. */
   watch(folder, cx) {
+    if (this.watched.has(folder)) return;
+    this.watched.add(folder);
     cx.spawn(async (cx) => {
       try {
         for (;;) {
@@ -169,21 +182,22 @@ export class ChatsView {
       if (found) resumed[found.address] = p.id;
       return !found && now - p.at < PENDING;
     });
-    const sig = JSON.stringify([running(), resumed]);
+    const sig = JSON.stringify([running(), resumed, placed()]);
     if (sig === this.seen && pending.length === asked.length) return;
     this.seen = sig;
     setShared(KEPT, { ...kept, resumed, pending });
     cx.timer.after(0, (cx) => this.load(cx));
   }
 
-  /** The chats from core/chats.py, the running ones marked; an answer for an older look kept. */
+  /** The chats from core/chats.py, the running ones marked, each in its space; an answer for an older look kept. */
   load(cx) {
-    const list = running();
+    const list = running(), where = placed();
     cx.spawn(async (cx) => {
       try {
-        const answer = await this.core(CHATS, ["list", JSON.stringify(list), JSON.stringify(this.resumed())],
+        const answer = await this.core(CHATS, ["list", JSON.stringify(list), JSON.stringify(this.resumed()), where],
           home(), null);
         this.items = answer.chats;
+        for (const item of this.items) if (item.config) this.watch(`${item.config}/projects`, cx);
         this.leaving = stillLeaving(this.leaving, this.items);
         this.archived = new Set(answer.archived);
         this.loaded = true;
@@ -197,15 +211,15 @@ export class ChatsView {
     });
   }
 
-  /** The rows shown: every space of this Mac with chats, as the TUI's column lists them. */
+  /** The rows shown: every space of this Mac with chats, as the TUI's column lists them; none of a folder without. */
   rows() {
     const all = spaces(), here = all.find((s) => s.active)?.name ?? null;
     const actives = new Set(all.map((s) => s.tabs.find((tab) => tab.active)?.id));
     const front = new Set([...agents().filter((a) => actives.has(a.tab)).map((a) => a.address),
       ...terminals().filter((c) => actives.has(c.labels?.[CHAT_TAB])).map((c) => c.address)]);
-    return chatRows(withoutLeaving(this.items, this.leaving), all.filter((s) => s.machine === null).map((s) => s.name),
-      folderSpaces(all, panes()), { typed: this.typed, archived: this.archived, showArchived: showsArchived(),
-        opened: this.opened, closed: this.closed, here, front });
+    return chatRows(withoutLeaving(this.items, this.leaving), all.filter((s) => s.machine === null), {
+      typed: this.typed, archived: this.archived, showArchived: showsArchived(), opened: this.opened,
+      closed: this.closed, here, front });
   }
 
   /** ITEM shown (showChat()), the list closed then; why it could not be, under the list. @param {Listed} item */
@@ -219,10 +233,9 @@ export class ChatsView {
     }
   }
 
-  /** The window it shows in closed, or in the dock, the view it stands in for back. */
+  /** The view it stands in for in the dock back. */
   close() {
-    if (this.overlay) closeOverlay(this.overlay);
-    else this.back?.();
+    this.back?.();
   }
 
   /** ITEM's whole chat on the clipboard, as Markdown. @param {Listed} item */
@@ -342,7 +355,7 @@ export class ChatsView {
     const asked = chatsAsked(shared(OPENED));     // the list opened again: the filter takes the keys again
     if (asked.at !== this.opening) {
       this.opening = asked.at;
-      if (!this.overlay) cx.timer.after(0, () => this.focus());
+      cx.timer.after(0, () => this.focus());
       if (asked.space) this.reveal(asked.space, cx);
     }
     return this.list(t, this.rows());
@@ -373,11 +386,11 @@ export class ChatsView {
     return p.tint ? svg(p.icon).size(size).flex_none() : image(p.icon).w(size).h(size).flex_none();
   }
 
-  /** The list: the filter (beside the rail, the window's head has its ×), ROWS (what there is to say instead in the
-   * first one's place: loading, the list's failure, none), then what was done under them, moving none. */
+  /** The list: the filter, ROWS (what there is to say instead in the first one's place: loading, the list's failure,
+   * none), then what was done under them, moving none. */
   list(t, rows) {
     const empty = !this.loaded ? (this.failed ? `Couldn't read the chats: ${this.failed}` : "Loading chats…")
-      : rows.length ? null : this.typed ? "No chat matches" : "No chats";
+      : rows.length ? null : this.typed ? "No chat matches" : "No chats in these spaces";
     return v_flex().size_full().min_h(0).text_color(t.foreground).text_size(13)
       .on_key_down((e, cx) => this.escape(e, cx))
       .child(h_flex().flex_none().p(PAD).pb(6).gap(4).items_center()
@@ -411,20 +424,21 @@ export class ChatsView {
         other.delete(row.name);
         cx.notify();
       })
-      .child(fold(`space-${row.name}-fold`, row.open, CHEVRON, t.dim))
+      .child(fold(`space-${this.slides}${row.name}-fold`, row.open, CHEVRON, t.dim))
       .child(div().flex_1().min_w(0).truncate().text_color(here ? t.foreground : t.muted)
         .when(here, (e) => e.font_bold()).child(row.name))
       .child(div().flex_none().text_size(11).text_color(t.muted).child(String(row.items.length)));
   }
 
-  /** A chat: its state's mark, its agent's icon, its name; at its end its agent (with no icon) and its age, two
-   * right-aligned columns; a click shows it, a right click its menu; Delete… asked in its place, as Files asks.
-   * @param {Listed} item */
+  /** A chat: its state's mark, its agent's icon, its name; at its end its agent (with no icon; another Claude
+   * account's name, with one too) and its age, two right-aligned columns; a click shows it, a right click its menu;
+   * Delete… asked in its place, as Files asks. @param {Listed} item */
   row(t, item) {
     const key = archiveKey(item), archived = this.archived.has(key), asking = this.asking === key;
     const title = item.title.replace(/\p{Cc}/gu, "?");    // a title's escape codes shown, never run
     const look = archived ? t.muted : item.state ? t.foreground : t.muted, agent = this.agentIcon(item, 13);
-    const named = NAMES[item.agent] ?? `${item.agent.slice(0, 1).toUpperCase()}${item.agent.slice(1)}`;
+    const named = item.account || (agent ? null
+      : NAMES[item.agent] ?? `${item.agent.slice(0, 1).toUpperCase()}${item.agent.slice(1)}`);
     return h_flex().id(`chat-${key}`).h(CHAT_ROW).flex_none().pl(UNDER).pr(PAD / 2).gap(6).items_center().rounded(6)
       .cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => (asking ? null : this.open(item, cx)))
       .tooltip(`${title} · ${STATES[item.state] ?? "Closed"}`)              // its whole name, its mark in words
@@ -443,8 +457,8 @@ export class ChatsView {
           .child(small(t, `chat-${key}-keep`, "Cancel", "Keep it", true, (cx) => this.unask(cx)))
           .child(small(t, `chat-${key}-trash`, "Move", `Move “${title}” to the Trash`, true,
             (cx) => this.delete(item, cx)))))
-      .when(!asking && !agent, (e) => e.child(div().w(AGENT).flex_none().text_right().truncate().text_size(11)
-        .text_color(t.muted).child(named)))
+      .when(!asking && Boolean(named), (e) => e.child(div().min_w(AGENT).max_w(ACCOUNT).flex_none().text_right()
+        .truncate().text_size(11).text_color(t.muted).child(named ?? "")))
       .when(!asking, (e) => e.child(div().w(AGE).flex_none().text_right().truncate().text_size(11)
         .text_color(t.muted).child(archived ? "archived" : item.ago)));
   }

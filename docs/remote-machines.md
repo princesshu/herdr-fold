@@ -300,6 +300,16 @@ updates; plain updates none). Update… runs `./machines.sh update <name>` in a 
 on the machine (`sudo apt update && sudo apt upgrade`, `sudo dnf upgrade`, `sudo softwareupdate --install --all`), sudo
 asking for its password there, then the machine looked at again. Windows has no such command: its updates go in on it.
 
+When a machine's state turns worse, one notice says so, once: `lumen-api needs a restart` when a restart becomes
+required, else `lumen-api: 5 security updates` when security updates wait where none did (both at once: the restart
+alone, as the graph marks the stronger). A machine first looked at counts as having had none, so one that already
+needs a restart is said once too. Plain updates, more security ones, a part a look could not tell and a machine that
+got better say nothing; after a restart, the next one required is said again. Whichever client's look finds it first
+(the app's minute's look or its Machines tab, the TUI's Machines view or graph) claims it: what was said is kept with
+the machine's updates before the notice shows, so neither client says it twice. In the TUI it is herdr's own
+notification, its body the way there (`Its properties: More › Machines…`); in the app a toast (red for a restart,
+yellow for security updates), a press opening the Machines tab with that machine chosen.
+
 The status check's login is `ssh -v`. Where the machine's SSH server agrees no post-quantum key exchange (OpenSSH 9.0
 and later offer one, as this Mac's OpenSSH asks), its properties have an SSH line, `OpenSSH 8.4 · classical key
 exchange` in yellow: traffic recorded now could be decrypted later. It is read from that login's own words, never
@@ -316,14 +326,13 @@ status bar's machine wears its mark. The app looks once a minute while it shows 
 comes or goes: the networks' own status and the list, as `./machines.sh` reads them, a machine added in the app's own
 Settings → Machines read by its address, never a login.
 
-The app's Machines tab (Spaces' waypoints button, or a press on the status bar's machine) draws how this Mac reaches
-each machine: the networks, the machines on them and those behind another, each edge direct, relayed, a standby route or
-away, and the chosen machine's properties and actions (Update…, Status, Check now, and under ⋯ Set up again, Remove…,
-Look around from here…, each `./machines.sh` in a terminal tab but Check now, which looks again); its Refresh is the
-status check, a login to each machine, on your press alone
-([Machines](app.md#machines)). In the TUI, More's Machines… shows them by network over the tab, with the chosen
-machine's properties and the same actions, its `r` the same Refresh, and its `g` (or More's Machines graph) the way to
-each as a tree in the preview tab ([The Machines view](sidebar.md#the-machines-view)).
+The app's Machines tab (a press on the status bar's machine) draws how this Mac reaches each machine: the networks, the
+machines on them and those behind another, each edge direct, relayed, a standby route or away, and the chosen machine's
+properties and actions (Update…, Status, Check now, and under ⋯ Set up again, Remove…, Look around from here…, each
+`./machines.sh` in a terminal tab but Check now, which looks again); its Refresh is the status check, a login to each
+machine, on your press alone ([Machines](app.md#machines)). In the TUI, More's Machines… shows them by network over the
+tab, with the chosen machine's properties and the same actions, its `r` the same Refresh, and its `g` (or More's
+Machines graph) the way to each as a tree in the preview tab ([The Machines view](sidebar.md#the-machines-view)).
 
 ## Systems
 

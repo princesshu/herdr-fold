@@ -223,9 +223,9 @@ export const issueAgent = (agents, tab, terminals = []) =>
   ?? (tab ? terminals.filter((c) => c.state === "live" && c.labels?.[CHAT_TAB] === tab)
     .map((c) => ({ ...c, chat: true }))[0] : null) ?? null;
 
-/** A chat as core/chats.py lists it: a running one's STATE (herdr's) and PANE (its terminal) set.
- * @typedef {{ agent: string, id: string, title: string, folder: string, time: number, state: string,
- *   pane: string }} Chat */
+/** A chat as core/chats.py lists it: a running one's STATE and PANE, another Claude account's name and folder (ACCOUNT,
+ * CONFIG), its SPACE's id (none: no space). @typedef {{ agent: string, id: string, title: string, folder: string,
+ * time: number, state: string, pane: string, account?: string, config?: string, space?: string | null }} Chat */
 
 /** The app's AGENTS as core/chats.py takes herdr's: those whose chats it lists (RESUME's) in this Mac's spaces
  * (LOCAL, their ids), each with its pane's folder (from PANES), its terminal for its pane.
@@ -235,17 +235,15 @@ export const coreAgents = (agents, panes, local) => agents
   .map((a) => ({ agent: a.program.key, agent_status: a.status, pane_id: a.address,
     cwd: panes.find((p) => p.pane === a.pane)?.cwd ?? null }));
 
-/** {folder: space name}: each folder a pane of this Mac's SPACES is in, the first such pane's space, as the TUI's
- * column reads herdr's panes. @param {any[]} spaces @param {any[]} panes */
-export function folderSpaces(spaces, panes) {
-  const of = new Map(spaces.filter((s) => s.machine === null).flatMap((s) => s.tabs.map((t) => [t.id, s.name])));
-  /** @type {Record<string, string>} */
-  const folders = {};
-  for (const pane of panes) {
-    const space = of.get(pane.tab);
-    if (pane.cwd && space && !(pane.cwd in folders)) folders[pane.cwd] = space;
-  }
-  return folders;
+/** This Mac's SPACES as core's Chats rule takes them (chats.places'), in the Spaces list's order: each its id, its own
+ * folder, the folders its panes (PANES) are in. @param {any[]} spaces @param {any[]} panes
+ * @returns {[string, string | null, string[]][]} */
+export function coreSpaces(spaces, panes) {
+  return spaces.filter((s) => s.machine === null).map((s) => {
+    const tabs = new Set((s.tabs ?? []).map((/** @type {any} */ tab) => tab.id));
+    return [String(s.id), typeof s.folder === "string" && s.folder ? s.folder : null,
+      panes.filter((p) => tabs.has(p.tab) && p.cwd).map((p) => String(p.cwd))];
+  });
 }
 
 const URGENCY = ["blocked", "done", "working", "idle"];      // as the app orders a space's agents
@@ -257,27 +255,18 @@ export const urgent = (states) => URGENCY.find((state) => states.includes(state)
 /** ITEM's key among the archived, as the TUI's column keeps it. @param {Chat} item */
 export const archiveKey = (item) => `${item.agent}:${item.id}`;
 
-/** Each space of ORDER with its ITEMS (PLACE: {folder: space}) matching TYPED, FRONT's first, then the newest; none
- * shown: left out; archived ones typed or shown; HERE open unless CLOSED, others OPENED or typed. @param {Chat[]} items
- * @param {string[]} order @param {Record<string, string>} place @param {any} how */
-export function chatRows(items, order, place, how) {
+/** SPACES' groups ({ id, name }: this Mac's in the Spaces list's order, one a name) with their ITEMS (by their SPACE,
+ * core's) matching TYPED, FRONT's first, then the newest; none shown: left out; archived ones typed or shown; HERE
+ * open unless CLOSED, others OPENED or typed. @param {Chat[]} items @param {any[]} spaces @param {any} how */
+export function chatRows(items, spaces, how) {
   const { typed = "", archived = new Set(), showArchived = false, opened = new Set(), closed = new Set(), here = null,
     front = new Set() } = how;
-  const word = typed.toLowerCase();
-  const matches = (item) => !word || [item.title, place[item.folder] ?? "", item.folder,
+  const word = typed.toLowerCase(), named = new Map(spaces.map((s) => [s.id, s.name]));
+  const matches = (item) => !word || [item.title, named.get(item.space ?? "") ?? "", item.folder,
     archived.has(archiveKey(item)) ? "archived" : ""].some((part) => part.toLowerCase().includes(word));
   const open = (name) => Boolean(word) || opened.has(name) || (!closed.has(name) && name === here);
-  // a chat outside every open space under its folder's name, as a project: none is left out for want of a space
-  const named = { ...place }, projects = [];
-  for (const item of [...items].sort((a, b) => b.time - a.time)) {
-    if (named[item.folder]) continue;
-    named[item.folder] = item.folder.split(/[\\/]/).filter(Boolean).pop() ?? item.folder;
-    const name = named[item.folder];
-    if (!order.includes(name) && !projects.includes(name)) projects.push(name);
-  }
-  place = named;
-  return [...order, ...projects].flatMap((name) => {
-    const found = items.filter((item) => place[item.folder] === name && matches(item)
+  return [...new Set(named.values())].flatMap((name) => {
+    const found = items.filter((item) => named.get(item.space ?? "") === name && matches(item)
       && (!archived.has(archiveKey(item)) || Boolean(word) || showArchived))
       .sort((a, b) => Number(front.has(b.pane)) - Number(front.has(a.pane)) || b.time - a.time);
     if (!found.length) return [];
@@ -287,12 +276,8 @@ export function chatRows(items, order, place, how) {
   });
 }
 
-/** The group FOLDER's chats stand under in the list (chatRows'): its space's (PLACE: {folder: space}), else the
- * folder's own name; null for no folder. @param {string} folder @param {Record<string, string>} place */
-export const folderGroup = (folder, place) => place[folder] ?? folder.split(/[\\/]/).filter(Boolean).pop() ?? null;
-
 /** The list's opening as KEPT (herdr-fold.chats-opened): when, and the group a chat's clock asked for (none: the
- * tab bar's Chats). @param {unknown} kept @returns {{ at: number | null, space: string | null }} */
+ * dock's ✦ or Cmd+Shift+R). @param {unknown} kept @returns {{ at: number | null, space: string | null }} */
 export function chatsAsked(kept) {
   const one = /** @type {any} */ (kept && typeof kept === "object" ? kept : { at: kept });
   return { at: typeof one.at === "number" ? one.at : null, space: typeof one.space === "string" ? one.space : null };
@@ -313,10 +298,19 @@ const SESSION = /^[0-9A-Za-z][0-9A-Za-z._-]*$/;
 const RESUME = /** @type {Record<string, string>} */ ({ claude: "--resume", codex: "resume", opencode: "--session",
   copilot: "--resume" });
 
-/** The command that reopens ITEM, a closed chat: its agent resuming it. @param {Chat} item */
+/** What a command that runs Claude starts with for another account's chat (CONFIG: its folder, a Chat's): that
+ * account's CLAUDE_CONFIG_DIR through env, as neither a tab nor hc run takes an environment; nothing for the default
+ * account's. @param {string | undefined} config */
+export function accountEnv(config) {
+  if (!config) return [];
+  if (typeof config !== "string" || !config.startsWith("/")) throw new Error("not an account's folder");
+  return ["env", `CLAUDE_CONFIG_DIR=${config}`];
+}
+
+/** The command that reopens ITEM, a closed chat: its agent resuming it, in its account. @param {Chat} item */
 export function resumeArgv(item) {
   if (!SESSION.test(item.id) || !Object.hasOwn(RESUME, item.agent)) throw new Error("not a chat's id");
-  return [item.agent, RESUME[item.agent], item.id];
+  return [...accountEnv(item.config), item.agent, RESUME[item.agent], item.id];
 }
 
 const CHOICES = ["Open", "Copy chat", "Rename"];
@@ -399,6 +393,11 @@ export function branchLabel(status) {
   return `${status.branch ?? "detached"}${status.staged.length || status.changes.length ? "*" : ""}`;
 }
 
+/** Changes with no repository to show, its empty line alone then, as the TUI's: none found (NOTE says why) or no
+ * folder to look in; a first look under way keeps its parts. @param {{ root: string | null, note?: string | null,
+ * loading?: boolean }} view */
+export const noRepository = ({ root, note, loading }) => !root && Boolean(note || !loading);
+
 /** The node of the layout tree NODE named ID, or null. @param {any} node @param {string} id @returns {any} */
 export function find(node, id) {
   if (!node || node.id === id) return node ?? null;
@@ -409,7 +408,7 @@ export function find(node, id) {
   return null;
 }
 
-const RAIL_BELOW = 160;       // px: a sidebar narrower draws its mods as a rail, as the app's own mods do
+export const RAIL_BELOW = 160;    // px: a sidebar narrower draws its mods as a rail, as the app's own mods do
 
 /** Layout ROOT's sidebar's width in px, or null. @param {any} root @returns {number | null} */
 export const sidebarPx = (root) => find(root, "sidebar")?.size?.px ?? null;
@@ -486,7 +485,7 @@ export function sidebarToggle(root, macos, kept) {
 
 /** Whether a press AT ({ x, y }, the window's) outside a float of PANEL closes it, in layout ROOT a window WIDTH wide,
  * the tab bar's end END px from its edge: never while a menu or window of the mod is UP (a press there is the float's
- * own), nor on its side's own controls (its rail, the toggle over it; ✦, More, «), which open and close floats. */
+ * own), nor on its side's own controls (its rail, the toggle over it; More, «), which open and close floats. */
 export function pressCloses(panel, { x, y }, root, width, end, up) {
   const title = find(root, "title")?.size?.px ?? 0, bar = title + (find(root, "top")?.size?.px ?? 0);
   if (up) return false;
@@ -497,7 +496,7 @@ export function pressCloses(panel, { x, y }, root, width, end, up) {
 }
 
 /** Whether a float of PANEL beside its rail has outlived it in layout ROOT: Spaces once the sidebar opens or hides, a
- * view (Chats too) once the dock does; its side shows it then. @param {string} panel @param {any} root */
+ * view once the dock does; its side shows it then. @param {string} panel @param {any} root */
 export const floatStale = (panel, root) => (panel === "spaces" ? !railed(root) || Boolean(find(root, "sidebar")?.hidden)
   : !panelRailed(root) || !panelShown(root));
 
@@ -588,10 +587,23 @@ export function sectionStep(section, step) {
   return SECTIONS[Math.max(0, Math.min(SECTIONS.length - 1, at + step))][0];
 }
 
-/** What Tab steps through in SECTION: General's one choice, Notifications' and its Herdr app alerts, About's links and
- * buttons (ABOUT: aboutState's). @param {string} section @param {ReturnType<typeof aboutState>} about */
+/** Notifications' yes or no settings in their order, by Tab's id: each one's label, its note, where it is kept
+ * (shared) and whether it is on until it is set. @type {Record<string, { label: string, note: string, key: string,
+ * by: boolean }>} */
+export const NOTE_SWITCHES = {
+  notes: { label: "An agent waits on you", key: "herdr-fold.agent-notes", by: true,
+    note: "A note at the window's corner when an agent in another tab asks or finishes. Errors always show." },
+  sound: { label: "Sound", key: "herdr-fold.sound", by: false,
+    note: "A sound with each note: the app's own and a chat's." } };
+
+/** Whether switch ID (NOTE_SWITCHES') is on, KEPT as it was left (unset: its default).
+ * @param {string} id @param {unknown} kept */
+export const switchOn = (id, kept) => (typeof kept === "boolean" ? kept : NOTE_SWITCHES[id].by);
+
+/** What Tab steps through in SECTION: General's one choice, Notifications' switches and its Herdr app alerts, About's
+ * links and buttons (ABOUT: aboutState's). @param {string} section @param {ReturnType<typeof aboutState>} about */
 export const settingsTargets = (section, about) => (section === "about" ? aboutTargets(about)
-  : section === "notifications" ? ["notes", "alerts"] : ["opens"]);
+  : section === "notifications" ? [...Object.keys(NOTE_SWITCHES), "alerts"] : ["opens"]);
 
 /** herdr-fold's layout file's TEXT with its root's toast as An agent waits on you (ON) says: off, MOD's (its part
  * closes each note at once); on, none (the app's own); null when so already, or another mod's.
@@ -608,10 +620,11 @@ export function layoutToast(text, on, mod) {
  * an error or a warning always does. @param {unknown} level */
 export const noteShown = (level) => level === "error" || level === "warning";
 
-/** The app's settings.json TEXT (null: none yet) with its sounds as An agent waits on you (ON) says, and the person's
- * own value KEPT to give back: off, none, theirs kept; on, theirs again (none kept: on).
- * @param {string | null} text @param {boolean} on @param {boolean | null} kept */
+/** The app's settings.json TEXT (null: none yet) with its sounds ON (Sound, and the note) or not, the person's own
+ * value KEPT to give back: off, none, theirs kept; on, theirs again (none kept: on); null when so already (a change in
+ * the app's own Alerts stays). @param {string | null} text @param {boolean} on @param {boolean | null} kept */
 export function soundsFor(text, on, kept) {
+  if (on === (kept === null)) return null;
   const settings = text ? JSON.parse(text) : {}, now = settings.sounds?.enabled !== false;
   const sounds = { ...(settings.sounds ?? {}), enabled: on ? kept !== false : false };
   return { text: `${JSON.stringify({ ...settings, sounds }, null, 2)}\n`, kept: on ? null : now };
@@ -821,7 +834,8 @@ export const PALETTE_NAMED = [
   ...["graphite", "ink", "moss", "atom-one-dark"].map((name) => named("app.theme", { name }, "App",
     `Theme: ${name.replace(/-/g, " ")}`, "colors look"))];
 // herdr-fold's own commands (main.js's route and dispatch), those that work wherever the keys are: [command, title,
-// words]. Not the palette itself, Commit (it needs the message typed in Changes) or the update's toast's What's new
+// words]. Not the palette itself, Commit (it needs the message typed in Changes) or a toast's press (What's new, a
+// machine's notice)
 /** @type {[string, string, string][]} */
 export const PALETTE_OWNED = [
   ["herdr-fold.settings", "Settings…", "herdr-fold preferences options config agents about update look font theme "
@@ -1147,7 +1161,6 @@ export function issuesParts({ asked, listing, shown, filtered, state, noun = "is
 export const FLOAT_GRIP = 12, FLOAT_HEAD = 36, FLOAT_FALLBACK = 560, FLOAT_GAP = 8;
 const FLOAT_PARTS = {           // px: each view's own head, then 3 of its rows
   files: [38, 3 * 26],                          // the toolbar (PAD + an icon button)
-  chats: [50, 26 + 2 * 24],                     // the filter (PAD, a field, 6), a space and two chats
   search: [81, 3 * 24],                         // the field and its status line, PAD round them, the rule
   issues: [38 + 84, 3 * 48],                    // the switch (PAD, a choice), the field's row and Open and Closed
   changes: [58 + 97, 3 * 26 + 12],              // the repository and the composer; the list's rows and its pads
@@ -1167,7 +1180,7 @@ export function floatMin(view) {
 export const floatMax = (railPx, _root) => railPx;
 
 /** Where a float beside a rail starts in layout ROOT: at the centre card's top, under the title row and the tab bar,
- * so their buttons (✦, More, ») stay in reach. @param {any} root */
+ * so their buttons (More, ») stay in reach. @param {any} root */
 export const floatTop = (root) => (find(root, "title")?.size?.px ?? 0) + (find(root, "top")?.size?.px ?? 0)
   + (find(root, "work-body")?.padding ?? 0);
 
@@ -1186,7 +1199,7 @@ const workLeft = (root) => (sidebarPx(root) ?? RAIL) + (find(root, "workspace")?
 
 // the status bar (status.js's): its height, its sides' padding, between its items, an item's press fill (its height,
 // past its words at each side)
-export const STATUS = { high: CENTRED.barMark[0], pad: 16, gap: 16, item: 20, press: 6 };
+export const STATUS = { high: CENTRED.barMark[0], pad: 16, gap: 16, item: 20, press: 6, branch: 240 };
 const WAITING_OFF = 8;             // px: Waiting for you over the status bar's agents item
 
 /** Where Waiting for you opens in window ROOM (layout ROOT's), HIGH and WIDE at most: up from the status bar's agents
@@ -1231,9 +1244,10 @@ export const dragPx = (drag, y, min, max) => clampPx(drag.px + y - drag.y, min, 
 export const NOTE_MS = 4000;      // ms a done thing's line stays under a list, as the TUI's last row; an error stays
 export const BADGE = 14;          // px: a count's badge, as VS Code's activity bar's: this high, at least as wide
 
-/** Where a count's badge goes on an icon whose top-right corner is at X, Y: a one-digit badge's centre on that corner,
- * over it a little; a longer count grows to the right. @param {number} x @param {number} y */
-export const badgeSpot = (x, y) => ({ left: x - BADGE / 2, top: y - BADGE / 2 });
+/** A count's badge's top and right in a box whose icon stands INSET in from its sides: a one-digit badge's centre on
+ * the icon's top-right corner; a longer count grows to the left, as VS Code's, never into a neighbour. @param {number}
+ * inset */
+export const badgeSpot = (inset) => inset - BADGE / 2;
 
 /** The section whose HEAD px head sticks at the top, scrolled SCROLLED px: its rows under the top, its head gone (the
  * TUI's stuck_head()); null where none. @param {number[]} heights each section's, head and open rows
@@ -1626,6 +1640,22 @@ export function networksSeen(said) {
   return { machines, networks };
 }
 
+export const MACHINE_NOTICE = "machine-notice";   // the command a machine's notice runs when pressed (main.js's route)
+export const NOTICED = "herdr-fold.machine-noticed";      // shared: the machine the last notice names
+const NOTICE_LEVELS = { bad: "error", warn: "warning" };  // core's tone (the graph's mark) as a toast's level
+
+/** The notices a look claimed (SAID: networks.py's here or its graph; machine_updates.tell(): a state turned worse,
+ * said once by either client), checked, as toasts: a restart an error, security updates a warning, a press opening the
+ * machine in the Machines tab. @param {any} said @returns {{ machine: string, note: any }[]} */
+export const machineNotices = (said) => listOf(said?.notices).filter((one) => isName(one?.machine)
+  && typeof one.title === "string" && Object.hasOwn(NOTICE_LEVELS, one.tone)).map((one) => ({ machine: one.machine,
+  note: { title: cleaned(one.title, 120), body: "Show in Machines",
+    level: NOTICE_LEVELS[/** @type {"bad" | "warn"} */ (one.tone)],
+    action: { name: `herdr-fold.${MACHINE_NOTICE}` } } }));
+
+/** The Machines tab's node of the machine NAME (NOTICED's) names; null for anything else. @param {unknown} name */
+export const noticedNode = (name) => (isName(name) ? `machine:${name}` : null);
+
 /** WHY (a checked sentence) as machines.sh says it, a line each: the sentence, then what caused it or what to do,
  * each one's own after it; null for none. @param {any} why */
 export function whyWords(why) {
@@ -1894,9 +1924,10 @@ export function panelShown(root) {
 }
 
 // the right dock's views, as the TUI's row has them: one stack (DOCK) of their blocks under the row of buttons, one
-// shown at a time; a view hidden from More's menu is its block hidden
+// shown at a time; a view hidden from More's menu is its block hidden. The ✦ after them, not a view: its Chats list
+// (CHATS_BLOCK) shows in that stack in a view's place, as the TUI's opens over its sidebar
 export const VIEWS_APP = ["files", "search", "changes", "issues", "agent"];
-export const CHATS_BLOCK = "fold-chats";           // the Chats list's block in that stack, shown in a view's place
+export const CHATS_BLOCK = "fold-chats";
 export const PANEL_NAMES = { files: "Files", search: "Search", changes: "Changes", issues: "Issues", agent: "Agent" };
 // px inside a card, on every side: a terminal's text, a view's words and fields; a row's hover pad reaches halfway in
 // (PAD / 2). Here, as the dock's sizes need it; parts.js hands it to the views.
@@ -1933,36 +1964,39 @@ export function keepChosen(kept, space, view, live) {
     [space]: view };
 }
 
-/** Chats' button, Cmd+Shift+R, Esc in its list (layout ROOT): shown, the view back (shownView's of CHOSEN); else the
- * list in the view's place, the dock opened from its rail (KEPT px). @param {any} root @param {boolean} github
- * @param {string | null} chosen @param {number} [kept] @returns {[string, any][]} */
-export function chatsToggle(root, github, chosen, kept = undefined) {
-  if (find(root, DOCK)?.active === CHATS_BLOCK) {
+/** Whether layout ROOT shows the Chats list: in the open dock, in the view's place. @param {any} root */
+export const chatsListed = (root) => panelOpen(root) && find(root, DOCK)?.active === CHATS_BLOCK;
+
+/** Whether layout ROOT's dock is open: neither its rail nor hidden. @param {any} root */
+export const panelOpen = (root) => panelShown(root) && !panelRailed(root);
+
+/** The ✦, Cmd+Shift+R, Esc in its list (layout ROOT): listed, the view back (shownView's of CHOSEN); else the list,
+ * the dock opened from its rail or shown again (KEPT px, BOTTOM), as the TUI's. @param {any} root @param {boolean}
+ * github @param {string | null} chosen @param {number} [kept] @param {Bottom} [bottom] @returns {[string, any][]} */
+export function chatsToggle(root, github, chosen, kept = undefined, bottom = undefined) {
+  if (!find(root, PANEL)) return [];
+  if (chatsListed(root)) {
     const view = shownView(root, github, chosen);
     return view ? [["layout.select", { stack: DOCK, child: view }]] : [];
   }
-  return [["layout.select", { stack: DOCK, child: CHATS_BLOCK }], ...(panelRailed(root) ? railToggle(root, kept) : [])];
+  return [...(find(root, DOCK)?.active === CHATS_BLOCK ? [] : [/** @type {[string, any]} */ (["layout.select",
+    { stack: DOCK, child: CHATS_BLOCK }])]), ...(panelOpen(root) ? [] : railOpen(root, kept, bottom))];
 }
 
-// the dock's text tabs atop its card (its stack's header), center-chat.html's .ptabs: TABS_PAD over and under them,
-// TABS_SIDE at the sides, a hairline under; a tab TAB_H high (the window's tabs'), its words TAB_IN in each side (the
-// first tab's PAD in, as the views' words under it), TAB_GAP from the next (one control)
-export const TAB_H = 28, TABS_PAD = 8, TABS_SIDE = 6, TAB_IN = 6, TAB_GAP = 2;
-export const TAB_COUNT = 18;      // px: Changes' count after its name, this high and at least as wide
+// the dock's icon tabs atop its card (its stack's header), center-chat.html's .ptabs: TABS_PAD over and under them,
+// TABS_SIDE at the sides, a hairline under; a tab a TAB_H square (the window's tabs' height), its icon TAB_IN in from
+// each side (the first one PAD in, as the views' words under it), TAB_GAP from the next (one control)
+export const TAB_H = 28, TABS_PAD = 8, TABS_SIDE = 6, TAB_IN = 6, TAB_GAP = 2, TAB_ICON = TAB_H - 2 * TAB_IN;
 export const TABS_H = TABS_PAD + TAB_H + TABS_PAD + 1, TABS_IN = 1 + TABS_SIDE;    // in the card's border
 
-/** The tabs a card PX wide holds, in order: WIDTHS' [id, px] (as drawn; 0 not yet), the last left out first, never
- * CHOSEN (the shown one). @param {number} px @param {[string, number][]} widths @param {string | null} chosen
- * @returns {{ tabs: string[] }} */
-export function tabFit(px, widths, chosen) {
-  const need = (/** @type {[string, number][]} */ tabs) => tabs.reduce((sum, [, w]) => sum + w, 0)
-    + TAB_GAP * (tabs.length - 1);
-  let fit = [...widths];
-  for (;;) {
-    const last = [...fit].reverse().find(([id]) => id !== chosen);
-    if (fit.length < 2 || need(fit) <= px - 2 * TABS_IN || !last) return { tabs: fit.map(([id]) => id) };
-    fit = fit.filter((tab) => tab !== last);
-  }
+/** The tabs of IDS a card PX wide holds, in order: the last left out first, never one KEPT (the shown one, the ✦);
+ * all six from 192 px, so only the open dock's narrowest widths leave any out. @param {number} px
+ * @param {string[]} ids @param {(string | null)[]} kept @returns {string[]} */
+export function tabFit(px, ids, kept) {
+  const free = ids.filter((id) => !kept.includes(id));
+  const room = Math.floor((px - 2 * TABS_IN + TAB_GAP) / (TAB_H + TAB_GAP));
+  const gone = new Set(free.slice(Math.max(0, room - (ids.length - free.length))));
+  return ids.filter((id) => !gone.has(id));
 }
 
 /** @typedef {{ root: string | null, github: boolean, changed: number }} Told */
@@ -1988,9 +2022,9 @@ export function panelsFollow(root, github, chosen = null) {
 }
 
 /** A view's button or key in layout ROOT: PANEL shown (hidden in More's menu: shown again; the Chats list: in its
- * place), the dock too (KEPT px wide); none where it can't (GITHUB). @param {any} root @param {string} panel
- * @param {{ github?: boolean, kept?: number }} [how] @returns {[string, any][]} */
-export function pickCommands(root, panel, { github = false, kept = undefined } = {}) {
+ * place), the dock too (KEPT px wide, BOTTOM); none where it can't (GITHUB). @param {any} root @param {string} panel
+ * @param {{ github?: boolean, kept?: number, bottom?: Bottom }} [how] @returns {[string, any][]} */
+export function pickCommands(root, panel, { github = false, kept = undefined, bottom = undefined } = {}) {
   if (!VIEWS_APP.includes(panel) || !available(panel, github) || !find(root, panel) || !find(root, PANEL)) return [];
   const after = JSON.parse(JSON.stringify(root));
   if (find(after, DOCK)?.active === CHATS_BLOCK) find(after, DOCK).active = null;
@@ -2001,7 +2035,7 @@ export function pickCommands(root, panel, { github = false, kept = undefined } =
     find(after, panel).hidden = false;
   }
   commands.push(...panelsFollow(after, github, panel));
-  return find(after, PANEL).hidden || panelRailed(after) ? [...commands, ...railOpen(after, kept)] : commands;
+  return find(after, PANEL).hidden || panelRailed(after) ? [...commands, ...railOpen(after, kept, bottom)] : commands;
 }
 
 /** More's views, as the TUI's: each with its ✓ while shown (ON), Issues on GitHub only; the last one shown can't be
@@ -2033,22 +2067,23 @@ export const panelPx = (root) => find(root, PANEL)?.size?.px ?? null;
 /** Whether layout ROOT's right panel is its rail: narrower than a sidebar's rail starts. @param {any} root */
 export const panelRailed = (root) => (panelPx(root) ?? Infinity) < RAIL_BELOW;
 
-/** @typedef {{ shown: boolean, px: number }} Bottom the terminal under the centre: shown or not, its height */
+/** @typedef {{ shown: boolean, px: number }} Bottom the tab's terminal: shown or not (under the centre and at the
+ * dock's foot alike), its height under the centre */
 
 /** The commands that make ROOT's right panel show what its width says, a drag's too (its width once let go: dockRest):
- * its rail's block and the tab's terminal under the centre as BOTTOM says (none in the tab, or no centre: hidden), or
- * its card and the terminal's at its foot; nothing while hidden. @param {any} root @param {Bottom} [bottom] */
+ * its rail's block and the tab's terminal under the centre (none in the tab: hidden), or its card and the terminal at
+ * its foot, the terminal as BOTTOM says; nothing while hidden. @param {any} root @param {Bottom} [bottom] */
 export function railFollow(root, { shown, px } = { shown: true, px: BOTTOM_PX }) {
   const panel = find(root, PANEL);
   if (!panel || panel.hidden) return [];
-  const bottom = { shown: shown && activeTerminal(root) !== null, px };       // no stand-in taking the centre's room
-  const railed = panelRailed(root), moved = placeTerminals(root, railed ? "bottom" : "dock", bottom);
+  const railed = panelRailed(root), room = Boolean(find(root, CENTER)) && activeTerminal(root) !== null;
+  const bottom = { shown: shown && (!railed || room), px };        // under the centre, no stand-in taking its room
+  const moved = placeTerminals(root, railed ? "bottom" : "dock", bottom);
   /** @type {[string, any][]} */
   const set = moved.changed ? [["layout.set", { layout: moved.tree }],
     ["layout.resize", { id: TERMINALS, ...(railed ? { px: bottom.px } : { weight: TERMINALS_WEIGHT }) }]] : [];
   /** @type {[string, boolean][]} */
-  const blocks = [[DOCK, !railed], [TERMINALS, !railed || (Boolean(find(root, CENTER)) && bottom.shown)],
-    [RAIL_BLOCK, railed]];
+  const blocks = [[DOCK, !railed], [TERMINALS, bottom.shown], [RAIL_BLOCK, railed]];
   return [...set, ...blocks.filter(([id, on]) => find(root, id) && (!find(root, id).hidden !== on
     || (moved.changed && id === TERMINALS)))         // moved: said again, over what the app kept of it
     .map(([id, on]) => /** @type {[string, any]} */ ([on ? "layout.show" : "layout.hide", { id }]))];
@@ -2064,7 +2099,8 @@ export function dockRest(root, from, kept, bottom = undefined) {
 }
 
 // the tab's terminal while the dock is its rail: under the tab, in the centre's column (CENTER), as VS Code's panel,
-// BOTTOM_PX high at first, then as dragged; the rail's Terminal shows and hides it; open, back at the dock's foot
+// BOTTOM_PX high at first, then as dragged; open, back at the dock's foot; the rail's Terminal and More's show and hide
+// it (bottomToggle)
 export const CENTER = "fold-center", BOTTOM_PX = 240, TERMINALS_WEIGHT = 2;
 
 /** Where layout ROOT has the tab's terminals: under the centre ("bottom") or at the dock's foot. @param {any} root */
@@ -2075,11 +2111,11 @@ export const terminalsAt = (root) => ((find(root, CENTER)?.children ?? []).some(
  * @returns {number | null} */
 export const bottomPx = (root) => (terminalsAt(root) === "bottom" ? find(root, TERMINALS)?.size?.px ?? null : null);
 
-/** Whether the terminal shows under the centre. @param {any} root */
-export const bottomShown = (root) => terminalsAt(root) === "bottom" && !find(root, TERMINALS)?.hidden;
+/** Whether the tab's terminal shows, under the centre or at the dock's foot. @param {any} root */
+export const bottomShown = (root) => Boolean(find(root, TERMINALS)) && !find(root, TERMINALS).hidden;
 
-/** ROOT with its terminals' stack moved WHERE: under the tab (SHOWN or not, PX high) or back after the dock's views (as
- * the layout has it, shown); a copy, and whether it moved. @param {any} root @param {"bottom" | "dock"} where
+/** ROOT with its terminals' stack moved WHERE, SHOWN or not: under the tab (PX high) or back after the dock's views (as
+ * the layout has it); a copy, and whether it moved. @param {any} root @param {"bottom" | "dock"} where
  * @param {Partial<Bottom>} [bottom] */
 export function placeTerminals(root, where, { shown = true, px = BOTTOM_PX } = {}) {
   const there = terminalsAt(root) === where || !find(root, CENTER) || !find(root, TERMINALS);
@@ -2090,21 +2126,33 @@ export function placeTerminals(root, where, { shown = true, px = BOTTOM_PX } = {
   if (where === "bottom") find(copy, CENTER).children.push(Object.assign(stack, { size: { px }, hidden: !shown }));
   else {
     const panel = find(copy, PANEL), at = panel.children.findIndex((/** @type {any} */ c) => c.id === DOCK) + 1;
-    panel.children.splice(at, 0, Object.assign(stack, { size: { weight: TERMINALS_WEIGHT }, hidden: false }));
+    panel.children.splice(at, 0, Object.assign(stack, { size: { weight: TERMINALS_WEIGHT }, hidden: !shown }));
   }
   return { tree: copy, changed: true };
 }
 
-/** The rail's Terminal pressed: the terminal under the centre hidden or shown, and the choice (SHOWN) to keep for the
- * next fold; nothing while it is at the dock's foot. @param {any} root */
+/** The rail's Terminal or More's pressed: the tab's terminal hidden or shown where it stands (under the centre, at the
+ * dock's foot), and the choice (SHOWN) kept for both; nothing while none can stand under the centre.
+ * @param {any} root */
 export function bottomToggle(root) {
-  if (terminalsAt(root) !== "bottom") return { commands: /** @type {[string, any][]} */ ([]), shown: null };
+  if (!find(root, TERMINALS) || (terminalsAt(root) === "bottom" && activeTerminal(root) === null)) {
+    return { commands: /** @type {[string, any][]} */ ([]), shown: null };
+  }
   const shown = bottomShown(root);
   return { commands: /** @type {[string, any][]} */ ([[shown ? "layout.hide" : "layout.show", { id: TERMINALS }]]),
     shown: !shown };
 }
 
-/** COMMANDS, then what ROOT's right panel, shown PX wide, has to show (BOTTOM: its terminal's, folded).
+export const NO_TERMINAL = "No terminal in this tab";      // why the rail's Terminal and More's can't, their tip
+
+/** More's line after the views, the TUI's: Close terminal while the tab's terminal shows, else Show terminal, no
+ * check (not a view); off while it can't (bottomToggle's). @param {any} root */
+export function terminalChoice(root) {
+  const off = bottomToggle(root).shown === null;
+  return { label: bottomShown(root) ? "Close terminal" : "Show terminal", off, ...(off ? { tip: NO_TERMINAL } : {}) };
+}
+
+/** COMMANDS, then what ROOT's right panel, shown PX wide, has to show (BOTTOM: its terminal's).
  * @param {any} root @param {number} px @param {[string, any][]} commands @param {Bottom} [bottom] */
 function panelAt(root, px, commands, bottom = undefined) {
   const after = JSON.parse(JSON.stringify(root));
@@ -2116,12 +2164,13 @@ function panelAt(root, px, commands, bottom = undefined) {
  * @param {Bottom} [bottom] */
 const railFold = (root, bottom) => panelAt(root, RAIL, [["layout.resize", { id: PANEL, px: RAIL }]], bottom);
 
-/** ROOT's right panel shown open: KEPT px wide (the width it had, else PANEL_PX) when it was a rail. @param {any} root
- * @param {number | undefined} kept @returns {[string, any][]} */
-function railOpen(root, kept) {
+/** ROOT's right panel shown open: KEPT px wide (the width it had, else PANEL_PX) when it was a rail, its terminal as
+ * BOTTOM says. @param {any} root @param {number | undefined} kept @param {Bottom} [bottom]
+ * @returns {[string, any][]} */
+function railOpen(root, kept, bottom = undefined) {
   const panel = find(root, PANEL), px = panelRailed(root) ? kept ?? PANEL_PX : panel.size?.px ?? PANEL_PX;
   return panelAt(root, px, [...(panel.hidden ? [/** @type {[string, any]} */ (["layout.show", { id: PANEL }])] : []),
-    ["layout.resize", { id: PANEL, px }]]);
+    ["layout.resize", { id: PANEL, px }]], bottom);
 }
 
 /** Cmd+Shift+E in layout ROOT, as the TUI's right column: the dock (open or its rail, the terminal at its foot) hidden
@@ -2137,7 +2186,7 @@ export function columnToggle(root, bottom = undefined) {
 }
 
 /** Cmd+Shift+O in layout ROOT, as the TUI's Restore panels: every view More hid shown again (Issues on GITHUB only),
- * the dock if hidden, its blocks following BOTTOM (on its rail, the terminal under the tab). @param {any} root
+ * the dock if hidden, its blocks and terminal following BOTTOM (on its rail, under the tab). @param {any} root
  * @param {boolean} github @param {Bottom} bottom @returns {[string, any][]} */
 export function restoreCommands(root, github, bottom) {
   const after = JSON.parse(JSON.stringify(root));
@@ -2151,17 +2200,15 @@ export function restoreCommands(root, github, bottom) {
  * the view CHOSEN back (GITHUB's): a fold never only closes it. @param {any} root @param {boolean} github
  * @param {string | null} chosen @param {number | undefined} kept @param {Bottom} [bottom] @returns {[string, any][]} */
 export function foldCommands(root, github, chosen, kept, bottom = undefined) {
-  const open = panelShown(root) && !panelRailed(root) && find(root, DOCK)?.active === CHATS_BLOCK;
-  return [...(open ? chatsToggle(root, github, chosen) : []), ...railToggle(root, kept, bottom)];
+  return [...(chatsListed(root) ? chatsToggle(root, github, chosen) : []), ...railToggle(root, kept, bottom)];
 }
 
-/** The commands of the tab bar's » / «: an open right panel folded to its rail (its terminal under the centre as
- * BOTTOM says), else opened (KEPT px wide when it was a rail). @param {any} root @param {number | undefined} kept
- * @param {Bottom} [bottom] */
+/** The commands of the tab bar's » / «: an open right panel folded to its rail, else opened (KEPT px wide when it was
+ * a rail); its terminal as BOTTOM says. @param {any} root @param {number | undefined} kept @param {Bottom} [bottom] */
 export function railToggle(root, kept, bottom = undefined) {
   const panel = find(root, PANEL);
   if (!panel) return [];
-  return !panel.hidden && !panelRailed(root) ? railFold(root, bottom) : railOpen(root, kept);
+  return !panel.hidden && !panelRailed(root) ? railFold(root, bottom) : railOpen(root, kept, bottom);
 }
 
 /** The stack under the panel's views showing the focused tab's own terminal, as the TUI's right column does; its

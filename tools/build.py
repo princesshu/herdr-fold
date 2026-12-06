@@ -33,7 +33,7 @@ HELPERS = {os.path.join("app", "mods", "herdr-fold", "helper.js"): {"AGENT_LAYER
                                                                     "COMMIT_MESSAGE": "commit_message.py",
                                                                     "CONNECTORS": "connectors.py",
                                                                     "COSTS": "costs.py",
-                                                                    "CHATS": "chats.py",
+                                                                    "CHATS": "chats_cli.py",
                                                                     "FILEOPS": "fileops.py", "GIT": "git.py",
                                                                     "GITHUB": "github.py", "GRAPH": "graph_cli.py",
                                                                     "HARNESS": "harness.py", "JOB": "job.py",
@@ -49,7 +49,7 @@ HELPERS = {os.path.join("app", "mods", "herdr-fold", "helper.js"): {"AGENT_LAYER
                                                                     "TREE": "tree.py", "UPDATE": "update.py",
                                                                     "USAGE": "usage.py"}}
 # only the mod runs these: its chat, its jobs, the commands of what the sidebar imports itself
-MOD_ONLY = {"agent_layers_cli.py", "chat.py", "chat_hook.py", "graph_cli.py", "job.py"}
+MOD_ONLY = {"agent_layers_cli.py", "chat.py", "chat_hook.py", "chats_cli.py", "graph_cli.py", "job.py"}
 SCRIPTS_ONLY = {"machines.py", "networks.py"}  # machines.sh's and uninstall.sh's, run from core/: none in the sidebar
 # the catalog's words the app says what core/networks.py answers in: why a machine is away, each network's name and
 # state, its machines to add, an empty list (the TUI's Machines view reads the same keys; the app gives them to

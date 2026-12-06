@@ -9,7 +9,7 @@ import { MEDIA, STATEFILE } from "./helper.js";
 import { draftName, editorLanguage, findAll, findCount, indentOf, modTab, nextMatch, said, unsavedKey, unsavedTabs,
   withEnds } from "./logic.js";
 import { openAgentPanel } from "./panel.js";
-import { actButton, codeFont, icon, iconButton, viewId } from "./parts.js";
+import { actButton, codeFont, codeSize, icon, iconButton, viewId } from "./parts.js";
 
 /** shared: each editor tab's file by its slot ({ space, root, path, on, line, n }) */
 const EDITORS = "herdr-fold.editors";
@@ -174,7 +174,8 @@ export class Editing {
   made(text) {
     const indent = indentOf(text), t = theme();
     const state = EditorState.new({ language: editorLanguage(this.what.path), value: text, readonly: Boolean(this.why),
-      font_family: codeFont(), tab_size: indent.size, hard_tabs: indent.hard, syntax: syntax(t) });
+      font_family: codeFont(), font_size: codeSize(), tab_size: indent.size, hard_tabs: indent.hard,
+      syntax: syntax(t) });
     state.on("change", (_e, cx) => this.edited(cx));
     return state;
   }

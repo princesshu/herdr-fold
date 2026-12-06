@@ -3,7 +3,6 @@
 `codex exec` runs and cloud tasks (`codex cloud list --json`), each with what it made and cost (tokens.py's index); for
 the preview, where a chat's media file came from. A run is the agent's own command; nothing is scheduled here."""
 import calendar
-import glob
 import json
 import os
 import re
@@ -19,7 +18,7 @@ import costs  # noqa: E402
 import statefile  # noqa: E402
 import tokens  # noqa: E402
 from filekinds import MEDIA, kind_of  # noqa: E402
-from jsonl import claude_project_dir, obj, open_regular, parse  # noqa: E402
+from jsonl import claude_project, claude_project_dir, obj, open_regular, parse  # noqa: E402
 from words import THIS_COMPUTER, model_name  # noqa: E402
 
 NAMES = {"claude": "Claude", "codex": "Codex"}
@@ -485,8 +484,7 @@ def origin(path):
     places, folder, seen = {}, os.path.dirname(path), set()
     while folder not in seen:                                    # its folder's chats, then each folder's above it
         seen.add(folder)
-        places.update(dict.fromkeys(glob.glob(os.path.join(glob.escape(claude_project_dir(folder)), "*.jsonl")),
-                                    ("claude", folder)))
+        places.update(dict.fromkeys(chats.claude_files(project=claude_project(folder)), ("claude", folder)))
         folder = os.path.dirname(folder)
     places.update(dict.fromkeys(chats.codex_session_files(), ("codex", None)))
     name, recent = os.path.basename(path).encode(), []

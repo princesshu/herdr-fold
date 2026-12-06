@@ -133,8 +133,8 @@ class AgentLayers(AgentHome, unittest.TestCase):
             ("connector:sentry", "plug", "Sentry", {"text": "failed", "tone": "bad"}, "Project", None, "bad", False),
             ("connector:plugin:figma:figma", "plug", "Figma", {"text": "sign in", "tone": "warn"}, "figma", None,
              "warn", False),
-            # then Claude's own /mcp order
-            ("connector:chrome-devtools", "plug", "chrome-devtools", {"text": "1 tool", "tone": "ok"}, "Global", "9",
+            # then Claude's own /mcp order; an unknown one's own name with a capital first
+            ("connector:chrome-devtools", "plug", "Chrome-devtools", {"text": "1 tool", "tone": "ok"}, "Global", "9",
              "ok", False),
             ("connector:github", "plug", "GitHub", {"text": "2 tools", "tone": "ok"}, "Global", "16.0k", None,
              False)])
@@ -163,13 +163,13 @@ class AgentLayers(AgentHome, unittest.TestCase):
         found = self.layers(session=self.session("a0", self.delta(tools, failed=[], sign_in=[], pending=[])))
         rows = {r["name"]: r["properties"] for r in self.section(found, "connectors")["rows"]}
         # signing out is Claude's own: its command on a line, never a button of herdr-fold's
-        self.assertEqual(rows["harbor"]["lines"], [["From", "~/.claude.json", "Global"],
+        self.assertEqual(rows["Harbor"]["lines"], [["From", "~/.claude.json", "Global"], ["Name", "harbor", None],
                                                    ["URL", "api.harbor.dev/mcp", None],
                                                    ["Sign out", "claude mcp logout harbor", None]])
-        self.assertEqual([one["id"] for one in rows["harbor"]["actions"]], ["turn-off", "graph"])
+        self.assertEqual([one["id"] for one in rows["Harbor"]["actions"]], ["turn-off", "graph"])
         # a server that runs a program signs in nowhere; a claude.ai connector keeps its button and needs no line
-        self.assertEqual(rows["tidepool-db"]["lines"], [["From", "~/.claude.json", "Local"],
-                                                        ["Runs", "tidepool-mcp", None]])
+        self.assertEqual(rows["Tidepool-db"]["lines"], [["From", "~/.claude.json", "Local"],
+                                                        ["Name", "tidepool-db", None], ["Runs", "tidepool-mcp", None]])
         self.assertEqual(rows["Box"]["lines"], [["From", "claude.ai", "Account"]])
         self.assertEqual([one["id"] for one in rows["Box"]["actions"]], ["turn-off", "sign-out", "graph"])
 
@@ -194,9 +194,9 @@ class AgentLayers(AgentHome, unittest.TestCase):
         self.assertEqual([(name, r["state"], r["tag"], r["mark"], r["dim"]) for name, r in rows.items()], [
             ("Box", {"text": "sign in", "tone": "warn"}, "claude.ai", "warn", False),
             # a .mcp.json server waiting for its yes, and one Claude was still connecting
-            ("harbor-api", {"text": "not approved", "tone": "off"}, "Project", None, True),
+            ("Harbor-api", {"text": "not approved", "tone": "off"}, "Project", None, True),
             ("Sentry", {"text": "connecting", "tone": "busy"}, "Project", None, False),
-            ("tidepool-db", {"text": "1 tool", "tone": "ok"}, "Local", None, False),
+            ("Tidepool-db", {"text": "1 tool", "tone": "ok"}, "Local", None, False),
             ("Dropbox", {"text": "not checked", "tone": "off"}, "Global", None, False),
             # used in this chat: its one mark; on or off has none (off is the dim name)
             ("Google Drive", {"text": "2 tools", "tone": "ok"}, "claude.ai", "ok", False),
@@ -220,9 +220,9 @@ class AgentLayers(AgentHome, unittest.TestCase):
         server = "claude.ai Notion"
         self.assertEqual(rows["Notion"]["properties"]["actions"],
                          [action("turn-on", "Turn on in lumen-api", primary=True), SHOW])
-        self.assertEqual(rows["harbor-api"]["properties"]["lines"],
-                         [["From", ".mcp.json", "Project"], ["URL", "api.harbor.dev/mcp", None]])
-        self.assertEqual(rows["harbor-api"]["properties"]["actions"],
+        self.assertEqual(rows["Harbor-api"]["properties"]["lines"], [
+            ["From", ".mcp.json", "Project"], ["Name", "harbor-api", None], ["URL", "api.harbor.dev/mcp", None]])
+        self.assertEqual(rows["Harbor-api"]["properties"]["actions"],
                          [action("open", "Open .mcp.json", mcp, True), SHOW])
         server = "sentry"
         self.assertEqual(rows["Sentry"]["properties"]["actions"],
@@ -230,9 +230,9 @@ class AgentLayers(AgentHome, unittest.TestCase):
         server = "Dropbox"
         self.assertEqual(rows["Dropbox"]["properties"]["actions"], [action("retry", "Retry", primary=True), SHOW])
         server = "tidepool-db"
-        self.assertEqual(rows["tidepool-db"]["properties"]["lines"],
-                         [["From", "~/.claude.json", "Local"], ["Runs", "tidepool-mcp", None]])
-        self.assertEqual(rows["tidepool-db"]["properties"]["actions"],
+        self.assertEqual(rows["Tidepool-db"]["properties"]["lines"], [
+            ["From", "~/.claude.json", "Local"], ["Name", "tidepool-db", None], ["Runs", "tidepool-mcp", None]])
+        self.assertEqual(rows["Tidepool-db"]["properties"]["actions"],
                          [action("turn-off", "Turn off in lumen-api", primary=True), SHOW])
         self.assertEqual(found["head"]["problems"],
                          [{"text": "1 sign in", "tone": "warn", "row": "connector:claude.ai Box"}])
@@ -361,9 +361,9 @@ class AgentLayers(AgentHome, unittest.TestCase):
                  "server": None, "primary": False}, SHOW]})
         self.assertEqual(self.chosen(connectors, "Figma")["properties"]["lines"],
                          [["From", "figma", "Plugin"], ["Name", "figma", None], ["URL", "mcp.figma.com/mcp", None]])
-        self.assertEqual(self.chosen(connectors, "chrome-devtools")["properties"]["lines"], [
-            ["From", "~/.claude.json", "Global"], ["Runs", "npx chrome-devtools-mcp@latest", None],
-            ["Used", "once in this chat", None]])
+        self.assertEqual(self.chosen(connectors, "Chrome-devtools")["properties"]["lines"], [
+            ["From", "~/.claude.json", "Global"], ["Name", "chrome-devtools", None],
+            ["Runs", "npx chrome-devtools-mcp@latest", None], ["Used", "once in this chat", None]])
 
     def test_codex_rows_have_none_of_claudes_own_actions(self):
         self.programs({"claude": {}, "codex": {"mcp list --json": [json.dumps([
@@ -863,11 +863,12 @@ class OpenCodeLayers(AgentHome, unittest.TestCase):
         connectors = AgentLayers.section(found, "connectors")["rows"]
         self.assertEqual([(r["name"], r["tag"], r["state"], r["dim"], r["properties"]["lines"],
                            r["properties"]["actions"]) for r in connectors], [
-            ("docs", "Project", {"text": "off", "tone": "off"}, True,             # the project's over the global one
-             [["From", "opencode.json", "Project"], ["URL", "docs.lumen.example/v2/mcp", None]],
+            ("Docs", "Project", {"text": "off", "tone": "off"}, True,             # the project's over the global one
+             [["From", "opencode.json", "Project"], ["Name", "docs", None], ["URL", "docs.lumen.example/v2/mcp", None]],
              [opened(project_file, "opencode.json", True)]),
-            ("tracker", "Global", {"text": "not checked", "tone": "off"}, False,
-             [["From", "~/.config/opencode/opencode.jsonc", "Global"], ["Runs", "npx -y @lumen/tracker-mcp", None]],
+            ("Tracker", "Global", {"text": "not checked", "tone": "off"}, False,
+             [["From", "~/.config/opencode/opencode.jsonc", "Global"], ["Name", "tracker", None],
+              ["Runs", "npx -y @lumen/tracker-mcp", None]],
              [opened(global_file, "opencode.jsonc", True)])])
         self.assertNotIn("trk_0000", json.dumps(found))
         self.assertIsNone(found["connect"]["add"])                                # herdr-fold adds none to it
@@ -1007,15 +1008,19 @@ class CopilotLayers(AgentHome, unittest.TestCase):
         self.assertEqual([s["id"] for s in found["sections"]], ["connectors"])            # no rule here; nothing else
         self.assertEqual([(r["name"], r["tag"], r["state"]["text"], r["properties"]["lines"],
                            r["properties"]["actions"]) for r in AgentLayers.section(found, "connectors")["rows"]], [
-            ("computer-use", "computer-use", "off", [["From", "computer-use", "Plugin"],
+            ("Computer-use", "computer-use", "off", [["From", "computer-use", "Plugin"],
+                                                     ["Name", "computer-use", None],
                                                      ["Runs", "/opt/copilot/computer-use-mcp", None]], []),
-            ("db", "Project", "not checked", [["From", ".mcp.json", "Project"], ["Runs", "node tools/db-mcp.js", None]],
+            ("Db", "Project", "not checked", [["From", ".mcp.json", "Project"], ["Name", "db", None],
+                                              ["Runs", "node tools/db-mcp.js", None]],
              [opened(project, ".mcp.json", True)]),
-            ("docs", "Global", "off", [["From", "~/.copilot/mcp-config.json", "Global"],
+            ("Docs", "Global", "off", [["From", "~/.copilot/mcp-config.json", "Global"], ["Name", "docs", None],
                                        ["URL", "docs.lumen.example/mcp", None]],
              [opened(user_mcp, "mcp-config.json", True)]),
-            ("tiles", "harbor", "off", [["From", "harbor", "Plugin"], ["URL", "tiles.lumen.example/mcp", None]], []),
-            ("tracker", "Project", "not checked", [["From", ".mcp.json", "Project"],    # the project's over yours
+            ("Tiles", "harbor", "off", [["From", "harbor", "Plugin"], ["Name", "tiles", None],
+                                        ["URL", "tiles.lumen.example/mcp", None]], []),
+            ("Tracker", "Project", "not checked", [["From", ".mcp.json", "Project"],    # the project's over yours
+                                                   ["Name", "tracker", None],
                                                    ["URL", "tracker.lumen.example/v2/mcp", None]],
              [opened(project, ".mcp.json", True)])])
         said = json.dumps(found)

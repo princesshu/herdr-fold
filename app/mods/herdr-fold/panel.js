@@ -1,23 +1,23 @@
 // @ts-check
-// The right panel as the TUI's sidebar: its views' text tabs, then one view at a time, or the Chats list in its
-// place, and the tab's terminal at its foot; folded, a rail of icons. Chats and More are the tab bar's (tabs.js).
+// The right panel as the TUI's sidebar: its views' icon tabs and the ✦, then one view at a time, or the ✦'s Chats
+// list in its place, and the tab's terminal at its foot; folded, a rail of icons, the ✦ too. More is the tab bar's.
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { home, layout, notify, openOverlay, panes, setShared, shared, spaces, watchFolder, run as command }
   from "herdr";
 import { UPDATE } from "./helper.js";
-import { BOTTOM_PX, bottomPx, bottomShown, bottomToggle, chatsToggle, chosenFor, columnToggle, dockRest, dragPx,
-  fitFloatPx,
-  FLOAT_GRIP, floatMax, floatMin, foldCommands, floating, floatTop, floatX, keepFloat, railFloatPx, hideCommands,
-  keepChosen, panelChoices, PANEL_NAMES, PANEL_PX, panelPx, panelRailed, panelShown, pickCommands, repoTold, restAt,
-  SETTLE, shownPanels, shownView, TAB_COUNT, TAB_GAP, TAB_H, tabFit, TAB_IN, TABS_PAD, TABS_SIDE, CHATS_BLOCK, DOCK,
-  find, restoreCommands, updateNotice } from "./logic.js";
-import { agentMark, badge, icon, iconButton, iconTab } from "./parts.js";
+import { BOTTOM_PX, bottomPx, bottomShown, bottomToggle, chatsListed, chatsToggle, chosenFor, columnToggle, dockRest,
+  dragPx, fitFloatPx, FLOAT_GRIP, floatMax, floatMin, foldCommands, floating, floatTop, floatX, keepFloat, railFloatPx,
+  hideCommands, keepChosen, NO_TERMINAL, panelChoices, PANEL_PX, panelOpen, panelPx, panelRailed, panelShown,
+  pickCommands, repoTold, restAt, SETTLE, shortCount, shownPanels, shownView, TAB_GAP, TAB_H, TAB_ICON, TAB_IN, tabFit,
+  TABS_PAD, TABS_SIDE, machineNotices, noticedNode, NOTICED, restoreCommands, terminalChoice, updateNotice }
+  from "./logic.js";
+import { cornerDot, countBadge, icon, iconButton, iconTab } from "./parts.js";
 import { agentHere, problemsHere, programs } from "./agent.js";
 import { AGENTS_ASK, AGENTS_TAB, agentsTab, askAgents, askMachines, MACHINES_ASK, MACHINES_TAB, machinesTab }
   from "./graph.js";
 import { AGENT_ASK, AGENT_CHOSEN, keepAgent, toneColor } from "./layers.js";
-import { OPENED } from "./chats.js";
+import { OPENED, waiting } from "./chats.js";
 import { openSettings, UPDATES } from "./settings.js";
 import { floatPanel, RAIL_FLOAT, shutFloat } from "./sidebar.js";
 
@@ -26,15 +26,16 @@ export const SUMMON = "herdr-fold.summon";    // a key's ask for a view: { view,
 const KEPT = "herdr-fold.panel-width";        // the right panel's width while open, which its rail opens to again
 const CHOSEN = "herdr-fold.dock-view";        // each space's view, by its id, shown again once it can (Issues)
 const BOTTOM_KEPT = "herdr-fold.terminal-px";  // the terminal's height under the centre, as last dragged
-const BOTTOM_SHOWN = "herdr-fold.terminal-shown";      // whether it shows there, as the rail's Terminal left it
+const BOTTOM_SHOWN = "herdr-fold.terminal-shown";      // whether it shows, there and at the dock's foot (bottomToggle)
 const FLOAT_KEPT = "herdr-fold.float-heights";        // each view's float beside the rail, as high as last dragged
 const RAIL_PX = "herdr-fold.rail-px";         // the folded rail's height, which a float's tallest follows
 const DRAG_SLACK = 48;                        // px under the grip while it is dragged: the pointer stays on the float
-/** @type {[string, import("./icons.js").IconName, string][]} the rail's panels: its id, its icon, its label */
-const RAILED = [["files", "files", "Files"], ["search", "search", "Search"], ["changes", "git-branch", "Changes"],
-  ["issues", "circle-dot", "Issues"], ["agent", "bot", "Agent"], ["terminal", "square-terminal", "Terminal"]];
-/** @type {Map<string, number>} each tab's width as last drawn (its words, Changes' count), which tabFit fits by */
-const TAB_PX = new Map();
+const STAR = "chats";                         // the ✦'s id, after the views in the dock's row and on its rail
+/** @type {[string, import("./icons.js").IconName, string][]} each panel's mark, on the dock's row and on its rail: its
+ * id, its icon, its name */
+const MARKS = [["files", "files", "Files"], ["search", "search", "Search"], ["changes", "git-branch", "Changes"],
+  ["issues", "circle-dot", "Issues"], ["agent", "bot", "Agent"], [STAR, "sparkle", "Chats"],
+  ["terminal", "square-terminal", "Terminal"]];
 /** @type {Record<string, { px: number | null, from: number | null, pending: number | null }>} each side's width as
  * the tab bar last saw it, the width it last came to rest at (null: none yet), the one it was last set to (restAt) */
 const RESTS = { dock: { px: null, from: null, pending: null }, side: { px: null, from: null, pending: null } };
@@ -53,29 +54,30 @@ function pickPanel(panel) {
   if (space && chosenFor(shared(CHOSEN), space) !== panel) {
     setShared(CHOSEN, keepChosen(shared(CHOSEN), space, panel, new Set(spaces().map((s) => s.id))));
   }
-  runPanel(pickCommands(layout(), panel, { github: tabsState().github, kept: keptWidth() }));
+  runPanel(pickCommands(layout(), panel, { github: tabsState().github, kept: keptWidth(), bottom: bottomChoice() }));
 }
 
-/** Whether the Chats list shows in the dock, in the view's place. */
-export const chatsShown = () => find(layout(), DOCK)?.active === CHATS_BLOCK;
+/** Whether the Chats list shows in the open dock, in the view's place. */
+export const chatsShown = () => chatsListed(layout());
 
-/** Chats' button, Cmd+Shift+R, Esc in its list, a chat opened: its list in the view's place (its filter taking the
- * keys), the dock opened from its rail; again, the view back, as the TUI's. With SPACE (a chat's clock: its folder's
- * group) the list is shown, never put away, that group open and scrolled to. @param {{ space?: string | null }} [to] */
+/** The ✦ (the dock's row, its rail), Cmd+Shift+R, Esc in its list, a chat opened: the list in the view's place, the
+ * dock opened; again, the view back, as the TUI's. SPACE (a chat's clock: its folder's group): shown, never put away,
+ * that group open and scrolled to. @param {{ space?: string | null }} [to] */
 export function toggleChats({ space = null } = {}) {
   const shown = chatsShown();
   if (!shown || space) setShared(OPENED, { at: Date.now(), space });
-  if (!shown || !space) runPanel(chatsToggle(layout(), tabsState().github, chosenView(), keptWidth()));
+  if (!shown || !space) runPanel(chatsToggle(layout(), tabsState().github, chosenView(), keptWidth(), bottomChoice()));
 }
 
-/** The tab bar's Chats, Cmd+Shift+R or a chat's clock (TO: its group): the list in the dock's view place and back
- * (toggleChats); the dock a rail, the list floating beside it, as a rail's view floats, and closed again (a clock only
- * shows it). @param {{ space?: string | null }} [to] */
-export function askChats(to = {}) {
-  if (dockOpen()) return toggleChats(to);
-  if (!to.space && floatingView() === "chats") return void shutFloat(RAIL_FLOAT);     // ✦ lit: closes it, as a rail's
-  if (to.space) setShared(OPENED, { at: Date.now(), space: to.space });
-  openRail("chats", null);
+/** PANEL's signals, on the dock's row and on its rail alike: Agent's dot (PROBLEMS), the ✦'s (chats WAITING), Changes'
+ * count (CHANGED); its NAME in its tip with what they say, as the TUI's. @param {string} panel @param {string} name
+ * @param {{ changed?: number, waiting?: number, problems?: { tone: string, said: string } | null }} state */
+function signals(t, panel, name, { changed = 0, waiting = 0, problems = null }) {
+  const dot = panel === "agent" && problems ? toneColor(t, problems.tone) : panel === STAR && waiting ? t.ansi3 : null;
+  const count = panel === "changes" ? changed : 0;
+  const said = count ? shortCount(count) : panel === STAR && waiting ? `${waiting} waiting` : dot ? problems?.said
+    : null;
+  return { dot, count, tip: said ? `${name} · ${said}` : name };
 }
 
 /** The shown space's Agents tab (usage.html's, one a space) shown, made where it has none, and told what to show
@@ -102,60 +104,63 @@ export function openMachines(node = null) {
   }
 }
 
-/** @typedef {{ shown: string | null, views: string[], changed: number, opened?: boolean, px?: number,
- * hovered?: string | null, agent?: any, problems?: { tone: string, said: string } | null }} Tabs */
+/** The notices a look of the machines claimed (SAID: logic.js's machineNotices()), each a toast; a press opens the
+ * Machines tab at the machine the last one names (a mod's command takes no arguments). @param {any} said */
+export function tellMachines(said) {
+  for (const { machine, note } of machineNotices(said)) {
+    setShared(NOTICED, machine);
+    notify(note);
+  }
+}
 
-/** View ID's tab: MARK (Agent's: its agent's icon) before its NAME, Changes' COUNT after it, Agent's DOT (a color)
- * while its setup has a problem, as a tab's state dot; SHOWN on the raised pill in the text's color, else muted, the
- * hover's under the pointer (HOVERED: drawn so); its width kept for tabFit as drawn. @param {string} id */
-const viewTab = (t, id, { shown, count, hovered, pick, mark = null, dot = null, tip = null }) => h_flex()
-  .id(`dock-${id}`)
-  .h(TAB_H).px(TAB_IN).gap(6).flex_none().items_center().rounded(8).text_size(13).cursor_pointer().whitespace_nowrap()
+/** A machine's notice pressed (main.js's route): the Machines tab at the machine the last one named. */
+export const openNoticed = () => openMachines(noticedNode(shared(NOTICED)));
+
+/** @typedef {{ shown: string | null, views: string[], changed: number, opened?: boolean, waiting?: number,
+ * px?: number, hovered?: string | null, agent?: any, problems?: { tone: string, said: string } | null }} Tabs */
+
+/** Tab ID, a TAB_H square: its MARK alone, its TIP naming it; SHOWN on the raised pill in the text's color, else
+ * muted, the hover's under the pointer (HOVERED: drawn so); a state's DOT or a COUNT on its icon's corner, the rail's
+ * signals. @param {string} id */
+const viewTab = (t, id, { shown, hovered, pick, mark, dot, count, tip }) => div().id(`dock-${id}`).relative()
+  .size(TAB_H).flex_none().flex().items_center().justify_center().rounded(8).cursor_pointer().tooltip(tip)
   .text_color(shown || hovered ? t.foreground : t.muted).when(shown || hovered, (e) => e.bg(hovered ? t.hover
     : t.raised)).hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => pick(id))
-  .on_size_change((size, cx) => {
-    if (TAB_PX.get(id) === size.width) return;
-    TAB_PX.set(id, size.width);
-    cx.notify();
-  })
-  .when(Boolean(mark), (e) => e.child(mark))
-  .child(PANEL_NAMES[/** @type {keyof typeof PANEL_NAMES} */ (id)])
-  .when(count > 0, (e) => e.child(badge(t, count, TAB_COUNT, 11)))
-  .when(Boolean(dot), (e) => e.child(div().size(6).flex_none().rounded_full().bg(String(dot))).tooltip(String(tip)));
+  .child(mark).when(Boolean(dot), (e) => e.child(cornerDot(String(dot), t.surface, TAB_IN)))
+  .child(countBadge(t, count, TAB_IN));
 
-/** The dock's text tabs atop its card: VIEWS by name, SHOWN's raised (none while the Chats list is OPENED), Changes'
- * count (CHANGED) after its name, Agent wearing its AGENT's icon (none known: Lucide's bot) and, while its setup has
- * PROBLEMS, the worst one's dot; as many as a card PX wide holds (tabFit). @param {Tabs} r @param {any} acts */
-export function dockTabs(t, { shown, views, changed, opened = false, px = PANEL_PX, hovered = null, agent = null,
-  problems = null }, acts) {
-  const lit = opened ? null : shown;
-  const { tabs } = tabFit(px, views.map((id) => [id, TAB_PX.get(id) ?? 0]), lit);
+/** The dock's tabs, icons as on its rail and the TUI's row (Agent Lucide's bot, its tip naming AGENT), SHOWN's
+ * raised, then the ✦, raised while its list is OPENED; their signals the rail's (CHANGED, PROBLEMS, WAITING). As many
+ * as a card PX wide holds (tabFit), the shown one and the ✦ always. @param {Tabs} r @param {any} acts */
+export function dockTabs(t, { shown, views, changed, opened = false, waiting = 0, px = PANEL_PX, hovered = null,
+  agent = null, problems = null }, acts) {
+  const lit = opened ? STAR : shown, tabs = tabFit(px, [...views, STAR], [lit, STAR]);
   return h_flex().id("dock-head").size_full().py(TABS_PAD).px(TABS_SIDE).gap(TAB_GAP).items_center()
     .overflow_hidden().border_b(1).border_color(t.border)
-    .children(tabs.map((id) => viewTab(t, id, { shown: id === lit, count: id === "changes" ? changed : 0,
-      hovered: id === hovered, pick: acts.pick,
-      mark: id === "agent" ? agentMark(agent, 14) ?? icon("bot") : null,
-      ...(id === "agent" && problems ? { dot: toneColor(t, problems.tone), tip: problems.said } : {}) })));
+    .children(MARKS.filter(([id]) => tabs.includes(id)).map(([id, name, word]) => viewTab(t, id, {
+      shown: id === lit, hovered: id === hovered, pick: id === STAR ? acts.chats : acts.pick,
+      mark: icon(name, TAB_ICON), ...signals(t, id, id === "agent" && typeof agent?.name === "string"
+        ? `${word} · ${agent.name}` : word, { changed, waiting, problems }) })));
 }
 
 /** The dock's tabs as the layout shows them now: the view the space chose, the Chats list over it while it shows,
- * Agent with the icon of the agent its panel shows here. */
+ * Agent's tip with the name of the agent its panel shows here, the ✦ with the chats waiting on you. */
 export function liveDockTabs(t, cx) {
   const root = layout(), { github, changed } = tabsState();
   return dockTabs(t, { shown: shownView(root, github, chosenView()), views: shownPanels(root, github), changed,
-    opened: chatsShown(), px: panelPx(root) ?? PANEL_PX, agent: programs(cx)[agentHere().agent] ?? null,
-    problems: problemsHere() },
-  { pick: (/** @type {string} */ panel) => pickPanel(panel) });
+    opened: chatsShown(), waiting: waiting(), px: panelPx(root) ?? PANEL_PX,
+    agent: programs(cx)[agentHere().agent] ?? null, problems: problemsHere() },
+  { pick: (/** @type {string} */ panel) => pickPanel(panel), chats: () => toggleChats() });
 }
 
-/** More's menu in MENUS under its button (BOUNDS): CHATS' own choice first while Chats shows (Show archived), the
- * views with their ✓, then About herdr-fold (Settings at About; Settings itself is the sidebar's and Cmd+,'s).
+/** More's menu in MENUS under its button (BOUNDS): CHATS' own first while Chats shows (Show archived), the views with
+ * their ✓, Close or Show terminal (the rail's toggle), About herdr-fold (Settings at About; Settings: sidebar, Cmd+,).
  * @param {import("./menus.js").Menus} menus @param {any} bounds @param {import("./menus.js").Item | null} [chats] */
 export function openMore(menus, bounds, chats = null) {
   const root = layout(), { github } = tabsState();
   const panels = panelChoices(root, github).map(({ panel, label, on, off }) => ({ label, on, off,
     act: () => runPanel(hideCommands(layout(), panel, on, tabsState().github, chosenView())) }));
-  menus.open([...(chats ? [chats, null] : []), ...panels, null,
+  menus.open([...(chats ? [chats, null] : []), ...panels, null, { ...terminalChoice(root), act: toggleBottom }, null,
     { label: "About herdr-fold", act: () => openSettings("about") }], bounds);
 }
 
@@ -254,13 +259,13 @@ export const keptWidth = () => /** @type {number | undefined} */ (shared(KEPT) ?
  * terminal's height while it is under the centre. @param {[string, any][]} commands */
 export function runPanel(commands) {
   const root = layout();
-  if (panelShown(root) && !panelRailed(root)) setShared(KEPT, panelPx(root));
+  if (panelOpen(root)) setShared(KEPT, panelPx(root));
   keepBottom(root);
   for (const [name, args] of commands) command(name, args);
 }
 
-/** The terminal under the centre as kept: shown unless the rail's Terminal hid it, as high as last dragged.
- * @returns {import("./logic.js").Bottom} */
+/** The tab's terminal as kept: shown unless the rail's Terminal or More's hid it, as high under the centre as last
+ * dragged. @returns {import("./logic.js").Bottom} */
 export const bottomChoice = () => ({ shown: shared(BOTTOM_SHOWN) !== false,
   px: /** @type {number} */ (shared(BOTTOM_KEPT) ?? BOTTOM_PX) });
 
@@ -270,8 +275,8 @@ export function keepBottom(root) {
   if (px !== null && px !== shared(BOTTOM_KEPT)) setShared(BOTTOM_KEPT, px);
 }
 
-/** The rail's Terminal: the tab's terminal under the centre shown or hidden, as the TUI's rail raises and lowers its
- * terminal; the choice kept for the next fold. */
+/** The rail's Terminal and More's: the tab's terminal shown or hidden where it stands, as the TUI's rail raises and
+ * lowers its terminal and its More closes or shows it back; the choice kept for the next fold and the open dock. */
 export function toggleBottom() {
   const { commands, shown } = bottomToggle(layout());
   if (shown !== null) setShared(BOTTOM_SHOWN, shown);
@@ -281,25 +286,19 @@ export function toggleBottom() {
 /** Cmd+Shift+E, as the TUI's: the dock hidden entirely, or shown again as it was. */
 export const toggleColumn = () => runPanel(columnToggle(layout(), bottomChoice()));
 
-/** Cmd+Shift+O, as the TUI's Restore panels: the views More hid, the dock and the terminal under the tab back. */
+/** Cmd+Shift+O, as the TUI's Restore panels: the views More hid, the dock and the tab's terminal back. */
 export function restorePanels() {
   setShared(BOTTOM_SHOWN, true);
   runPanel(restoreCommands(layout(), tabsState().github, bottomChoice()));
 }
 
 /** Whether the dock is open: neither its rail nor hidden. */
-export const dockOpen = () => panelShown(layout()) && !panelRailed(layout());
+export const dockOpen = () => panelOpen(layout());
 
 /** », « and Cmd+Option+B: the open dock folded to its rail (the Chats list in it closed first), a rail (or a panel an
  * earlier version's × hid) opened again. */
 export const foldDock = () => runPanel(foldCommands(layout(), tabsState().github, chosenView(), keptWidth(),
   bottomChoice()));
-
-/** A press on ✦'s neighbours (More): the Chats list or a float beside the rail closed, as it goes on to its own. */
-export function closeChats() {
-  shutFloat(RAIL_FLOAT);
-  if (chatsShown()) toggleChats();
-}
 
 /** The rail's Terminal pressed: a float beside the rail closed, the terminal under the centre shown or hidden. */
 export function terminalPress() {
@@ -358,41 +357,39 @@ export function openAgentPanel({ section = null, row = null, agent = null, look 
   summon("agent");
 }
 
-/** The dock folded to its rail: the SHOWN views (else all, Issues on GITHUB only; Changes' count CHANGED), a square
- * named under each, a press floating one, lit while FLOATING (pressed again: closed); Agent's dot while PROBLEMS; the
- * TERMINAL (none: off) lit while under the centre (BOTTOM). @param {any} tabs @param {string | null} terminal */
-export function rail(t, { github, changed }, terminal, shown = /** @type {any} */ (null), bottom = false,
+/** The dock's rail: the SHOWN views (else all, Issues on GITHUB only; Changes' count CHANGED), a named square each, a
+ * press floating it, lit while FLOATING; Agent's dot (PROBLEMS); the ✦ (WAITING's dot) opening the dock on its list;
+ * the TERMINAL (none: off) lit while under the centre (BOTTOM). @param {any} tabs @param {string | null} terminal */
+export function rail(t, { github, changed, waiting = 0 }, terminal, shown = /** @type {any} */ (null), bottom = false,
   problems = null, floating = null) {
-  const on = (/** @type {string} */ panel) => panel === "terminal" || (shown ? shown.includes(panel)
+  const on = (/** @type {string} */ panel) => panel === "terminal" || panel === STAR || (shown ? shown.includes(panel)
     : panel !== "issues" || github);
-  const counts = /** @type {Record<string, number>} */ ({ changes: changed });
   return v_flex().id("panel-rail").size_full().items_center().pt(8).gap(12)
-    .children(RAILED.filter(([panel]) => on(panel)).map(([panel, name, word]) => {
+    .children(MARKS.filter(([panel]) => on(panel)).map(([panel, name, word]) => {
       const off = panel === "terminal" && !terminal, lit = panel === "terminal" ? !off && bottom : panel === floating;
-      const dot = panel === "agent" && problems ? toneColor(t, problems.tone) : null;
-      const label = dot ? `${word} · ${problems?.said}` : panel === "terminal" && lit ? `${word} · shown` : word;
+      const { dot, count, tip } = signals(t, panel, word, { changed, waiting, problems });
       return v_flex().id(`rail-${panel}`).flex_none().items_center().gap(4)
         .when(!off, (e) => e.on_mouse_down("left", (e, cx) => {
           cx.stop_propagation();
-          panel === "terminal" ? terminalPress() : railPress(panel, e.bounds);
+          panel === "terminal" ? terminalPress() : panel === STAR ? toggleChats() : railPress(panel, e.bounds);
         }))
         .child(iconTab(t, `rail-${panel}-tab`, icon(name, 15).when(lit, (e) => e.text_color(t.accent)),
-          { count: counts[panel] ?? 0, active: lit, dot, tip: off ? "No terminal in this tab" : label,
+          { count, active: lit, dot, tip: off ? NO_TERMINAL : lit && panel === "terminal" ? `${word} · shown` : tip,
             act: () => {} }))
         .child(div().text_size(10).text_color(off ? t.border : lit ? t.accent : t.dim).child(word));
     }));
 }
 
-/** The rail as the layout shows it now: the panels shown, the tab's TERMINAL and whether it shows under the centre,
- * the view floating beside it. @param {string | null} terminal */
-export const liveRail = (t, terminal) => rail(t, tabsState(), terminal, shownPanels(layout(), tabsState().github),
-  bottomShown(layout()), problemsHere(), floatingView())
+/** The rail as the layout shows it now: the panels shown, the chats waiting, the tab's TERMINAL and whether it shows
+ * under the centre, the view floating beside it. @param {string | null} terminal */
+export const liveRail = (t, terminal) => rail(t, { ...tabsState(), waiting: waiting() }, terminal,
+  shownPanels(layout(), tabsState().github), bottomShown(layout()), problemsHere(), floatingView())
   .on_size_change((size) => {                 // the rail's height, a float's tallest (floatMax)
     if (Math.round(size.height) !== shared(RAIL_PX)) setShared(RAIL_PX, Math.round(size.height));
   });
 
-/** The view floating beside the rail now (Chats too), or null. */
-export const floatingView = () => floating(shared(RAIL_FLOAT))?.panel ?? null;
+/** The view floating beside the rail now, or null. */
+const floatingView = () => floating(shared(RAIL_FLOAT))?.panel ?? null;
 
 /** A rail's view pressed (BOUNDS: its button): floating beside the rail, or closed while it is the one floating, as
  * Adobe's lit icon closes its panel. @param {string} panel @param {any} bounds */
@@ -402,7 +399,7 @@ export function railPress(panel, bounds) {
   openRail(panel, bounds);
 }
 
-/** View PANEL (Chats too) floating beside the rail every time, under the tab bar, pressed there or by a key, THEN its
+/** View PANEL floating beside the rail every time, under the tab bar, pressed there or by a key, THEN its
  * command run first; one at a time, the one before closed first, as the left rail's; marked, so its icon is lit.
  * @param {string} panel @param {any} _bounds its button's, pressed @param {string} [then] */
 export function openRail(panel, _bounds, then) {

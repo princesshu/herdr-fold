@@ -3,7 +3,7 @@
 // words. A new agent is a new adapter here, not new UI; the app draws its icon as it draws the program's (knownAgents).
 
 import { CHAT_HOOK } from "./helper.js";
-import { pythonCommand } from "./logic.js";
+import { accountEnv, pythonCommand } from "./logic.js";
 import { money, tokens } from "./report.js";
 import { written } from "./timeline.js";
 
@@ -208,17 +208,20 @@ export const switchRefused = (adapter, id, screen) => {
   return said ? said[1].trim() : null;
 };
 
-/** Claude's command line for a chat: a new SESSION or the one it resumes, its settings (SWITCHES on), a MODEL (none for
- * Default), a MODE, an EFFORT, the first PROMPT; one Claude does not know throws. @param {{ python: string, session:
- * string, resume?: boolean, model?: string, mode?: string, effort?: string, prompt?: string, switches?: any }} chat */
-export function claudeArgv({ python, session, resume = false, model, mode, effort, prompt, switches = {} }) {
+/** What a chat's command line is made of (claudeArgv's). @typedef {{ python: string, session: string, resume?: boolean,
+ * config?: string, model?: string, mode?: string, effort?: string, prompt?: string, switches?: any }} ClaudeChat */
+/** Claude's command line for a chat: a new SESSION or the one it resumes (another account's in its CONFIG), its
+ * settings (SWITCHES on), a MODEL (none for Default), a MODE, an EFFORT, the first PROMPT; one Claude does not know
+ * throws. @param {ClaudeChat} chat */
+export function claudeArgv({ python, session, resume = false, config, model, mode, effort, prompt, switches = {} }) {
   const claude = ADAPTERS.claude;
   if (!SESSION.test(session)) throw new Error("not a session id");
   if (model && !claude.models.some((m) => m.id === model)) throw new Error(`not a model: ${model}`);
   if (mode && !claude.modes.some((m) => m.id === mode)) throw new Error(`not a mode: ${mode}`);
   if (effort && !claude.efforts.some((e) => e.id === effort)) throw new Error(`not an effort: ${effort}`);
   const on = Object.fromEntries(claude.switches.filter((sw) => switches[sw.id]).map((sw) => [sw.setting, true]));
-  return ["claude", resume ? "--resume" : "--session-id", session, "--settings", claudeSettings(python, on),
+  return [...accountEnv(config), "claude", resume ? "--resume" : "--session-id", session, "--settings",
+    claudeSettings(python, on),
     ...(model && model !== claude.models[0].id ? ["--model", model] : []),
     ...(mode ? ["--permission-mode", mode] : []), ...(effort ? ["--effort", effort] : []),
     ...(prompt ? ["--", prompt] : [])];

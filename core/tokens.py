@@ -3,7 +3,6 @@ records, each message once by its id, kept by the hour and account in INDEX. The
 then only where it grew. Only read: nothing of Claude's or Codex's is ever written. Usage (in JSON): tokens.py index."""
 import base64
 import calendar
-import glob
 import hashlib
 import json
 import os
@@ -14,7 +13,7 @@ import sys
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import statefile  # noqa: E402
 import usage  # noqa: E402
-from jsonl import obj, open_regular, parse  # noqa: E402
+from jsonl import SUBAGENTS, chat_files, obj, open_regular, parse  # noqa: E402
 
 INDEX = "usage-index.json"      # what was read of each file, by the hour, and where it stopped
 VERSION = 1                     # another version's index (its shape) is not read: the files are
@@ -186,12 +185,9 @@ def files(home):
     sessions and their subagents', Codex's chats in its CODEX_HOME."""
     found = {}
     for account in usage.accounts(home):
-        folder = glob.escape(account["folder"])
-        projects = os.path.join(folder, "projects", "*")
-        found[account["key"]] = (account["agent"], glob.glob(os.path.join(projects, "*.jsonl"))
-                                 + glob.glob(os.path.join(projects, "*", "subagents", "agent-*.jsonl"))
-                                 if account["agent"] == "claude" else
-                                 glob.glob(os.path.join(folder, "sessions", "*", "*", "*", "rollout-*.jsonl")))
+        agent, folder = account["agent"], account["folder"]
+        found[account["key"]] = (agent, chat_files(agent, folder) + (chat_files(agent, folder, SUBAGENTS)
+                                                                     if agent == "claude" else []))
     return found
 
 

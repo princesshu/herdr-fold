@@ -8,11 +8,12 @@ It comes with a layout of its own, `herdr-fold`: the app's main layout under a t
 ([The title row](#the-title-row)), with herdr-fold in the right panel where the app's own Changes was, above the tab's
 own terminal, as the TUI's right column has them, and in the left sidebar its own Spaces list, where the app's was;
 drawn as the TUI is, every card on the terminals' background and the window, its bars and the left sidebar in herdr's
-sidebar color ([Color](styleguide.md#color)); its Chats open from the tab bar's end, over the right panel, as the TUI
+sidebar color ([Color](styleguide.md#color)); its Chats open from the right panel's ✦, in its view's place, as the TUI
 sidebar's open them; a pane has no header, as in the TUI (the grip on its top edge still drags it). The layout is in the
 theme herdr-fold's installer chose (the TUI's twelve, one for both: [Themes](themes.md)); its terminals and code are in
-the TUI's font, herdr-fold Mono (the mod brings it in `fonts/`, [Installation](installation.md#the-font)), at the TUI's
-size, 13, the TUI's line height with it; the app's theme and font menus change them.
+the TUI's font, herdr-fold Mono (the mod brings it in `fonts/`, [Installation](installation.md#the-font)), a point
+smaller than the TUI's 13, 12, which looks as large there, the TUI's line height with it; the app's theme and font menus
+change them.
 
 Its icons are Lucide's, a file's Catppuccin Icons' for its type, as the TUI sidebar tells the types apart
 (`core/icons.py`), and a connector's its service's own logo, SVG Logos' (`core/connectors.py` knows seventeen, one of
@@ -72,7 +73,6 @@ an agent in a space waits on you, as the TUI's Space rows do:
 | A machine | once another machine is known, a head for each: this computer first, then the others by name, each 8 under the one above it and wearing its network's mark ([Remote machines](remote-machines.md#networks)) while they stand under no network's head (below), how each is (asleep, unreachable…), `restart` in red while it waits for one ([A machine's restart and updates](remote-machines.md#a-machines-restart-and-updates): its properties in the Machines tab say why), + for a new space there on its hover, its dot green while connected; a click folds its spaces away, and folded, it says their longest wait. A machine with no space yet shows `Loading…` while its layout loads, then `New space there`, a click making one. A machine rebuilt or replaced says so, and Connect adds it again the way it was added. One behind another stands under it, a step further in, its tip the way to it (`Through lumen-api (198.51.100.30)`); one on several routes is one head under the route in use, its tip naming the others |
 | A network | once five remote machines or more are on two networks or more, they stand under their network's head (its mark, its name, its machines' count, none while it has none of its own), in the routes' order: the local network, Tailscale, NetBird, ZeroTier, WireGuard, another tunnel, Cloudflare, public; those no network tells last, as before. While its client on this Mac is not on, its head says so (`off`, `signed out`…) and its tip says why and what to do, in `./machines.sh`'s words (`NetBird is not running on this computer.`, `Start it: netbird up`). A click folds its machines away, and folded, it says their longest wait. A network on with none of its machines added yet shows its head all the same, with `Add 3 machines…` (its tip names them): a click asks about each in a terminal tab on this Mac (`./machines.sh new netbird`, from the package's folder the installer kept), then sets up the ones you took |
 | + | a new space, its agent started as + after the last tab starts one ([New chats](#new-chats)) |
-| The waypoints button | beside +, the [Machines](#machines) tab, how this Mac reaches each machine |
 | The foot | Settings…, which opens [Settings](#settings), and Add machine…, as the app's own foot has them |
 
 Cmd + Shift + U marks the focused agent unread, as in the TUI: its space says `waiting` again, from then, until you come
@@ -86,10 +86,10 @@ again as wide as it was, as the right dock's rail does. Its toggle is in its hea
 while it is open, centred over the dock while folded, as the right dock's « over its rail; both say Collapse to icons
 and Expand panels, and Cmd + B does what it does. The sidebar is open or a dock, never hidden: hidden by anything else,
 it shows again at once. A press floats Spaces beside the dock, every time there, the open sidebar's list itself under a
-head with the waypoints button and + (its machines' heads, each space's branch, wait and state), as tall as that list
-(440 px at most) and the window's room under it until the grip at its foot sizes it, which it keeps; its icon lit
-meanwhile and the keys in it: dragged by its head, it stays where it is dropped until its icon again, Esc, its ×, a
-press beside it or the dock's Settings and Add machine (which go on to their own) close it, or the sidebar opens.
+head with + (its machines' heads, each space's branch, wait and state), as tall as that list (440 px at most) and the
+window's room under it until the grip at its foot sizes it, which it keeps; its icon lit meanwhile and the keys in it:
+dragged by its head, it stays where it is dropped until its icon again, Esc, its ×, a press beside it or the dock's
+Settings and Add machine (which go on to their own) close it, or the sidebar opens.
 
 ## The tab bar
 
@@ -125,8 +125,8 @@ it is answered (`Hide terminal` puts it away, `Show terminal` brings it back). T
 menu](#the--menu-files-and-connectors)), the / ([The / menu](#the--menu-commands-and-skills)), Claude's own terminal
 shown or put away, the context meter ([Context and cost](#context-and-cost)), the clock, the model chip and the mode
 chip ([Model, mode and effort](#model-mode-and-effort)), then send or stop. The clock (`This folder's chats`) shows the
-dock's [Chats](#chats) list, the chats' one home, with this folder's group open and scrolled to; while the dock is a
-rail, the list floats beside it. Each part's look and states: [The chat](styleguide.md#the-chat).
+dock's [Chats](#chats) list, the chats' one home, with its space's group open and scrolled to; a rail, the dock opens
+on it. Each part's look and states: [The chat](styleguide.md#the-chat).
 
 ### New chats
 
@@ -167,11 +167,12 @@ home and a folder gone left out, a press opening one as a space (its own if one 
 
 ### Signing in to an agent
 
-An empty chat whose agent is not signed in takes no agent for granted: under New chat, Sign in to an agent, a line on
-how (each signs in its own way, herdr-fold keeps no token), then every installed agent a row by name, its icon, its
-name and Not signed in or Signed in, with Sign in (its own sign-in in a terminal tab, as the Agent panel starts it) or
-Use (as the agent chip picks it); no button on the accent, none is the default. There is no prompt till its agent is
-in, as VS Code's Claude has it; back in front once signed in, the chat reads it and its prompt is there.
+An empty chat has no words over its prompt (its tab says New chat, Spaces the space); one whose agent is not signed in
+takes no agent for granted: Sign in to an agent, a line on how (each signs in its own way, herdr-fold keeps no token),
+then every installed agent a row by name, its icon, its name and Not signed in or Signed in, with Sign in (its own
+sign-in in a terminal tab, as the Agent panel starts it) or Use (as the agent chip picks it); no button on the accent,
+none is the default. There is no prompt till its agent is in, as VS Code's Claude has it; back in front once signed in,
+the chat reads it and its prompt is there.
 
 ### Model, mode and effort
 
@@ -290,31 +291,36 @@ not start is said on the step, Connect still there.
 
 The right panel is a dock, as the TUI sidebar: one card, its top level with the tab's beside it, its views' tabs on top
 with a hairline under them, then the view chosen; the tab's terminal at its foot, on a card of its own. Both cards and
-the tab are 12 px inside on every side; the tabs stand 8 px in. The tabs are the views by name, as a design tool's panel
-tabs: Files, Search, Changes, for a repository on GitHub Issues, and Agent (with its agent's own icon before its name:
-[Agent](#agent)), each as wide as its name; the one shown stands on a raised pill in the text's color, the others muted,
-and fills the card; each space keeps which one it is, a new space starting on Files, and Issues, given way to Files
-outside GitHub, comes back in a repository on GitHub. Changes shows its count after its name in a small round accent
-badge, 18 px high, short when large (1.2k, 18k, 1.3m), whichever view shows. Narrower than the tabs need, the last ones
-leave the row, never the one shown. The dock's own actions stand at the tab bar's right end, over it, open or folded:
-Chats (the four-point star: [Chats](#chats)), More and », each an icon, its tip opening to its left. More lists the
-views, each with a check while it shows, as Adobe's Window menu: one unchecked leaves the tabs, and one always stays;
-below them one line, About herdr-fold, opens [Settings](#settings) at About. », in the row of the left sidebar's own
-toggle, or Cmd + Option + B folds the dock to a rail, as the left sidebar folds, and « in the same place (or the key)
-opens it again as wide as it was; the Chats list in the dock's view place closes as it folds. Dragged, it settles once
-let go, as the TUI sidebar does: narrower than 160 px it folds to its rail; its rail dragged more than 24 px wider opens
-it as « does, a smaller nudge leaving the rail as it was; the width it is let go at open is the one « opens it to.
-Folded or dragged, the dock is open or a rail, never hidden: Cmd + Shift + E alone hides it ([Keys](#keys)). The rail,
-as Adobe's collapsed panels, on the side's level as the folded left sidebar, its first icon level with that one's: each
-view shown (Agent under Lucide's bot, as the rail's icons are one color) and the tab's Terminal, each a square with its
-name under it, Changes with its count on its icon's corner; a press floats that view beside the rail, under the tab bar,
-every time there, one at a time, its icon lit meanwhile and the keys in it: its icon again, Esc, its × or a press beside
-it closes it, as the dock opening does (a press in a menu it opened is its own). Another icon on the rail, Terminal, «,
-More or ✦ closes it and does its own at once, as Adobe switches its panels: the next float opens, the terminal shows,
-More's menu opens, a press never only closing it. Esc goes to its view first while that is editing (a search typed, a
-commit message, a name being given, a list open), then the keys go back to the float, and the next Esc closes it. Its
-head drags it while it is open, and it is as tall as last dragged by the grip at its foot (at least its head and three
-rows, at most the rail's height; a double click there its tallest, or back to the height dragged last), each view
+the tab are 12 px inside on every side; the tabs stand 8 px in. The tabs are the views' icons, as the TUI's row and the
+rail have them, each a 28 px square with its name in its tip: Files, Search, Changes, for a repository on GitHub Issues,
+and Agent (the TUI's robot, its tip naming the agent: [Agent](#agent)); the one shown stands on a raised pill in the
+text's color, the others muted, and fills the card; each space keeps which one it is, a new space starting on Files, and
+Issues, given way to Files outside GitHub, comes back in a repository on GitHub. After them, as the TUI's row has it
+after its views, Chats: the four-point star, its tip `Chats`, which shows [the Chats list](#chats) in the view's place,
+raised meanwhile. Changes shows its count on its icon in a small round accent badge, as the rail does, short when large
+(1.2k, 18k, 1.3m), whichever view shows, the count in its tip too (`Changes · 6`). All six fit from 192 px; at the
+dock's narrowest the last ones leave the row, never the one shown nor Chats. More and » stand at the tab bar's right
+end, over the dock, open or folded, each an icon, its tip opening to its left. More lists the views by name, each with a
+check while it shows, as Adobe's Window menu: one unchecked leaves the tabs, and one always stays; below them Close
+terminal while [the tab's terminal](#the-tabs-terminal) shows, else Show terminal, as the TUI's More has them, which
+hides it or shows it back wherever it stands (faint where none can show, its tip `No terminal in this tab`); last, About
+herdr-fold opens [Settings](#settings) at About. », in the row of the left sidebar's own toggle, or Cmd + Option + B
+folds the dock to a rail, as the left sidebar folds, and « in the same place (or the key) opens it again as wide as it
+was; the Chats list in the dock's view place closes as it folds. Dragged, it settles once let go, as the TUI sidebar
+does: narrower than 160 px it folds to its rail; its rail dragged more than 24 px wider opens it as « does, a smaller
+nudge leaving the rail as it was; the width it is let go at open is the one « opens it to. Folded or dragged, the dock
+is open or a rail, never hidden: Cmd + Shift + E alone hides it ([Keys](#keys)). The rail, as Adobe's collapsed panels,
+on the side's level as the folded left sidebar, its first icon level with that one's: each view shown (Agent under
+Lucide's bot, as the rail's icons are one color), Chats and the tab's Terminal, each a square with its name under it,
+Changes with its count on its icon's corner, Chats with its dot while chats wait on you. A press on Chats opens the dock
+on its list, as the TUI's rail does; a press on a view floats it beside the rail, under the tab bar, every time there,
+one at a time, its icon lit meanwhile and the keys in it: its icon again, Esc, its × or a press beside it closes it, as
+the dock opening does (a press in a menu it opened is its own). Another icon on the rail, Chats, Terminal, « or More
+closes it and does its own at once, as Adobe switches its panels: the next float opens, the dock opens, the terminal
+shows, More's menu opens, a press never only closing it. Esc goes to its view first while that is editing (a search
+typed, a commit message, a name being given, a list open), then the keys go back to the float, and the next Esc closes
+it. Its head drags it while it is open, and it is as tall as last dragged by the grip at its foot (at least its head and
+three rows, at most the rail's height; a double click there its tallest, or back to the height dragged last), each view
 keeping its own and opening at it; its width is the dock's; a view's key floats it too. Terminal shows or hides the
 tab's terminal under the tab, as VS Code's panel, lit in the accent while it shows.
 
@@ -361,7 +367,8 @@ count and Issues follow it:
 | Staged changes, Changes | the changed files in two sections, laid out as the TUI sidebar's: each heading's chevron folds its section, sliding, and it stays so; scrolled, the head of the section whose rows show stays at the list's top; with no change, `No uncommitted changes` in their place; with the mouse on a row, its buttons: stage, unstage, or undo its change once Discard is pressed too (`Discard?`, Cancel first; a heading's `Discard all?`), a new file sent to the system's Trash, never deleted (not a conflict's: that is settled in the file); on a heading, the same for all its files; a click opens a file's diff in the preview tab, a new file's as all added, a picture's before (the last commit's) and after (the file) side by side, as VS Code's image diff (one above the other in a tab taller than wide, or as the bar's Side by side or Stacked turns them), each under its caption (`HEAD · 1200 × 630`, `Working Tree · 1200 × 630`); the mouse resting on one shows its whole path in the repository |
 | Graph | at the bottom, as in the TUI: the last 20 commits, the one checked out marked, each with its branches and tags and its author; a click opens the commit's message and diff in the preview tab; its heading folds it and opens it again, upward, taking the room the changes leave (a third at least), and it stays so |
 
-The list follows the files: on this Mac a change shows at once, on another machine within ten seconds.
+The list follows the files: on this Mac a change shows at once, on another machine within ten seconds. With no
+repository there (a home folder with several under it), the view says so alone, `Not a git repository`, as the TUI's.
 
 ### Issues
 
@@ -393,20 +400,20 @@ prompt its first message; the line under the list says which (`Sent to a new cha
 
 ### Chats
 
-Chats, the four-point star at the tab bar's end, over the dock, its dot in the waiting color while chats wait on you (on
-a question or a permission, in a pane or a chat tab, each once), their number in its tip, shows every chat of this Mac,
-running or closed, as the TUI sidebar's Chats lists them: in the view's place, on the card, its filter taking the keys,
-no tab shown, Chats lit. Chats again, Esc in the list or its filter (once the filter's words are cleared: Esc clears
-them first), a tab or » brings the view back (More keeps it), and so does a chat opened from it. While the dock is a
-rail, Chats floats the list beside it, as the rail's views float, lit meanwhile, and Chats again, Esc, its × or a press
-beside it closes it. What is a row and what is not (a program's runs through the Agent SDK, the agents' helpers):
-[Chats](usage.md#chats).
+Chats, the four-point star after the dock's tabs (as the TUI's ✦ after its views), its dot in the waiting color while
+chats wait on you (on a question or a permission, in a pane or a chat tab, each once), their number in its tip, shows
+the chats of this Mac's spaces, running or closed, as the TUI sidebar's Chats lists them: in the view's place, on the
+card, its filter taking the keys, Chats raised and no view's tab. Chats again, Esc in the list or its filter (once the
+filter's words are cleared: Esc clears them first), a view's tab or » brings the view back (More keeps it), and so does
+a chat opened from it. While the dock is a rail, Chats is there too, after the views, and opens the dock on the list, as
+the TUI's rail does; it never floats. What is a row and what is not (a program's runs through the Agent SDK, the agents'
+helpers): [Chats](usage.md#chats).
 
 | Part | What it does |
 |---|---|
-| Filter | the words a chat's name, space or folder holds, `archived` for the archived ones; Cmd + Shift + R from anywhere opens the list with the keys here (the dock a rail: floating beside it), Enter opens the first one |
-| A space | its chevron first (14, dim), its name (the shown space's bold, the others muted), how many chats it holds muted at its end, no dot; its chats, the active tab's first, then the newest; a space with none is left out (so nothing shows `0` while the list is read); a chat whose folder has no space open stands under that folder's name, the newest folder first; a click folds or opens it, the shown space open by itself |
-| A chat | its state's mark (working in the accent, waiting on you yellow; a closed one's a faint dot; a chat tab's blocked while it asks you something), its agent's icon and its name, then its agent's name (where the app draws no icon of it: `Claude`, `Codex`, `OpenCode`, `Copilot`) and how long ago it changed (`archived` for an archived one), two right-aligned muted columns, its tip its whole name and its state (`Login redirect fix · Working`); a click goes to a running one (a chat tab's: its tab; one in a terminal: its pane), or reopens a closed one in a new tab of its space as Settings' Open agents in says: a Claude chat as a chat tab, resuming it, else its agent resuming it in a terminal (`claude --resume`, `codex resume`, `opencode --session`, `copilot --resume`; Codex's, OpenCode's and Copilot's always, until the chat draws them), and the list closes; an OpenCode or Copilot chat's Delete… is off, its tip saying why: OpenCode keeps its chats in its own database, Copilot in its own session store |
+| Filter | the words a chat's name, space or folder holds, among the chats listed, `archived` for the archived ones; Cmd + Shift + R from anywhere opens the list with the keys here (the dock a rail or hidden: opened on it), Enter opens the first one |
+| A space | this Mac's spaces in the Spaces list's order (home first, a worktree's after its checkout's); its chevron first (14, dim), its name (the shown space's bold, the others muted), how many chats it holds muted at its end, no dot; its chats, those started in its folder (where it was made, or where one of its panes is now; never a folder inside it, so home holds home's own alone), the active tab's first, then the newest; a space with none is left out (so nothing shows `0` while the list is read), and with none at all the list says `No chats in these spaces`; a folder with no space has no group: its chats come back once it is opened again (the Start tab's Recent, Open project…, a new space); a click folds or opens it, the shown space open by itself |
+| A chat | its state's mark (working in the accent, waiting on you yellow; a closed one's a faint dot; a chat tab's blocked while it asks you something), its agent's icon and its name, then its agent's name (where the app draws no icon of it: `Claude`, `Codex`, `OpenCode`, `Copilot`; another Claude account's chat, its own `CLAUDE_CONFIG_DIR`'s, its account's name in its place, beside the icon too: `Claude work`) and how long ago it changed (`archived` for an archived one), two right-aligned muted columns, its tip its whole name and its state (`Login redirect fix · Working`); a click goes to a running one (a chat tab's: its tab; one in a terminal: its pane), or reopens a closed one in a new tab of its space as Settings' Open agents in says: a Claude chat as a chat tab, resuming it (another account's with that account's `CLAUDE_CONFIG_DIR`, so Claude finds it), else its agent resuming it in a terminal (`claude --resume`, `codex resume`, `opencode --session`, `copilot --resume`; Codex's, OpenCode's and Copilot's always, until the chat draws them), and the list closes; an OpenCode or Copilot chat's Delete… is off, its tip saying why: OpenCode keeps its chats in its own database, Copilot in its own session store |
 | Its right click | Open, Copy chat (all of it, as Markdown), Rename (in its row: Enter keeps it, as herdr's Rename pane names it), for a closed one Archive or Unarchive, and Delete…, the rarer one: asked in its row first (`Move to Trash?`, Cancel and Move, the chat's name staying beside them; Esc gives it up), then its row leaves at once and its file goes to the Mac's Trash, its archive mark and its name dropped; a running chat's Delete… is faint, its tip saying to close it first; elsewhere in the list, Show or Hide archived (`Nothing archived`, faint, while none is); while the list shows, More keeps it and lists `Show archived` first, ✓ while they are |
 
 The archived ones and the names are the TUI's own, so either shows what the other changed. Unlike the TUI's, it copies a
@@ -423,7 +430,7 @@ other agents that read its file, each in its own slot, and its properties with `
 gets the file and its switch ([Who reads a rule or a skill](harness.md#who-reads-a-rule-or-a-skill)). Its sections,
 each edit and what it writes are in [The agent's harness](harness.md#the-agent-panel), for both clients.
 
-What is the app's own: the Agent tab carries a dot after its name, and the rail's Agent one on its corner, while the
+What is the app's own: the Agent tab carries a dot on its corner, in the dock's row and on the rail, while the
 setup has a problem, red for a server that failed, else yellow for one to sign in to. A chat's Context panel leads
 here (`Show all in Agent` shows the panel as that chat's agent's, beside the rail while the dock is folded), and an
 agent not installed, picked in a new chat's list, shows it at how it installs. The command palette's Agent shows it.
@@ -447,12 +454,15 @@ Enter or Space presses it; ×, Esc or a click beside closes the window. `herdr-f
 General has one setting, Open agents in: Chat (the default) or Terminal, for every way in alike
 ([New chats](#new-chats)); with Tab on it, ← and → choose too.
 
-Notifications has An agent waits on you, a checkbox as every yes or no is (on by default): off, no note at the window's
-corner and no sound when an agent asks or finishes; errors always show. herdr-fold's layout then names herdr-fold as its
+Notifications has two checkboxes, as every yes or no is. An agent waits on you (on by default): off, no note at the
+window's corner when an agent asks or finishes; errors always show. herdr-fold's layout then names herdr-fold as its
 toast, which closes every note at once (herdr-fold's own too, as an update's) but an error or a warning, which it draws
 as the app's own toast (its icon or its level's dot, the title, the body's first line; a click runs its action and
-closes it), the app's sounds are turned off (your own setting kept and given back when it is on again), and a chat's own
-wait is quiet. Under it, Herdr app alerts opens the app's own Settings at Alerts, where its sounds are chosen.
+closes it). Under it, Sound (off by default): on, a note comes with a sound, the app's own (its sounds turned on, your
+own setting given back) and a chat's when it waits on you; off, or with An agent waits on you off, the app's sounds are
+turned off (your own setting kept for when it is on again) and a chat's wait is quiet. An install whose app's sounds
+played through the note alone has them turned off once, at its next start; turned on in the app's own Alerts after
+that, they stay. Under them, Herdr app alerts opens the app's own Settings at Alerts, where its sounds are chosen.
 
 About is as the TUI sidebar's About in herdr's popup and in the same words: herdr-fold's version and license (the
 author's name an underlined link to their GitHub page, from the mod's LICENSE); the update check's state, Up to date and
@@ -474,8 +484,10 @@ TUI's does; with the dock folded to its rail it stands under the tab, the centre
 card of its own 8 px under the tab's, the edge between them resizing it; a tab with no terminal leaves the centre whole
 there, as the TUI shows nothing under its agent then, until one comes, the rail's Terminal faint meanwhile (its tip `No
 terminal in this tab`). The rail's Terminal shows or hides it there, lit while it shows (its tip `Terminal · shown`), as
-the TUI's rail raises and lowers its terminal; its height and whether it shows stay for the next fold, and the dock
-opened again takes it back to its foot.
+the TUI's rail raises and lowers its terminal; More's Close terminal and Show terminal do the same wherever it stands,
+at the dock's foot too. Its height stays for the next fold, and the dock opened again takes it back to its foot;
+whether it shows stays for both, until the rail's Terminal, More's Show terminal or Cmd + Shift + O (Restore panels)
+shows it again.
 
 ## The preview tab
 
@@ -577,13 +589,17 @@ A tab of the main area, one a window, under Lucide's waypoints icon: how this Ma
 list ([Remote machines](remote-machines.md)), as a graph in four columns: This computer, the networks (each with its
 mark, its state while it is not on, its machines' count), the machines on them with what runs there (`2 spaces, Claude
 working`, `Codex waiting 4m` in yellow: blocked, done and not seen yet, or marked unread, [Waiting for
-you](#waiting-for-you)'s rule), and the machines behind another, beside their jump host. Each edge goes the way
-a machine is reached: solid where the network says direct, dashed where it relays, dotted and faint for a machine's
-other route (`standby route`), red and dashed where it is away; its label says the way and the time a login took. A
-machine's node wears a mark at its corner, ringed in the canvas's color, while it waits for a restart (red) or security
-updates wait there (yellow); plain updates mark nothing, and the legend names the marks shown. The
-Spaces head's waypoints button opens it, and the status bar's machine opens it on that machine; opened again, the same
-tab is shown, in whichever space it is.
+you](#waiting-for-you)'s rule), and the machines behind another, beside their jump host. Each edge goes the way a
+machine is reached: solid where the network says direct, dashed where it relays, dotted and faint for a machine's other
+route (`standby route`), red and dashed where it is away; its label says the way and the time a login took. A machine's
+node wears a mark at its corner, ringed in the canvas's color, while it waits for a restart (red) or security updates
+wait there (yellow); plain updates mark nothing, and the legend names the marks shown. The status bar's machine opens
+it, on that machine; opened again, the same tab is shown, in whichever space it is. When a look (this tab's, or the
+minute's while a remote machine shows) finds a machine's state turned worse, a toast says it once, across the app and
+the TUI: `lumen-api needs a restart` (red), or `lumen-api: 5 security updates` (yellow) where none waited, `Show in
+Machines` under it; a press opens this tab with that machine chosen ([A machine's restart and
+updates](remote-machines.md#a-machines-restart-and-updates)). Being a warning or an error, it shows with An agent waits
+on you off too.
 
 A press on a node chooses it: its properties stand at the canvas's lower left, as on the Agents tab (dragged by their
 head anywhere on the canvas, where they stay; a double click on it puts them back), the same rows the TUI's Machines
@@ -653,8 +669,9 @@ own waits for the agents in panes (every machine's, as the app sees them) and th
 The keys are in one table for both clients: [Keys](keybindings.md#the-herdr-app). In herdr-fold's layout the app
 takes the TUI's keys, and a few are the app's own. Where a shared key does its work the app's way:
 
-- Cmd + Shift + G, Cmd + Shift + I and Cmd + Shift + R open the dock on their view; while the dock is a rail, the
-  view floats beside it.
+- Cmd + Shift + G and Cmd + Shift + I open the dock on their view; while the dock is a rail, the view floats beside
+  it. Cmd + Shift + R shows the Chats list in the dock, opening it from its rail or hidden, as the TUI's opens its
+  sidebar.
 - Cmd + Shift + C writes the message into Changes' field, and Commit says Commit & Push for this one commit: Enter
   commits and pushes, ✦ writes another, Esc cancels. With nothing to commit it offers to push the commits ahead.
 - Cmd + Shift + E hides the dock entirely, open or its rail, and shows it again as it was; Cmd + Option + B stays
@@ -749,8 +766,8 @@ Without the layout, herdr-fold also opens beside a terminal, as a pane of that t
 - Issues runs gh on the space's machine, with that machine's sign-in; the Mac's never goes there. Anyone may write an
   issue: its text shows as markdown with no image fetched (a link in its place, so no address of yours reaches the
   image's host) and HTML as text.
-- Chats reads the files Claude Code and Codex keep their chats in on this Mac (`~/.claude/projects`,
-  `~/.codex/sessions`, Copilot's `~/.copilot/session-state`) and OpenCode's database
+- Chats reads the files Claude Code and Codex keep their chats in on this Mac (`~/.claude/projects` and each other
+  Claude account's `projects`, `~/.codex/sessions`, Copilot's `~/.copilot/session-state`) and OpenCode's database
   (`~/.local/share/opencode/opencode.db`, opened read-only), and never writes them; a rename goes where herdr's Rename
   pane keeps names, the archived ones beside the TUI column's settings. Delete… alone moves one: a closed chat's own
   file, to the Trash, once you answer its question: [A chat you delete](../SECURITY.md#a-chat-you-delete). A closed one

@@ -5,7 +5,7 @@ import { div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle, Textarea, TextareaState } from "gpui-base";
 import { home, run as command, spaces } from "herdr";
 import { openChat } from "./chat.js";
-import { showChat } from "./chats.js";
+import { chatSpace, showChat } from "./chats.js";
 import { MEDIA, RUN_WHERE, RUNS } from "./helper.js";
 import { toneInk, usageAgents } from "./layers.js";
 import { primaryLit, said } from "./logic.js";
@@ -181,7 +181,7 @@ export class RunsView {
           showPreview({ kind: "file", root: done.path.slice(0, cut), path: done.path.slice(cut + 1), on: null });
         } else if (what === "chat") {
           const failed = showChat({ agent: run.agent, id: String(run.session), title: run.title, folder: run.folder,
-            time: 0, state: "", pane: "" });
+            time: 0, state: "", pane: "", space: await chatSpace(this.core, run.folder) });
           keepNote(this, { text: failed ?? (run.kind === "background" ? "Opened as a chat: it is in Chats now"
             : "Opened as a chat"), error: Boolean(failed) }, cx);
         } else keepNote(this, { text: done.said, error: false }, cx);

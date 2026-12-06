@@ -18,7 +18,7 @@ import { actionLook, afterSave, AGENT_ASK, AGENT_CHOSEN, AGENT_OPEN, AGENT_PROBL
   usageLine, usageRow, usageRows, WARN_H, WATCHED }
   from "./layers.js";
 import { indexed, reportArgs } from "./report.js";
-import { CHAT_LABEL, CHAT_TAB, DOCK, find, lastLine, PANEL_PX, panelPx, panelRailed, panelShown,
+import { CHAT_LABEL, CHAT_TAB, DOCK, find, lastLine, PANEL_PX, panelOpen, panelPx,
   said } from "./logic.js";
 import { agentRows, listNote, panelRow, panelSurface } from "./menus.js";
 import { actButton, ACTION, agentMark, brandMark, BUTTON, codeFont, field, fold, GAP, icon, iconButton, PAD,
@@ -105,7 +105,7 @@ function showFile(path) {
 /** Whether the open dock's stack is on the Agent panel. */
 function docked() {
   const root = layout();
-  return panelShown(root) && !panelRailed(root) && find(root, DOCK)?.active === "agent";
+  return panelOpen(root) && find(root, DOCK)?.active === "agent";
 }
 
 /** The setup's problems looked at behind the views, by the tab bar (it always shows; a view's copy starts once it

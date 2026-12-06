@@ -292,7 +292,6 @@ export function keepInView(lister) {
  * between; icon, name, word (sign in yellow), ✓ on the one in use; one not installed dim. @param {any} lister
  * @param {string} id @param {{ row: any, act: (cx: any) => void }[]} rows @param {Record<string, any>} programs */
 export function agentRows(t, lister, id, rows, programs) {
-  const ground = t.popover ?? t.raised;
   const head = (/** @type {string} */ words) => div().flex_none().px(R.inset).pt(6).pb(4).text_size(12)
     .line_height("16px").font_semibold().text_color(t.muted).child(words);
   return rows.flatMap(({ row, act }, n) => {
@@ -302,7 +301,7 @@ export function agentRows(t, lister, id, rows, programs) {
         .child(agentMark(programs?.[row.key], 16) ?? icon("bot", 16).text_color(t.muted)))
       .child(div().flex_1().min_w(0).truncate().when(row.dim, (e) => e.text_color(t.muted)).child(row.name))
       .when(Boolean(row.word), (e) => e.child(div().flex_none().text_size(12)
-        .text_color(row.warn ? toneInk(t, "warn", ground) : t.muted).child(row.word ?? "")))
+        .text_color(t.muted).child(row.word ?? "")))
       .child(div().w(14).flex_none().when(row.check, (e) => e.child(icon("check", 14).text_color(t.accent))));
     return row.group === rows[n - 1]?.row.group ? [line] : [...(n ? [rule(t)] : []), head(row.group), line];
   });

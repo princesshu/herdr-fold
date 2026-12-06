@@ -6,10 +6,10 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterCommit, background, branchLabel, changeColor, changeName, commitMode, commitRows, chatChoices,
-  chatRows, chatsAsked, coreAgents, deleteOff, folderGroup, groupPlace, stillLeaving, withoutLeaving,
+import { accountEnv, afterCommit, background, branchLabel, changeColor, changeName, commitMode, commitRows, chatChoices,
+  chatRows, chatsAsked, coreAgents, coreSpaces, deleteOff, groupPlace, stillLeaving, withoutLeaving,
   diffRows, excerpt, fileRows, floatHeight, folderIcon, foldedSections, foldedWidth,
-  folderSpaces, issueAgent, lastLine, launcher, letter, machineOf, marked, MODES, PANEL, panelShown, previewName,
+  issueAgent, lastLine, launcher, letter, machineOf, marked, MODES, PANEL, panelShown, previewName,
   previewTab, priorityBar, priorityColor, pushOffer, pythonCommand, railed, resumeArgv, rowActions, safeMarkdown, said,
   searchRows, searchSummary, secretQuestion, shownView, strays, syncLabel, tabLabel, TALL, terminalId, TERMINALS,
   urgent, withoutTabs, withTerminal, written, waited, nextWaits, toggleUnread, spaceWaits, placeLabel, nested,
@@ -19,19 +19,23 @@ import { afterCommit, background, branchLabel, changeColor, changeName, commitMo
   keyNames, keyWord, paletteEntries, entryKey, palettePlace, PALETTE_NAMED, PALETTE_GROUPS, PALETTE_OWNED,
   mediaKind, clipTime, aboutState, stacks, swapDraft,
   browsable, opener, changeSides, fileIcon, stillResumed, CHAT_TAB, orphanChats, menuPlace, menuHeight, VIEWS_APP,
-  CHATS_BLOCK, BADGE, badgeSpot, DOCK, TAB_COUNT, TAB_GAP, TAB_H, TAB_IN, TABS_H, TABS_IN, TABS_PAD, TABS_SIDE,
-  shownPanels, panelsFollow, pickCommands, panelChoices, hideCommands, PAD, waitingChats, shortCount, stuckSection,
-  chosenFor, keepChosen, chatsToggle, tabFit, repoTold, issuesParts, NOTE_MS, CENTER, BOTTOM_PX, TERMINALS_WEIGHT,
-  floatMin, floatMax, railFloatPx, keepFloat, dragPx, FLOAT_GRIP, restWidth, UNFOLD, SETTLE, dockRest, sidebarRest,
+  CHATS_BLOCK, BADGE, badgeSpot, DOCK, TAB_GAP, TAB_H, TAB_ICON, TAB_IN, TABS_H, TABS_IN, TABS_PAD, TABS_SIDE,
+  RAIL_BELOW, shownPanels, panelsFollow, pickCommands, panelChoices, hideCommands, PAD, waitingChats, shortCount,
+  stuckSection,
+  chosenFor, keepChosen, chatsListed, chatsToggle, tabFit, repoTold, issuesParts, NOTE_MS, CENTER, BOTTOM_PX,
+  TERMINALS_WEIGHT, floatMin, floatMax, railFloatPx, keepFloat, dragPx, FLOAT_GRIP, restWidth, UNFOLD, SETTLE, dockRest,
+  sidebarRest,
   sidebarRail, SIDEBAR_PX, sidebarFollow, sidebarToggle, floatStale, floating, floatX, floatTop, FLOAT_GAP, restAt,
   pressCloses, foldCommands, fitFloatPx,
-  terminalsAt, bottomPx, bottomShown, placeTerminals, bottomToggle, find, CHAT_LABEL, chatWait, keepWait, WAY_OUT,
+  terminalsAt, bottomPx, bottomShown, placeTerminals, bottomToggle, terminalChoice, NO_TERMINAL, find, CHAT_LABEL,
+  chatWait, keepWait, WAY_OUT,
   waiting, chatAgents, updateNotice, ABOUT, aboutHeight, licenseOf, aboutTargets, agentsSaid, barStatuses, spaceAt,
   updateReady, SETTINGS,
   SECTIONS, APP_SECTIONS, settingsSection, sectionStep, settingsTargets, columnToggle, restoreCommands, keyMenuBounds,
-  themeChoices, layoutToast, soundsFor, noteShown, modTab, unsavedKey, unsavedTabs, editsInTab, markdownFile,
+  themeChoices, layoutToast, soundsFor, NOTE_SWITCHES, switchOn, noteShown, modTab, unsavedKey, unsavedTabs,
+  editsInTab, markdownFile,
   editorLanguage, indentOf, withEnds, findAll, nextMatch, findCount, FOUND_MOST, draftName, commentAt, reviewReady,
-  primaryLit, loginColor, recentProjects, homeShort, networkLook, agentPicture }
+  primaryLit, loginColor, recentProjects, homeShort, networkLook, agentPicture, noRepository }
   from "../mods/herdr-fold/logic.js";
 import { format } from "../mods/herdr-fold/timeline.js";
 import { NETWORKS } from "../mods/herdr-fold/icons.js";
@@ -195,6 +199,31 @@ test("Settings keeps one size, 600 × 380: its sections and the Herdr app's besi
   }
 });
 
+test("Notifications' switches: An agent waits on you on, Sound off until set; the app's sounds follow them", () => {
+  assert.deepEqual(Object.entries(NOTE_SWITCHES).map(([id, s]) => [id, s.label, s.by]),
+    [["notes", "An agent waits on you", true], ["sound", "Sound", false]]);
+  assert.equal(NOTE_SWITCHES.notes.key, "herdr-fold.agent-notes");             // as an earlier version kept it
+  assert.match(NOTE_SWITCHES.notes.note, /when an agent in another tab asks or finishes\. Errors always show\.$/);
+  assert.equal(NOTE_SWITCHES.sound.note, "A sound with each note: the app's own and a chat's.");
+  assert.deepEqual([undefined, null, "on", true, false].map((kept) => switchOn("sound", kept)),
+    [false, false, false, true, false]);
+  assert.deepEqual([undefined, true, false].map((kept) => switchOn("notes", kept)), [true, true, false]);
+  // the app's sounds: off keeps the person's own value to give back; on gives it back (theirs off: still off)
+  const settings = JSON.stringify({ zoom: 1, sounds: { enabled: true, done: "a.mp3" } });
+  const quiet = /** @type {{ text: string, kept: boolean | null }} */ (soundsFor(settings, false, null));
+  assert.deepEqual([JSON.parse(quiet.text).sounds, quiet.kept, JSON.parse(quiet.text).zoom],
+    [{ enabled: false, done: "a.mp3" }, true, 1]);
+  assert.deepEqual(soundsFor(quiet.text, true, true), { text: `${JSON.stringify(JSON.parse(settings), null, 2)}\n`,
+    kept: null });
+  assert.equal(JSON.parse(String(soundsFor(quiet.text, true, false)?.text)).sounds.enabled, false);
+  assert.deepEqual(soundsFor(null, false, null), { text: `${JSON.stringify({ sounds: { enabled: false } }, null, 2)}\n`,
+    kept: true });                                                                  // no file yet: the default on
+  // so already, nothing written: an update's first start quiets them once, then the app's own Alerts may turn them on
+  assert.equal(soundsFor(quiet.text, false, true), null);
+  assert.equal(soundsFor(settings, false, true), null);
+  assert.equal(soundsFor(settings, true, null), null);
+});
+
 test("Settings opens at the section last looked at, General at first; ↑ ↓ step them, Tab its controls", () => {
   assert.deepEqual(SECTIONS, [["general", "General"], ["notifications", "Notifications"], ["about", "About"]]);
   // the app's own, under Application: each opens the app's Settings there (app.settings' sections), never shown here;
@@ -207,11 +236,11 @@ test("Settings opens at the section last looked at, General at first; ↑ ↓ st
     sectionStep("general", -1)], ["notifications", "about", "notifications", "general"]);
   const about = aboutState(FOUND, { now: NOON * 1000 });
   assert.deepEqual(settingsTargets("general", about), ["opens"]);
-  assert.deepEqual(settingsTargets("notifications", about), ["notes", "alerts"]);
+  assert.deepEqual(settingsTargets("notifications", about), ["notes", "sound", "alerts"]);
   assert.deepEqual(settingsTargets("about", about), aboutTargets(about));
 });
 
-test("An agent waits on you: off, the layout's toast is herdr-fold's, closing each note; the sounds go", () => {
+test("An agent waits on you: off, the layout's toast is herdr-fold's, closing each note; sounds with Sound", () => {
   const layout = `${JSON.stringify({ theme: "herdr-fold", children: [] }, null, 2)}\n`;
   const off = layoutToast(layout, false, "herdr-fold");
   assert.deepEqual(JSON.parse(String(off)), { theme: "herdr-fold", children: [], toast: "herdr-fold" });
@@ -220,26 +249,18 @@ test("An agent waits on you: off, the layout's toast is herdr-fold's, closing ea
   assert.equal(layoutToast(layout, true, "herdr-fold"), null);
   const mine = JSON.stringify({ toast: "my-toast" });
   assert.equal(layoutToast(mine, true, "herdr-fold"), null);                          // another mod's: left alone
-  // the sounds: off keeps the person's own value to give back; on gives it back (theirs off: still off)
-  const settings = JSON.stringify({ zoom: 1, sounds: { enabled: true, done: "a.mp3" } });
-  const quiet = soundsFor(settings, false, null);
-  assert.deepEqual([JSON.parse(quiet.text).sounds, quiet.kept, JSON.parse(quiet.text).zoom],
-    [{ enabled: false, done: "a.mp3" }, true, 1]);
-  assert.deepEqual([JSON.parse(soundsFor(quiet.text, true, true).text).sounds.enabled,
-    soundsFor(quiet.text, true, true).kept], [true, null]);
-  assert.equal(JSON.parse(soundsFor(quiet.text, true, false).text).sounds.enabled, false);
-  assert.deepEqual([JSON.parse(soundsFor(null, false, null).text), soundsFor(null, false, null).kept],
-    [{ sounds: { enabled: false } }, true]);                                            // no file yet: the default on
   const source = (/** @type {string} */ name) => readFileSync(new URL(`../mods/herdr-fold/${name}`, import.meta.url),
     "utf8");
   assert.match(source("main.js"), /"level" in shown && !shown\.part[^]*?closeOverlay\(shown\.overlay\)/);
   // errors always show: an error or a warning (notify()'s levels) drawn by herdr-fold's part, as the app's toast
   assert.deepEqual(["error", "warning", "info", "success", undefined].map((level) => noteShown(level)),
     [true, true, false, false, false]);
-  assert.match(source("main.js"), /if \(noteShown\(shown\.level\)\) return void \(this\.note = shown\);/);
-  assert.match(source("main.js"), /if \(this\.note\) return noteToast\(t, this\.note\);/);
-  assert.match(source("settings.js"), /when an agent in another tab asks or finishes\. Errors "\s*\+ "always show\."/);
+  assert.match(source("main.js"), /if \(noteShown\(shown\.level\)\) return void \(this\.toast = shown\);/);
+  assert.match(source("main.js"), /if \(this\.toast\) return noteToast\(t, this\.toast\);/);
   assert.match(source("main.js"), /followNotes\(\)/);                                // at start: an install rewrote it
+  assert.match(source("settings.js"), /soundsFor\(was, soundsOn\(\)/);              // the app's sounds with it
+  assert.match(source("settings.js"), /export const soundsOn = \(\) => notesOn\(\) && isOn\("sound"\);/);
+  assert.match(source("chat.js"), /if \(!notesOn\(\)\) return;[^]*?if \(soundsOn\(\)\) playSound\("blocked"\);/);
   assert.match(source("settings.js"), /"Herdr app alerts", false, \(\) => this\.appSection\("alerts"\)/);
 });
 
@@ -458,8 +479,8 @@ test("the palette's own group: herdr-fold's commands after the app's groups, in 
   const local = paletteEntries(commands, [], true, { github: false, plus: "New Codex" });
   assert.ok(!local.some((e) => e.name === "herdr-fold.issues"));     // off GitHub the key shows nothing: no row
   assert.equal(local.find((e) => e.name === "herdr-fold.new-agent")?.title, "New Codex");    // as + names it
-  // what is not for a list: the palette itself, Commit (its message is typed in Changes), the update toast's
-  for (const out of ["palette", "commit", "whats-new"]) {
+  // what is not for a list: the palette itself, Commit (its message is typed in Changes), a toast's press
+  for (const out of ["palette", "commit", "whats-new", "machine-notice"]) {
     assert.ok(!PALETTE_OWNED.some(([name]) => name === `herdr-fold.${out}`));
   }
   // each key keys.json binds in the layout is a row's, but the palette's own; a row shows it (entryKey)
@@ -890,7 +911,7 @@ test("a view's button or key shows it in the stack, hidden in More: shown again,
   assert.deepEqual(pickCommands(dock({ search: { hidden: true } }), "search", { github: true }),
     [["layout.show", { id: "search" }], ["layout.select", { stack: DOCK, child: "search" }]]);
   assert.deepEqual(pickCommands(dock(), "issues", { github: false }), []);       // off GitHub: left as it is
-  assert.deepEqual(pickCommands(dock(), "chats", { github: true }), []);         // the list: its own button's
+  assert.deepEqual(pickCommands(dock(), "chats", { github: true }), []);         // the list: the ✦'s
   const railed = dock({ [PANEL]: { size: { px: RAIL } } });
   assert.deepEqual(pickCommands(railed, "issues", { github: true, kept: 420 }).slice(0, 2),
     [["layout.select", { stack: DOCK, child: "issues" }], ["layout.resize", { id: PANEL, px: 420 }]]);
@@ -911,6 +932,36 @@ test("More's views as the TUI's, each with its check; the last one shown stays; 
   assert.deepEqual(panelsFollow(dock({ [DOCK]: { active: CHATS_BLOCK } }), true, "changes"), []);   // the list stays
 });
 
+test("More's line after the views, the TUI's: Close terminal while it shows, else Show terminal, the rail's toggle",
+  () => {
+  // an action, no check: not a view (menus.js draws a check only for a line with ON)
+  assert.deepEqual(terminalChoice(dock()), { label: "Close terminal", off: false });          // at the dock's foot
+  assert.deepEqual(bottomToggle(dock()), { commands: [["layout.hide", { id: TERMINALS }]], shown: false });
+  const hidden = dock({ [TERMINALS]: { hidden: true } });
+  assert.deepEqual(terminalChoice(hidden), { label: "Show terminal", off: false });
+  assert.deepEqual(bottomToggle(hidden), { commands: [["layout.show", { id: TERMINALS }]], shown: true });
+  // not a view: off only where none can show, as the rail's Terminal is faint; no stack, nothing to show
+  const folded = (/** @type {string} */ active) => {
+    const tree = placeTerminals(shipped(), "bottom", { shown: active !== "fold-terminal-none", px: 240 }).tree;
+    Object.assign(find(tree, PANEL), { size: { px: RAIL } });
+    find(tree, TERMINALS).active = active;
+    return tree;
+  };
+  assert.deepEqual(terminalChoice(folded(terminalId("w1:t1"))), { label: "Close terminal", off: false });
+  assert.deepEqual(terminalChoice(folded("fold-terminal-none")),
+    { label: "Show terminal", off: true, tip: NO_TERMINAL });
+  assert.equal(terminalChoice({ id: "root" }).off, true);
+  // the dock opened from its rail by a view's button or the ✦ keeps the terminal hidden at its foot, as chosen
+  const railed = dock({ [PANEL]: { size: { px: RAIL } }, [DOCK]: { hidden: true }, [TERMINALS]: { hidden: true },
+    [RAIL_BLOCK]: { hidden: false } });
+  const shows = (/** @type {[string, any][]} */ commands) => commands.some(([name, args]) =>
+    name === "layout.show" && args.id === TERMINALS);
+  const hide = { shown: false, px: BOTTOM_PX };
+  assert.equal(shows(pickCommands(railed, "changes", { github: true, kept: 420, bottom: hide })), false);
+  assert.equal(shows(pickCommands(railed, "changes", { github: true, kept: 420 })), true);
+  assert.equal(shows(chatsToggle(railed, true, "files", 420, hide)), false);
+});
+
 test("each space keeps its own view, a new one starting on Files; spaces gone drop out as one is kept", () => {
   assert.equal(chosenFor({ sp1: "changes", sp2: "search" }, "sp2"), "search");
   assert.equal(chosenFor({ sp1: "changes" }, "sp3"), "files");                   // a new space
@@ -926,14 +977,25 @@ test("each space keeps its own view, a new one starting on Files; spaces gone dr
     "search");
 });
 
-test("Chats over the view: its button again, Esc or another button brings a view back; shut, it opens", () => {
+test("Chats over the view: the ✦ again, Esc or another button brings a view back; shut, it opens", () => {
   const open = dock({ [DOCK]: { active: CHATS_BLOCK } });
+  assert.equal(chatsListed(open), true);
   assert.deepEqual(chatsToggle(open, true, "changes"), [["layout.select", { stack: DOCK, child: "changes" }]]);
   assert.deepEqual(chatsToggle(open, false, "issues"), [["layout.select", { stack: DOCK, child: "files" }]]);
   assert.deepEqual(chatsToggle(dock(), true, "files"), [["layout.select", { stack: DOCK, child: CHATS_BLOCK }]]);
+  // the ✦ on the rail, Cmd+Shift+R or a chat's clock with the dock a rail or hidden: the dock opened on the list, as
+  // the TUI's ✦ opens its sidebar; never a float of its own
   const railed = dock({ [PANEL]: { size: { px: RAIL } } });
   assert.deepEqual(chatsToggle(railed, true, "files", 420).slice(0, 2),
     [["layout.select", { stack: DOCK, child: CHATS_BLOCK }], ["layout.resize", { id: PANEL, px: 420 }]]);
+  const hidden = dock({ [PANEL]: { hidden: true } });
+  assert.deepEqual(chatsToggle(hidden, true, "files").slice(0, 3), [["layout.select", { stack: DOCK,
+    child: CHATS_BLOCK }], ["layout.show", { id: PANEL }], ["layout.resize", { id: PANEL, px: PANEL_PX }]]);
+  // the list left in a rail or a hidden dock: not listed, opened again as it is, never put away unseen
+  const left = dock({ [PANEL]: { size: { px: RAIL } }, [DOCK]: { active: CHATS_BLOCK } });
+  assert.equal(chatsListed(left), false);
+  assert.deepEqual(chatsToggle(left, true, "files", 420)[0], ["layout.resize", { id: PANEL, px: 420 }]);
+  assert.deepEqual(chatsToggle({ id: "root" }, true, "files"), []);               // another layout: nothing
   // another button while the list shows: that view in its place
   assert.deepEqual(pickCommands(open, "search", { github: true }),
     [["layout.select", { stack: DOCK, child: "search" }]]);
@@ -959,36 +1021,49 @@ test("» and « sit at the tab bar's end, the left toggle's row, open, folded or
   assert.doesNotMatch(panel, /"dock-fold"|"rail-open"/, "none in the dock's head or on the rail");
 });
 
-// the tabs' widths at 13 in the app's font (macOS's system font, measured), each with px 6 a side; Changes with its
-// count after it (6 apart, 18 wide), Agent (Task 7) with its 14 px icon 6 before its name
-const WORDS = /** @type {[string, number][]} */ ([["files", 27.79 + 12], ["search", 42.11 + 12],
-  ["changes", 53.33 + 6 + TAB_COUNT + 12], ["issues", 38.32 + 12], ["agent", 14 + 6 + 35.65 + 12]]);
+const TABS = ["files", "search", "changes", "issues", "agent", "chats"];      // five views, then the ✦
 
-test("the dock's tabs, each as wide as its words; past the card's width the last leave, never the shown one", () => {
-  const ids = WORDS.map(([id]) => id), need = WORDS.reduce((sum, [, w]) => sum + w, 0) + TAB_GAP * (WORDS.length - 1);
-  assert.ok(need <= PANEL_PX - 2 * TABS_IN, `five tabs fit the card as it first opens: ${need.toFixed(1)}`);
-  assert.deepEqual(tabFit(PANEL_PX, WORDS, "files"), { tabs: ids });
-  assert.deepEqual(tabFit(200, WORDS, "files"), { tabs: ["files", "search"] });                 // the last first
-  assert.deepEqual(tabFit(200, WORDS, "agent"), { tabs: ["files", "search", "agent"] });        // never the shown
-  assert.deepEqual(tabFit(60, WORDS, "issues"), { tabs: ["issues"] });                         // the shown alone
-  assert.deepEqual(tabFit(200, WORDS, null), { tabs: ["files", "search"] });                    // Chats' list shown
-  assert.deepEqual(tabFit(120, WORDS.map(([id]) => [id, 0]), "files"), { tabs: ids });  // not drawn yet: all, then
+test("the dock's tabs, one square each, the ✦ last; past the card's width the last views leave, never the shown one "
+  + "nor the ✦", () => {
+  assert.ok(TABS.length * (TAB_H + TAB_GAP) - TAB_GAP <= 192 - 2 * TABS_IN, "all six from 192 px");
+  for (const px of [192, PANEL_PX, 900]) assert.deepEqual(tabFit(px, TABS, ["files", "chats"]), TABS);
+  assert.deepEqual(tabFit(191, TABS, ["files", "chats"]), ["files", "search", "changes", "issues", "chats"]);
+  const narrow = RAIL_BELOW;                                     // the open dock's narrowest: four
+  assert.deepEqual(tabFit(narrow, TABS, ["files", "chats"]), ["files", "search", "changes", "chats"]);  // the last
+  assert.deepEqual(tabFit(narrow, TABS, ["agent", "chats"]), ["files", "search", "agent", "chats"]);  // not the shown
+  assert.deepEqual(tabFit(narrow, TABS, ["chats", "chats"]), ["files", "search", "changes", "chats"]);  // the list
+  assert.deepEqual(tabFit(60, TABS, ["issues", "chats"]), ["issues", "chats"]);              // the shown, the ✦
+  assert.deepEqual(tabFit(narrow, TABS.filter((id) => id !== "issues"), ["files", "chats"]),  // off GitHub
+    ["files", "search", "changes", "chats"]);
 });
 
-test("a dock tab: h 28, px 6, radius 8, 13, its count after its name 18 high; the row 8 over and under, 6 at the "
-  + "sides, the tabs 2 apart", () => {
-  assert.deepEqual([TAB_H, TABS_PAD, TABS_SIDE, TAB_IN, TAB_GAP, TAB_COUNT], [28, 8, 6, 6, 2, 18]);
+test("a dock tab: a 28 square, radius 8, its icon 16 alone, 6 in, its name in its tip; the row 8 over and under, 6 "
+  + "at the sides, the tabs 2 apart", () => {
+  assert.deepEqual([TAB_H, TAB_IN, TAB_ICON, TABS_PAD, TABS_SIDE, TAB_GAP], [28, 6, 16, 8, 6, 2]);
+  assert.equal(TAB_ICON + 2 * TAB_IN, TAB_H);                     // the icon in the middle
   assert.equal(TABS_H - 1 - TAB_H, 2 * TABS_PAD);                  // as much room above the tabs as under them
-  assert.equal(TABS_IN + TAB_IN, 1 + PAD);       // the first tab's words in line with the views' words under them
+  assert.equal(TABS_IN + TAB_IN, 1 + PAD);                // the first icon in line with the views' words under it
   const panel = readFileSync(new URL("../mods/herdr-fold/panel.js", import.meta.url), "utf8");
   const at = panel.indexOf("const viewTab"), tab = panel.slice(at, panel.indexOf("\n\n", at));
-  assert.match(tab, new RegExp(String.raw`\.h\(TAB_H\)\.px\(TAB_IN\)\.gap\(6\)\s*\.flex_none\(\)\.items_center\(\)`
-    + String.raw`\.rounded\(8\)\.text_size\(13\)`));
+  assert.match(tab, new RegExp(String.raw`\.size\(TAB_H\)\.flex_none\(\)\.flex\(\)\.items_center\(\)`
+    + String.raw`\.justify_center\(\)\.rounded\(8\)\.cursor_pointer\(\)\.tooltip\(tip\)`));
   assert.match(tab, /text_color\(shown \|\| hovered \? t\.foreground : t\.muted\)/);     // muted, the shown one not
   assert.match(tab, /e\.bg\(hovered \? t\.hover\s*: t\.raised\)/);                          // the shown one raised
   assert.match(tab, /\.hover\(\(s\) => s\.bg\(t\.hover\)\.text_color\(t\.foreground\)\)/);
-  assert.match(tab, /badge\(t, count, TAB_COUNT, 11\)/);
-  assert.doesNotMatch(tab, /font_(bold|semibold)/, "the shown one by its pill, not its weight");
+  // its state's dot or Changes' count centred on its icon's corner, the dot ringed in the card's color
+  assert.match(tab, /cornerDot\(String\(dot\), t\.surface, TAB_IN\)/);
+  assert.match(tab, /countBadge\(t, count, TAB_IN\)/);
+  assert.doesNotMatch(tab, /text_size|font_(bold|semibold)|on_size_change/, "no words: nothing measured");
+  // its icon, name and signals the rail's: one table, one signals()
+  const dock = panel.slice(panel.indexOf("export function dockTabs"), panel.indexOf("export function liveDockTabs"));
+  assert.match(dock, /MARKS\.filter\(\(\[id\]\) => tabs\.includes\(id\)\)\.map\(\(\[id, name, word\]\)/);
+  assert.match(dock, /mark: icon\(name, TAB_ICON\)/);                    // Agent too: the TUI's robot, no brand mark
+  assert.match(dock, /\$\{word\} · \$\{agent\.name\}/);                       // its tip names the agent
+  assert.match(dock, /\.\.\.signals\(t, id, id === "agent"[^]*?: word, \{ changed, waiting, problems \}\)/);
+  const rail = panel.slice(panel.indexOf("export function rail("), panel.indexOf("export const liveRail"));
+  assert.match(rail, /signals\(t, panel, word, \{ changed, waiting, problems \}\)/);
+  const at2 = panel.indexOf("function signals("), signals = panel.slice(at2, panel.indexOf("\n}\n", at2));
+  assert.match(signals, /return \{ dot, count, tip: said \? `\$\{name\} · \$\{said\}` : name \};/);
 });
 
 test("a list's rows stand 12 in on both sides: the list 6 in, a row 6 more, a tree's indent at the left", () => {
@@ -998,50 +1073,57 @@ test("a list's rows stand 12 in on both sides: the list 6 in, a row 6 more, a tr
   }
 });
 
-test("the tab bar's end over the dock: Chats, More, then » or «; the rail without Chats", () => {
+test("the tab bar's end over the dock: More, then » or «; the ✦ the dock's own, after its views and on its rail",
+  () => {
   const source = (/** @type {string} */ name) => readFileSync(new URL(`../mods/herdr-fold/${name}`, import.meta.url),
     "utf8");
-  const tabs = source("tabs.js"), panel = source("panel.js"), parts = source("parts.js");
+  const tabs = source("tabs.js"), panel = source("panel.js");
   const end = tabs.slice(tabs.indexOf("export const barEnd"), tabs.indexOf("\nexport class TabsView"));
-  const order = ['"bar-chats", "sparkle"', '"bar-more", "ellipsis"', "panelToggle(t, open, acts.fold)"]
-    .map((part) => end.indexOf(part));
-  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), "Chats, More, » in that order");
-  assert.match(end, /waiting \? `Chats · \$\{waiting\} waiting` : "Chats"/);              // the number in its tip
-  assert.match(end, /lit: listed, dot: waiting \? t\.ansi3 : null/);
-  // More has no dot: a newer herdr-fold is the status bar's to say, and its menu's one line under the views opens
-  // Settings at About (Settings itself is the sidebar's and ⌘,'s)
+  const order = ['"bar-more", "ellipsis"', "panelToggle(t, open, acts.fold)"].map((part) => end.indexOf(part));
+  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), "More, » in that order");
+  assert.doesNotMatch(tabs, /sparkle|bar-chats|waiting/, "no ✦ at the bar's end: Chats has one home, the dock");
+  // More has no dot: a newer herdr-fold is the status bar's to say; its menu's views, Close or Show terminal (the
+  // rail's toggle), then one line opening Settings at About (Settings itself is the sidebar's and ⌘,'s)
   assert.match(end, /\{ size: 15, left: true, press: acts\.press \}/);
   assert.match(end, /menu \? null : "More"/);                             // its tip never over its own menu
   assert.match(panel, new RegExp(String.raw`\[\.\.\.\(chats \? \[chats, null\] : \[\]\), \.\.\.panels, null,\s*`
+    + String.raw`\{ \.\.\.terminalChoice\(root\), act: toggleBottom \}, null,\s*`
     + String.raw`\{ label: "About herdr-fold", act: \(\) => openSettings\("about"\) \}\], bounds\)`));
   assert.doesNotMatch(tabs + panel, /Settings…|Agents open in:/);
   assert.match(tabs, /\.child\(div\(\)\.flex_1\(\)\)\s*\.child\(barEnd\(t, bar, acts/);       // at the bar's end
-  // the dot as center-chat.html's .wdot, 7 with a 2 px ring of the bar's fill (the window's level, canvas), its
-  // centre on the icon's top-right corner as a count's badge sits: clear of the sparkle's arms and the ellipsis' dot
-  assert.match(parts, /export const DOT = 7, RINGED = DOT \+ 4;/);
-  assert.match(parts, new RegExp(String.raw`\.left\(\(BUTTON \+ size - RINGED\) / 2\)\s*`
-    + String.raw`\.top\(\(BUTTON - size - RINGED\) / 2\)\.size\(RINGED\)\.rounded_full\(\)\.bg\(String\(dot\)\)`
-    + String.raw`\.border_2\(\)\s*\.border_color\(t\.canvas\)`));
-  assert.doesNotMatch(panel.slice(panel.indexOf("const RAILED")), /"chats", "sparkle"/);
+  // the dock's row: the views, then the ✦ (Lucide's sparkle, its waiting dot at its corner, the number in its tip),
+  // raised while its list shows, kept in a narrow card; the rail: after Agent, before Terminal, its press the toggle
+  const dock = panel.slice(panel.indexOf("export function dockTabs"), panel.indexOf("export function liveDockTabs"));
+  assert.ok(dock.includes("const lit = opened ? STAR : shown, tabs = tabFit(px, [...views, STAR], [lit, STAR]);"));
+  assert.match(panel, /panel === STAR && waiting \? t\.ansi3 : null;/);
+  assert.match(panel, /panel === STAR && waiting \? `\$\{waiting\} waiting`/);     // Chats · 2 waiting
+  assert.ok(panel.includes("{ pick: (/** @type {string} */ panel) => pickPanel(panel), chats: () => toggleChats() }"));
+  assert.match(panel, /\["agent", "bot", "Agent"\], \[STAR, "sparkle", "Chats"\],\s*\["terminal", "square-terminal"/);
+  assert.match(panel, /panel === "terminal" \? terminalPress\(\) : panel === STAR \? toggleChats\(\) : railPress\(/);
   assert.doesNotMatch(panel, /function rowButton|"more", "ellipsis"/, "nothing of the bar's end in the dock");
 });
 
-test("a count's badge, as VS Code's activity bar's: 14 high, its centre on the icon's top-right corner", () => {
+test("a count's badge, as VS Code's activity bar's: 14 high, its centre on the icon's top-right corner, growing left",
+  () => {
   assert.equal(BADGE, 14);
-  const { left, top } = badgeSpot(14, 0);                           // a 14 icon, its top-right corner at 14, 0
-  assert.deepEqual([left + BADGE / 2, top + BADGE / 2], [14, 0]);
-  assert.ok(left < 14 && top + BADGE > 0 && left > 0, "over the icon's corner, a quarter of it");
-  assert.deepEqual(badgeSpot(22.5, 7.5), { left: 15.5, top: 0.5 });    // the rail's: a 15 icon in its 30 square
+  for (const [box, glyph] of [[30, 15], [TAB_H, TAB_ICON]]) {            // the rail's square, the dock's tab
+    const inset = (box - glyph) / 2, at = badgeSpot(inset);
+    assert.deepEqual([box - at - BADGE / 2, at + BADGE / 2], [box - inset, inset], "a digit's centre on the corner");
+  }
+  assert.deepEqual([badgeSpot(7.5), badgeSpot(6)], [0.5, -1]);         // its top and right, either side of the box's
   const parts = readFileSync(new URL("../mods/herdr-fold/parts.js", import.meta.url), "utf8");
   /** parts.js's statement NAME starts, to its end @param {string} name */
   const piece = (name) => parts.slice(parts.indexOf(name), parts.indexOf(";\n", parts.indexOf(name)));
-  // round, BADGE high and at least as wide, its number 10 semibold on a line as high; out of the flow
-  assert.match(piece("export const badge ="), /high = BADGE, text = 10\) => div\(\)\.h\(high\)\.min_w\(high\)/);
-  assert.match(piece("export const badge ="), /\.text_size\(text\)\.line_height\(`\$\{high\}px`\)\.font_semibold\(\)/);
-  assert.match(piece("export const countBadge ="), /div\(\)\.absolute\(\)\.left\(spot\.left\)\.top\(spot\.top\)/);
+  // round, BADGE high and at least as wide, its number 10 semibold on a line as high; out of the flow, held by its
+  // right, so a longer count grows over its own icon, never into the next tab
+  const badge = piece("export const countBadge =");
+  assert.match(badge, /div\(\)\.absolute\(\)\.top\(at\)\.right\(at\)/);
+  assert.match(badge, /div\(\)\.h\(BADGE\)\.min_w\(BADGE\)\.px\(4\)/);
+  assert.match(badge, /\.text_size\(10\)\s*\.line_height\(`\$\{BADGE\}px`\)\.font_semibold\(\)/);
   // the rail's icon stands where it would without it: the badge hangs off the icon's own box
   const from = parts.indexOf("export function iconTab"), tab = parts.slice(from, parts.indexOf("\n}\n", from));
-  assert.match(tab, /countBadge\(t, count, \(size \+ glyph\) \/ 2, \(size - glyph\) \/ 2\)/);
+  assert.match(tab, /countBadge\(t, count, \(size - glyph\) \/ 2\)/);
+  assert.match(tab, /cornerDot\(\/\*\* @type \{string\} \*\/ \(dot\), t\.chrome\)/);
 });
 
 test("the dock's lists keep one inset: a head's field 12 in, a row's highlight 6 in, its first mark or word 12", () => {
@@ -1241,12 +1323,19 @@ test("the dock's » folds it with its terminal under the centre at the height la
   assert.equal(bottomShown(railed), false);
   assert.deepEqual(railFollow(railed, { shown: false, px: 280 }), []);         // hidden stays hidden
   assert.deepEqual(bottomToggle(railed), { commands: [["layout.show", { id: TERMINALS }]], shown: true });
-  assert.deepEqual(bottomToggle(open), { commands: [], shown: null });          // the dock open: its own foot's
+  // the dock open: the same toggle at its foot, More's; the choice goes with it, back at the foot hidden or shown
+  assert.deepEqual(bottomToggle(open), { commands: [["layout.hide", { id: TERMINALS }]], shown: false });
+  const terminal = (/** @type {[string, any][]} */ commands) => commands.filter(([name, args]) =>
+    args.id === TERMINALS && name !== "layout.set");
   const opened = railToggle(railed, 368, { shown: false, px: 280 });
   const back = opened.find(([name]) => name === "layout.set");
   assert.ok(back && terminalsAt(back[1].layout) === "dock");
-  assert.deepEqual(opened.filter(([name, args]) => args.id === TERMINALS && name !== "layout.set"),
+  assert.equal(find(back[1].layout, TERMINALS).hidden, true);
+  assert.deepEqual(terminal(opened),
+    [["layout.resize", { id: TERMINALS, weight: TERMINALS_WEIGHT }], ["layout.hide", { id: TERMINALS }]]);
+  assert.deepEqual(terminal(railToggle(railed, 368, { shown: true, px: 280 })),
     [["layout.resize", { id: TERMINALS, weight: TERMINALS_WEIGHT }], ["layout.show", { id: TERMINALS }]]);
+  assert.deepEqual(railFollow(open, { shown: false, px: 280 }), [["layout.hide", { id: TERMINALS }]]);
   assert.equal(BOTTOM_PX, 240);                                                // its first height
 });
 
@@ -1275,6 +1364,19 @@ test("Changes moves nothing: its list and Graph keep their place through a run, 
     assert.match(body(main, "  panel(t) {"), /return frame\.relative\(\)\.child\(this\.repository\(t\)\)/);
   });
 
+test("Changes without a repository: its empty line alone, as the TUI's; never the toast's dot", () => {
+  const view = (/** @type {any} */ over) => ({ root: null, note: null, loading: false, ...over });
+  assert.deepEqual([view({ note: "Not a git repository" }), view({ note: "Not a git repository", loading: true }),
+    view(), view({ loading: true }), view({ root: "/w/lumen-api", note: "Nothing to commit" })].map(noRepository),
+  [true, true, true, false, false]);           // a home folder, looked at again, no folder; a first look; a failure
+  const main = readFileSync(new URL("../mods/herdr-fold/main.js", import.meta.url), "utf8");
+  // a toast's props in a field of its own: Changes' words once drew the toast, an accent dot and nothing else
+  assert.equal(main.match(/this\.toast = /g)?.length, 1);
+  assert.doesNotMatch(main, /noteToast\(t, this\.note\)/);
+  assert.match(main, /if \(noRepository\(this\)\) return frame\.child\(this\.list\(t\)\);/);
+  assert.match(main, /if \(key !== this\.key\) this\.refresh\(cx\);/);    // another space shown during a look
+});
+
 test("folded, a tab with no terminal leaves the centre whole: no stand-in under it; one coming back shows it", () => {
   const open = shipped();
   const railed = (/** @type {string} */ active) => {
@@ -1291,7 +1393,7 @@ test("folded, a tab with no terminal leaves the centre whole: no stand-in under 
   assert.deepEqual(railFollow(none, { shown: true, px: 240 }), []);            // stays out while there is none
   find(one, TERMINALS).hidden = true;                                          // as it was while there was none
   assert.deepEqual(railFollow(one, { shown: true, px: 240 }), [["layout.show", { id: TERMINALS }]]);
-  assert.deepEqual(railFollow(one, { shown: false, px: 240 }), []);           // unless the rail's Terminal hid it
+  assert.deepEqual(railFollow(one, { shown: false, px: 240 }), []);           // unless a Terminal toggle hid it
   // folded with none: it goes under the centre hidden, the choice kept as it was
   const nothing = JSON.parse(JSON.stringify(open));
   find(nothing, TERMINALS).active = "fold-terminal-none";
@@ -1303,9 +1405,9 @@ test("folded, a tab with no terminal leaves the centre whole: no stand-in under 
 test("a view floating beside the rail is as tall as dragged: its head and 3 rows at least, the rail's height at most",
   () => {
     // the least: the float's head (36), the view's own head, 3 of its rows, the grip; each view's own
-    const views = ["files", "chats", "search", "issues", "changes", "agent"];
+    const views = ["files", "search", "issues", "changes", "agent"];
     assert.deepEqual(Object.fromEntries(views.map((v) => [v, floatMin(v)])),
-      { files: 36 + 38 + 3 * 26 + 12, chats: 36 + 50 + 26 + 2 * 24 + 12, search: 36 + 81 + 3 * 24 + 12,
+      { files: 36 + 38 + 3 * 26 + 12, search: 36 + 81 + 3 * 24 + 12,
         issues: 36 + 38 + 84 + 3 * 48 + 12, changes: 36 + 58 + 97 + 3 * 26 + 12 + 12,
         agent: 36 + 44 + 37 + 4 + 28 + 2 * 26 + 12 });       // its head, its health line, a section and two rows
     assert.equal(FLOAT_GRIP, 12);
@@ -1338,9 +1440,11 @@ test("the rail's Terminal shows and hides the terminal under the centre, lit whi
   assert.doesNotMatch(panel, /rail-terminal|float-head/);
   assert.doesNotMatch(main, /float-head/);
   const at = panel.indexOf("export function rail("), rail = panel.slice(at, panel.indexOf("\n}\n", at));
-  assert.match(rail, /panel === "terminal" \? terminalPress\(\) : railPress\(panel, e\.bounds\)/);
+  assert.ok(rail.includes('panel === "terminal" ? terminalPress() : panel === STAR ? toggleChats() : railPress(panel, '
+    + "e.bounds)"));
   assert.match(rail, /active: lit/);
-  assert.match(rail, /tip: off \? "No terminal in this tab" : label/);
+  assert.match(rail, /tip: off \? NO_TERMINAL : lit && panel === "terminal" \? `\$\{word\} · shown` : tip,/);
+  assert.equal(NO_TERMINAL, "No terminal in this tab");
 });
 
 test("the right dock folds to its rail and opens again, as its » and « and a drag do it", () => {
@@ -1492,7 +1596,7 @@ test("a float beside a rail is gone once its side opens or hides: never the pane
   assert.equal(floatStale("spaces", side(268)), true);
   assert.equal(floatStale("spaces", side(76, true)), true);
   const right = (px, hidden = false) => dock({ [PANEL]: { hidden, size: { px } } });
-  for (const view of ["files", "changes", "chats"]) {
+  for (const view of ["files", "changes"]) {
     assert.equal(floatStale(view, right(RAIL)), false);
     assert.equal(floatStale(view, right(PANEL_PX)), true);
     assert.equal(floatStale(view, right(RAIL, true)), true);
@@ -1508,14 +1612,15 @@ test("a press outside a float closes it, never one in a menu it opened nor on it
   const root = JSON.parse(readFileSync(new URL("../layouts/herdr-fold.json", import.meta.url), "utf8"));
   Object.assign(find(root, PANEL), { size: { px: RAIL } });
   Object.assign(find(root, "sidebar"), { size: { px: RAIL } });
-  const end = toggleRoom(root, 26) + 3 * 26 + 2 * 4;      // the tab bar's ✦, More and «, from the window's edge
+  const end = toggleRoom(root, 26) + 2 * 26 + 4;          // the tab bar's More and «, from the window's edge
   const at = (/** @type {number} */ x, /** @type {number} */ y) => ({ x, y });
   // a view's float: the centre, a tab, the title row close it; the rail's column and the bar's end are its own
   assert.equal(pressCloses("changes", at(500, 400), root, 1280, end, false), true);
   assert.equal(pressCloses("changes", at(300, 60), root, 1280, end, false), true);       // a tab
   assert.equal(pressCloses("changes", at(1250, 20), root, 1280, end, false), true);      // the title row
   assert.equal(pressCloses("changes", at(1230, 300), root, 1280, end, false), false);    // a rail icon
-  assert.equal(pressCloses("changes", at(1170, 60), root, 1280, end, false), false);     // ✦
+  assert.equal(pressCloses("changes", at(1200, 60), root, 1280, end, false), false);     // More
+  assert.equal(pressCloses("changes", at(1170, 60), root, 1280, end, false), true);      // the bar, where ✦ was
   assert.equal(pressCloses("changes", at(1230, 60), root, 1280, end, false), false);     // «
   assert.equal(pressCloses("changes", at(40, 300), root, 1280, end, false), true);       // the left rail
   // Spaces' float: the left rail and its head (its toggle) are its own; the right rail is not
@@ -1584,7 +1689,7 @@ test("Cmd+Option+B folds and opens the right dock, Cmd+B's twin for the left", (
   assert.match(main, /else if \(asked === "panels"\) foldDock\(\);/);
 });
 
-test("with Chats open, a press on a rail icon, » or « closes it and does its own action at once; More keeps it",
+test("with Chats open, » or « closes it and does its own action at once; More keeps it",
   () => {
     // » with the list in the dock's view place: the view back, then the fold; « opens; a rail never has the list
     const tree = (/** @type {number} */ px, /** @type {string} */ active) => dock({ [PANEL]: { size: { px } },
@@ -1598,12 +1703,10 @@ test("with Chats open, a press on a rail icon, » or « closes it and does its o
       "utf8");
     const panel = source("panel.js"), tabs = source("tabs.js"), sidebar = source("sidebar.js");
     assert.match(panel, /export const foldDock = \(\) => runPanel\(foldCommands\(layout\(\)/);
-    // More: the float or the list closed, its menu opened; while Chats shows, kept, More listing Show archived first;
-    // the rail's Terminal: the float closed, the terminal toggled
-    assert.match(tabs, new RegExp(String.raw`if \(!listed\) closeChats\(\);\s*`
-      + String.raw`openMore\(this\.menus, this\.more, listed \? archivedChoice\(\) : null\);`));
-    assert.match(panel.slice(panel.indexOf("export function closeChats")),
-      /shutFloat\(RAIL_FLOAT\);\s+if \(chatsShown\(\)\) toggleChats\(\);/);
+    // More: a float beside the rail closed, its menu opened; while Chats shows, kept, More listing Show archived
+    // first; the rail's Terminal: the float closed, the terminal toggled
+    assert.match(tabs, new RegExp(String.raw`shutFloat\(RAIL_FLOAT\);[^\n]*\n\s*`
+      + String.raw`openMore\(this\.menus, this\.more, chatsShown\(\) \? archivedChoice\(\) : null\);`));
     assert.match(panel.slice(panel.indexOf("export function terminalPress")),
       /shutFloat\(RAIL_FLOAT\);\s+toggleBottom\(\);/);
     // the folded sidebar's own buttons close Spaces' float as they act
@@ -1665,7 +1768,7 @@ test("a float stands beside its rail on the centre card's edges, under the tab b
     assert.equal(floatX("files", root, 1280, PANEL_PX), floatX("changes", root, 1280, PANEL_PX));
     assert.equal(floatX("spaces", root, 1280, 300), RAIL + 1 + 8);
     assert.equal(floatX("changes", root, 300, PANEL_PX), FLOAT_GAP);          // a narrow window: inside it
-    // both at the centre card's top, under the title row and the tab bar (their ✦, More and » uncovered)
+    // both at the centre card's top, under the title row and the tab bar (their More and » uncovered)
     assert.equal(floatTop(root), 36 + 42 + 8);
     const panel = readFileSync(new URL("../mods/herdr-fold/panel.js", import.meta.url), "utf8");
     const at = panel.indexOf("export function openRail"), open = panel.slice(at, panel.indexOf("\n}\n", at));
@@ -1699,10 +1802,9 @@ test("a rail's icon floats its panel, lit while it floats; the lit icon again, E
       /if \(open\?\.panel === panel\) return void shutFloat\(RAIL_FLOAT\)/);
     assert.match(body(panel, "export function openRail("), /setShared\(RAIL_FLOAT, \{ panel, overlay: openOverlay\(/);
     assert.match(panel, /export const liveRail = [^]*?floatingView\(\)/);
-    // ✦ lit while Chats floats; pressed again it closes it (a chat's clock only ever shows it)
-    assert.match(tabs, /listed: chatsShown\(\) \|\| floatingView\(\) === "chats"/);
-    assert.match(body(panel, "export function askChats("),
-      /if \(!to\.space && floatingView\(\) === "chats"\) return void shutFloat/);
+    // Chats never floats: the ✦ (its row, its rail), its key and a chat's clock open the dock on its list
+    assert.doesNotMatch(panel + main + tabs, /askChats|openRail\("chats"|panel === "chats"/);
+    assert.match(main, /else if \(asked === "chats"\) toggleChats\(\);/);
     // the left rail: Spaces lit while it floats, a press on it closes it
     assert.match(body(sidebar, "function dockButton("), /lit \? shutFloat\(DOCK_FLOAT\) : openFloat\(/);
     assert.match(body(sidebar, "function openFloat("),
@@ -1883,10 +1985,12 @@ test("Cmd+Shift+G's launcher is the popup mod.open makes, not the mod's own (a f
   assert.equal(launcher(undefined), null);
 });
 
+// this Mac's spaces in the Spaces list's order, and a chat in its folder's space as core places it (chats.places')
+const SPACES = [{ id: "w1", name: "shop" }, { id: "w2", name: "api" }, { id: "w3", name: "notes" }];
+const PLACE = { "/repo/shop": "w1", "/repo/api": "w2" };
 const talk = (id, folder, time, state = "", pane = "") =>
-  ({ agent: "claude", id, title: `Talk ${id}`, folder, time, state, pane });
+  ({ agent: "claude", id, title: `Talk ${id}`, folder, time, state, pane, space: PLACE[folder] ?? null });
 const shown = (rows) => rows.map((r) => (r.kind === "group" ? `${r.name} ${r.items.length} ${r.open}` : r.item.id));
-const PLACE = { "/repo/shop": "shop", "/repo/api": "api" };
 
 test("the app's agents as core/chats.py takes herdr's: those whose chats it lists on this Mac, with their folder",
   () => {
@@ -1903,48 +2007,61 @@ test("the app's agents as core/chats.py takes herdr's: those whose chats it list
         { agent: "copilot", agent_status: "done", pane_id: "t5", cwd: "/repo/web" }]);
   });
 
-test("a folder is the first of this Mac's spaces with a pane there, as the TUI's column reads it", () => {
-  const spaces = [{ id: "s1", name: "shop", machine: null, tabs: [{ id: "a" }] },
+test("this Mac's spaces as core's Chats rule takes them: each its id, its own folder, its panes' folders", () => {
+  const spaces = [{ id: "s1", name: "shop", machine: null, folder: "/repo/shop", tabs: [{ id: "a" }] },
     { id: "s2", name: "api", machine: null, tabs: [{ id: "b" }] },
-    { id: "s3", name: "far", machine: "box", tabs: [{ id: "c" }] }];
+    { id: "s3", name: "far", machine: "box", folder: "/srv", tabs: [{ id: "c" }] }];
   const panes = [{ tab: "a", cwd: "/repo/shop" }, { tab: "b", cwd: "/repo/shop" }, { tab: "b", cwd: "/repo/api" },
     { tab: "c", cwd: "/srv" }, { tab: "a", cwd: null }];
-  assert.deepEqual(folderSpaces(spaces, panes), { "/repo/shop": "shop", "/repo/api": "api" });
+  // a machine's left out: its folders are not this Mac's, nor are its chats
+  assert.deepEqual(coreSpaces(spaces, panes), [["s1", "/repo/shop", ["/repo/shop"]],
+    ["s2", null, ["/repo/shop", "/repo/api"]]]);
 });
 
-test("each space's chats in the Spaces order, the front tab's first, then the newest; one elsewhere by its folder",
+test("each space's chats in the Spaces order, the front tab's first, then the newest; one of no space not listed",
   () => {
     const items = [talk("a", "/repo/shop", 300), talk("b", "/repo/shop", 100, "working", "t9"),
       talk("x", "/elsewhere", 500), talk("d", "/repo/api", 200)];
     const front = new Set(["t9"]);
-    assert.deepEqual(shown(chatRows(items, ["shop", "api", "notes"], PLACE, { here: "shop", front })),
-      ["shop 2 true", "b", "a", "api 1 false", "elsewhere 1 false"]);       // notes, with none, left out
+    assert.deepEqual(shown(chatRows(items, SPACES, { here: "shop", front })),
+      ["shop 2 true", "b", "a", "api 1 false"]);                           // notes, with none, left out
   });
 
 test("a space with no chat shown is left out: none at all while the list is still read, never a false 0", () => {
-  assert.deepEqual(chatRows([], ["shop", "api"], PLACE, { here: "shop" }), []);
+  assert.deepEqual(chatRows([], SPACES, { here: "shop" }), []);
 });
 
-test("with no space open every chat is still listed, by its project's folder, the newest project first", () => {
-  // the owner's app: no space open, ~/.claude/projects full of chats
-  const items = [talk("a", "/repo/shop", 300), talk("b", "/repo/api", 500), talk("c", "/repo/shop", 100)];
-  const rows = chatRows(items, [], {}, { opened: new Set(["api", "shop"]) });
-  assert.deepEqual(shown(rows), ["api 1 true", "b", "shop 2 true", "a", "c"]);
+test("the chats of a folder whose space is gone are not listed; its space opened again brings them back", () => {
+  // the owner's app: ~/.claude/projects full of old projects' chats, their spaces long closed
+  const items = [talk("a", "/repo/shop", 300), talk("b", "/repo/api", 500), talk("x", "/old/tidepool", 100)];
+  assert.deepEqual(chatRows(items, [], { opened: new Set(["api", "shop"]) }), []);
+  assert.deepEqual(shown(chatRows(items, SPACES, { here: "shop" })), ["shop 1 true", "a", "api 1 false"]);
+  const back = [...items.slice(0, 2), { ...items[2], space: "w4" }];      // Start's Recent: its space made there
+  assert.deepEqual(shown(chatRows(back, [...SPACES, { id: "w4", name: "tidepool" }], { here: "tidepool" })),
+    ["shop 1 false", "api 1 false", "tidepool 1 true", "x"]);
 });
 
-test("typing narrows every space and opens them; an archived one only while typed for or shown", () => {
-  const items = [talk("a", "/repo/shop", 300), talk("d", "/repo/api", 200)], archived = new Set(["claude:a"]);
-  const rows = (more) => shown(chatRows(items, ["shop", "api"], PLACE, { here: "shop", archived, ...more }));
+test("two spaces of one name are one group, as the TUI's column groups them", () => {
+  const items = [talk("a", "/repo/shop", 300), { ...talk("b", "/old/shop", 200), space: "w9" }];
+  assert.deepEqual(shown(chatRows(items, [...SPACES, { id: "w9", name: "shop" }], { here: "shop" })),
+    ["shop 2 true", "a", "b"]);
+});
+
+test("typing narrows the spaces shown and opens them; an archived one only while typed for or shown", () => {
+  const items = [talk("a", "/repo/shop", 300), talk("d", "/repo/api", 200), talk("x", "/old/tidepool", 100)];
+  const archived = new Set(["claude:a"]);
+  const rows = (more) => shown(chatRows(items, SPACES, { here: "shop", archived, ...more }));
   assert.deepEqual(rows({}), ["api 1 false"]);                             // shop's one archived: shop left out
   assert.deepEqual(rows({ typed: "talk" }), ["shop 1 true", "a", "api 1 true", "d"]);
   assert.deepEqual(rows({ typed: "API" }), ["api 1 true", "d"]);
   assert.deepEqual(rows({ typed: "archived" }), ["shop 1 true", "a"]);
+  assert.deepEqual(rows({ typed: "tidepool" }), []);                      // the filter searches what is shown
   assert.deepEqual(rows({ showArchived: true }), ["shop 1 true", "a", "api 1 false"]);
 });
 
 test("a space opened or closed by hand stays so, the one here open unless closed", () => {
   const items = [talk("a", "/repo/shop", 300), talk("d", "/repo/api", 200)];
-  assert.deepEqual(shown(chatRows(items, ["shop", "api"], PLACE,
+  assert.deepEqual(shown(chatRows(items, SPACES,
     { here: "shop", opened: new Set(["api"]), closed: new Set(["shop"]) })), ["shop 1 false", "api 1 true", "d"]);
 });
 
@@ -1959,6 +2076,15 @@ test("a closed one reopens with its agent's resume, its id never an option, a sp
     assert.throws(() => resumeArgv({ agent: "claude", id }), id);
   }
   assert.throws(() => resumeArgv({ agent: "pi", id: "0a1b" }));                 // no chat of its is listed
+});
+
+test("another Claude account's chat reopens with its folder as CLAUDE_CONFIG_DIR, the default one's as it was", () => {
+  assert.deepEqual(resumeArgv({ agent: "claude", id: "0a1b-2c", account: "Claude work", config: "/u/.claude-work" }),
+    ["env", "CLAUDE_CONFIG_DIR=/u/.claude-work", "claude", "--resume", "0a1b-2c"]);
+  assert.deepEqual(resumeArgv({ agent: "claude", id: "0a1b-2c", account: "", config: "" }),
+    ["claude", "--resume", "0a1b-2c"]);
+  assert.deepEqual(accountEnv(undefined), []);
+  for (const config of ["-i", "u/.claude-work", "=x"]) assert.throws(() => accountEnv(config), /folder/);
 });
 
 test("a right click: Open, Copy chat, Rename, Archive or Unarchive, then Delete…; elsewhere the archived shown or not",
@@ -2431,12 +2557,6 @@ test("the status bar is herdr-fold's, where the app's own was, and the one place
     assert.match(status, /update\.opens \? openSettings\(update\.opens\) : command\(/);
   });
 
-test("the clock's ask names its folder's group: its space's, else the folder's own name, as the list names it", () => {
-  assert.equal(folderGroup("/repo/shop", PLACE), "shop");
-  assert.equal(folderGroup("/elsewhere/tidepool", PLACE), "tidepool");
-  assert.equal(folderGroup("", PLACE), null);
-});
-
 test("the list's opening as kept: when, and the group asked for; an older number is a when alone", () => {
   assert.deepEqual(chatsAsked({ at: 1700, space: "api" }), { at: 1700, space: "api" });
   assert.deepEqual(chatsAsked(1700), { at: 1700, space: null });
@@ -2447,7 +2567,7 @@ test("the list's opening as kept: when, and the group asked for; an older number
 test("the group the clock asked for is open, and scrolled to: from the list's end back to its head, so first", () => {
   const items = [talk("a", "/repo/shop", 300), talk("d", "/repo/api", 200), talk("e", "/repo/api", 100)];
   const opened = new Set([chatsAsked({ at: 1, space: "api" }).space]);
-  const rows = chatRows(items, ["shop", "api", "notes"], PLACE, { here: "shop", opened });
+  const rows = chatRows(items, SPACES, { here: "shop", opened });
   assert.deepEqual(shown(rows), ["shop 1 true", "a", "api 2 true", "d", "e"]);
   // the list draws a group as its head, then its chats' block: two children each
   assert.deepEqual(groupPlace(rows, "api"), { head: 2, last: 3 });
@@ -2689,8 +2809,9 @@ test("Open and Closed each with the repository's count, the word alone till it i
 
 // --- Spaces by network (remote-machines-mockups/machines.html's App frames): what core/networks.py's here said,
 // checked, the machines grouped by it, the list's items and height, the status bar's mark
-import { appMachines, byNetwork, GROUPED_FROM, importCommand, LIST, machineTip, networkOf, networksSeen, networkState,
-  setupFolder, spacesItems, toAddWords, whyWords } from "../mods/herdr-fold/logic.js";
+import { appMachines, byNetwork, GROUPED_FROM, importCommand, LIST, MACHINE_NOTICE, machineNotices, machineTip,
+  networkOf, networksSeen, networkState, noticedNode, setupFolder, spacesItems, toAddWords, whyWords }
+  from "../mods/herdr-fold/logic.js";
 import { MACHINE_WORDS } from "../mods/herdr-fold/helper.js";
 
 const via = (network, address, through = null) => ({ network, address, user: "root", port: null, through });
@@ -2747,6 +2868,24 @@ test("what networks.py said is checked before it shows: known shapes kept, anyth
   assert.deepEqual(crafted.networks, { netbird: { installed: false, state: null, why: null, offered: ["tidepool"] } });
   assert.deepEqual(networksSeen(null), { machines: {}, networks: {} });
   assert.deepEqual(networksSeen("[]"), { machines: {}, networks: {} });
+});
+
+test("a machine's state turned worse, as core's look claimed it, is a toast whose press opens it in Machines", () => {
+  // core's words and tone (the graph's mark): a restart an error, security updates a warning; one of no shape none
+  const said = { notices: [{ machine: "lumen-api", title: "lumen-api needs a restart", tone: "bad" },
+    { machine: "harbor-web", title: "harbor-web: 5 security\u001b]0;x\u0007 updates", tone: "warn" },
+    { machine: "a;b", title: "x", tone: "bad" }, { machine: "lab-pi", title: 7, tone: "bad" },
+    { machine: "lab-pi", title: "lab-pi", tone: "ok" }, { machine: "constructor", title: "x", tone: "toString" }] };
+  const action = { name: `herdr-fold.${MACHINE_NOTICE}` };
+  assert.deepEqual(machineNotices(said), [
+    { machine: "lumen-api", note: { title: "lumen-api needs a restart", body: "Show in Machines", level: "error",
+      action } },
+    { machine: "harbor-web", note: { title: "harbor-web: 5 security]0;x updates", body: "Show in Machines",
+      level: "warning", action } }]);
+  assert.deepEqual([machineNotices(null), machineNotices({ notices: "x" })], [[], []]);
+  // the press: the node of the machine the last notice named, none for anything else
+  assert.deepEqual([noticedNode("lumen-api"), noticedNode("-oProxyCommand=x"), noticedNode(undefined)],
+    ["machine:lumen-api", null, null]);
 });
 
 test("why a machine or a network is away, in the catalog's words: its sentence, then what to do, as machines.sh says",

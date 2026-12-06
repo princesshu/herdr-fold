@@ -11,6 +11,7 @@ from support import PACKAGE, set_env, stubs
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
 import checkpoints  # noqa: E402
+import usage  # noqa: E402
 from test_core_tokens import SESSION, Home, line, stamp  # noqa: E402
 
 FIRST, FIX, TEST, NOTE = ("1a2b3c4d-0001-4a5b-8c6d-7e8f9a0b1c2d", "1a2b3c4d-0002-4a5b-8c6d-7e8f9a0b1c2d",
@@ -20,7 +21,7 @@ FIRST, FIX, TEST, NOTE = ("1a2b3c4d-0001-4a5b-8c6d-7e8f9a0b1c2d", "1a2b3c4d-0002
 STAND_IN = "\n".join([
     "#!/usr/bin/python3 -B", "import json, os, sys",
     "with open(os.environ['CHECKPOINTS_LOG'], 'a') as f:",
-    "    f.write(json.dumps({'cwd': os.getcwd(), 'argv': sys.argv[1:],",
+    "    f.write(json.dumps({'cwd': os.getcwd(), 'argv': sys.argv[1:], 'config': os.environ.get('CLAUDE_CONFIG_DIR'),",
     "                        'flag': os.environ.get('CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING')}) + '\\n')",
     "plan = json.load(open(os.environ['CHECKPOINTS_PLAN']))",
     "if '--rewind-files' in sys.argv:",
@@ -145,6 +146,19 @@ class DryRun(Checkpoints):
         self.assertEqual((call["cwd"], call["flag"]), (os.path.realpath(self.folder), "true"))
         self.assertEqual(call["argv"][call["argv"].index("--resume") + 1], SESSION)
         self.assertIn("stream-json", call["argv"])
+
+    def test_another_accounts_chat_is_asked_in_its_account_the_default_ones_in_the_default(self):
+        # ~/.claude-work, its own CLAUDE_CONFIG_DIR known once its status line ran there: Claude finds its chats there
+        work = os.path.join(self.home, ".claude-work")
+        self.story()
+        os.renames(os.path.join(self.home, ".claude", "projects"), os.path.join(work, "projects"))
+        self.write(os.path.relpath(usage.kept_path(self.home, "claude", work), self.home), json.dumps({"folder": work}))
+        self.answer(ask={FIX: {"canRewind": True, "filesChanged": [], "insertions": 0, "deletions": 0}})
+        checkpoints.ask(SESSION, FIX)
+        os.renames(os.path.join(work, "projects"), os.path.join(self.home, ".claude", "projects"))
+        set_env(self, CLAUDE_CONFIG_DIR=work)           # herdr-fold run on that account: the chat is ~/.claude's
+        checkpoints.ask(SESSION, FIX)
+        self.assertEqual([call["config"] for call in self.calls()], [work, None])
 
     def test_a_point_claude_no_longer_keeps_says_so_in_claudes_words(self):
         self.story()

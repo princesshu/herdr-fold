@@ -84,16 +84,16 @@ OFFER_WORDS = {"page": "Open its page ↗"}                # the TUI's, as the p
 
 def agent_choices(agents, current):
     """The agents' list's lines in core's words (each of AGENTS' "listed"): the installed in its order, at the right
-    its plan's word, or sign in where it must; then the others under their own head; a check on the CURRENT one."""
+    its plan's word while signed in; then the others under their own head; a check on the CURRENT one."""
     found = [{"kind": "install" if one["listed"]["dim"] else "agent", "key": one["key"], "name": one["name"],
-              "check": one["key"] == current, "group": one["listed"]["group"], "right": one["listed"]["word"] or "",
-              "role": "modified" if one["listed"]["tone"] == "warn" else "muted"} for one in agents or ()]
+              "check": one["key"] == current, "group": one["listed"]["group"], "right": one["listed"]["word"] or ""}
+             for one in agents or ()]
     return sorted(found, key=lambda one: one["kind"] == "install")
 
 
 class AgentMenu(Menu):
     """The agents' list as agent-picker.html's TUI pane: each group's head dim (a rule over the second), then a choice
-    a row: a ✓ (CHECK, the glyph) on the one shown, its name (dim: not installed), a word at the right in its color;
+    a row: a ✓ (CHECK, the glyph) on the one shown, its name (dim: not installed), its plan's word at the right;
     with no choice, NOTE under core's first head."""
 
     def __init__(self, choices, check, note=""):
@@ -139,14 +139,14 @@ class AgentMenu(Menu):
             if one.get("check"):
                 canvas.put(y + row, x + 2, self.check, words if lit else Style(fg="accent", bg=bg))
             right = truncate(one["right"], max(0, inner - 6))
-            if one["role"] == "muted" and inner - 6 - width(right) < width(one["name"]):
+            if inner - 6 - width(right) < width(one["name"]):
                 right = ""                    # no room for both: a plan's word goes before the name is cut
             room = inner - 5 - (width(right) + 1 if right else 0)
             name = Style(fg="muted", bg=bg) if one["kind"] == "install" and not lit else words
             canvas.put(y + row, x + 4, truncate(one["name"], max(1, room)), name)
             if right:
                 canvas.put(y + row, x + cells - 2 - width(right), right,
-                           words if lit else Style(fg=one["role"], bg=bg))
+                           words if lit else Style(fg="muted", bg=bg))
             canvas.region(y + row, x + 1, x + cells - 1, f"menu:{n}")
         canvas.put(y + len(lines) + 1, x, "└" + "─" * inner + "┘", frame)
         return self.height()

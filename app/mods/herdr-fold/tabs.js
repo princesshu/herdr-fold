@@ -1,19 +1,20 @@
 // @ts-check
 // The tab bar where the app's own was, under the title row (title.js): the space's tabs as pills (dragged, renamed,
-// the app's menu, the wheel), + and >_ after them; at its end, over the dock, Chats, More and » (« on the rail).
+// the app's menu, the wheel), + and >_ after them; at its end, over the dock, More and » (« on the rail).
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { knownAgents, layout, openOverlay, panes, spaces, terminals, run as command } from "herdr";
 import { ADAPTERS } from "./agents.js";
 import { chatWaits, newAgentIn, nextAgent } from "./chat.js";
 import { unsavedIn } from "./editor.js";
-import { archivedChoice, waiting } from "./chats.js";
+import { archivedChoice } from "./chats.js";
 import { agentsTab, machinesTab } from "./graph.js";
 import { ICONS } from "./icons.js";
 import { CHAT_TAB, hovering, tabRows, toggleRoom } from "./logic.js";
 import { Menus } from "./menus.js";
-import { askChats, chatsShown, closeChats, dockOpen, floatingView, foldDock, openMore, panelToggle } from "./panel.js";
+import { chatsShown, dockOpen, foldDock, openMore, panelToggle } from "./panel.js";
 import { BUTTON, GAP, icon, iconButton } from "./parts.js";
+import { RAIL_FLOAT, shutFloat } from "./sidebar.js";
 
 const START = 10;                  // px before the first tab, as the app's own bar has it
 
@@ -21,18 +22,14 @@ const START = 10;                  // px before the first tab, as the app's own 
 /** @typedef {{ start: number, end: number }} Room the room before the first tab, and after » (the rail's middle
  * under it) */
 /** @typedef {{ tip: string, act: () => void }} Plus what + says and does: a new chat, or the latest agent's terminal */
-/** @typedef {{ waiting: number, listed: boolean, open: boolean, menu: boolean }} End the bar's end: the chats WAITING
- * on you, whether Chats' list is LISTED in the dock, the dock OPEN, More's MENU up (its tip quiet till the pointer
- * leaves it) */
-/** @typedef {{ chats: () => void, more: (cx: any) => void, press: (e: any) => void, away: (cx: any) => void,
- * fold: () => void }} EndActs what Chats, More (its PRESS first, the pointer AWAY after) and » / « do */
+/** @typedef {{ open: boolean, menu: boolean }} End the bar's end: the dock OPEN, More's MENU up (its tip quiet till
+ * the pointer leaves it) */
+/** @typedef {{ more: (cx: any) => void, press: (e: any) => void, away: (cx: any) => void, fold: () => void }} EndActs
+ * what More (its PRESS first, the pointer AWAY after) and » / « do */
 
-/** The tab bar's end over the dock (END), as center-chat.html's: ✦ Chats, its dot in ansi3 while chats wait (their
- * number in its tip), lit while its list shows; ⋯ More, its menu under it (a newer herdr-fold is the status bar's to
- * say); then » / «. @param {End} end @param {EndActs} acts */
-export const barEnd = (t, { waiting, listed, open, menu }, acts) => h_flex().flex_none().gap(GAP).items_center()
-  .child(iconButton(t, "bar-chats", "sparkle", waiting ? `Chats · ${waiting} waiting` : "Chats", () => acts.chats(),
-    { size: 15, left: true, lit: listed, dot: waiting ? t.ansi3 : null }))
+/** The tab bar's end over the dock (END): ⋯ More, its menu under it (a newer herdr-fold is the status bar's to say);
+ * then » / «. Chats is the dock's own, its ✦ after the views (panel.js). @param {End} end @param {EndActs} acts */
+export const barEnd = (t, { open, menu }, acts) => h_flex().flex_none().gap(GAP).items_center()
   .child(div().id("bar-more-room").on_hover((over, cx) => void (!over && acts.away(cx)))
     .child(iconButton(t, "bar-more", "ellipsis", menu ? null : "More", (/** @type {any} */ cx) => acts.more(cx),
       { size: 15, left: true, press: acts.press })))
@@ -76,29 +73,28 @@ export class TabsView {
       ? { ...row, icon: ICONS["share-2"], tint: true } : row.id === machines ? { ...row, icon: ICONS.waypoints,
         tint: true } : row));
     return this.draw(t, rows, space?.id ?? null,
-      { start: START, end: toggleRoom(layout(), BUTTON) }, this.plus(space), { waiting: waiting(),
-        listed: chatsShown() || floatingView() === "chats", open: dockOpen(), menu: this.menuUp }, this.endActs());
+      { start: START, end: toggleRoom(layout(), BUTTON) }, this.plus(space), { open: dockOpen(), menu: this.menuUp },
+      this.endActs());
   }
 
-  /** What the bar's end does here: Chats' list, More's menu under it (its tip quiet meanwhile), » / «. */
+  /** What the bar's end does here: More's menu under it (its tip quiet meanwhile), » / «. */
   endActs() {
     const quiet = (/** @type {boolean} */ up, /** @type {any} */ cx) => {
       if (this.menuUp === up) return;
       this.menuUp = up;
       cx.notify();
     };
-    return { chats: askChats, press: (/** @type {any} */ e) => (this.more = e.bounds), fold: foldDock,
+    return { press: (/** @type {any} */ e) => (this.more = e.bounds), fold: foldDock,
       more: (/** @type {any} */ cx) => {
-        const listed = chatsShown() || floatingView() === "chats";        // kept, More lists Show archived for it
-        if (!listed) closeChats();
-        openMore(this.menus, this.more, listed ? archivedChoice() : null);
+        shutFloat(RAIL_FLOAT);                    // a float beside the rail closed; the Chats list kept, More lists
+        openMore(this.menus, this.more, chatsShown() ? archivedChoice() : null);      // its Show archived first
         quiet(true, cx);
       },
       away: (/** @type {any} */ cx) => quiet(false, cx) };
   }
 
   /** ROWS (tabRows') of SPACE, in ROOM, PLUS +'s: + a new agent (a chat by default), >_ a new terminal (a shell: every
-   * agent starts as + starts it), no menu between; at the end Chats, More and » / « (BAR, ACTS). @param {Tab[]} rows
+   * agent starts as + starts it), no menu between; at the end More and » / « (BAR, ACTS). @param {Tab[]} rows
    * @param {string | null} space @param {Room} room @param {Plus} plus @param {End} bar @param {EndActs} acts */
   draw(t, rows, space, { start, end }, plus, bar, acts) {
     return h_flex().size_full().min_w(0).pl(start).pr(end).gap(GAP).items_center().bg(t.canvas)

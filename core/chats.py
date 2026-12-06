@@ -11,13 +11,13 @@ import stat
 import sys
 import unicodedata
 import urllib.parse
-from dataclasses import asdict, dataclass, replace
+from dataclasses import dataclass, replace
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import fileops  # noqa: E402
 import statefile  # noqa: E402
-from jsonl import claude_project_dir, codex_home, newest_first, obj, open_regular, parse  # noqa: E402
-from words import since  # noqa: E402
+import usage  # noqa: E402
+from jsonl import chat_files, claude_project, codex_home, newest_first, obj, open_regular, parse  # noqa: E402
 
 INDEX = "chat-index.json"             # what was read of each file, and where it stopped
 SETTINGS = "chats.json"               # the list's settings, the archived chats among them
@@ -63,6 +63,8 @@ class Chat:
     time: float             # when it last changed
     state: str = ""         # a running one's state as herdr names it (working, blocked, done, idle); "" if closed
     pane: str = ""          # a running one's herdr pane
+    account: str = ""       # a Claude chat's account's name (usage.accounts()'), "" for HOME's .claude, the default
+    config: str = ""        # that account's folder, its CLAUDE_CONFIG_DIR, which Claude reopens the chat with
 
 
 # --- the files
@@ -98,14 +100,27 @@ def once(paths):
     return list(kept.values())
 
 
-def claude_files():
-    return once(glob.glob(os.path.join(os.path.expanduser("~"), ".claude", "projects", "*", "*.jsonl")))
+def claude_accounts():
+    """Each Claude account's folder and name, {folder: name} (usage.accounts()'): HOME's .claude, the default one,
+    first and named "", then each other one its status line made known."""
+    home = os.path.expanduser("~")
+    return {os.path.join(home, ".claude"): "", **{one["folder"]: one["name"] for one in usage.accounts(home)
+                                                  if one["key"] != one["agent"]}}
 
 
-def codex_session_files():
-    """Every Codex chat file (sessions/<year>/<month>/<day>/rollout-*.jsonl in its CODEX_HOME)."""
-    return glob.glob(os.path.join(glob.escape(codex_home(os.path.expanduser("~"))), "sessions", "*", "*", "*",
-                                  "rollout-*.jsonl"))
+def claude_root(path):
+    """The account's folder the Claude chat file PATH is in (<folder>/projects/<project>/<id>.jsonl)."""
+    return os.path.dirname(os.path.dirname(os.path.dirname(path)))
+
+
+def claude_files(session="*", project="*"):
+    """Every Claude account's chat files (claude_accounts()'), SESSION's and PROJECT's alone where given."""
+    return once([path for folder in claude_accounts() for path in chat_files("claude", folder, session, project)])
+
+
+def codex_session_files(session="*"):
+    """Every Codex chat file in its CODEX_HOME, SESSION's alone where given."""
+    return chat_files("codex", codex_home(os.path.expanduser("~")), session)
 
 
 def copilot_home():
@@ -119,12 +134,12 @@ def copilot_files():
 
 
 def session_files(kind, session):
-    """The files of one chat: KIND is claude, codex or copilot, SESSION its id."""
-    home = os.path.expanduser("~")
+    """The files of one chat: KIND is claude (in any account's folder, the newest first), codex or copilot, SESSION
+    its id."""
     if kind == "claude":
-        return once(glob.glob(os.path.join(home, ".claude", "projects", "*", f"{session}.jsonl")))
+        return newest_first(claude_files(session))
     if kind == "codex":
-        return glob.glob(os.path.join(glob.escape(codex_home(home)), "sessions", "*", "*", "*", f"*{session}.jsonl"))
+        return codex_session_files(session)
     if kind == "copilot" and fileops.CHAT_ID.fullmatch(session):
         path = os.path.join(copilot_home(), "session-state", session, "events.jsonl")
         return [path] if os.path.isfile(path) else []
@@ -132,10 +147,10 @@ def session_files(kind, session):
 
 
 def folder_files(kind, folder):
-    """The files of the chats started in FOLDER, the newest first (read as needed): KIND is claude or codex.
-    Codex's own helpers (subagents, such as its approvals reviewer) are left out."""
+    """The files of the chats started in FOLDER, the newest first (read as needed): KIND is claude (any account's) or
+    codex. Codex's own helpers (subagents, such as its approvals reviewer) are left out."""
     if kind == "claude":
-        paths = glob.glob(os.path.join(claude_project_dir(folder), "*.jsonl"))
+        paths = claude_files(project=claude_project(folder))
     elif kind == "codex":
         paths = codex_session_files()
     else:
@@ -490,16 +505,19 @@ def save_index(state_dir, index):
         pass                                    # read again next time
 
 
-def chat(kind, path, entry, names, threads, runs=frozenset()):
+def chat(kind, path, entry, names, threads, runs=frozenset(), accounts=None):
     """The chat ENTRY describes; None for a file without a prompt of the user's, for Codex's helpers and a program's
-    run of Claude, and for what Runs lists instead: a run of `codex exec`, a background session of RUNS'."""
+    run of Claude, and for what Runs lists instead: a run of `codex exec`, a background session of RUNS'. A Claude
+    chat's account where ACCOUNTS (claude_accounts()') names it."""
     if not entry.get("prompt") or entry.get("helper") or entry.get("run"):
         return None
+    account = ""
     if kind == "claude":
         session = os.path.basename(path)[:-len(".jsonl")]
         if session in runs:
             return None
         title = names.get(session) or entry.get("custom") or entry.get("ai") or entry["prompt"]
+        account = (accounts or {}).get(claude_root(path)) or ""
     elif kind == "copilot":                             # its folder its id, as Copilot names it
         session, own = os.path.basename(os.path.dirname(path)), workspace(path)
         return Chat(kind, session, names.get(session) or own.get("name") or entry["prompt"],
@@ -509,7 +527,8 @@ def chat(kind, path, entry, names, threads, runs=frozenset()):
         if not session:
             return None
         title = names.get(session) or threads.get(session) or entry["prompt"]
-    return Chat(kind, session, title, entry.get("folder") or "", entry["mtime"])
+    return Chat(kind, session, title, entry.get("folder") or "", entry["mtime"], account=account,
+                config=account and claude_root(path))
 
 
 def running(found, agents, resumed=None):
@@ -555,10 +574,24 @@ def background():
 def local(state_dir, agents=(), resumed=None):
     """This machine's chats, the newest first; AGENTS: herdr's agent list, and RESUMED, the chats
     reopened in panes herdr knows no session of yet ({pane: id}), for the running ones."""
-    names, threads, runs = manual_names(), codex_names(), background()
-    found = [item for item in (chat(kind, path, entry, names, threads, runs)
+    names, threads, runs, accounts = manual_names(), codex_names(), background(), claude_accounts()
+    found = [item for item in (chat(kind, path, entry, names, threads, runs, accounts)
                                for path, (kind, entry) in indexed(state_dir).items()) if item] + opencode_chats(names)
-    return running(sorted(found, key=lambda item: item.time, reverse=True), agents, resumed)
+    # a chat once, its newest copy's (an account's folder made as a copy of another's holds each of its chats again)
+    found = {(item.agent, item.id): item for item in sorted(found, key=lambda item: item.time)}
+    return running(sorted(found.values(), key=lambda item: item.time, reverse=True), agents, resumed)
+
+
+def places(spaces):
+    """Chats' one rule, both clients': {folder: space}, the space whose group lists the chats started in that folder,
+    of SPACES ([space, its own folder or None, its panes' folders], in the Spaces list's order) the first whose own
+    folder it is, else the first with a pane there; a folder inside one is not its (home would hold every one)."""
+    pairs = [(own, space) for space, own, _ in spaces] + [(one, space) for space, _, panes in spaces for one in panes]
+    found = {}
+    for folder, space in pairs:
+        if folder:
+            found.setdefault(os.path.normpath(folder), space)       # a space's folder may end in a separator
+    return found
 
 
 def setting(state_dir):
@@ -615,9 +648,9 @@ def own_files(kind, session):
 
 
 def delete(state_dir, kind, session, agents=(), resumed=None, **how):
-    """Chat SESSION of KIND deleted: its own file to the system's Trash (fileops.trash_chat, HOW its stand-ins), then
-    its archive and its name dropped. Only a chat of the list, never a running one (AGENTS, RESUMED: local()'s):
-    fileops.Refused says why not, nothing moved or dropped then."""
+    """Chat SESSION of KIND deleted: its own file (each copy's in another Claude account's) to the system's Trash
+    (fileops.trash_chat, HOW its stand-ins), then its archive and its name dropped. Only a chat of the list, never a
+    running one (AGENTS, RESUMED: local()'s): fileops.Refused says why not, nothing moved or dropped then."""
     listed = local(state_dir, agents, resumed) if kind in TRASHED and fileops.CHAT_ID.fullmatch(session) else []
     item = next((one for one in listed if (one.agent, one.id) == (kind, session)), None)
     paths = own_files(kind, session) if item else []
@@ -626,7 +659,7 @@ def delete(state_dir, kind, session, agents=(), resumed=None, **how):
     if item.state or item.pane:
         raise fileops.Refused("the chat is running: close it first")
     for path in paths:
-        where = fileops.trash_chat(kind, session, path, **how)
+        where = fileops.trash_chat(kind, session, path, claude=claude_root(path), **how)
     archive(state_dir, {f"{kind}:{session}"}, off=False)
     with contextlib.suppress(OSError):
         forget_name(session)
@@ -643,49 +676,3 @@ def state_folder():
     return os.environ.get("HERDR_PLUGIN_STATE_DIR") or os.path.join(os.path.expanduser("~"), ".local", "state",
                                                                     "herdr", "plugins", "herdr-fold.sidebar")
 
-
-def main(argv):
-    """The Herdr app mod's, on the Mac, answering in JSON: list AGENTS RESUMED (herdr's agents and {pane: id}, as JSON:
-    the running ones marked, how long ago each changed), rename SESSION NAME, archive|unarchive KEY… ("<agent>:<id>"),
-    markdown AGENT ID (Copy chat's) and delete AGENT ID AGENTS RESUMED (a closed one's file to the Trash, or why)."""
-    command, args = (argv[1], argv[2:]) if len(argv) > 1 else ("", [])
-    state = state_folder()
-    try:
-        if command in ("list", "delete") and len(args) == (2 if command == "list" else 4):
-            agents, resumed = json.loads(args[-2]), json.loads(args[-1])
-            if not isinstance(agents, list) or not isinstance(resumed, dict):
-                raise ValueError("not a list")
-        if command == "list" and len(args) == 2:
-            listed = local(state, agents, resumed)
-            answer = {"chats": [{**asdict(item), "ago": since(item.time)} for item in listed],
-                      "archived": sorted(archived(state))}
-        elif command == "rename" and len(args) == 2:
-            try:
-                name_session(args[0], args[1])
-                answer = {"ok": True, "advice": None}
-            except OSError as err:
-                answer = {"ok": False, "advice": f"The name could not be kept: {err.strerror or err}"}
-        elif command in ("archive", "unarchive") and args:
-            archive(state, set(args), command == "archive")
-            answer = {"ok": True}
-        elif command == "delete" and len(args) == 4:
-            try:
-                delete(state, args[0], args[1], agents, resumed)
-                answer = {"ok": True}
-            except OSError as err:                      # Refused too: the line to show
-                answer = {"ok": False, "advice": said(err)}
-        elif command == "markdown" and len(args) == 2:
-            item = next((c for c in local(state) if (c.agent, c.id) == tuple(args)), None)
-            answer = {"markdown": markdown(item) if item else None}
-        else:
-            raise ValueError("unknown command")
-    except (ValueError, TypeError, AttributeError):
-        print("usage: chats.py list AGENTS RESUMED | rename SESSION NAME | archive|unarchive KEY… | markdown "
-              "AGENT ID | delete AGENT ID AGENTS RESUMED", file=sys.stderr)
-        return 2
-    print(json.dumps(answer))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv))
