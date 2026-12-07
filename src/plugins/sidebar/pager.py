@@ -55,7 +55,8 @@ LEVELS = (None, *(level / 100 for level in media.ZOOM_MENU))       # its level's
 NEAR = 1e-3                   # two levels this close are one (a level the wheel reached)
 SETTLE = 0.25                 # seconds a zoom or a move stays before the part in view is drawn sharp (the app's FIT)
 NOTCH = 1.25                  # a Ctrl + wheel notch's zoom
-PAN, WHEELED = (2, 1), (6, 3)     # cells an arrow (h j k l) and a wheel's notch move a zoomed picture: across, down
+# cells an arrow (h j k l) and a wheel's notch move a zoomed picture or a text: across, down
+PAN, WHEELED = (2, 1), (6, 3)
 SHARP_ENOUGH = 0.98           # a PNG this sharp of what the pane shows needs no sharper part
 PAST = 0.25                   # of what shows, each side, a sharp part is drawn past it: a short move needs no new one
 ZOOM_KEYS = {"+", "=", "-", "0", "1"}
@@ -275,9 +276,10 @@ def clicked(event, row, spans):
     return None
 
 
-def visible(line, cells):
-    """LINE cut to CELLS columns: its colors kept, every other escape sequence and control character dropped."""
-    out, used, pos = [], 0, 0
+def visible(line, cells, skip=0):
+    """LINE cut to CELLS columns from its SKIP-th on (scrolled sideways): its colors kept, every other escape sequence
+    and control character dropped; a wide character SKIP cuts is a space."""
+    out, used, pos = [], -skip, 0
     while pos < len(line):
         m = ESCAPE.match(line, pos)
         if m:
@@ -290,11 +292,21 @@ def visible(line, cells):
         if ch in CONTROL:
             continue
         w = char_width(ch)
+        if used < 0:                                  # left of the view
+            used += w
+            out.append(" " * max(0, used))
+            continue
         if used + w > cells:
             break
         out.append(ch)
         used += w
     return "".join(out)
+
+
+def wheeled(event):
+    """A wheel's EVENT as the cells it moves a view, (across, down): Shift or a sideways wheel across."""
+    way = -1 if event.kind in ("wheel_up", "wheel_left") else 1
+    return (way * WHEELED[0], 0) if event.shift or event.kind in WHEEL[2:] else (0, way * WHEELED[1])
 
 
 HANG = re.compile(r" *(?:\d+ [-+ ] |┃ )")     # a review's gutter: a line's number and sign, or a thread's bar
@@ -336,12 +348,15 @@ class Pager:
         self.lines, self.title, self.opens = lines, title, opens      # opens: a page o opens in the browser
         self.wrap = False                                             # a long line goes on in the next rows
         self.top = max(0, (line or 1) - 1 - CONTEXT)
+        self.left = 0                                                 # cells scrolled sideways (none while wrapped)
+        self.grab = None                                              # a drag: where pressed, and top and left then
+        self.measured = (None, 0)                                     # the lines measured, and the widest's cells
         self.height = 24
         self.query = self.typing = self.hit = self.note = None
         self.lead = ""                                                # its status row's controls (PictureAndCode's)
 
     def shown(self):
-        return self.top, self.typing, self.note
+        return self.top, self.left, self.typing, self.note
 
     def status(self):
         if self.typing is not None:
@@ -362,14 +377,34 @@ class Pager:
         return choice != CLOSE
 
     def rows(self, cells, rows):
-        """The lines in view, ROWS of them cut to CELLS: each one's text, for its row."""
+        """The lines in view, ROWS of them cut to CELLS from LEFT on: each one's text, for its row; wrapped, the last
+        line still reached, however many rows the lines before it take."""
         self.height = max(1, rows)
-        self.top = max(0, min(self.top, len(self.lines) - self.height))
         if self.wrap:
+            self.top, self.left = max(0, min(self.top, self.last_top(cells))), 0
             found = [row for line in self.lines[self.top:self.top + self.height] for row in folded(line, cells)]
             return (found + [""] * self.height)[:self.height]
-        return [visible(self.lines[index], cells) if index < len(self.lines) else ""
+        self.top = max(0, min(self.top, len(self.lines) - self.height))
+        if self.left:                                 # measured once it scrolls: a long file pays nothing before
+            self.left = max(0, min(self.left, self.widest() - cells))
+        return [visible(self.lines[index], cells, self.left) if index < len(self.lines) else ""
                 for index in range(self.top, self.top + self.height)]
+
+    def last_top(self, cells):
+        """The first line a wrapped view may stand at: the one from which the lines left fill its rows (CELLS wide)."""
+        top, taken = len(self.lines), 0
+        while top > 0:
+            more = len(folded(self.lines[top - 1], cells))
+            if taken + more > self.height:
+                break
+            top, taken = top - 1, taken + more
+        return min(top, max(0, len(self.lines) - 1))
+
+    def widest(self):
+        """The widest line's cells, where a sideways scroll ends; counted once for the lines shown."""
+        if self.measured[0] is not self.lines:
+            self.measured = (self.lines, max((width(plain(line)) for line in self.lines), default=0))
+        return self.measured[1]
 
     def draw(self, term):
         cells, height = term.size()
@@ -389,10 +424,19 @@ class Pager:
         self.note = f"not found: {self.query}"
 
     def handle(self, event):
-        """React to EVENT; False when the pager should end."""
+        """React to EVENT; False when the pager should end. The wheel scrolls (Shift, a sideways one: across), a drag
+        moves the text as a hand, in whole cells."""
         if isinstance(event, Mouse):
-            if event.kind in ("wheel_up", "wheel_down"):
-                self.top = max(0, self.top + (3 if event.kind == "wheel_down" else -3))
+            if event.kind in WHEEL:
+                across, down = wheeled(event)
+                self.top, self.left = max(0, self.top + down), max(0, self.left + across)
+            elif event.kind == "press" and event.button == 0:
+                self.grab = (event.x, event.y, self.left, self.top)
+            elif self.grab and event.kind == "move" and event.button == 0:
+                x, y, left, top = self.grab
+                self.left, self.top = max(0, left - (event.x - x)), max(0, top - (event.y - y))
+            elif self.grab and event.kind in ("release", "move"):
+                self.grab = None
             return True
         if not isinstance(event, Key):
             return True
@@ -414,8 +458,11 @@ class Pager:
             return False
         moves = {"down": 1, "j": 1, "enter": 1, "up": -1, "k": -1, "pagedown": self.height, " ": self.height,
                  "f": self.height, "pageup": -self.height, "b": -self.height}
+        across = {"right": PAN[0], "l": PAN[0], "left": -PAN[0], "h": -PAN[0]}
         if key in moves:
             self.top = max(0, self.top + moves[key])
+        elif key in across:
+            self.left = max(0, self.left + across[key])
         elif key in ("g", "home"):
             self.top = 0
         elif key in ("G", "end"):
@@ -810,11 +857,7 @@ class Picture:
         if event.kind in WHEEL and event.ctrl and event.kind in WHEEL[:2]:
             self.zoom_to(glided(self.level, self.fit, NOTCH if event.kind == "wheel_up" else 1 / NOTCH), point)
         elif event.kind in WHEEL:
-            way = -1 if event.kind in ("wheel_up", "wheel_left") else 1
-            if event.shift or event.kind in WHEEL[2:]:
-                self.pan(way * WHEELED[0], 0)
-            else:
-                self.pan(0, way * WHEELED[1])
+            self.pan(*wheeled(event))
         elif event.kind == "press" and event.button == 0 and within:
             self.grab = (event.x, event.y, self.centre)
         elif self.grab and event.kind == "move" and event.button == 0 and self.scale:

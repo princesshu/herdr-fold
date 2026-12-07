@@ -598,6 +598,30 @@ class Graph(unittest.TestCase):
         self.assertEqual(shown.view["key"], "w")
         self.assertFalse(shown.choose(pager.CLOSE))
 
+    def test_a_tree_wider_than_the_pane_scrolls_sideways_and_moves_under_a_drag_as_the_apps_canvas(self):
+        # its lines were cut at the pane's edge with no way to the rest: the sideways wheel did nothing
+        shown = pager.viewer(self.spec())
+        shown.draw(FakeTerminal(12, 6))
+        self.assertEqual(pager.plain(shown.rows(12, 5)[2]), "  sentry  fa")
+        shown.handle(Mouse("wheel_right", 5, 2))
+        self.assertEqual(pager.plain(shown.rows(12, 5)[2]), "ry  failed [")
+        self.assertIn("\x1b[31mfailed\x1b[0m", shown.rows(12, 5)[2])            # its colors kept
+        shown.handle(Mouse("wheel_down", 5, 2, shift=True))                   # Shift: sideways, as far as it goes
+        self.assertEqual((pager.plain(shown.rows(12, 5)[2]), shown.left), ("iled [allow]", 12))
+        shown.handle(Mouse("press", 6, 3, 0))                                 # a hand: right and down, the text with it
+        shown.handle(Mouse("move", 9, 4, 0))
+        self.assertEqual((shown.left, shown.top), (9, 0))
+        shown.handle(Mouse("move", 9, 2, 0))
+        shown.handle(Mouse("release", 9, 2, 0))
+        self.assertEqual((shown.left, shown.top), (9, 1))
+        self.assertEqual(pager.plain(shown.rows(12, 5)[1]), " failed [all")
+        shown.handle(Mouse("move", 0, 0, 0))                                  # let go: a move moves nothing
+        self.assertEqual((shown.left, shown.top), (9, 1))
+        shown.draw(FakeTerminal(12, 6))
+        at = pager.plain(shown.lead).index("This")
+        self.assertTrue(shown.handle(Mouse("press", at, 5, 0)))               # the status row's controls still
+        self.assertEqual(shown.view["key"], "c")
+
     def test_a_letter_typed_into_a_search_is_a_letter(self):
         shown = pager.viewer(self.spec())
         for key in ("/", "c"):
@@ -804,6 +828,44 @@ class Keys(unittest.TestCase):
 
     def test_the_status_line_is_the_title_and_the_position(self):
         self.assertEqual(self.pager.status().split(), ["lines.txt", "1-10/100"])
+
+    def test_the_wheel_scrolls_down_and_back_and_stops_at_the_last_line(self):
+        for _ in range(40):
+            self.pager.handle(Mouse("wheel_down", 3, 3))
+        self.pager.rows(20, 10)
+        self.assertEqual(self.pager.top, 90)
+        self.pager.handle(Mouse("wheel_up", 3, 3))
+        self.pager.rows(20, 10)
+        self.assertEqual(self.pager.top, 87)
+        self.press("home")
+        self.assertEqual(self.pager.top, 0)
+
+    def test_long_lines_scroll_sideways_with_the_arrows_and_the_wheel_to_the_widest_ones_end(self):
+        view = pager.Pager(["short", "a" * 10 + "b" * 10 + "c" * 5, "界" * 6], "wide.txt")
+        self.assertEqual(view.rows(10, 3), ["short", "a" * 10, "界" * 5])
+        view.handle(Key("right"))
+        view.handle(Key("char", "l"))
+        self.assertEqual(view.rows(10, 3), ["t", "a" * 6 + "b" * 4, "界" * 4])
+        view.handle(Key("char", "h"))
+        view.handle(Mouse("press", 5, 0, 0))                              # a hand a cell left: the text with it
+        view.handle(Mouse("move", 2, 0, 0))
+        self.assertEqual(view.rows(10, 3), ["", "a" * 5 + "b" * 5, " " + "界" * 3])     # a wide one cut: a space
+        view.handle(Mouse("wheel_left", 0, 0))
+        self.assertEqual(view.left, 0)
+        for _ in range(5):
+            view.handle(Mouse("wheel_right", 0, 0))
+        self.assertEqual(view.rows(10, 3), ["", "b" * 5 + "c" * 5, ""])     # the widest line's end, no further
+        self.assertEqual(view.left, 15)
+
+    def test_a_wrapped_text_reaches_its_last_line_however_many_rows_its_lines_take(self):
+        view = pager.Pager([f"{n:02d} " + "word " * 3 for n in range(10)], "review")
+        view.wrap = True
+        view.top = 99
+        shown = view.rows(10, 6)                                          # each line two rows of 10 cells
+        self.assertEqual((view.top, [pager.plain(row)[:2] for row in shown[::2]]), (7, ["07", "08", "09"]))
+        view.left = 4
+        view.rows(10, 6)
+        self.assertEqual(view.left, 0)                                    # wrapped: nothing sideways
 
 
 class Written(FakeTerminal):

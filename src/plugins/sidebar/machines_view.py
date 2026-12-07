@@ -261,9 +261,12 @@ class MachinesView(Loop):
         self.job("look", lambda: read_machines(folder, beside, herdr, login, now), self.got)
 
     def got(self, answer):
+        """A look's ANSWER shown; the chosen row brought into view by the first alone, so a minute's look never takes
+        the list back from where the wheel left it."""
         self.checking, self.asked = False, None
         if answer:
-            self.found, self.herdr_kept, self.failed, self.reveal = answer["found"], answer["kept"], None, True
+            self.reveal = self.reveal or self.found is None
+            self.found, self.herdr_kept, self.failed = answer["found"], answer["kept"], None
             self.logged = answer["login"]
             self.ask_runs()
         if "look" in self.again:
@@ -357,6 +360,8 @@ class MachinesView(Loop):
             self.hint(name)
         elif name in ("pageup", "pagedown"):
             self.scroll(self.height if name == "pagedown" else -self.height)
+        elif name in ("home", "end"):
+            self.scroll(self.count if name == "end" else -self.count)
 
     def choose(self, stop):
         self.at, self.button, self.said, self.reveal = stop, 0, None, True

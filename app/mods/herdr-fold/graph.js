@@ -1,8 +1,9 @@
 // @ts-check
-// The Agents tab's graph and the Machines tab's, pure: a tab and what it is asked to show, where the nodes stand (three
-// columns, or four), an edge's path, its gate's or label's place. The nodes, edges, words are core's (graph.py's).
+// The Agents tab's graph and the Machines tab's, pure: a tab and its ask, where the nodes stand (three columns, four),
+// an edge's path, its gate's or label's place, the canvas's view (Viewport); nodes, edges, words core's (graph.py).
 import { contrast, mixColor } from "./agents.js";
 import { ASK_MS } from "./layers.js";
+import { PAN, sideways, thumbMoved, thumbs } from "./zoom.js";
 
 export const AGENTS_TAB = "Agents";                  // the tab's name, usage.html's: one a space
 export const AGENTS_ASK = "herdr-fold.agents-ask";   // shared: {space: {node, session, at}}, openAgents()'s ask
@@ -243,6 +244,118 @@ export function dragTo(drag, point, zoom = 1) {
   const dx = point.x - drag.from.x, dy = point.y - drag.from.y;
   return Math.hypot(dx, dy) < SHAKE ? null : { x: Math.max(0, Math.round(drag.at.x + unzoomed(dx, zoom))),
     y: Math.max(0, Math.round(drag.at.y + unzoomed(dy, zoom))) };
+}
+
+// --- a canvas's view, both tabs', as a design tool's: the content moved by a hand, the wheel, a thumb or a page key,
+// never past its edges (extent()'s EDGE round the nodes the margin)
+
+/** OFFSET (px the view is scrolled by, from the content's top left) kept inside ROOM (the content's size) seen in VIEW
+ * (the canvas's): 0 where the content fits that way. @param {Point} offset @param {Room} room @param {Room} view
+ * @returns {Point} */
+export const viewInside = (offset, room, view) => ({
+  x: Math.min(Math.max(0, offset.x), Math.max(0, room.width - view.width)),
+  y: Math.min(Math.max(0, offset.y), Math.max(0, room.height - view.height)) });
+
+/** A canvas's view of its content: where it is scrolled (OFFSET, px as set), the press moving it (GRAB: a hand's, or a
+ * thumb's BAR), whether Space is held (a hand over the nodes too) and the node to bring into view (SHOWN: one an arrow
+ * or an ask chose). What moves it says whether it moved. */
+export class Viewport {
+  constructor() {
+    this.offset = { x: 0, y: 0 };
+    /** @type {Room} the content's size, as last laid out */
+    this.room = { width: 0, height: 0 };
+    /** @type {Room} the canvas's */
+    this.view = { width: 0, height: 0 };
+    /** @type {{ from: Point, offset: Point, bar: { axis: string, length: number } | null } | null} */
+    this.grab = null;
+    this.space = false;
+    /** @type {string | null} */
+    this.shown = null;
+  }
+
+  /** The canvas laid out: the content's ROOM (its BOXES', extent()'s) in its VIEW, the offset kept inside, the node
+   * SHOWN asks for in view; Space no longer held where the canvas has lost the keys (not FOCUSED).
+   * @param {Record<string, Box>} all @param {Room} room @param {Room} view */
+  fit(all, room, view, focused = true) {
+    Object.assign(this, { room, view, offset: viewInside(this.offset, room, view), space: this.space && focused });
+    if (this.shown && view.width > 0) {
+      if (all[this.shown]) this.reveal(all[this.shown], EDGE);
+      this.shown = null;
+    }
+    return this.offset;
+  }
+
+  /** Whether the content is larger than the canvas either way: a hand moves it then. */
+  movable() {
+    return this.room.width > this.view.width + 0.5 || this.room.height > this.view.height + 0.5;
+  }
+
+  /** The view scrolled TO, kept inside the content. @param {Point} to */
+  to(to) {
+    const was = this.offset;
+    this.offset = viewInside(to, this.room, this.view);
+    return this.offset.x !== was.x || this.offset.y !== was.y;
+  }
+
+  /** A wheel's or a trackpad's DELTA (the window's px at ZOOM), the content following it; SHIFT held, a mouse's wheel
+   * moves it sideways. @param {Point} delta @param {boolean} shift */
+  wheel(delta, shift, zoom = 1) {
+    const by = sideways({ x: unzoomed(delta.x, zoom), y: unzoomed(delta.y, zoom) }, shift);
+    return this.to({ x: this.offset.x - by.x, y: this.offset.y - by.y });
+  }
+
+  /** A press at POINT (the window's px) that moves the view: a hand's, or a thumb's (BAR: its axis and length).
+   * @param {Point} point @param {{ axis: string, length: number } | null} [bar] */
+  press(point, bar = null) {
+    this.grab = { from: point, offset: this.offset, bar };
+  }
+
+  /** The pointer at POINT (the window's px at ZOOM) while pressed: the content follows the hand, the view a thumb.
+   * @param {Point} point */
+  drag(point, zoom = 1) {
+    const grab = this.grab, bar = grab?.bar;
+    if (!grab) return false;
+    const dx = unzoomed(point.x - grab.from.x, zoom), dy = unzoomed(point.y - grab.from.y, zoom), at = grab.offset;
+    return this.to(!bar ? { x: at.x - dx, y: at.y - dy } : bar.axis === "v"
+      ? { x: at.x, y: at.y + thumbMoved(this.room.height, this.view.height, bar.length, dy) }
+      : { x: at.x + thumbMoved(this.room.width, this.view.width, bar.length, dx), y: at.y });
+  }
+
+  /** The press let go: whether there was one. */
+  release() {
+    const had = this.grab !== null;
+    this.grab = null;
+    return had;
+  }
+
+  /** KEY (the app's name) DOWN or up: Space held, a hand over the nodes too; Page Up or Down a canvas less PAN, Home
+   * its top, End its foot. Null for any other key, else whether it changed the view. @param {string} key */
+  key(key, down = true) {
+    if (key === "space") {
+      const was = this.space;
+      this.space = down;
+      return was !== down;
+    }
+    const screen = this.view.height - PAN, y = /** @type {Record<string, number>} */ ({ pageup: this.offset.y
+      - screen, pagedown: this.offset.y + screen, home: 0, end: this.room.height })[key];
+    return !down || y === undefined ? null : this.to({ x: this.offset.x, y });
+  }
+
+  /** BOX (a node's) shown whole, MARGIN round it, the view moved the least; its top left where it is larger.
+   * @param {Box} box @param {number} margin */
+  reveal(box, margin) {
+    const axis = (/** @type {number} */ at, /** @type {number} */ start, /** @type {number} */ length,
+      /** @type {number} */ span) => (start - margin < at || length + 2 * margin > span ? start - margin
+      : Math.max(at, start + length + margin - span));
+    return this.to({ x: axis(this.offset.x, box.x, box.w, this.view.width),
+      y: axis(this.offset.y, box.y, box.h, this.view.height) });
+  }
+
+  /** Its scrollbars' thumbs (zoom.js's thumbs()), LEAST px long at least. @param {number} least */
+  thumbs(least) {
+    return thumbs({ size: this.room }, this.view, { x: this.offset.x + this.view.width / 2,
+      y: this.offset.y + this.view.height / 2 }, least);
+  }
 }
 
 export const FLOATS = "herdr-fold.inspector-at";   // shared: where each graph's properties were let go, by its tab

@@ -627,8 +627,10 @@ this computer.`) with the command to run in a box (`Start it: netbird up`, Copy)
 buttons; a network with none of its machines added yet offers them (`Add 3 machines…`, as in Spaces), and with no
 machine on the list at all This computer says so (`No machine on the list yet.`) and offers Add machine… there. Opened
 from Spaces, no node is chosen. Nodes drag and stay where they are let go, a double click beside them lays them out
-again, the arrows step from node to node, and Esc or the × in their head puts the properties away (a Remove question
-first).
+again, the arrows step from node to node (into view), and Esc or the × in their head puts the properties away (a
+Remove question first). A graph larger than the tab moves as the Agents tab's ([The graph](harness.md#the-graph)): a
+drag beside the nodes or with Space held, the wheel (Shift: sideways), a trackpad, the thin bars, Page Up and Page
+Down, Home and End.
 
 Refresh stands at the canvas's top left (`Checking…` while it runs, its tip saying when the graph was looked at), the
 edges' legend at its top right (direct, relayed, standby route, away), and each column's head over it (This computer,

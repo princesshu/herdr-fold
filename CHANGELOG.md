@@ -6,6 +6,28 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-07
+
+The whole environment `herdr-fold 0.6.2` and its plugins `herdr-fold.sidebar 0.6.2`, `herdr-fold.sessions-view 0.6.2`
+and `herdr-fold.spaces 0.6.2`, with herdr-fold's mod for herdr's desktop app.
+
+### Added
+
+- A graph larger than its room moves as in a design tool. The app's Agents graph and Machines tab: a drag on the
+  canvas beside the nodes, or over them with Space held; the wheel (Shift + wheel sideways) and a trackpad both ways;
+  thin bars at the canvas's right and foot, dragged too; Page Up and Page Down, Home and End; never past the graph's
+  edges. An arrow or Show in graph brings its node into view; the wheel over the properties scrolls them alone.
+- The TUI's preview scrolls a text, a diff or a graph's tree sideways where it is wider than the pane (Shift + wheel, a
+  sideways swipe, ← → and h l), and a drag moves it in whole cells; the Machines view takes Home and End.
+
+### Fixed
+
+- The app's Agents graph and Machines tab scroll down again: their scroll area measured the canvas, not the graph, so a
+  graph taller than the tab could not be scrolled at all.
+- The TUI's Machines view stays where the wheel left it: the look it takes each minute brought the chosen machine back
+  to the list's top.
+- The TUI preview's wrapped text (a review) reaches its last line.
+
 ## [0.6.1] - 2026-12-07
 
 The whole environment `herdr-fold 0.6.1` and its plugins `herdr-fold.sidebar 0.6.1`, `herdr-fold.sessions-view 0.6.1`
@@ -746,7 +768,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.6.2
 [0.6.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.6.1
 [0.6.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.6.0
 [0.5.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.5.0

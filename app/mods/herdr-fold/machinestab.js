@@ -8,13 +8,14 @@ import { agents, exec, hc, home, panes, readTextFile, setShared, shared, spaces,
 import { mixColor } from "./agents.js";
 import { boxes, dashOf, dragTo, dropLayout, edgePath, extent, GRAPH_LAYOUT, HEADS, keepLayout, labelAt, LABEL_HIGH,
   litEdges, MACHINES, MACHINES_ASK, machinesAsked, machinesLayout, machinesPlaced, machinesTab, measured, networkUnder,
-  portOf, RING, sizeOf, stepNode, unzoomed, wireColor, wireLook, FLOATS, floatPlace } from "./graph.js";
+  portOf, RING, sizeOf, stepNode, unzoomed, Viewport, wireColor, wireLook, FLOATS, floatPlace } from "./graph.js";
 import { MACHINE_GRAPH, MACHINE_WORDS, NETWORKS } from "./helper.js";
 import { toneInk } from "./layers.js";
 import { appMachines, graphPipe, importCommand, lastLine, lookFlags, machineCommand, machineRuns, machinesKept,
   NOTE_MS, said, SETUP_FILE, setupFolder } from "./logic.js";
 import { panelSurface } from "./menus.js";
-import { actButton, appZoom, BUTTON, codeFont, icon, networkMark, PAD, viewId } from "./parts.js";
+import { actButton, appZoom, BUTTON, codeFont, icon, networkMark, PAD, THUMB_LEAST, thumbBars, viewId }
+  from "./parts.js";
 import { tellMachines } from "./panel.js";
 import { addMachine, showInSpaces } from "./sidebar.js";
 import { agentWaits } from "./spaces.js";
@@ -85,6 +86,7 @@ export class MachinesView {
      * at: import("./graph.js").Point, to: import("./graph.js").Point | null } | null }} the properties' size, the press
      * on their head that drags them (FLOATS keeps where they were let go) */
     this.floating = { size: { width: 0, height: 0 }, moving: null };
+    this.viewport = new Viewport();               // where the canvas is scrolled, and the hand moving it
     /** @type {string | null} the chosen node's id: its properties at the canvas's lower left */
     this.chosen = null;
     /** @type {number | null} the last ask answered (openMachines()'s), by its time */
@@ -152,6 +154,7 @@ export class MachinesView {
     if (ask) Object.assign(this, { answered: ask.at, wants: ask.node, chosen: ask.node ? this.chosen : null });
     if (this.wants && this.found) {
       if (this.found.nodes.some((/** @type {Node} */ one) => one.id === this.wants)) this.chosen = this.wants;
+      this.viewport.shown = this.chosen;
       this.wants = null;
     }
     return this.draw(t);
@@ -169,17 +172,20 @@ export class MachinesView {
         .child(this.error ? `${FAILED}: ${this.error}` : LOADING));
   }
 
-  /** GRAPH on the canvas (graph.html's): a grid of dots, scrolled where the graph needs more room; the edges under the
-   * nodes, their labels over them; a node drags, a double click beside them lays them out again. @param {any} graph */
+  /** GRAPH on the canvas (graph.html's): a grid of dots, the edges under the nodes, their labels over them; where the
+   * graph needs more room the view moves (Viewport): a hand, the wheel, its thumbs. A node drags, a double click beside
+   * them lays them out again. @param {any} graph */
   canvas(t, graph) {
     /** @type {Node[]} */
     const nodes = graph.nodes, size = this.size;
     const at = machinesPlaced(this.still ? null : shared(GRAPH_LAYOUT), nodes, graph.edges, size, this.sizes);
     if (this.drag?.to) at[this.drag.id] = this.drag.to;
-    const all = boxes(nodes, at, this.sizes), room = extent(all, size);
+    const all = boxes(nodes, at, this.sizes), room = extent(all, size), port = this.viewport;
+    const shift = port.fit(all, room, size, this.still || this.focus.is_focused());
     const chosen = nodes.find((one) => one.id === this.chosen) ?? null, top = this.drag?.id ?? this.chosen;
     const { wires, labels } = this.wires(t, graph.edges, all);
-    const content = div().id("machines-content").relative().w(room.width).h(room.height)
+    const content = div().id("machines-content").absolute().left(-shift.x).top(-shift.y).w(room.width)
+      .h(room.height)
       .when(!this.still, (e) => e.on_mouse_down("left", (/** @type {any} */ e, /** @type {any} */ cx) =>
         this.pressed(e, cx)))
       .child(this.dots(t, room)).children(wires)
@@ -191,10 +197,15 @@ export class MachinesView {
     return div().id("machines-frame").relative().size_full().overflow_hidden()
       .when(!this.still, (e) => e.track_focus(this.focus)
         .on_key_down((/** @type {any} */ e, /** @type {any} */ cx) => this.keyed(e, cx, all))
+        .on_key_up((/** @type {any} */ e, /** @type {any} */ cx) => void (port.key(e.key, false) && cx.notify()))
+        .on_scroll_wheel((/** @type {any} */ e, /** @type {any} */ cx) => void (port.wheel(e.delta,
+          e.modifiers.shift, appZoom()) && cx.notify()))
         .on_mouse_move((/** @type {any} */ e, /** @type {any} */ cx) => this.moved(e, cx))
         .on_mouse_up("left", (/** @type {any} */ _e, /** @type {any} */ cx) => this.drop(true, cx))
         .on_hover((/** @type {boolean} */ over, /** @type {any} */ cx) => void (!over && this.drop(false, cx))))
-      .child(div().id(`machines-canvas-${viewId(this)}`).size_full().overflow_scrollbar()
+      .child(div().id(`machines-canvas-${viewId(this)}`).relative().size_full().overflow_hidden()
+        .when(!this.still && (port.space || port.movable()), (e) => (port.grab && !port.grab.bar
+          ? e.cursor_grabbing() : e.cursor_grab()))
         .on_size_change((/** @type {{ width: number, height: number }} */ now, /** @type {any} */ cx) => {
           const width = unzoomed(now.width, appZoom()), height = unzoomed(now.height, appZoom());
           if (width === size.width && height === size.height) return;
@@ -202,6 +213,8 @@ export class MachinesView {
           cx.notify();
         })
         .when(size.width > 0, (e) => e.child(content)))
+      .children(this.still ? [] : thumbBars(t, `machines-${viewId(this)}`, port.thumbs(THUMB_LEAST),
+        (bar, e, cx) => this.thumbed(bar, e, cx)))
       .child(this.tools(t, graph))
       .child(this.legend(t, graph.words.legend, /** @type {[string, string][]} */ (graph.words.marks ?? [])
         .filter(([tone]) => nodes.some((one) => one.corner === tone))))
@@ -266,11 +279,13 @@ export class MachinesView {
   }
 
   /** Refresh at the canvas's top left (graph.html's .tools): the status check, a login to each machine; Checking… while
-   * it runs; its tip when the graph was looked at; a look that failed, why, beside it. @param {any} graph */
+   * it runs; its tip when the graph was looked at; a look that failed, why, beside it. A press there is never the
+   * canvas's. @param {any} graph */
   tools(t, graph) {
     const tip = graph?.checked ? `${REFRESH_TIP}\nChecked ${clock(graph.checked)}${this.logged
       ? ", with a login to each" : ""}` : REFRESH_TIP;
-    return h_flex().absolute().top(PAD).left(PAD).h(BUTTON).gap(PAD).items_center().text_size(12)
+    return h_flex().id("machines-tools").absolute().top(PAD).left(PAD).h(BUTTON).gap(PAD).items_center()
+      .text_size(12).on_mouse_down("left", (/** @type {any} */ _e, /** @type {any} */ cx) => cx.stop_propagation())
       .child(actButton(t, "machines-refresh", this.checking ? "Checking…" : "Refresh", "raised", !this.busy,
         (/** @type {any} */ cx) => this.check(true, cx), tip))
       .when(Boolean(graph && this.error), (e) => e.child(div().id("machines-failed").max_w(INSPECTOR).truncate()
@@ -318,6 +333,7 @@ export class MachinesView {
     const edge = color ? `${t[color]}${alpha}` : mac ? `${t.accent}${MAC_EDGE}` : wireColor(t, "always");
     const tagInk = node.kind === "network" && node.state === "warn" ? toneInk(t, "warn", ground) : t.muted;
     const parts = node.parts?.length ? node.parts : node.sub ? [[node.sub, "muted"]] : [];
+    const panning = Boolean(this.viewport.grab && !this.viewport.grab.bar);
     const card = v_flex().id(`machines-node-${viewId(this)}-${node.id}`).relative().min_w(sizeOf(node).w).max_w(MOST)
       .py(8).px(PAD).rounded(10).border_1().border_color(edge).bg(ground).shadow_md()
       .on_size_change((/** @type {{ width: number, height: number }} */ size, /** @type {any} */ cx) => {
@@ -337,8 +353,8 @@ export class MachinesView {
         .border_color(t.surface).bg(t[CORNER[String(node.corner)]])));
     return div().absolute().left(box.x - RING).top(box.y - RING).rounded(10).border_2()        // RING: its 2 px
       .border_color(chosen ? t.accent : `${t.accent}00`)
-      .child((this.still ? card : card.when(this.drag?.id === node.id, (e) => e.cursor_grabbing())
-        .when(this.drag?.id !== node.id, (e) => e.cursor_grab())
+      .child((this.still ? card : card.when(this.drag?.id === node.id || panning, (e) => e.cursor_grabbing())
+        .when(this.drag?.id !== node.id && !panning, (e) => e.cursor_grab())
         .on_mouse_down("left", (/** @type {any} */ e, /** @type {any} */ cx) => this.grab(node, { x: box.x,
           y: box.y }, e, cx))).when(node.dim, (e) => e.opacity(0.5)));
   }
@@ -359,6 +375,7 @@ export class MachinesView {
         this.floatSized(size, cx))).p(PAD).gap(6).rounded(10)
       .border_1().border_color(t.border).bg(ground).shadow_lg().text_size(12)
       .on_mouse_down("left", (/** @type {any} */ _e, /** @type {any} */ cx) => cx.stop_propagation())
+      .on_scroll_wheel((/** @type {any} */ _e, /** @type {any} */ cx) => cx.stop_propagation())   // never the canvas's
       .child(h_flex().id("machines-inspector-head").h(20).flex_none().gap(8).items_center()
         .when(!this.still, (e) => e.cursor_grab().tooltip("Drag to move; double-click to put it back")
           .on_mouse_down("left", (/** @type {any} */ e, /** @type {any} */ cx) => this.lift(e, cx)))
@@ -551,20 +568,39 @@ export class MachinesView {
     cx.notify();
   }
 
-  /** A press on the canvas beside the nodes: the keys its own, no node chosen; a double one lays the graph out again
-   * (its kept places dropped). */
+  /** A press on the canvas beside the nodes: the keys its own, no node chosen, and a hand moves the view where the
+   * graph is larger than it; a double one lays the graph out again (its kept places dropped). */
   pressed(e, cx) {
     this.focus.focus();
     const kept = /** @type {any} */ (shared(GRAPH_LAYOUT));
     if (e.click_count === 2 && kept?.[MACHINES]) setShared(GRAPH_LAYOUT, dropLayout(kept, MACHINES));
+    if (this.viewport.movable()) {
+      this.viewport.press(e.position);
+      cx.notify();
+    }
     this.choose(null, cx);
   }
 
-  /** NODE pressed where it stands (AT): a drag may start. @param {Node} node @param {import("./graph.js").Point} at */
+  /** NODE pressed where it stands (AT): a drag may start; with Space held, a hand moving the view.
+   * @param {Node} node @param {import("./graph.js").Point} at */
   grab(node, at, e, cx) {
     cx.stop_propagation();                        // the node's press, never the canvas's
+    const hand = this.viewport.space && this.focus.is_focused();
     this.focus.focus();
+    if (hand) {
+      this.viewport.press(e.position);
+      return void cx.notify();
+    }
     this.drag = { id: node.id, from: e.position, at, to: null };
+  }
+
+  /** A scrollbar's thumb pressed (BAR: its axis and length): a drag of it moves the view.
+   * @param {{ axis: string, length: number }} bar */
+  thumbed(bar, e, cx) {
+    cx.stop_propagation();
+    this.focus.focus();
+    this.viewport.press(e.position, bar);
+    cx.notify();
   }
 
   /** Where the chosen node's properties stand now: dragged, or where they were let go (FLOATS); null at their own
@@ -593,8 +629,13 @@ export class MachinesView {
     cx.notify();
   }
 
-  /** The pointer at E while a node or the properties' head is pressed: it follows, a node's edges with it. */
+  /** The pointer at E while a node, the properties' head or the view is pressed: it follows, a node's edges with it;
+   * the view follows a hand or a thumb. */
   moved(e, cx) {
+    if (this.viewport.grab) {
+      if (e.pressed_button !== "left") return void this.drop(false, cx);
+      return void (this.viewport.drag(e.position, appZoom()) && cx.notify());
+    }
     const lifted = this.floating.moving;
     if (lifted) {                                 // the properties dragged by their head
       const to = dragTo(lifted, e.position, appZoom());
@@ -613,6 +654,7 @@ export class MachinesView {
   /** The press over: a node dragged is kept where it was let go (under MACHINES); one only pressed (CLICKED) chosen.
    * @param {boolean} clicked */
   drop(clicked, cx) {
+    if (this.viewport.release()) return void cx.notify();
     const lifted = this.floating.moving;
     if (lifted) {                                 // the properties let go: kept there, inside the canvas
       this.floating.moving = null;
@@ -632,13 +674,18 @@ export class MachinesView {
     cx.notify();
   }
 
-  /** A key on the canvas: the arrows step to the nearest node that way, Esc puts the question, then the properties
-   * away. @param {Record<string, Box>} all */
+  /** A key on the canvas: the arrows step to the nearest node that way (into view), Esc puts the question, then the
+   * properties away; Space held, the page keys, Home and End are the view's (Viewport's key()).
+   * @param {Record<string, Box>} all */
   keyed(e, cx, all) {
-    if (e.key === "escape" && this.removing) this.ask(null, cx);
+    const viewed = this.viewport.key(e.key);
+    if (viewed !== null) void (viewed && cx.notify());
+    else if (e.key === "escape" && this.removing) this.ask(null, cx);
     else if (e.key === "escape" && this.chosen) this.choose(null, cx);
-    else if (["up", "down", "left", "right"].includes(e.key)) this.choose(stepNode(all, this.chosen, e.key), cx);
-    else return;
+    else if (["up", "down", "left", "right"].includes(e.key)) {
+      this.viewport.shown = stepNode(all, this.chosen, e.key);
+      this.choose(this.viewport.shown, cx);
+    } else return;
     cx.stop_propagation();
   }
 }

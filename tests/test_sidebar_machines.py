@@ -699,6 +699,25 @@ class View(unittest.TestCase):
         self.assertEqual(sorted(own & set(vars(app))), [])
         self.assertEqual(sorted(own & set(vars(machines_view.MachinesView))), ["__init__", "collect", "deadlines"])
 
+    def test_the_wheel_scrolls_the_list_and_a_minutes_look_leaves_it_where_the_wheel_left_it(self):
+        # each look (one a minute while it is open) brought the chosen row back to the list's top
+        app = self.open(rows=14)
+        start = app.top
+        self.assertGreater(app.count - app.height, start + 6)
+        for _ in range(2):
+            app.handle(Mouse("wheel_down", 10, 5))
+        app.draw()
+        self.assertEqual(app.top, start + 6)
+        app.ask()                                                     # the minute's look, the same machines
+        self.settle(app)
+        self.assertEqual(app.top, start + 6)
+        self.keys(app, "end")
+        self.assertEqual(app.top, app.count - app.height)
+        self.keys(app, "home")
+        self.assertEqual(app.top, 0)
+        self.keys(app, "down")                                        # a row chosen: at the list's top again
+        self.assertGreater(app.top, 0)
+
 
 def app_cursor(app):
     """The row the keys are on, as last drawn."""

@@ -14,6 +14,8 @@ import { agentPicture, avatarFill, BADGE, badgeSpot, diffRows, lastLine, LIST, n
 import { filePlace, RHYTHM as R } from "./timeline.js";
 
 export const GAP = 4;              // between two hover backgrounds side by side (tabs, icon buttons) or two icons
+// px: a thumb a view draws by hand (a zoomed picture's, a graph's canvas), in from the edge, long at least
+export const THUMB = 6, THUMB_IN = 3, THUMB_LEAST = 24;
 // fixed-width text's one font, every view's and the styleguide's: the layout's terminals' (herdr-fold's own, which
 // fonts/ brings), else the person's
 export const CODE_FONT = "herdr-fold Mono";
@@ -292,6 +294,18 @@ export const propertyLine = (t, id, [name, value, third], label, code) => h_flex
   .child(code ? div().flex_1().min_w(0).truncate().font_family(code).text_size(11).child(value)
     : div().flex_1().min_w(0).truncate().child(value))
   .when(Boolean(third), (e) => e.child(div().flex_none().text_color(t.muted).child(third ?? "")));
+
+/** A view's thumbs where it moves itself (zoom.js's thumbs(): V down its right edge, H along its foot, null where it
+ * fits), the app's bars in the dim text at 85%; a press on one hands GRAB its axis and length. @param {string} id
+ * @param {{ v: any, h: any }} bars @param {(bar: { axis: string, length: number }, e: any, cx: any) => void} grab */
+export function thumbBars(t, id, { v, h }, grab) {
+  const bar = (/** @type {string} */ axis, /** @type {{ from: number, length: number }} */ one) => (axis === "v"
+    ? div().right(THUMB_IN).top(one.from).w(THUMB).h(one.length)
+    : div().bottom(THUMB_IN).left(one.from).h(THUMB).w(one.length)).id(`${id}-thumb-${axis}`).absolute()
+    .rounded_full().bg(`${t.dim}d9`)
+    .on_mouse_down("left", (/** @type {any} */ e, /** @type {any} */ cx) => grab({ axis, length: one.length }, e, cx));
+  return [...(v ? [bar("v", v)] : []), ...(h ? [bar("h", h)] : [])];
+}
 
 /** A count on a chip, as the TUI sidebar's sections show theirs. */
 export function chip(t, text) {

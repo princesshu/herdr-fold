@@ -432,8 +432,13 @@ In the app a press chooses a node: its properties, Open for its file, and `Show 
 on that node's row. The properties stand at the canvas's lower left; where they cover a node, drag them by their head
 anywhere on the canvas, where they stay; a double click on the head puts them back, × or Esc closes them. A node drags
 and stays where it is let go, for that space, folder and agent; a double click beside the nodes lays the graph out
-again. A canvas too narrow brings the columns nearer first, then scrolls. The app reads the graph again as the setup
-changes; the TUI reads it when asked, and `g` again reads it anew.
+again. A canvas too narrow brings the columns nearer first; a graph still larger than its canvas moves as on a design
+tool's: a drag beside the nodes (the hand), or over them with Space held, the wheel (Shift + wheel sideways) and a
+trackpad both ways, the thin bars at the canvas's right and foot dragged, Page Up and Page Down a canvas at a time, Home
+and End its top and foot, never past its edges; the wheel over the properties scrolls them alone, and an arrow brings
+the node it steps to into view. The TUI's tree scrolls with the wheel and the preview's keys, sideways where it is
+wider than the pane (Shift + wheel, a sideways swipe, ← → or `h` `l`), and a drag moves it in whole cells. The app
+reads the graph again as the setup changes; the TUI reads it when asked, and `g` again reads it anew.
 
 The graph only shows: changing a server or a rule stays the Agent panel's.
 

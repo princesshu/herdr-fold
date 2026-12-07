@@ -14,6 +14,7 @@ import { ISSUE_GROUPS, issueSet, PULL_GROUPS } from "./logic.js";
 import { AgentView } from "./agent.js";
 import { AgentsView } from "./agentstab.js";
 import { MachinesView } from "./machinestab.js";
+import { Viewport } from "./graph.js";
 import { Answer } from "./card.js";
 import { Chat } from "./chat.js";
 import { Checkpoints } from "./checkpoint.js";
@@ -2262,7 +2263,7 @@ function machinesOf(found, fields = {}) {
   const view = Object.assign(Object.create(MachinesView.prototype), { found, error: null, busy: false,
     checking: false, logged: true, size: { width: 0, height: 0 }, sizes: {}, drag: null, chosen: null,
     answered: null, wants: null, removing: null, copiedAt: 0, folder: "/work/herdr-fold", menuOpen: false,
-    asked: null, unfolded: new Set(), still: true }, fields);
+    asked: null, unfolded: new Set(), still: true, viewport: new Viewport() }, fields);
   return { view, draw: (/** @type {any} */ t) => view.draw(t) };
 }
 
@@ -2337,7 +2338,7 @@ function agentsOf(found, fields = {}, agent = "claude") {
   const view = Object.assign(Object.create(AgentsView.prototype), { space: null, found, missing: false, error: null,
     size: { width: 0, height: 0 }, sizes: {}, drag: null, chosen: null, listing: false, cursor: null, listPlaces: [],
     listScroll: null, agents: null, agentsError: null, still: true, folder: LUMEN, agent, view: "graph",
-    mode: "wiring", usage: usageViewOf(null) }, fields);
+    mode: "wiring", usage: usageViewOf(null), viewport: new Viewport() }, fields);
   const look = { agent, programs: Object.fromEntries(KNOWN_AGENTS.map((p) => [p.key, p])), scopes: SCOPES,
     space: { id: "space-lumen", folder: LUMEN } };
   return { draw: (/** @type {any} */ t) => view.draw(t, look) };

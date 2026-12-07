@@ -32,6 +32,7 @@ all.
 | Cmd + Shift + L | open a file the focused pane's output names (`src/app.py:42`, a traceback's line), at that line: a text file in your editor, a picture in the sidebar's preview tab; the newest first, type to narrow the list |
 | `e` | in the preview of a page or an SVG: Edit, the file in your editor in a tab of its own |
 | `+` or `=`, `-`, `0`, `1` | in the preview of an image, an SVG or a PDF: zoom in, out, Fit, 100% (the status row's − level +, a click on the level lists the levels); the arrows and `h` `j` `k` `l` move a zoomed picture, Ctrl + wheel zooms about the pointer, a drag moves it in whole cells |
+| ← → or `h` `l`, Shift + wheel | in the preview of a text, a diff or a graph's tree wider than the pane: scroll sideways (a sideways swipe too); a drag moves it in whole cells, the wheel and Page Up / Page Down up and down |
 | Cmd + T / Cmd + R | next / previous tab of the space, wrapping around; keep Cmd held and tap again to step on |
 | Ctrl + B, then 1…9 | tab 1…9 of the space |
 | Cmd + W | close the active tab, never the main tab (a space's first); a tab with a chat asks first; in an editor's tab, the editor quits instead ([below](#the-editor-tab)) |
@@ -115,6 +116,7 @@ In herdr-fold's layout the app takes the TUI's keys. The same in both:
 | Cmd + K, then Cmd + T | pick a color theme |
 | Shift + Enter | in a terminal, a new line in Claude Code and in a shell's command line |
 | + or =, −, 0, 1 | in the preview of an image, an SVG or a PDF: zoom in, out, Fit, 100%; the arrows and h j k l move it (in the app while the picture has the keys, never with Cmd: Cmd + =, Cmd + − and Cmd + 0 stay the app's own zoom) |
+| wheel, Shift + wheel, a drag | a graph larger than its room moves: the app's Agents graph and Machines tab (a drag beside the nodes, or with Space held over them; Page Up / Page Down, Home and End), the TUI's tree of either in the preview (← → and h l sideways, a drag in whole cells) |
 
 The app's own, in that layout:
 

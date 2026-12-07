@@ -1,6 +1,6 @@
 id = "herdr-fold.spaces"
 name = "Spaces"
-version = "0.6.1"
+version = "0.6.2"
 min_herdr_version = "0.9.5"
 description = """\
   Keeps herdr's spaces in order: a new one asks for its folder, each shows its repository and branch, a closed one \

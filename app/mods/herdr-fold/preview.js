@@ -14,10 +14,11 @@ import { browsable, CHAT_LABEL, CHAT_TAB, changeSides, clipTime, commitRows, dif
   TYPES } from "./logic.js";
 import { Menus } from "./menus.js";
 import { Review } from "./review.js";
-import { actButton, appZoom, BUTTON, chip, choices, codeSize, icon, iconButton, keepNote, small, viewId }
-  from "./parts.js";
-import { anchorAt, centred, glided, levelChoices, levelLabel, overflows, pagesShown, panned, pdfLayout, pictureLayout,
-  placedBoxes, serves, sharpParts, stepped, thumbMoved, thumbs, WHEEL_ZOOM, zoomedAbout, zoomEnds } from "./zoom.js";
+import { actButton, appZoom, BUTTON, chip, choices, codeSize, icon, iconButton, keepNote, small, THUMB_LEAST,
+  thumbBars, viewId } from "./parts.js";
+import { anchorAt, centred, glided, levelChoices, levelLabel, overflows, PAN, pagesShown, panned, pdfLayout,
+  pictureLayout, placedBoxes, serves, sharpParts, sideways, stepped, thumbMoved, thumbs, WHEEL_ZOOM, zoomedAbout,
+  zoomEnds } from "./zoom.js";
 
 const PREVIEWS = "herdr-fold.previews";   // what each space's preview tab shows, by the space's id (shared)
 const LINES = 1500;                       // a diff's or a commit's lines shown at most
@@ -30,8 +31,6 @@ const TICK = 200;                         // ms between two looks at the PDF's p
 const NAMED = 360;                        // px: Cmd+Shift+L's list of files, a path and its line
 const LABEL = 72;                         // px: the label column of where a picture or a clip came from
 const BARS = 80;                          // audio's waveform's bars, each its steps' loudest
-const PAN = 40;                           // px an arrow key or h j k l moves a zoomed picture
-const THUMB = 6, THUMB_IN = 3, THUMB_LEAST = 24;   // px: a zoomed picture's scrollbar thumb, from the edge, at least
 const LEVEL_FIELD = 64, LEVELS_MENU = 128;         // px: the zoom's level field and its menu
 /** @type {[string, string][]} a page's, an SVG's or Markdown's views: its code, both side by side, its picture */
 const VIEWS = [["code", "Code"], ["split", "Split"], ["picture", "Picture"]];
@@ -655,7 +654,7 @@ export class Preview {
     if (!kind) return;
     cx.stop_propagation();
     if (!e.modifiers.platform && !e.modifiers.control) {
-      return this.pan(e.modifiers.shift && !delta.x ? { x: delta.y, y: 0 } : delta, cx);
+      return this.pan(sideways(delta, e.modifiers.shift), cx);
     }
     this.zoomTo(glided(this.zoom.level, this.fitLevel(kind), Math.exp(delta.y * WHEEL_ZOOM)), this.pointer(e), cx);
   }
@@ -811,12 +810,8 @@ export class Preview {
       const box = placed[page], k = layout.scales[page];
       return image(png).absolute().left(box.x + x * k).top(box.y + y * k).w(w * k).h(h * k);
     });
-    const { v, h } = thumbs(layout, room, middle, THUMB_LEAST), fill = `${t.dim}d9`;
-    return [...pages, ...sharp,
-      ...(v ? [div().id("zoom-thumb-v").absolute().right(THUMB_IN).top(v.from).w(THUMB).h(v.length).rounded_full()
-        .bg(fill).on_mouse_down("left", (e, cx) => this.grabbed(e, cx, { axis: "v", length: v.length }))] : []),
-      ...(h ? [div().id("zoom-thumb-h").absolute().bottom(THUMB_IN).left(h.from).h(THUMB).w(h.length).rounded_full()
-        .bg(fill).on_mouse_down("left", (e, cx) => this.grabbed(e, cx, { axis: "h", length: h.length }))] : [])];
+    return [...pages, ...sharp, ...thumbBars(t, "zoom", thumbs(layout, room, middle, THUMB_LEAST),
+      (bar, e, cx) => this.grabbed(e, cx, bar))];
   }
 
   /** A page's, an SVG's or Markdown's code in the editor and its picture, as VS Code's preview to the side: side by

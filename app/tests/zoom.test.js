@@ -4,8 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { anchorAt, centred, glided, levelChoices, levelLabel, MOST, overflows, pagesShown, panned, pdfLayout,
-  pictureLayout, placedBoxes, pointAt, serves, sharpParts, stepped, thumbMoved, thumbs, zoomedAbout, zoomEnds }
-  from "../mods/herdr-fold/zoom.js";
+  pictureLayout, placedBoxes, pointAt, serves, sharpParts, sideways, stepped, thumbMoved, thumbs, zoomedAbout,
+  zoomEnds } from "../mods/herdr-fold/zoom.js";
 
 const ROOM = { width: 800, height: 600 };
 const MIDDLE = { page: 0, fx: 0.5, fy: 0.5 };
@@ -140,6 +140,13 @@ test("a part made still serves while what shows is inside it, as sharp", () => {
   assert.equal(serves(had, { page: 1, part: [120, 110, 150, 150], out: [600, 600] }), false);
   assert.equal(serves(had, { page: 0, part: [50, 110, 150, 150], out: [600, 600] }), false);
   assert.equal(serves(had, { page: 0, part: [120, 110, 150, 150], out: [1200, 1200] }), false);    // zoomed further
+});
+
+test("Shift turns a mouse's wheel sideways; a wheel or a trackpad that tells across already is as it is", () => {
+  assert.deepEqual(sideways({ x: 0, y: -40 }, true), { x: -40, y: 0 });
+  assert.deepEqual(sideways({ x: 0, y: -40 }, false), { x: 0, y: -40 });
+  assert.deepEqual(sideways({ x: -40, y: 0 }, true), { x: -40, y: 0 });    // macOS turned it already
+  assert.deepEqual(sideways({ x: 12, y: -7 }, true), { x: 12, y: -7 });
 });
 
 test("the thumbs show where the room is in the content, and a thumb's drag moves it as far", () => {

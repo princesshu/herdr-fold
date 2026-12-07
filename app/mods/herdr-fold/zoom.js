@@ -16,6 +16,11 @@ export const MOST = STEPS[STEPS.length - 1];
 const NEAR = 1e-3;                 // two levels this close are one (a step reached by the wheel)
 const SHARP_ENOUGH = 0.98;         // a picture drawn this sharp of what the screen shows needs no sharper part
 export const WHEEL_ZOOM = 0.005;   // the level's change a px of a ⌘ wheel makes (e to it: about 1.2 a mouse's notch)
+export const PAN = 40;             // px an arrow key moves a zoomed picture; what a page key keeps in view
+
+/** A wheel's DELTA as it moves a view: SHIFT held, a mouse's wheel turned sideways (a trackpad's, or a wheel that
+ * reports across already, as it is). @param {Point} delta @param {boolean} shift @returns {Point} */
+export const sideways = (delta, shift) => (shift && !delta.x ? { x: delta.y, y: 0 } : delta);
 
 /** LEVEL's words in its field: Fit, else the percent (300%). @param {number | null} level */
 export const levelLabel = (level) => (level === null ? "Fit" : `${Math.round(level * 100)}%`);
@@ -152,7 +157,7 @@ export const serves = (had, wanted) => had.page === wanted.page && had.part[0] <
 
 /** The scrollbars' thumbs of LAYOUT in ROOM with MIDDLE at its middle, as the app's own (LEAST px long at least): the
  * vertical one's top and length, the horizontal one's left and length; null where the content fits that way.
- * @param {Layout} layout @param {Size} room @param {Point} middle @param {number} least */
+ * @param {{ size: Size }} layout @param {Size} room @param {Point} middle @param {number} least */
 export function thumbs(layout, room, middle, least) {
   const thumb = (/** @type {number} */ size, /** @type {number} */ span, /** @type {number} */ at) => {
     if (size <= span + 0.5) return null;

@@ -1,6 +1,6 @@
 // @ts-check
-// Tests for the Agents tab's graph (graph.js): its tab and its ask, the Uses column's fold, where the nodes stand,
-// an edge's path and its gate's place, a node dragged and its place kept, the keys' steps, what the inspector lists.
+// Tests for the graphs (graph.js): a tab and its ask, the Uses column's fold, where the nodes stand, an edge's path and
+// its gate's place, a node dragged and kept, the keys' steps, what the inspector lists, the canvas's view moving.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import { AGENT, AGENTS_TAB, agentsAsked, agentsTab, APART, askAgents, boxes, dra
   FAINT, legendOf, measured, nodeShown, propertiesOf, running, seen, shareWidth, shownInAgent, unzoomed, VIEWS,
   viewWords, wireLook, askMachines, dashOf, labelAt, labelWidth, LABEL_HIGH, MACHINE_ROOM, MACHINE_ROOM_MOST,
   MACHINES, MACHINES_TAB, machinesAsked, machinesLayout, machinesPlaced, machinesTab, networkUnder, litEdges,
-  stack }
+  stack, Viewport, viewInside }
   from "../mods/herdr-fold/graph.js";
 
 /** A node as core words it. @param {string} id @param {string} column @param {string} kind @param {string} title
@@ -235,6 +235,114 @@ test("a node dragged follows the pointer from where it was pressed, kept once it
   assert.equal(dragTo(drag, { x: 502, y: 301 }), null);                    // a press that shook: still a click
   assert.deepEqual(dragTo(drag, { x: 460, y: 380 }), { x: 946, y: 226 });
   assert.deepEqual(dragTo(drag, { x: -900, y: -500 }), { x: 0, y: 0 });      // never off the canvas's corner
+});
+
+test("both graphs' canvases move a view of their own, never a scroll area's, which scrolled nothing down", () => {
+  // the owner, 2026-12-07: the graphs did not move under the mouse, their vertical scroll stuck; the scroll area
+  // overflow_scrollbar() wraps a child in measured the canvas (its child, pinned to its height), never the graph
+  for (const name of ["agentstab.js", "machinestab.js"]) {
+    const source = readFileSync(new URL(`../mods/herdr-fold/${name}`, import.meta.url), "utf8");
+    const canvas = source.slice(source.indexOf("\n  canvas("), source.indexOf("\n  dots("));
+    assert.doesNotMatch(canvas, /overflow_(x_|y_)?scroll/, name);
+    for (const part of ["new Viewport()", ".on_scroll_wheel(", "thumbBars(", ".on_key_up("]) {
+      assert.ok(source.includes(part), `${name}: ${part}`);
+    }
+  }
+});
+
+test("a canvas's view stays inside its content: 0 where it fits, its far edge at most", () => {
+  const room = { width: 1000, height: 1500 }, view = { width: 600, height: 500 };
+  assert.deepEqual(viewInside({ x: -20, y: 300 }, room, view), { x: 0, y: 300 });
+  assert.deepEqual(viewInside({ x: 900, y: 2000 }, room, view), { x: 400, y: 1000 });
+  assert.deepEqual(viewInside({ x: 50, y: 50 }, { width: 600, height: 500 }, view), { x: 0, y: 0 });    // it fits
+});
+
+test("the wheel moves a canvas's view down and back, Shift a mouse's wheel sideways, a trackpad both ways", () => {
+  const port = new Viewport(), room = { width: 1000, height: 1500 }, view = { width: 600, height: 500 };
+  assert.deepEqual(port.fit({}, room, view), { x: 0, y: 0 });
+  assert.equal(port.movable(), true);
+  assert.equal(port.wheel({ x: 0, y: -120 }, false), true);                 // down: the content goes up
+  assert.deepEqual(port.offset, { x: 0, y: 120 });
+  assert.equal(port.wheel({ x: 0, y: -2000 }, false), true);                // to the foot, never past it
+  assert.deepEqual(port.offset, { x: 0, y: 1000 });
+  assert.equal(port.wheel({ x: 0, y: -40 }, false), false);                 // there: nothing moves
+  assert.equal(port.wheel({ x: 0, y: -40 }, true), true);                   // Shift: sideways
+  assert.deepEqual(port.offset, { x: 40, y: 1000 });
+  assert.equal(port.wheel({ x: -30, y: 25 }, false), true);                 // a trackpad's swipe: both at once
+  assert.deepEqual(port.offset, { x: 70, y: 975 });
+  assert.equal(port.wheel({ x: 0, y: 80 }, false, 2), true);                // the window's px at 200%: half as far
+  assert.deepEqual(port.offset, { x: 70, y: 935 });
+  port.fit({}, { width: 600, height: 500 }, view);                         // the graph fits now: nothing to move
+  assert.deepEqual(port.offset, { x: 0, y: 0 });
+  assert.equal(port.movable(), false);
+  assert.equal(port.wheel({ x: 0, y: -40 }, false), false);
+});
+
+test("a hand moves a canvas's view as far as the pointer went, a thumb as far as its bar says", () => {
+  const port = new Viewport(), view = { width: 600, height: 500 };
+  port.fit({}, { width: 1000, height: 1500 }, view);
+  assert.equal(port.drag({ x: 10, y: 10 }), false);                         // nothing pressed
+  port.press({ x: 400, y: 300 });
+  assert.equal(port.drag({ x: 300, y: 100 }), true);                        // the content follows the hand
+  assert.deepEqual(port.offset, { x: 100, y: 200 });
+  assert.equal(port.drag({ x: 900, y: 900 }), true);                        // past the start: at its edges
+  assert.deepEqual(port.offset, { x: 0, y: 0 });
+  assert.equal(port.release(), true);
+  assert.equal(port.release(), false);
+  const { v, h } = port.thumbs(24);                                         // where the view is, as the app's bars
+  assert.deepEqual(v, { from: 0, length: 500 * 500 / 1500 });
+  assert.deepEqual(h, { from: 0, length: 600 * 600 / 1000 });
+  const at = () => ({ x: Math.round(port.offset.x), y: Math.round(port.offset.y) });
+  port.press({ x: 595, y: 50 }, { axis: "v", length: Number(v?.length) });
+  port.drag({ x: 595, y: 150 });                                            // a thumb down: the view down, farther
+  assert.deepEqual(at(), { x: 0, y: 300 });
+  port.release();
+  port.press({ x: 50, y: 495 }, { axis: "h", length: Number(h?.length) });
+  port.drag({ x: 100, y: 495 }, 0.5);                                       // at 50%: twice as far on the screen
+  assert.deepEqual(at(), { x: 167, y: 300 });
+});
+
+test("Space held and the page keys are a canvas's view's; any other key is not", () => {
+  const port = new Viewport();
+  port.fit({}, { width: 1000, height: 1500 }, { width: 600, height: 500 });
+  assert.equal(port.key("space"), true);
+  assert.equal(port.space, true);
+  assert.equal(port.key("space"), false);                                   // held: the key repeats, nothing new
+  assert.equal(port.key("space", false), true);
+  assert.equal(port.space, false);
+  assert.equal(port.key("pagedown"), true);                                 // a canvas less PAN (40)
+  assert.deepEqual(port.offset, { x: 0, y: 460 });
+  assert.equal(port.key("end"), true);
+  assert.deepEqual(port.offset, { x: 0, y: 1000 });
+  assert.equal(port.key("pageup"), true);
+  assert.deepEqual(port.offset, { x: 0, y: 540 });
+  assert.equal(port.key("home"), true);
+  assert.deepEqual(port.offset, { x: 0, y: 0 });
+  assert.equal(port.key("home"), false);
+  assert.equal(port.key("up"), null);                                       // the arrows step the nodes
+  assert.equal(port.key("pagedown", false), null);
+  port.key("space");
+  port.fit({}, { width: 1000, height: 1500 }, { width: 600, height: 500 }, false);   // the keys gone elsewhere
+  assert.equal(port.space, false);
+});
+
+test("a node an arrow or an ask chose is brought into view the least way, with its margin", () => {
+  const port = new Viewport(), room = { width: 2000, height: 2000 }, view = { width: 600, height: 500 };
+  const all = { a: { x: 1000, y: 900, w: 200, h: 60 }, b: { x: 40, y: 100, w: 200, h: 60 } };
+  port.fit(all, room, view);
+  port.shown = "a";
+  assert.deepEqual(port.fit(all, room, { width: 0, height: 0 }), { x: 0, y: 0 });    // not laid out yet: it waits
+  assert.equal(port.shown, "a");
+  assert.deepEqual(port.fit(all, room, view), { x: 1200 + EDGE - 600, y: 960 + EDGE - 500 });
+  assert.equal(port.shown, null);
+  port.shown = "b";                                                         // above and left: its top left in view
+  assert.deepEqual(port.fit(all, room, view), { x: 40 - EDGE, y: 100 - EDGE });
+  assert.equal(port.reveal(all.b, EDGE), false);                            // shown already: nothing moves
+  port.shown = "gone";                                                      // a node no longer drawn: none
+  assert.deepEqual(port.fit(all, room, view), { x: 40 - EDGE, y: 100 - EDGE });
+  assert.equal(port.shown, null);
+  assert.equal(port.reveal({ x: 300, y: 300, w: 900, h: 60 }, EDGE), true);  // wider than the canvas: its left
+  assert.deepEqual(port.offset, { x: 300 - EDGE, y: 100 - EDGE });
 });
 
 test("a graph's properties stand lower left, or where their head was let go, never past the canvas's edges", () => {
