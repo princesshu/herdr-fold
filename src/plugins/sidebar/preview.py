@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 import column
 import filekinds
 import media
+import panels
 import statefile
 from screen import Style
 from theme import Theme
@@ -305,6 +306,24 @@ def open_preview(herdr, workspace, root, spec, state_dir, lay_out=None, here=Non
     finally:
         for tab in sorted(stale, key=lambda tab: tab == here) if made else ():   # only once a new one is there
             herdr.call("tab", "close", tab)
+
+
+def show_file(herdr, workspace, tab, root, path, line, state_dir, bring):
+    """PATH at LINE in WORKSPACE's preview tab (file_spec()'s), asked from a pane of its own in TAB (open_file's popup,
+    the Usage view): a new tab gets TAB's panes of the plugin's by BRING (panes.bring(), which imports this module),
+    its sidebar's Files view on PATH, its folders from ROOT open."""
+    kinds = panels.present(herdr.call("pane", "list").get("panes") or []).get(tab) or set(panels.KINDS)
+    opened, up = [], os.path.dirname(path)
+    while up != root and up.startswith(root):
+        opened.insert(0, up)
+        up = os.path.dirname(up)
+    seed = {"show": "files", "selected": path, "expanded": opened}
+
+    def lay_out(made):
+        statefile.write(seed_file(state_dir, made), seed)
+        bring(herdr.call, made, kinds, state_dir)
+
+    open_preview(herdr, workspace, root, file_spec(root, path, line), state_dir, lay_out, tab)
 
 
 def close_preview(herdr, workspace):

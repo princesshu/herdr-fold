@@ -145,6 +145,22 @@ class Frames(unittest.TestCase):
         wider.put(0, 0, "same", Style())
         self.assertIn("same", renderer.frame(wider))
 
+    def test_a_pane_resized_is_painted_over_never_blank_between(self):
+        # the first frame clears the screen; after a resize every row is painted over what stood there, so a pane
+        # resized twice in a moment (the dock opened, then its terminal back under it) never shows an empty frame
+        renderer = Renderer(self.theme)
+        canvas = Canvas(20, 4)
+        canvas.put(0, 0, "same", Style())
+        self.assertIn("\x1b[2J", renderer.frame(canvas))
+        renderer.reset()                                            # the pane resized, as tall as before or not
+        for rows in (4, 2):
+            lower = Canvas(20, rows)
+            lower.put(0, 0, "same", Style())
+            frame = renderer.frame(lower)
+            self.assertNotIn("\x1b[2J", frame)
+            self.assertEqual([f"\x1b[{y + 1};1H" in frame for y in range(rows)], [True] * rows)
+            renderer.reset()
+
     def test_regions_answer_clicks(self):
         canvas = Canvas(20, 3)
         canvas.region(1, 2, 8, "open README.md")

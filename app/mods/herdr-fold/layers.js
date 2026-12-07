@@ -538,9 +538,9 @@ export function signInTab(agent, { space, folder = null }) {
 }
 
 /** When a window resets: seconds since 1970, core's words. @typedef {{ at: number, words: string }} Resets */
-/** A window of a plan's limits, as core words it: "–" with USED null (something ran since its reset, no reading
- * since). @typedef {{ label: string, used: number | null, text: string, level: string | null,
- * resets: Resets | null }} Meter */
+/** A window of a plan's limits, as core words it: "–" with USED null (no reading since its reset); a 5 hours' or
+ * week's its WINDOW and its press's tip. @typedef {{ label: string, used: number | null, text: string,
+ * level: string | null, resets: Resets | null, window?: string, opens?: string }} Meter */
 /** An API-key agent's month (core's report's): spent OF its budget in its LEVEL, USED its share, PACE only while
  * past or heading past it. @typedef {{ figure: string, of: string, level: string | null, used: number | null,
  * pace: { text: string, narrow: string } | null, budget: number | null }} Month */

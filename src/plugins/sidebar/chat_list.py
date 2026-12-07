@@ -18,6 +18,7 @@ from words import since
 STATE_MARK = {"blocked": "●", "done": "●", "working": "●", "idle": "○", "unknown": "·"}
 SHOW, HIDE = "Show archived", "Hide archived"           # the archived ones in sight or not: More's line, the list's
 MENU = ("Open", "Copy chat", "Rename")
+FILTER = "Filter chats"       # the filter's words while empty, Usage's chats' too
 DELETE = "Delete…"            # a closed chat's of TRASHED, asked first: its file to the system's Trash
 CHECKPOINTS = "Checkpoints…"  # a Claude chat's: its prompts to take its files back to, in the list's place
 ASKED = 40                    # characters of a chat's name in that question
@@ -53,7 +54,7 @@ class ChatList:
     def __init__(self, now=time.time):
         self.now = now
         self.items, self.spaces, self.place, self.here = None, [], None, None      # items None: not read yet
-        self.field = TextInput(placeholder="Filter chats")
+        self.field = TextInput(placeholder=FILTER)
         self.opened, self.closed = set(), set()                     # groups opened or closed by hand
         self.archived = set()                                       # "<agent>:<id>" of the chats off the list
         self.show_archived = False                                  # those in sight too (the app sets it)

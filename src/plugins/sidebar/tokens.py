@@ -24,6 +24,7 @@ FIRST_LINE = 1 << 20            # bytes of a Codex file's first line read for it
 NAME = 64                       # characters of a subagent's type kept
 # what a message's tokens are told apart as: output holds its reasoning, input neither the cache's reads nor writes
 KINDS = ("input", "write_5m", "write_1h", "read", "output", "reasoning", "searches")
+PROMPT = KINDS[:4]               # the kinds a prompt is made of: with the output, a message's tokens
 # thousands of prompt tokens past which a price table may ask more (LiteLLM's above_272k_tokens): a message tells
 # the largest it is over, so each is priced at its own size (prices.py's cost())
 STEPS = (100, 128, 200, 256, 272, 512)
@@ -304,18 +305,23 @@ def index(state, home=None, most=MOST):
     return {"files": len(entries), "read": read, "left": left}
 
 
-def rows(index, since, until):
-    """INDEX's (load()'s) sums for the hours from SINCE until UNTIL (seconds since 1970, UNTIL not in it): a row for
-    each account, model, subagent type, session, hour and prompt step, [{"agent", "account", "model", "sub",
-    "session", "folder", "hour", "over", KINDS…, "messages"}]; a file kept before accounts were its agent's own."""
+def account_of(entry):
+    """The account of ENTRY, a file's in the index: its agent's for one kept before accounts were its agent's own."""
+    return entry.get("account") if isinstance(entry.get("account"), str) else entry.get("agent")
+
+
+def rows(index, since, until, keep=lambda entry: True):
+    """INDEX's (load()'s) sums for the hours from SINCE until UNTIL (seconds since 1970, UNTIL not in it) of the files
+    KEEP keeps: a row each account, model, subagent type, session, hour and prompt step, [{"agent", "account", "model",
+    "sub", "session", "folder", "hour", "over", KINDS…, "messages"}]."""
     found = {}
     for entry in index["files"].values():
-        account = entry.get("account") if isinstance(entry.get("account"), str) else entry.get("agent")
-        for key, sums in entry["hours"].items():
+        for key, sums in entry["hours"].items() if keep(entry) else ():
             hour, model, step = key.split("|")
             hour = int(hour) * 3600
             if since <= hour < until:
-                group = (entry.get("agent"), account, model, entry.get("sub"), entry.get("session"), hour, int(step))
+                group = (entry.get("agent"), account_of(entry), model, entry.get("sub"), entry.get("session"), hour,
+                         int(step))
                 row = found.setdefault(group, [entry.get("folder") or "", [0] * len(sums)])
                 row[1] = [a + b for a, b in zip(row[1], sums)]
     return [{"agent": agent, "account": account, "model": model, "sub": sub, "session": session, "folder": folder,

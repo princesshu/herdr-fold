@@ -18,6 +18,7 @@ import { field, fold, footNote, GAP, keepNote, PAD, small, SPRING, stateMark } f
 const KEPT = "herdr-fold.chats";
 // when the list last opened, and the group a chat's clock asked for: { at, space } (panel.js's toggleChats)
 export const OPENED = "herdr-fold.chats-opened";
+export const FILTER = "Filter chats";   // the filter's words while empty, Usage's chats' too
 const PENDING = 120000;            // ms a reopened chat's agent may take to start before it is given up
 // under the home folder, where the agents write them (OpenCode its database)
 const WATCHED = [".claude/projects", ".codex/sessions", ".local/share/opencode", ".copilot/session-state"];
@@ -109,7 +110,7 @@ export class ChatsView {
     /** @type {string | null} why the list could not be read, in its first row's place */
     this.failed = null;
     this.typed = "";
-    this.find = InputState.new({ placeholder: "Filter chats" });
+    this.find = InputState.new({ placeholder: FILTER });
     this.find.on("change", (_e, cx) => {
       this.typed = this.find.value().trim();
       cx.notify();

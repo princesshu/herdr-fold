@@ -905,6 +905,26 @@ class Usage(unittest.TestCase):
         self.choose(("usage", "codex"))
         self.assertEqual(self.lines(self.draw())[6], "          Open Usage")    # its figures say the rest
 
+    def test_a_windows_figure_opens_the_usage_view_on_its_account_and_window_by_a_click_or_right_and_enter(self):
+        canvas = self.draw()
+        y, x = self.at(canvas, "wk ▰")
+        self.assertEqual(self.view.handle(Mouse("press", x + 4, y, 0)), Action("open_usage", ("claude", "week")))
+        self.choose(("usage", "claude"))
+        self.press("right")
+        canvas = self.draw()
+        y, x = self.at(canvas, "5h ▰")
+        self.assertEqual([canvas.rows[y][at][1].bg for at in (x - 1, x, x + 12, x + 13)],
+                         ["hover", "hover", "hover", "selection"])          # lit with a cell round it
+        self.assertEqual(self.press("enter"), Action("open_usage", ("claude", "five_hour")))
+        for _ in range(2):
+            self.press("right")                                             # no further than the last
+        self.assertEqual(self.press("enter"), Action("open_usage", ("claude", "week")))
+        for _ in range(2):
+            self.press("left")
+        self.assertEqual(self.press("enter"), Action("open_usage", ()))     # back on the row: its Open Usage
+        self.press("left")
+        self.assertEqual(self.view.chosen[0], "section")
+
     def test_a_row_an_account_its_folder_first_when_chosen_its_open_usage_filtered_to_it(self):
         work = "claude:0123456789ab"
         agents = [machine("claude", "Claude", plan="Max", accounts={work: "Team"}), machine("codex", "Codex",
@@ -967,7 +987,9 @@ class Usage(unittest.TestCase):
         self.assertEqual(self.view.chosen, ("section", "usage"))
         self.press("down")
         self.assertEqual(self.view.chosen, ("usage", "claude"))
-        self.assertIsNone(self.press("right"))
+        self.assertIsNone(self.press("right"))                                  # onto its 5 hours' figure
+        self.assertEqual((self.view.chosen, self.view.meter), (("usage", "claude"), "five_hour"))
+        self.press("left")
         self.press("left")
         self.assertEqual(self.view.chosen, ("section", "usage"))
 
@@ -1272,6 +1294,10 @@ class Reading(unittest.TestCase):
         end_jobs()
         self.assertIn(("plugin", "pane", "open", "--plugin", "herdr-fold.sidebar", "--entrypoint", "usage", "--focus"),
                       calls)
+        app.act(Action("open_usage", ("claude", "five_hour")), "agent")       # a window's figure: on it
+        end_jobs()
+        self.assertEqual(calls[-1][-4:], ("--env", "HERDR_FOLD_USAGE_ACCOUNT=claude", "--env",
+                                          "HERDR_FOLD_USAGE_PERIOD=five_hour"))
 
     def test_show_graph_reads_the_folders_graph_on_a_job_and_opens_its_tree_in_the_preview_tab(self):
         app, opened = self.app(), []

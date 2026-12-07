@@ -9,8 +9,9 @@ import { UPDATE } from "./helper.js";
 import { BOTTOM_PX, bottomPx, bottomShown, bottomToggle, chatsListed, chatsToggle, chosenFor, columnToggle, dockRest,
   dragPx, fitFloatPx, FLOAT_GRIP, floatMax, floatMin, foldCommands, floating, floatTop, floatX, keepFloat, railFloatPx,
   hideCommands, keepChosen, NO_TERMINAL, panelChoices, PANEL_PX, panelOpen, panelPx, panelRailed, panelShown,
-  pickCommands, repoTold, restAt, SETTLE, shortCount, shownPanels, shownView, TAB_GAP, TAB_H, TAB_ICON, TAB_IN, tabFit,
-  TABS_PAD, TABS_SIDE, machineNotices, noticedNode, NOTICED, restoreCommands, terminalChoice, updateNotice }
+  pickCommands, repoTold, restAt, SETTLE, shortCount, shownPanels, shownView, starShown, TAB_GAP, TAB_H, TAB_ICON,
+  TAB_IN, tabFit, TABS_PAD, TABS_SIDE, machineNotices, noticedNode, NOTICED, restoreCommands, terminalChoice,
+  updateNotice }
   from "./logic.js";
 import { cornerDot, countBadge, icon, iconButton, iconTab } from "./parts.js";
 import { agentHere, problemsHere, programs } from "./agent.js";
@@ -117,7 +118,8 @@ export function tellMachines(said) {
 export const openNoticed = () => openMachines(noticedNode(shared(NOTICED)));
 
 /** @typedef {{ shown: string | null, views: string[], changed: number, opened?: boolean, waiting?: number,
- * px?: number, hovered?: string | null, agent?: any, problems?: { tone: string, said: string } | null }} Tabs */
+ * px?: number, hovered?: string | null, agent?: any, problems?: { tone: string, said: string } | null,
+ * star?: boolean }} Tabs */
 
 /** Tab ID, a TAB_H square: its MARK alone, its TIP naming it; SHOWN on the raised pill in the text's color, else
  * muted, the hover's under the pointer (HOVERED: drawn so); a state's DOT or a COUNT on its icon's corner, the rail's
@@ -129,12 +131,12 @@ const viewTab = (t, id, { shown, hovered, pick, mark, dot, count, tip }) => div(
   .child(mark).when(Boolean(dot), (e) => e.child(cornerDot(String(dot), t.surface, TAB_IN)))
   .child(countBadge(t, count, TAB_IN));
 
-/** The dock's tabs, icons as on its rail and the TUI's row (Agent Lucide's bot, its tip naming AGENT), SHOWN's
- * raised, then the ✦, raised while its list is OPENED; their signals the rail's (CHANGED, PROBLEMS, WAITING). As many
- * as a card PX wide holds (tabFit), the shown one and the ✦ always. @param {Tabs} r @param {any} acts */
+/** The dock's tabs, icons as on its rail and the TUI's row (Agent Lucide's bot, its tip naming AGENT), SHOWN's raised,
+ * then the ✦ unless hidden (STAR), raised while its list is OPENED; the rail's signals (CHANGED, PROBLEMS, WAITING).
+ * As many as a card PX wide holds (tabFit), the shown one and the ✦ always. @param {Tabs} r @param {any} acts */
 export function dockTabs(t, { shown, views, changed, opened = false, waiting = 0, px = PANEL_PX, hovered = null,
-  agent = null, problems = null }, acts) {
-  const lit = opened ? STAR : shown, tabs = tabFit(px, [...views, STAR], [lit, STAR]);
+  agent = null, problems = null, star = true }, acts) {
+  const lit = opened ? STAR : shown, tabs = tabFit(px, [...views, ...(star ? [STAR] : [])], [lit, STAR]);
   return h_flex().id("dock-head").size_full().py(TABS_PAD).px(TABS_SIDE).gap(TAB_GAP).items_center()
     .overflow_hidden().border_b(1).border_color(t.border)
     .children(MARKS.filter(([id]) => tabs.includes(id)).map(([id, name, word]) => viewTab(t, id, {
@@ -144,16 +146,16 @@ export function dockTabs(t, { shown, views, changed, opened = false, waiting = 0
 }
 
 /** The dock's tabs as the layout shows them now: the view the space chose, the Chats list over it while it shows,
- * Agent's tip with the name of the agent its panel shows here, the ✦ with the chats waiting on you. */
+ * Agent's tip with the name of the agent its panel shows here, the ✦ (unless hidden) with the chats waiting on you. */
 export function liveDockTabs(t, cx) {
   const root = layout(), { github, changed } = tabsState();
   return dockTabs(t, { shown: shownView(root, github, chosenView()), views: shownPanels(root, github), changed,
-    opened: chatsShown(), waiting: waiting(), px: panelPx(root) ?? PANEL_PX,
+    opened: chatsShown(), waiting: waiting(), px: panelPx(root) ?? PANEL_PX, star: starShown(root),
     agent: programs(cx)[agentHere().agent] ?? null, problems: problemsHere() },
   { pick: (/** @type {string} */ panel) => pickPanel(panel), chats: () => toggleChats() });
 }
 
-/** More's menu in MENUS under its button (BOUNDS): CHATS' own first while Chats shows (Show archived), the views with
+/** More's menu in MENUS under BOUNDS: CHATS' own first while Chats shows (Show archived), the views and Chats with
  * their ✓, Close or Show terminal (the rail's toggle), About herdr-fold (Settings at About; Settings: sidebar, Cmd+,).
  * @param {import("./menus.js").Menus} menus @param {any} bounds @param {import("./menus.js").Item | null} [chats] */
 export function openMore(menus, bounds, chats = null) {
@@ -358,12 +360,12 @@ export function openAgentPanel({ section = null, row = null, agent = null, look 
 }
 
 /** The dock's rail: the SHOWN views (else all, Issues on GITHUB only; Changes' count CHANGED), a named square each, a
- * press floating it, lit while FLOATING; Agent's dot (PROBLEMS); the ✦ (WAITING's dot) opening the dock on its list;
+ * press floating it, lit while FLOATING; Agent's dot (PROBLEMS); the ✦ if STAR (WAITING's dot), opening its list;
  * the TERMINAL (none: off) lit while under the centre (BOTTOM). @param {any} tabs @param {string | null} terminal */
-export function rail(t, { github, changed, waiting = 0 }, terminal, shown = /** @type {any} */ (null), bottom = false,
-  problems = null, floating = null) {
-  const on = (/** @type {string} */ panel) => panel === "terminal" || panel === STAR || (shown ? shown.includes(panel)
-    : panel !== "issues" || github);
+export function rail(t, { github, changed, waiting = 0, star = true }, terminal, shown = /** @type {any} */ (null),
+  bottom = false, problems = null, floating = null) {
+  const on = (/** @type {string} */ panel) => panel === "terminal" || (panel === STAR ? star : shown
+    ? shown.includes(panel) : panel !== "issues" || github);
   return v_flex().id("panel-rail").size_full().items_center().pt(8).gap(12)
     .children(MARKS.filter(([panel]) => on(panel)).map(([panel, name, word]) => {
       const off = panel === "terminal" && !terminal, lit = panel === "terminal" ? !off && bottom : panel === floating;
@@ -380,10 +382,10 @@ export function rail(t, { github, changed, waiting = 0 }, terminal, shown = /** 
     }));
 }
 
-/** The rail as the layout shows it now: the panels shown, the chats waiting, the tab's TERMINAL and whether it shows
- * under the centre, the view floating beside it. @param {string | null} terminal */
-export const liveRail = (t, terminal) => rail(t, { ...tabsState(), waiting: waiting() }, terminal,
-  shownPanels(layout(), tabsState().github), bottomShown(layout()), problemsHere(), floatingView())
+/** The rail as the layout shows it now: the panels shown (the ✦ unless hidden), the chats waiting, the tab's TERMINAL
+ * and whether it shows under the centre, the view floating beside it. @param {string | null} terminal */
+export const liveRail = (t, terminal) => rail(t, { ...tabsState(), waiting: waiting(), star: starShown(layout()) },
+  terminal, shownPanels(layout(), tabsState().github), bottomShown(layout()), problemsHere(), floatingView())
   .on_size_change((size) => {                 // the rail's height, a float's tallest (floatMax)
     if (Math.round(size.height) !== shared(RAIL_PX)) setShared(RAIL_PX, Math.round(size.height));
   });

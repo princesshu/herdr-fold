@@ -6,6 +6,45 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
+The whole environment `herdr-fold 0.6.0` and its plugins `herdr-fold.sidebar 0.6.0`, `herdr-fold.sessions-view 0.6.0`
+and `herdr-fold.spaces 0.6.0`, with herdr-fold's mod for herdr's desktop app.
+
+### Added
+
+- Usage has `5h limit` and `Week limit` periods where an account tells its windows: an account a block with its
+  agent's own percent, a model's own week beside it, the window's start, reset, tokens and API value, and its chats by
+  their share of that value (each message at its model's prices).
+- A chat in Usage unfolds to the files it read and wrote, in every period's Chats too: reads, ~ tokens counted on every
+  later message while in the context, its share of the chat, and Other; Codex's estimated from its commands and
+  apply_patch.
+- A long chats list in Usage (Chats, each limit window's) shows its first 10, then one row with what the rest cost or
+  took of the window (`23 more chats · ~$4.10`), which unfolds them in place; an unfolded chat's files fold the same
+  way past 10, Other last.
+- `Filter chats` in Usage narrows every chats list by a chat's name or space; every match shows, and the heads say how
+  many (`3 of 41 chats`). In the TUI, typing starts it (or `/` first), Esc clears it.
+- The Agent panel's Usage row: a 5h or week figure opens Usage on that account and window (the TUI: a click, or → and
+  Enter; the app: a press, its tip saying where).
+
+### Changed
+
+- More (⋯) lists Chats after the views in both clients, checked while its sparkle is in the row: unchecked, the
+  sparkle leaves the row and the rail in every tab (its list closing), and a check or Cmd + Shift + R brings it back;
+  one view still always stays, and the app's Restore panels brings the sparkle back too.
+- The TUI's Usage view: ↑ ↓ choose a chat or a file, Enter unfolds a chat or opens a file's preview, Page Up and Page
+  Down scroll.
+
+### Fixed
+
+- The TUI's right column keeps its chosen width when the dock is folded and opened: herdr's own sidebar or the
+  window changing width right after no longer counts as a drag, a narrow window no longer overwrites the width, and a
+  column dragged under its row still folds to the rail.
+- The TUI's dock opens on the first press of « or Cmd + Option + B, even while a fold is still going round the tabs: a
+  tab not in front no longer takes another tab's fold for a drag and folds everything again.
+- The TUI's dock opens in one step: its terminal takes its place before the column widens, and a resized sidebar is
+  painted over instead of cleared, so the column no longer flickers at every opening.
+
 ## [0.5.0] - 2026-12-06
 
 The whole environment `herdr-fold 0.5.0` and its plugins `herdr-fold.sidebar 0.5.0`, `herdr-fold.sessions-view 0.5.0`
@@ -696,7 +735,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.6.0
 [0.5.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.5.0
 [0.4.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.4.2
 [0.4.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.4.1

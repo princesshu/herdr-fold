@@ -36,6 +36,19 @@ class Logic(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout[-2000:] + out.stderr[-2000:])
 
     @unittest.skipUnless(shutil.which("node"), "no Node")
+    def test_the_styleguides_usage_words_are_every_one_core_gives(self):
+        """The styleguide's report (REPORT_WORDS) has each word core's report hands both clients, so no specimen draws
+        `undefined` where a word is missing (agents-usage-report, 2026-12-07)."""
+        with open(os.path.join(PACKAGE, "core", "report.py"), encoding="utf-8") as f:
+            text = f.read()
+        start = end = text.index('"words": {') + len('"words": {')
+        while text[start:end].count("{") >= text[start:end].count("}"):
+            end += 1                                    # to the dict's own closing brace
+        core = text[start:end]
+        with open(os.path.join(MOD, "styleguide.js"), encoding="utf-8") as f:
+            guide = re.search(r"const REPORT_WORDS = \{(.*?)\};", f.read(), re.S).group(1)
+        self.assertEqual(set(re.findall(r'"(\w+)": ', core)) - set(re.findall(r"\b(\w+): ", guide)), set())
+
     def test_a_files_icon_is_the_sidebars(self):
         """The mod picks a file's icon as the sidebar picks its glyph (core/icons.py's file_type, icon), from the tables
         tools/build.py copies into it: Catppuccin Icons' file, which tools/icons.py fetched."""
@@ -252,7 +265,7 @@ class Shape(unittest.TestCase):
         self.assertLess(end.index('"bar-more", "ellipsis"'), end.index("panelToggle("))
         self.assertIn('const STAR = "chats";', panel)
         dock = panel[panel.index("export function dockTabs"):panel.index("export function liveDockTabs")]
-        self.assertIn("tabFit(px, [...views, STAR], [lit, STAR])", dock)  # the views, then the ✦
+        self.assertIn("tabFit(px, [...views, ...(star ? [STAR] : [])], [lit, STAR])", dock)  # the views, then the ✦
         railed = re.findall(r'\[("\w+"|STAR), "([\w-]+)", "\w+"\]', panel[panel.index("const MARKS"):])[:7]
         self.assertEqual(railed, [('"files"', "files"), ('"search"', "search"), ('"changes"', "git-branch"),
                                   ('"issues"', "circle-dot"), ('"agent"', "bot"), ("STAR", "sparkle"),

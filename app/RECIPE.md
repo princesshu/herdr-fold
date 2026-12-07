@@ -135,17 +135,17 @@ view, and twelve themes.
   Set up again, Remove… and Look around from here…, each `./machines.sh` in a terminal tab on this Mac; Refresh logs in
   to each machine, on its press alone.
 - A tab shows its view; each space keeps its own, a new one starting on Files, Issues coming back on GitHub. More shows
-  or hides each view (one always stays), closes or shows the tab's terminal (Close terminal, Show terminal) and opens
-  Settings at About; the sidebar's Settings and Cmd + , open the one Settings (General: agents open in a chat or a
-  terminal; Notifications: an agent waiting on you, and Sound, off by default; About: the version, the update check,
-  What's new; under Application the app's own sections, each opening the app's Settings there; a newer herdr-fold is the
-  status bar's item); » at the tab bar's end folds the dock to a rail of icons, the views, Chats, then the terminal, and
-  « in the same place opens it again; a press floats a view beside the rail, its icon lit (pressed again, Esc, × or a
-  press beside it closes it; another icon, « or More closes it and acts at once; Esc in its field is the view's first),
-  as tall as last dragged, Chats opens the dock on its list, as the TUI's rail does, and Terminal shows or hides the
-  tab's terminal under the tab, lit while it shows. Let go after a drag, a side under 160 px is its rail, and a rail
-  dragged 24 px wider opens. The left sidebar folds the same way, to Spaces, its toggle in its head over the rail; both
-  rails on the side's level.
+  or hides each view (one always stays) and Chats, closes or shows the tab's terminal (Close terminal, Show terminal)
+  and opens Settings at About; the sidebar's Settings and Cmd + , open the one Settings (General: agents open in a chat
+  or a terminal; Notifications: an agent waiting on you, and Sound, off by default; About: the version, the update
+  check, What's new; under Application the app's own sections, each opening the app's Settings there; a newer herdr-fold
+  is the status bar's item); » at the tab bar's end folds the dock to a rail of icons, the views, Chats, then the
+  terminal, and « in the same place opens it again; a press floats a view beside the rail, its icon lit (pressed again,
+  Esc, × or a press beside it closes it; another icon, « or More closes it and acts at once; Esc in its field is the
+  view's first), as tall as last dragged, Chats opens the dock on its list, as the TUI's rail does, and Terminal shows
+  or hides the tab's terminal under the tab, lit while it shows. Let go after a drag, a side under 160 px is its rail,
+  and a rail dragged 24 px wider opens. The left sidebar folds the same way, to Spaces, its toggle in its head over the
+  rail; both rails on the side's level.
 - Keys (`layout:herdr-fold`): Cmd + Shift + G Changes, Cmd + Shift + F Search, Cmd + Shift + I Issues, each shown, the
   dock opened; Cmd + Shift + C commit and push, Cmd + Shift + R Chats and back, Cmd + Shift + U mark the agent unread,
   Cmd + N a new agent (a chat, as +), Cmd + , Settings, Cmd + B the left sidebar folded or opened (never hidden), Cmd +

@@ -50,6 +50,7 @@ def newest_first(paths):
     return [path for _, path in sorted(found, key=lambda pair: pair[0], reverse=True)]
 
 
+PATCHED = re.compile(r"^\*\*\* (?:Add|Update) File: (.+?)\s*$", re.M)    # apply_patch's files, added or changed
 SUBAGENTS = os.path.join("*", "subagents", "agent-*")   # chat_files()' SESSION for a Claude chat's subagents' files
 
 

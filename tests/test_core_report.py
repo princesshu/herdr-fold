@@ -24,6 +24,7 @@ DAY = 86400
 NOW = 1794484800                # Thursday, 12 November 2026, 12:00 UTC
 SESSION, OTHER, THREAD = made.SESSION, made.OTHER, made.THREAD
 WORK = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f"         # a chat of Claude's second account
+DOCS, PAGE = "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a", "6f7a8b9c-0d1e-4f2a-8b3c-4d5e6f7a8b9c"    # in a window
 LUMEN, HARBOR, TIDEPOOL = "/Users/dev/lumen-api", "/Users/dev/harbor-web", "/Users/dev/tidepool"
 OPUS, HAIKU, GPT, REVIEW = "claude-opus-5-5", "claude-haiku-5-5", "gpt-6-astra", "codex-auto-review"
 AGENTS = [{"key": "claude", "name": "Claude", "plan": "Max"}, {"key": "codex", "name": "Codex", "plan": "API key"}]
@@ -107,10 +108,15 @@ class Periods(Used):
     def test_the_filters_are_named_once_for_both_clients(self):
         found = self.report()["filters"]
         self.assertEqual(found["periods"], [{"id": "today", "label": "Today"}, {"id": "7d", "label": "7 days"},
-                                            {"id": "30d", "label": "30 days"}, {"id": "month", "label": "November"}])
+                                            {"id": "30d", "label": "30 days"}, {"id": "month", "label": "November"},
+                                            {"id": "five_hour", "label": "5h limit"},
+                                            {"id": "week", "label": "Week limit"}])
+        # Codex on an API key tells no window: picked alone, the calendar's periods alone
         self.assertEqual(found["agents"], [{"id": None, "label": "All agents"}, {"id": "claude", "label": "Claude"},
                                            {"id": "codex", "label": "Codex"}])
         self.assertEqual(found["spaces"], "All spaces")
+        self.assertEqual([one["id"] for one in self.report(agent="codex")["filters"]["periods"]],
+                         ["today", "7d", "30d", "month"])
 
     def test_a_day_is_this_machines_across_the_utc_date_line(self):
         # Auckland is 13 hours ahead in November: 12:00 UTC on the 12th is 1 AM on the 13th there, and the 13th
@@ -547,6 +553,143 @@ class Reads(Used):
         self.assertEqual(self.cell(self.report(), "Tokens")["text"], "3.1M")      # the number rule, words.py's
 
 
+class Windows(Used):
+    """Claude's 5 h window from 8:24 to 13:24 on the 12th, its week since the 8th at noon, Fable's own week: two chats
+    in the 5 h, on Opus and on Haiku; Codex on an API key tells none."""
+
+    def setUp(self):
+        super().setUp()
+        self.write(".local/state/herdr-fold/limits/claude.json", json.dumps({
+            "five_hour": {"used": 64, "resets": NOW + 5040}, "week": {"used": 38, "resets": NOW + 4 * DAY},
+            "models": [{"name": "Fable", "used": 24, "resets": NOW + 4 * DAY}], "at": NOW - 60}))
+        self.session(said("msg_10", at(12, 8, 10), input=1_000_000) + said("msg_11", at(12, 8, 30), input=100_000)
+                     + said("msg_12", at(12, 10), output=1_000), session=DOCS)
+        self.write(f".claude/projects/-Users-dev-harbor-web/{PAGE}.jsonl",
+                   said("msg_13", at(12, 9, 15), model=HAIKU, session=PAGE, folder=HARBOR, input=500_000))
+        tokens.index(self.state, self.home)
+
+    def test_a_window_is_a_block_an_account_its_chats_by_their_share_of_its_value(self):
+        # from 8:24 alone (msg_10 at 8:10 not in it): Opus's $1.05 against Haiku's $0.50, though Haiku's chat has
+        # five times the tokens; the head's percent the agent's own, Fable's week beside it
+        found = self.report("five_hour")
+        self.assertEqual((found["period"]["id"], found["period"]["label"], found["none"]), ("five_hour", "5h limit",
+                                                                                          None))
+        claude, codex = found["windows"]
+        self.assertEqual((claude["name"], claude["plan"], claude["none"], claude["tokens"], claude["line"]),
+                         ("Claude", "Max plan", None, 601_000, "601k tokens · ~$1.55 API value"))
+        self.assertAlmostEqual(claude["value"], 1.55)
+        self.assertEqual((claude["meter"]["label"], claude["meter"]["text"], claude["meter"]["level"]),
+                         ("5h", "64%", "warn"))
+        self.assertEqual([(one["label"], one["text"]) for one in claude["models"]], [("Fable", "24%")])
+        self.assertEqual((claude["since"], claude["resets"]), (
+            {"at": NOW - 4 * 3600 + 24 * 60, "words": "since {time}"}, {"at": NOW + 5040, "words": "resets {time}"}))
+        self.assertEqual([(one["session"], one["tokens"], one["share"]) for one in claude["chats"]],
+                         [(DOCS, 101_000, 68), (PAGE, 500_000, 32)])
+        self.assertEqual(codex, {"account": "codex", "agent": "codex", "name": "Codex", "plan": "API key",
+                                 "none": "tells no limit windows"})
+        self.assertTrue(found["words"]["foot"].startswith("Share is of the account's window by API value"))
+        self.assertEqual((found["months"], found["csv_name"]), ([], "herdr-fold usage 5h limit 2026-11-12.csv"))
+
+    def test_the_week_from_its_own_start(self):
+        found = self.report("week")
+        claude = found["windows"][0]
+        self.assertEqual((claude["meter"]["label"], claude["since"]["words"], claude["resets"]["words"]),
+                         ("wk", "since {day} {time}", "resets {day} {time}"))
+        self.assertEqual({one["session"] for one in claude["chats"]}, {SESSION, DOCS, PAGE})
+
+    def test_an_account_that_tells_no_window_falls_back_to_the_opening_period(self):
+        found = self.report("five_hour", agent="codex")
+        self.assertEqual((found["period"]["id"], found["windows"]), (report.PERIOD, None))
+        self.assertEqual(self.report("five_hour", agents=[AGENTS[0], {**AGENTS[1], "plan": "Pro"}])["windows"][1][
+            "none"], usage.UNTOLD)                                  # on a plan with no reading: not told
+
+    def test_a_window_with_no_price_says_its_tokens_alone(self):
+        claude = report.report(self.state, self.home, "five_hour", None, None, NOW, agents=AGENTS, table={
+            **TABLE, "models": {}})["windows"][0]
+        self.assertEqual((claude["value"], claude["line"], claude["chats"][0]["share"]), (None, "601k tokens", None))
+
+    def test_a_chats_files_in_its_window(self):
+        self.session(said("msg_14", at(12, 10, 5)).replace(
+            '"content":[{"type":"text","text":"Done."}]',
+            '"content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"' + LUMEN + '/docs/api.md"}}]')
+            + jsonl({"type": "user", "timestamp": at(12, 10, 5), "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": "t1", "content": "x" * 4000}]}})
+            + said("msg_15", at(12, 10, 6), input=9_000), session=DOCS, mode="a")
+        tokens.index(self.state, self.home)
+        found = report.chat_files(self.state, self.home, "five_hour", "claude", DOCS, "claude", NOW)
+        self.assertEqual([(one["path"], one["reads"], one["tokens"]) for one in found["files"]],
+                         [("docs/api.md", 1, 1000)])
+        self.assertEqual(found["other"]["tokens"], 101_000 + 9_000 - 1000)
+        week = report.chat_files(self.state, self.home, "7d", "claude", DOCS, None, NOW)["other"]["tokens"]
+        self.assertEqual(week, 1_101_000 + 9_000 - 1000)            # the 7 days hold msg_10 too
+
+
+class Folds(Used):
+    """A long list shows its first ten rows, then one row that folds the rest; a filter finds a chat by its title or
+    space, any case."""
+
+    def test_a_list_folds_past_its_first_ten_never_for_one_row(self):
+        rows = [{"cost": 0.5, "tokens": 1000}] * 12 + [{"cost": None, "tokens": 2000}]
+        self.assertEqual(report.cut(rows, lambda rest: f"{len(rest)} more chats · {report.worth(rest)}"),
+                         {"after": 10, "words": "3 more chats · ~$1.00"})
+        self.assertIsNone(report.cut(rows[:11], report.worth))              # one row behind it: all shown
+        self.assertEqual(report.worth(rows[-1:]), "2.0k tokens")            # no price: its tokens
+        self.assertEqual(report.share_of([{"cost": 0.2}, {"cost": None}], 0.8), "25% of the window")
+
+    def test_the_reports_chats_and_a_windows_fold_their_rest_with_what_it_cost(self):
+        # twelve chats of 10k to 120k input on Opus ($0.10 to $1.20) in the 5 h window, and so in the 7 days
+        self.write(".local/state/herdr-fold/limits/claude.json", json.dumps({
+            "five_hour": {"used": 64, "resets": NOW + 5040}, "at": NOW - 60}))
+        for n in range(12):
+            session = f"{n:08d}-0000-4000-8000-000000000000"
+            self.write(f".claude/projects/-Users-dev-lumen-api/{session}.jsonl",
+                       said(f"msg_fold_{n:02d}", at(12, 10, n), session=session, input=10_000 * (n + 1)))
+        tokens.index(self.state, self.home)
+        found = self.report()
+        rest = found["chats"][report.FIRST:]
+        self.assertEqual((found["count"], found["cut"]), (len(found["chats"]), {
+            "after": report.FIRST, "words": f"{len(rest)} more chats · {report.worth(rest)}"}))
+        claude = self.report("five_hour")["windows"][0]
+        self.assertEqual((claude["count"], claude["cut"]["words"]),
+                         (12, f"2 more chats · {round(100 * (0.10 + 0.20) / claude['value'])}% of the window"))
+
+    def test_a_chat_is_found_by_its_title_or_space_in_any_case(self):
+        row = next(one for one in self.report()["chats"] if one["session"] == SESSION)
+        self.assertEqual(row["find"], "fix the page past the last one lumen-api")
+        self.assertEqual([report.found_in(row, typed) for typed in ("PAGE", " lumen", "harbor", "")],
+                         [True, True, False, True])
+
+    def test_a_chats_files_fold_past_their_first_ten(self):
+        found = {"files": [{"tokens": 1000 * (20 - n)} for n in range(13)], "other": {"tokens": 0, "share": 0},
+                 "kept": True}
+        with mock.patch.object(report.files, "of", return_value=found):
+            folded = report.chat_files(self.state, self.home, "7d", "claude", SESSION, None, NOW)
+        self.assertEqual(folded["cut"], {"after": 10, "words": "3 more files · ~27.0k"})
+
+
+class Spanned(made.Home):
+    """A span from inside an hour: the index keeps hours, so that hour is read again by message."""
+
+    def test_a_span_that_starts_inside_an_hour_reads_that_hour_by_message(self):
+        # from 10:24: 10:00's files read again for 10:24 on alone; a file with nothing that hour is not, nor one
+        # the span does not keep
+        self.session(made.said("msg_01A", 10, output=1) + made.said("msg_01B", 30, output=2)
+                     + made.said("msg_01C", 5, hour=11, output=4))
+        self.rollout(made.meta() + made.turn(GPT) + made.record("resp_1", 40, output_tokens=8))
+        tokens.index(self.state, self.home)
+        index, since = tokens.load(self.state), made.TEN + 24 * 60
+        with mock.patch.object(report, "every", wraps=report.every) as read:
+            rows = sorted((row["hour"], row["output"], row["messages"], row["account"])
+                          for row in report.spanned(index, since, made.TEN + 2 * 3600))
+        self.assertEqual(rows, [(made.TEN, 2, 1, "claude"), (made.TEN, 8, 1, "codex"),
+                                (made.TEN + 3600, 4, 1, "claude")])
+        self.assertEqual(read.call_count, 2)
+        with mock.patch.object(report, "every", wraps=report.every) as read:
+            claude = report.spanned(index, since, made.TEN + 3600, lambda entry: entry["agent"] == "claude")
+        self.assertEqual(([(row["agent"], row["output"]) for row in claude], read.call_count), ([("claude", 2)], 1))
+        self.assertEqual(report.spanned(index, since, since + 60), [])                  # 10:24 to 10:25
+
+
 class Cli(Used):
     def run_cli(self, *args):
         out = io.StringIO()
@@ -573,10 +716,13 @@ class Cli(Used):
         self.assertEqual(set(found["limits"][0]) >= {"five_hour", "week"}, True)
         code, out = self.run_cli("csv", "7d", agents)
         self.assertEqual((code, out.split("\r\n")[0][:10]), (0, "day,agent,"))
+        code, out = self.run_cli("files", "7d", "claude", SESSION, "")
+        self.assertEqual((code, json.loads(out)["kept"]), (0, False))
 
     def test_what_it_cannot_take_is_refused_with_its_usage(self):
         for args in ((), ("report",), ("report", "year"), ("report", "7d", "gemini"), ("budget", "codex"),
-                     ("budget", "codex", "fifty"), ("dismiss", "codex"), ("csv",), ("report", "7d", "--agents=[")):
+                     ("budget", "codex", "fifty"), ("dismiss", "codex"), ("csv",), ("report", "7d", "--agents=["),
+                     ("files", "7d", "claude"), ("files", "year", "claude", SESSION)):
             with self.subTest(args=args):
                 self.assertEqual(self.run_cli(*args), (2, ""))
 

@@ -11,9 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from herdrlib import HERDR, PLUGIN_STATE  # noqa: E402
 import panes  # noqa: E402  the sidebar's, on the path herdrlib gives
 from named_files import LINES, folders, named, shown  # noqa: E402  the files' rules (core/named_files.py)
-import panels  # noqa: E402
 import preview  # noqa: E402
-import statefile  # noqa: E402
 from i18n import line, t  # noqa: E402
 from icons import icon  # noqa: E402
 from screen import after, icons_on  # noqa: E402
@@ -134,26 +132,15 @@ def output(pane):
 
 
 def open_found(h, found, root, pane, state_dir=PLUGIN_STATE):
-    """FOUND at its line: text in the user's editor (H: preview.Herdr), else in PANE's workspace's preview tab; a new
-    one gets the panes of the plugin's PANE's tab has, its sidebar's Files view the file chosen, its folders open."""
+    """FOUND at its line: text in the user's editor (H: preview.Herdr), else in PANE's workspace's preview tab
+    (preview.show_file())."""
     info = h.call("pane", "get", pane)["pane"]
     place = root if found.path.startswith(root.rstrip(os.sep) + os.sep) else os.path.dirname(found.path)
     argv = preview.editable(found.path, place) and preview.editor(found.line)
     if argv:
         return preview.open_editor(h, info["workspace_id"], place, found.path, argv)
-    kinds = panels.present(h.call("pane", "list").get("panes") or []).get(info["tab_id"]) or set(panels.KINDS)
-    opened, up = [], os.path.dirname(found.path)
-    while up != place and up.startswith(place):
-        opened.insert(0, up)
-        up = os.path.dirname(up)
-    seed = {"show": "files", "selected": found.path, "expanded": opened}
-
-    def lay_out(tab):
-        statefile.write(preview.seed_file(state_dir, tab), seed)
-        panes.bring(h.call, tab, kinds, state_dir)
-
-    preview.open_preview(h, info["workspace_id"], place, preview.file_spec(place, found.path, found.line), state_dir,
-                         lay_out, info["tab_id"])
+    return preview.show_file(h, info["workspace_id"], info["tab_id"], place, found.path, found.line, state_dir,
+                             panes.bring)
 
 
 def main():

@@ -1,17 +1,21 @@
 // @ts-check
-// The Agents tab's Usage (usage.html's Riport): the filters, the summary row, each day by model, a month against its
-// budget, the projects, two tables. The figures and words are core's (report.py), the marks' places report.js's.
+// The Agents tab's Usage (usage.html's Riport): the filters, the summary, each day, a month, the projects, two tables;
+// a window's blocks (analysis.html#usage-windows), a chat unfolding to its files. Core's words (report.py).
 import { div, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, Popover, ScrollHandle } from "gpui-base";
 import { home, notify, readTextFile, spaces, writeTextFile } from "herdr";
-import { reopenChat } from "./chats.js";
+import { FILTER, reopenChat } from "./chats.js";
 import { AGENT_STATE, REPORT, TOKENS } from "./helper.js";
-import { toneInk, usageAgents } from "./layers.js";
-import { said } from "./logic.js";
+import { levelFill, levelInk, toneInk, usageAgents } from "./layers.js";
+import { fileIcon, said } from "./logic.js";
 import { listNote, panelRow, panelSurface } from "./menus.js";
-import { actButton, BUTTON, icon, PAD, savePanel, segmented, spinner, swatch } from "./parts.js";
-import { amountTyped, axisLabels, budgetRows, chatCells, columns, indexed, markedRow, modelCells, monthLine, PERIOD,
-  projectBars, reportArgs, summaryCells, ticks, tipFor } from "./report.js";
+import { actButton, agentMark, BUTTON, field, fileMark, icon, PAD, savePanel, segmented, spinner, swatch }
+  from "./parts.js";
+import { showPreview } from "./preview.js";
+import { amountTyped, axisLabels, budgetRows, chatCells, chatKey, columns, fileRows, filesArgs, foundWords, indexed,
+  listed, markedRow, modelCells, monthLine, PERIOD, previewOf, projectBars, reportArgs, summaryCells, ticks, tipFor,
+  windowCells } from "./report.js";
+import { format, written } from "./timeline.js";
 
 const POLL = 60000;                // ms between two reads while it shows
 const AGENTS_EVERY = 300000;       // ms the agents' plans are kept before they are asked again
@@ -33,9 +37,14 @@ const SET_BUDGET = "Set a budget…";          // the month card's button while 
 const LIST = 240;                  // px: the scope's list
 // px: the tables' columns after the first, in core's order (report.py's COLUMNS); the first takes the rest
 const CHATS = [110, 56, 52, 60, 52, 104], MODELS = [150, 70, 90, 90, 70, 110];
+const WINDOW = [110, 110, 52, 60, 52];   // px: a window's chats' columns after the first (core's COLUMNS.window)
+const FILES = [52, 60, 52];        // px: a file's reads, tokens and share, at a table's end
+const CHEVRON = 16, INDENT = 22;   // px: a chat's chevron, a file's row's indent from a row's start (16 and its gap)
+const LIMIT = 4;                   // px: a window's bar under its block's head
+const FIND = 200;                  // px: the chats' filter in the filters' row
 const FIRST = 160;                 // px a table's first column keeps at least
-const RIGHT = { chats: [false, false, true, true, true, true],
-  models: [false, true, true, true, true, true] };     // the columns of numbers, right-aligned
+const RIGHT = { chats: [false, false, true, true, true, true], models: [false, true, true, true, true, true],
+  window: [false, false, true, true, true], files: [true, true, true] };     // the columns of numbers, right-aligned
 
 /** What draw() takes besides the view's own state: the app's programs (their icons). @typedef {{ programs:
  * Record<string, any> }} Look */
@@ -83,6 +92,18 @@ export class UsageView {
     /** @type {number | null} */
     this.cursor = null;
     this.listPlaces = []; this.listScroll = null;
+    /** @type {Map<string, string | null>} the chats unfolded to their files (chatKey()), each its window's account */
+    this.unfolded = new Map();
+    /** @type {Map<string, any>} their files as core read them; absent while read */
+    this.files = new Map();
+    /** @type {Set<string>} the lists unfolded past their first rows: chats, window <account>, files <chat> */
+    this.more = new Set();
+    this.typed = "";                              // the chats' filter's words
+    this.find = InputState.new({ placeholder: FILTER });
+    this.find.on("change", (/** @type {any} */ _e, /** @type {any} */ cx) => {
+      this.typed = String(this.find.value()).trim();
+      cx.notify();
+    });
     this.scroll = ScrollHandle.new();
     this.still = false;                           // the styleguide's: nothing read, nothing pressed
   }
@@ -99,17 +120,18 @@ export class UsageView {
     const key = JSON.stringify([this.period, this.agent, this.folder, theme]);
     this.theme = theme;
     if (key !== this.key) {
-      Object.assign(this, { key, tip: null });
+      Object.assign(this, { key, tip: null, unfolded: new Map(), files: new Map(), more: new Set() });
       this.read(cx);
     }
     if (Date.now() - this.indexedAt > POLL) this.bringUp(cx);
   }
 
   /** SESSION's row asked for (Open in Usage, Usage ›): every space shown, every account (ACCOUNT's alone where given:
-   * an account's Open Usage), its row marked once read. @param {string | null} session
-   * @param {string | null} [account] */
-  ask(session, account = null) {
-    Object.assign(this, { marked: session, widened: false, agent: account, folder: null, revealed: false });
+   * an account's Open Usage), its row marked once read; on WINDOW's period where given (a window's figure pressed).
+   * @param {string | null} session @param {string | null} [account] @param {string | null} [window] */
+  ask(session, account = null, window = null) {
+    Object.assign(this, { marked: session, widened: false, agent: account, folder: null, revealed: false,
+      ...(window ? { period: window } : {}) });
   }
 
   /** The agents' plans asked of core where they are not known or old: an agent on an API key reads "spent". */
@@ -140,9 +162,15 @@ export class UsageView {
           Object.assign(this, { widened: true, period: "30d" });
           return void cx.notify();                // render asks for the longer period
         }
+        if (report.period?.id && report.period.id !== this.period) {    // a window no account in scope tells
+          this.period = String(report.period.id);                       // core answered its opening period
+          this.key = JSON.stringify([this.period, this.agent, this.folder, this.theme]);
+        }
         const same = !this.error && JSON.stringify(report) === JSON.stringify(this.report);
         Object.assign(this, { report, error: null });
+        for (const chat of this.unfolded.keys()) this.readFiles(chat, cx);
         const found = Boolean(this.marked) && markedRow(report.chats, this.marked) >= 0;
+        if (found && markedRow(report.chats, this.marked) >= (report.cut?.after ?? Infinity)) this.more.add("chats");
         if (found && !this.revealed) this.reveal = true;         // its table scrolled to, once
         if (!same || this.reveal) cx.notify();
       } catch (e) {
@@ -252,6 +280,53 @@ export class UsageView {
     });
   }
 
+  /** CHAT's files (an unfolded chat's, chatKey()) read by core in the period: drawn once read, a failure said in
+   * their place. @param {string} chat */
+  readFiles(chat, cx) {
+    const [agent, session] = chat.split(" "), period = this.period, account = this.unfolded.get(chat) ?? null;
+    cx.spawn(async (/** @type {any} */ cx) => {
+      let found;
+      try {
+        found = await this.core(REPORT, filesArgs(period, agent, session, account), home(), null);
+      } catch (e) {
+        found = { error: said(e) };
+      }
+      if (!this.unfolded.has(chat) || period !== this.period) return;
+      this.files.set(chat, found);
+      cx.notify();
+    });
+  }
+
+  /** A chat's ROW unfolded to its files (its window's ACCOUNT's), or folded. @param {any} row
+   * @param {string | null} account */
+  unfold(row, account, cx) {
+    const chat = chatKey(row);
+    if (this.unfolded.delete(chat)) this.files.delete(chat);
+    else {
+      this.unfolded.set(chat, account);
+      this.readFiles(chat, cx);
+    }
+    cx.notify();
+  }
+
+  /** The list FOLD unfolded past its first rows, or folded back. @param {string} fold */
+  fold(fold, cx) {
+    if (!this.more.delete(fold)) this.more.add(fold);
+    cx.notify();
+  }
+
+  /** A list's fold's row: its chevron, core's WORDS, a press unfolding or folding FOLD, IN from the row's start.
+   * @param {string} words @param {string} fold @param {string} id @param {number} [into] */
+  foldLine(t, words, fold, id, into = 0) {
+    return h_flex().id(id).h(28).flex_none().pl(PAD + into).pr(PAD).gap(6).items_center().text_size(12)
+      .text_color(t.muted).border_t_1().border_color(`${t.foreground}0d`)
+      .child(div().size(CHEVRON).flex_none().flex().items_center().justify_center()
+        .child(icon(this.more.has(fold) ? "chevron-down" : "chevron-right", 12)))
+      .child(div().min_w(0).truncate().child(words))
+      .when(!this.still, (e) => e.cursor_pointer().hover((/** @type {any} */ s) => s.bg(t.hover)
+        .text_color(t.foreground)).on_click((/** @type {any} */ _e, /** @type {any} */ cx) => this.fold(fold, cx)));
+  }
+
   /** A chat's ROW pressed: its chat shown as Chats shows one. @param {any} row */
   open(row, cx) {
     cx.spawn(async () => {
@@ -294,16 +369,18 @@ export class UsageView {
             .when(row.folder === this.folder, (e) => e.child(icon("check", 14).text_color(t.accent)))))));
   }
 
-  /** The view: HEAD (the tab's own, its scope and its two views) and the report's blocks in one column WIDE at most,
-   * scrolled together as usage.html's; in the blocks' place what it says instead (loading, the read's failure,
-   * nothing used). The table of a row asked for is scrolled to. @param {any} head */
-  draw(t, head) {
+  /** The view: HEAD (the tab's own) and the report's blocks in one column WIDE at most, scrolled together; what it
+   * says instead in their place (loading, a failure, nothing used); a row asked for scrolled to. PROGRAMS: their icons.
+   * @param {any} head @param {Record<string, any>} [programs] */
+  draw(t, head, programs = {}) {
     const report = this.report;
     const say = (/** @type {string} */ words, bad = false) => div().flex_none().text_size(12)
       .text_color(bad ? toneInk(t, "bad") : t.muted).child(words);
     const blocks = [head, ...(!report ? [this.error ? say(`Couldn't read the usage: ${this.error}`, true)
       : say("Loading usage…")] : [this.filters(t, report), ...(report.none ? [say(this.indexing?.left
-      ? "Reading chats…" : report.none)] : this.blocks(t, report)), this.foot(t, report)])];
+      ? "Reading chats…" : report.none)] : report.windows ? report.windows.map((/** @type {any} */ block,
+        /** @type {number} */ n) => this.window(t, report, block, n, programs)) : this.blocks(t, report)),
+      this.foot(t, report)])];
     if (this.reveal && report && !report.none) {
       this.scroll.scroll_to_item(blocks.length - 3);          // the chats' table: before Models and the foot
       Object.assign(this, { reveal: false, revealed: true });
@@ -335,6 +412,7 @@ export class UsageView {
       .child(segmented(t, "usage-period", periods, report.period.id, (value, cx) => this.pick("period", value, cx)))
       .child(segmented(t, "usage-agent", agents, this.agent ?? "", (value, cx) => this.pick("agent", value || null,
         cx)))
+      .child(field(t, "usage-filter", this.find).w(FIND).h(BUTTON))
       .child(div().flex_1())
       .when(Boolean(this.indexing?.left) && !report.none, (e) => e.child(h_flex().flex_none().gap(6).items_center()
         .text_size(11).text_color(t.muted).child(spinner(t)).child("Reading chats…")))
@@ -514,17 +592,18 @@ export class UsageView {
           .child(div().flex_none().whitespace_nowrap().child(row.text))))));
   }
 
-  /** A table: TITLE, core's NOTE (none: ""), HEADS (WIDTHS after the first, numbers RIGHT), ROWS; scrolled sideways
+  /** A table: TITLE, NOTE, HEADS (WIDTHS after the first, numbers RIGHT, the first INDENT in), ROWS; scrolled sideways
    * when narrow. @param {string} id @param {string} title @param {string} note @param {string[]} heads
-   * @param {number[]} widths @param {boolean[]} right @param {any[]} rows */
-  table(t, id, title, note, heads, widths, right, rows) {
+   * @param {number[]} widths @param {boolean[]} right @param {any[]} rows @param {number} [indent] */
+  table(t, id, title, note, heads, widths, right, rows, indent = 0) {
     const least = FIRST + widths.reduce((sum, w) => sum + w, 0) + 2 * PAD + widths.length * 8;
     return this.card(t, id).overflow_hidden()
       .child(h_flex().h(36).flex_none().px(PAD).gap(PAD).items_center().border_b_1().border_color(t.border)
         .child(div().flex_1().min_w(0).truncate().font_semibold().child(title))
         .child(div().flex_none().text_size(12).text_color(t.muted).child(note)))
       .child(div().id(`${id}-columns`).w_full().overflow_x_scrollbar().child(v_flex().w_full().min_w(least)
-        .child(this.line(t, heads.map((head) => div().truncate().child(head)), widths, right).h(28).text_size(11)
+        .child(this.line(t, heads.map((head, n) => div().truncate().when(n === 0, (e) => e.pl(indent)).child(head)),
+          widths, right).h(28).text_size(11)
           .text_color(t.muted).border_b_1().border_color(t.border))
         .children(rows)));
   }
@@ -545,27 +624,134 @@ export class UsageView {
       .when(Boolean(word), (e) => e.child(div().text_color(t.muted).child(word)));
   }
 
-  /** Chats (usage.html's): a row a chat, the costliest first, its models as their colors' marks; the row asked for
-   * on the chosen fill; a press opens its chat, its tip its cost and cache share a turn. @param {any} report */
+  /** Chats (usage.html's): a row a chat, the costliest first, its chevron unfolding its files under it, its models
+   * as their colors' marks; the row asked for on the chosen fill; a press opens its chat, its tip its cost and cache
+   * share a turn. @param {any} report */
   chats(t, report) {
     const marked = markedRow(report.chats, this.marked), words = report.words;
-    const rows = report.chats.map((/** @type {any} */ row, /** @type {number} */ n) => {
+    const shown = listed(report.chats, report.cut, this.typed, this.more.has("chats"));
+    const rows = shown.flatMap((/** @type {any} */ row, /** @type {number} */ n) => {
+      if (row === null) return [this.foldLine(t, report.cut.words, "chats", "usage-chats-more")];
       const cell = chatCells(row, words), none = (/** @type {string} */ text) => div().text_color(t.muted)
         .child(text);
-      return this.line(t, [div().truncate().child(cell.title), div().truncate().child(cell.space),
+      return [this.line(t, [this.titled(t, row, cell.title, null), div().truncate().child(cell.space),
         h_flex().gap(2).children(cell.models.map((/** @type {string} */ color) => div().w(6).h(12).rounded_xs()
           .bg(color))),
         cell.turns, cell.tokens, cell.cache,
         cell.kind ? this.figure(t, cell.cost, cell.kind) : none(cell.cost)], CHATS, RIGHT.chats)
         .id(`usage-chat-${n}`).h(32).when(n > 0, (e) => e.border_t_1().border_color(`${t.foreground}0d`))
-        .when(n === marked, (e) => e.bg(t.selected))
+        .when(row === report.chats[marked], (e) => e.bg(t.selected))
         .tooltip(row.tip || cell.title)
         .when(!this.still, (e) => e.cursor_pointer().hover((/** @type {any} */ s) => s.bg(t.hover))
-          .on_click((/** @type {any} */ _e, /** @type {any} */ cx) => this.open(row, cx)));
+          .on_click((/** @type {any} */ _e, /** @type {any} */ cx) => this.open(row, cx))),
+      ...this.fileLines(t, row, words, `usage-chat-${n}`)];
     });
-    return this.table(t, "usage-chats", words.chats, words.chats_note, report.columns.chats, CHATS, RIGHT.chats,
-      [...rows, ...(report.more > 0
-        ? [listNote(t, `${report.more} more`, false, PAD).pt(8)] : [])]);
+    const note = this.typed ? `${words.chats_note} · ${foundWords(words, shown.length, report.count)}`
+      : words.chats_note;
+    return this.table(t, "usage-chats", words.chats, note, report.columns.chats, CHATS, RIGHT.chats,
+      [...rows, ...(report.more > 0 && (this.more.has("chats") || !report.cut)
+        ? [listNote(t, `${report.more} more`, false, PAD).pt(8)] : [])], CHEVRON + 6);
+  }
+
+  /** A chat's first cell: its chevron (a press unfolds its files, or folds them; ACCOUNT its window's), its TITLE.
+   * @param {any} row @param {string} title @param {string | null} account */
+  titled(t, row, title, account) {
+    const open = this.unfolded.has(chatKey(row));
+    return h_flex().min_w(0).gap(6).items_center()
+      .child(div().id(`usage-fold-${chatKey(row)}`).size(CHEVRON).flex_none().flex().items_center().justify_center()
+        .rounded(4).text_color(t.muted).child(icon(open ? "chevron-down" : "chevron-right", 12))
+        .when(!this.still, (e) => e.cursor_pointer().hover((/** @type {any} */ s) => s.bg(t.raised)
+          .text_color(t.foreground)).on_click((/** @type {any} */ _e, /** @type {any} */ cx) => {
+          cx.stop_propagation();
+          this.unfold(row, account, cx);
+        })))
+      .child(div().min_w(0).truncate().child(title));
+  }
+
+  /** The rows under the chat ROW while unfolded (fileRows()): each file its kind's icon and path, its reads, ~ its
+   * tokens and its share at the table's end, a press its preview; then Other; a chat that keeps no tool output says
+   * so; while read, a spinner; its read's failure in red. @param {any} row @param {any} words @param {string} id */
+  fileLines(t, row, words, id) {
+    const chat = chatKey(row);
+    if (!this.unfolded.has(chat)) return [];
+    const answer = this.files.get(chat), lead = h_flex().h(28).flex_none().pl(PAD + INDENT).pr(PAD).gap(8)
+      .items_center().text_size(12);
+    if (!answer || answer.error) {
+      return [lead.id(`${id}-files`).text_color(answer ? toneInk(t, "bad") : t.muted)
+        .when(!answer, (e) => e.child(spinner(t))).child(answer ? `Couldn't read its files: ${answer.error}`
+          : "Reading files…")];
+    }
+    const fold = `files ${chat}`;
+    return fileRows(answer, words, this.more.has(fold)).map((one, n) => (one.kind === "more"
+      ? this.foldLine(t, one.path, fold, `${id}-file-${n}`, INDENT)
+      : one.kind === "none" ? lead.id(`${id}-file-${n}`).text_color(t.muted).child(one.path)
+      : this.line(t, [h_flex().min_w(0).gap(6).items_center().pl(INDENT)
+        .when(one.kind === "file", (e) => e.child(fileMark(fileIcon(one.path.split("/").pop() ?? ""))))
+        .child(div().min_w(0).truncate().text_color(one.kind === "file" ? t.foreground : t.muted).child(one.path))
+        .when(Boolean(one.note), (e) => e.child(div().min_w(0).truncate().text_color(t.muted).child(one.note))),
+      div().text_color(one.dim ? t.muted : t.foreground).child(one.reads), one.tokens, one.share], FILES,
+      RIGHT.files).id(`${id}-file-${n}`).h(28)
+        .when(one.kind === "file" && !this.still, (e) => e.cursor_pointer().hover((/** @type {any} */ s) => s
+          .bg(t.hover)).tooltip(one.open).on_click(() => showPreview({ kind: "file", ...previewOf(one.open,
+          String(row.folder ?? "")), on: null })))));
+  }
+
+  /** An account's window (core's windows()): its icon, name, plan, the percent its agent tells and the models' weeks,
+   * its bar, start, reset, tokens, value, its chats by share; one that tells no window a line. @param {any} report
+   * @param {any} block @param {number} n @param {Record<string, any>} programs */
+  window(t, report, block, n, programs) {
+    const mark = agentMark(programs[block.agent], 16) ?? icon("bot", 16).text_color(t.muted);
+    const named = h_flex().min_w(0).gap(8).items_center().child(mark)
+      .child(div().flex_none().font_semibold().child(block.name))
+      .when(Boolean(block.plan), (e) => e.child(div().min_w(0).truncate().text_size(12).text_color(t.muted)
+        .child(block.plan)));
+    if (block.none) {
+      return h_flex().id(`usage-window-${n}`).w_full().h(44).flex_none().px(16).gap(PAD).items_center()
+        .rounded(10).border_1().border_color(t.border).bg(t.surface).child(named).child(div().flex_1())
+        .child(div().flex_none().text_size(12).text_color(t.muted).child(block.none));
+    }
+    const figure = (/** @type {any} */ one, /** @type {string} */ label, after = "") => h_flex().flex_none().gap(4)
+      .items_baseline().text_size(12).text_color(t.muted).child(label)
+      .child(div().font_semibold().when(Boolean(one.level), (e) => e.text_color(levelInk(t, one.level, t.surface)))
+        .child(one.text)).when(Boolean(after), (e) => e.child(after));
+    const used = Math.max(0, Math.min(100, block.meter.used ?? 0)), when = (/** @type {any} */ one) => {
+      const at = new Date(one.at * 1000);
+      return String(one.words).replace("{time}", written(at, "time")).replace("{day}", format(at, "EEE"));
+    };
+    const words = report.words, widths = WINDOW, right = RIGHT.window, fold = `window ${block.account}`;
+    const shown = listed(block.chats, block.cut, this.typed, this.more.has(fold));
+    const rows = shown.flatMap((/** @type {any} */ row, /** @type {number} */ m) => {
+      if (row === null) return [this.foldLine(t, block.cut.words, fold, `usage-window-${n}-more`)];
+      const cell = windowCells(row);
+      return [this.line(t, [this.titled(t, row, cell.title, block.account), div().truncate().child(cell.space),
+        h_flex().min_w(0).gap(6).items_center().when(Boolean(cell.color), (e) => e.child(swatch(cell.color)))
+          .child(div().min_w(0).truncate().child(cell.model)),
+        cell.turns, cell.tokens, div().font_medium().child(cell.share)], widths, right)
+        .id(`usage-window-${n}-chat-${m}`).h(32).border_t_1().border_color(`${t.foreground}0d`)
+        .tooltip(cell.title).when(!this.still, (e) => e.cursor_pointer().hover((/** @type {any} */ s) => s
+          .bg(t.hover)).on_click((/** @type {any} */ _e, /** @type {any} */ cx) => this.open(row, cx))),
+      ...this.fileLines(t, row, words, `usage-window-${n}-chat-${m}`)];
+    });
+    return this.card(t, `usage-window-${n}`).overflow_hidden()
+      .child(v_flex().flex_none().px(16).pt(PAD).pb(PAD).gap(8)
+        .child(h_flex().gap(PAD).items_center().child(named).child(div().flex_1())
+          .child(figure(block.meter, report.period.label, words.used))
+          .children((block.models ?? []).map((/** @type {any} */ one) => figure(one, one.label))))
+        .child(h_flex().h(LIMIT).w_full().flex_none().rounded_full().overflow_hidden().bg(t.raised)
+          .child(div().h_full().flex_basis(0).flex_grow(used).rounded_full().bg(levelFill(t, block.meter.level)))
+          .child(div().h_full().flex_basis(0).flex_grow(100 - used)))
+        .child(h_flex().gap(PAD).items_center().text_size(12).text_color(t.muted)
+          .child(div().min_w(0).truncate().child(`${when(block.since)} · ${when(block.resets)}`))
+          .child(div().flex_1()).child(div().flex_none().child(block.line))))
+      .child(block.chats.length ? div().id(`usage-window-${n}-columns`).w_full().overflow_x_scrollbar()
+        .child(v_flex().w_full().min_w(FIRST + widths.reduce((sum, w) => sum + w, 0) + 2 * PAD + widths.length * 8)
+          .child(this.line(t, report.columns.window.map((/** @type {string} */ name, /** @type {number} */ k) => div()
+            .truncate().when(k === 0, (e) => e.pl(CHEVRON + 6)).child(k === 0 && this.typed
+              ? `${name} · ${foundWords(words, shown.length, block.count)}` : name)), widths, right).h(28)
+            .text_size(11).text_color(t.muted).border_t_1().border_color(t.border))
+          .children(rows).when(block.more > 0 && (this.more.has(fold) || !block.cut), (e) => e.child(listNote(t,
+            `${block.more} more`, false, PAD).pt(8).pb(8))))
+        : div().flex_none().px(16).pb(PAD).text_size(12).text_color(t.muted).child(words.nothing));
   }
 
   /** Models (usage.html's): a row a model and agent, each kind of token, its cost with value or spent; one with no
@@ -583,8 +769,10 @@ export class UsageView {
     return this.table(t, "usage-models", report.words.models, "", report.columns.models, MODELS, RIGHT.models, rows);
   }
 
-  /** The foot (usage.html's .rfoot2): where the prices are from, 12 muted. @param {any} report */
+  /** The foot (usage.html's .rfoot2): where the prices are from (in a window, what Share is of), then how a file's
+   * tokens are estimated, 12 muted. @param {any} report */
   foot(t, report) {
-    return div().flex_none().text_size(12).text_color(t.muted).child(report.words.foot);
+    return v_flex().flex_none().gap(4).text_size(12).text_color(t.muted).child(report.words.foot)
+      .when(Boolean(report.words.method), (e) => e.child(report.words.method));
   }
 }

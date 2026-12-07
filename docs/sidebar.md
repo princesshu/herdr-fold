@@ -96,7 +96,9 @@ the rail.
 ## The Agent view
 
 Agent, the row's fifth button, shows what the agent in the tab starts with in the folder, changes a part of it from a
-form, and leads to the Usage view (`U`; Open Usage on one of an agent's accounts opens it on that account), the Runs
+form, and leads to the Usage view (`U`; Open Usage on one of an agent's accounts opens it on that account, a
+window's figure on its row, clicked or → and Enter, on that window: each account's chats by their share of it, a
+chat unfolding with Enter to the files it read), the Runs
 view (`r`: what the agents ran in the background) and the agent's
 graph as a tree in the preview tab (`g`). All of it, for both clients: [The agent's harness](harness.md). A rule's
 and a skill's row names the other agents that read its file before its tag (`OpenCode Copilot`, narrow `Codex +2`),
@@ -107,9 +109,10 @@ the add form ([Media
 services](harness.md#media-services)). What such a service made shows in the preview tab with where it came from
 ([Pictures, audio and video an agent made](usage.md#pictures-audio-and-video-an-agent-made)).
 
-![The Usage view over lumen-api's tab, 7 days of every agent: Claude on Max as API value with no charge on the plan,
-Codex on an API key spent, December against its $150 budget, the tokens, per day by model, by project and the
-chats](../assets/screenshots/tui-usage.webp)
+![The Usage view over lumen-api's tab on the 5h limit, every agent: Claude on Max at 64% of its 5 hours, Fable's week
+at 24%, since 00:12 and resetting at 05:12, its three chats by their share of the window, the API docs chat chosen and
+unfolded to the files it read and wrote (docs/api.md first) and Other; Codex on an API key telling no limit
+windows](../assets/screenshots/tui-usage.webp)
 
 ![The preview tab's graph on This chat: Claude's path numbered (Read · Edit · Write, then Bash), its cost and tokens,
 and each tool's calls; the sidebar's Agent view beside it](../assets/screenshots/tui-graph.webp)
@@ -201,22 +204,23 @@ app: − level + at the status row's start, `+` `-` `0` `1`, Ctrl + wheel, a dra
 ([its keys](keybindings.md#panes-and-tabs)).
 
 More at the row's end (or a right click on the row) lists the shown view's own lines first (the Agent view's Open Usage,
-Open Runs, Show graph, its ways to add a connector and Refresh; the open Chats list's Show archived), then the views,
-each with a ✓ while shown, as Adobe's Window menu: one unchecked leaves the row in every tab, and a check or its key
-brings it back; one view always stays. Below them it closes or shows back the tab's terminal and offers Restore panels
-while a pane is closed. Last, herdr-fold's own windows: Waiting for you… (on every machine) opens [Waiting for
+Open Runs, Show graph, its ways to add a connector and Refresh; the open Chats list's Show archived), then the views and
+Chats, each with a ✓ while on the row, as Adobe's Window menu: one unchecked leaves the row and the rail in every tab
+(Chats its list too), and a check or its key brings it back (Cmd + Shift + R Chats, with its list open); one view always
+stays, Chats never counting as it. Below them it closes or shows back the tab's terminal and offers Restore panels while
+a pane is closed. Last, herdr-fold's own windows: Waiting for you… (on every machine) opens [Waiting for
 you](#waiting-for-you); on this Mac, Machines… opens [the Machines view](#the-machines-view), Machines graph its tree in
-the preview tab; and Settings… herdr-fold's own Settings in herdr's popup, as the Herdr app's: its sections in a
-list at the left, General, Notifications and About (↑ ↓ or a click), the chosen one beside it, in a window of one size;
-it opens where it was last (at About while a newer version is out). General has Icons, Nerd Font or Plain marks (← → or
-a click): the one lit is in use, within a second in every tab's sidebar; `i` in Files switches it too. Notifications has
-"An agent waits on you", a box as every yes or no (Space, Enter or a click): herdr's own note at the bottom right, once
-per agent (`[ui.toast] delivery` in `~/.config/herdr/config.toml`, `herdr` or `off`, which herdr then reads again).
-About has herdr-fold's version and license, its author's name a link to their GitHub page, Up to date and when it looked
-or a newer version and how to get it, Check now, Check for updates automatically (Space), What's new (this version's
-part of the CHANGELOG in the preview tab; `Release notes ↗` in its place while a newer one is out) and Third-party
-notices (Tab and ← → choose, Enter presses). Its close button, Esc or a click outside closes it. While a newer version
-is out, More has a dot, in the accent, and Settings opens at About. The keys inside the sidebar are in its README.
+the preview tab; and Settings… herdr-fold's own Settings in herdr's popup, as the Herdr app's: its sections in a list at
+the left, General, Notifications and About (↑ ↓ or a click), the chosen one beside it, in a window of one size; it opens
+where it was last (at About while a newer version is out). General has Icons, Nerd Font or Plain marks (← → or a click):
+the one lit is in use, within a second in every tab's sidebar; `i` in Files switches it too. Notifications has "An agent
+waits on you", a box as every yes or no (Space, Enter or a click): herdr's own note at the bottom right, once per agent
+(`[ui.toast] delivery` in `~/.config/herdr/config.toml`, `herdr` or `off`, which herdr then reads again). About has
+herdr-fold's version and license, its author's name a link to their GitHub page, Up to date and when it looked or a
+newer version and how to get it, Check now, Check for updates automatically (Space), What's new (this version's part of
+the CHANGELOG in the preview tab; `Release notes ↗` in its place while a newer one is out) and Third-party notices (Tab
+and ← → choose, Enter presses). Its close button, Esc or a click outside closes it. While a newer version is out, More
+has a dot, in the accent, and Settings opens at About. The keys inside the sidebar are in its README.
 
 ## Colors and icons
 

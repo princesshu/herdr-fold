@@ -229,7 +229,8 @@ class Renderer:
         where a field takes the keys (it stands at the left edge of its cell and hides no letter), hidden otherwise."""
         lines = [self.line(row) for row in canvas.rows]
         full = self.previous is None or self.size != (canvas.width, canvas.height)
-        out = ["\x1b[0m\x1b[2J"] if full else []
+        # cleared for the first frame alone: a pane resized has every row painted over, never an empty frame between
+        out = ["\x1b[0m\x1b[2J"] if self.size is None else []
         for y, line in enumerate(lines):
             if full or self.previous[y] != line:
                 out.append(f"\x1b[{y + 1};1H{line}\x1b[0m")

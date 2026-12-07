@@ -493,6 +493,7 @@ class Layers:
         self.edit = None                      # the chosen item's form (agent_form.py's), or a rule's being added
         self.saving = None                    # the foot's words for the save asked of the family
         self.foot = None                      # the last save: {"words", "label", "undo": core's edits back, "of"}
+        self.meter = None                     # the window of the chosen Usage row the keys are on (→): five_hour…
 
     @property
     def editing(self):
@@ -1086,8 +1087,8 @@ class Layers:
 
     def usage_line(self, canvas, y, row, bg):
         """An account of Usage: its name bold, its plan's word dim, at the right its figures (figures()): a model's own
-        week goes first where all do not fit (but the tightest), then the bars, the looser windows, an API key's
-        budget; with no reading, core's words."""
+        week goes first where all do not fit (but the tightest), then the bars, the looser windows; with no reading,
+        core's words. A window's figure opens the Usage view on it, lit while the keys are on it."""
         x, end = self.columns()["name"], canvas.width - CONTENT
         at = canvas.put(y, x, truncate(row["name"], max(1, end - x)), Style(fg="text", bold=True, bg=bg))
         if row["plan"] and end - at > 1 + width(row["plan"]):
@@ -1097,6 +1098,22 @@ class Layers:
                                       figures(row, bars=False, short=True))
                       if sum(width(words) for words, _ in one) <= end - at - 2), []) or untold
         self.right(canvas, y, end, parts, bg)
+        labels, x, window = {f"{usage.SAID[one][1]} ": one for one in usage.WINDOWS}, end - sum(
+            width(words) for words, _ in parts), None
+        for words, role in parts + [("  ", "muted")]:
+            if (words, role) == ("  ", "muted") and window:          # a window's figure ends: pressable
+                canvas.region(y, start, x, ("meter", (row["key"], window)))
+                if self.chosen == ("usage", row["key"]) and self.meter == window:
+                    canvas.tint(y, start - 1, x + 1, "hover")
+                window = None
+            elif role == "muted" and words in labels:
+                window, start = labels[words], x
+            x += width(words)
+
+    def meters(self):
+        """The windows of the chosen Usage row the keys can step onto (→), in their order."""
+        row = self.chosen_usage() or {}
+        return [one for one in usage.WINDOWS if row.get(usage.SAID[one][0])]
 
     @staticmethod
     def right(canvas, y, end, parts, bg=None):
@@ -1298,6 +1315,9 @@ class Layers:
                 self.choose(keys[at + 1])
         elif name == "left" and kind == "section":
             return None if self.chosen[1] in self.folded else self.fold(self.chosen[1])
+        elif name in ("left", "right") and kind == "usage" and (self.meter or name == "right" and self.meters()):
+            order = [None, *self.meters()]                  # → onto its windows' figures, ← back off them
+            self.meter = order[max(0, min(len(order) - 1, order.index(self.meter) + (1 if name == "right" else -1)))]
         elif name == "left" and kind in ("row", "more", "usage", "group"):
             self.choose(next(key for key in reversed(keys[:at]) if key[0] == "section"))
         elif name == "right" and self.edit:
@@ -1333,7 +1353,7 @@ class Layers:
         return self.shows() and self.agent() in READ
 
     def choose(self, key):
-        self.chosen, self.follow, self.menu = key, True, None
+        self.chosen, self.follow, self.menu, self.meter = key, True, None, None
         self.reopen()
 
     def fold(self, section):
@@ -1358,6 +1378,8 @@ class Layers:
             return self.offer(name)
         if kind == "section":
             return self.fold(name)
+        if kind == "usage" and self.meter:                 # on a window's figure: the Usage view on it
+            return Action("open_usage", (name, self.meter))
         if kind == "more":
             part = next(part for section in self.sections() for part in parts_of(section) if part["id"] == name)
             before = {row["id"] for row in self.shown(part)[0]}
@@ -1453,6 +1475,8 @@ class Layers:
             return self.act(does[key]) if key < len(does) else None
         if kind == "opens":
             return Action("open_usage", ())
+        if kind == "meter":                             # a window's figure on a Usage row: the view on it
+            return Action("open_usage", key)
         if kind == "edit":
             return self.edited(self.edit.press(key)) if self.edit else None
         if kind == "add" and key == CONNECTORS:        # the ways to add one under the head, More's lines (the app's +)

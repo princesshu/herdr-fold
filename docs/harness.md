@@ -124,6 +124,9 @@ other agents'. With one account an agent's row is as it always was.
 - The chosen row's properties say its folder where its agent has more than one account (`Folder  ~/.claude-work`),
   each window's reset, the reading's age and Open Usage, which opens the Usage view on that account (on an agent's
   one account: on every agent).
+- A window's figure (`5h 64%`, `wk 38%`) opens the Usage view on that account and that window: a click, or in the
+  TUI → onto it (again: the week's), lit, and Enter, ← back to the row; in the app a press, its tip saying where it
+  leads (`Open Usage at Claude's 5h limit`).
 - Folded, the head shows one figure: the agent shown's tighter limit (`Claude 5h 72%`) or its month, or another
   account's where that one is yellow or red and stands worse (the app names it beside its agent's mark where that
   agent has more than one account).
@@ -445,9 +448,11 @@ An account on a plan reads `API value`: what the same use would cost on the API,
 reads `spent`. Each [account](#usage) is told apart: its chats are read from its own folder (a second Claude
 account's `projects` too), and a plan's value is never added to an API key's spend.
 
-- On top the period (`Today`, `7 days`, `30 days`, the month) and the account (`All agents`, `Claude`, then each
-  other account of an agent, `Claude work`, then `Codex`). An account picked narrows the summary, the chart, `By
-  project`, `Chats`, `Models` and the month to its own. The app's head also picks the spaces it covers.
+- On top the period (`Today`, `7 days`, `30 days`, the month, then `5h limit` and `Week limit` while an account in
+  scope tells its windows: under `All agents` while any does, never for Codex on an API key; a window no account in
+  scope tells opens `7 days`) and the account (`All agents`, `Claude`, then each other account of an agent, `Claude
+  work`, then `Codex`). An account picked narrows the summary, the chart, `By project`, `Chats`, `Models` and the
+  month to its own. The app's head also picks the spaces it covers.
 - The summary: an account a cell, its name and plan its key (`Claude work · Team plan  ~$0.83 API value`, `no charge
   on the plan`; `Codex · API key  ~$46.08 spent in 7 days`), then the tokens with the share read from the cache.
 - `Per day, by model`: a day a column, its models stacked in their colors.
@@ -459,9 +464,56 @@ account's `projects` too), and a plan's value is never added to an API key's spe
 - `Models`: each with its input, cache write, cache read and output tokens and its cost; one with no price says `no
   price`, never $0.
 - The foot says once where the prices come from: `~ estimated from token counts at Anthropic's and OpenAI's list
-  prices (Nov 9, 2026); on a plan, what the same use would cost on the API`.
+  prices (Nov 9, 2026); on a plan, what the same use would cost on the API`, then how a file's tokens are estimated
+  (below).
 
 The summary's and the charts' dollar figures wear `~`; the tables' cells do not.
+
+Under `5h limit` or `Week limit` the view is the windows alone, an account a block, never summed across accounts (the
+daily chart, `By project`, the month and `Models` are sums across them, so they are not there):
+
+- The block's head: the account and its plan (`Claude  Max plan`), the window's percent as its agent tells it, the
+  same figure and color as the panel's and never computed from tokens (the TUI `5h ▰▰▰▱▱ 64%`, the app `5h limit
+  64% used` over a bar), each model's own week beside it (`Fable 24%`); under it the window's start (its reset less
+  its length: 5 hours, 7 days) and reset in this machine's time, its tokens and API value (`since 13:24 · resets 18:24
+  590k tokens · ~$0.69 API value`).
+- Its chats as Chats names them, with their space, model, turns, tokens and `Share`, the most first: the chat's part
+  of the account's API value in the window, each message at its model's list prices and a cached read at the
+  cache's, so a chat on a dearer model weighs more than its tokens (`–` where no price is known).
+- An account that tells no window is one line: `Codex  API key  tells no limit windows`, one on a plan with no
+  reading yet `limits not told`.
+- The window starts inside an hour, and the token index keeps hours: the chats with messages in that first hour are
+  read again for it, by message, from the minute the window began.
+- The foot says what `Share` is of: `Share is of the account's window by API value: each message at its model's list
+  prices (Nov 9, 2026), a cached read at the cache's`.
+
+A chat unfolds to its files, under a window and in every period's `Chats` (the TUI: Enter on the chosen chat or a
+click on it; the app: the chevron at the row's start, the row itself still opening the chat): each file it read or
+wrote, from the chat's folder (its end kept where it is long), with its reads (`4×`, read once dim), its estimated
+tokens and its share of the chat's tokens, then `Other` (prompts, replies, tool output that is no file), so the parts
+make the chat. A file's row opens its preview. A chat that keeps no tool output says `no tool output kept in this
+chat`.
+
+- What each call put in the context counts: a Read's result, an Edit's or a Write's text and its result, a command's
+  output. Claude's are its Read, Edit, Write and NotebookEdit calls, a Grep's lines by their file and the files a
+  Bash command reads (`cat`, `sed -n`, `head`, `rg`…); Codex's its `apply_patch`, each file its part of the patch, and
+  the files its commands read, their output shared among them, the rest in `Other`.
+- 4 characters a token, counted again on every later message of the chat inside the period while it stays in the
+  context (until a compaction, or the chat's end); a message a compaction writes again brings its files back, not as
+  another read. The files never come to more than the chat's tokens.
+- Every such figure wears `~`, and the foot says the method once: `~ estimated from the size of each tool result (4
+  characters a token), counted again on every later message it stayed in the context for; a file's share is of its
+  chat`.
+- What was read of a chat is kept in herdr-fold's `files-index.json` (its last 48 files, each read on where it grew),
+  apart from the token index.
+
+A long list stays short: `Chats` and each window's chats show their first 10 rows in their own order (by cost, by
+share), then one row for the rest, `23 more chats · ~$4.10` (in a window `23 more chats · 12% of the window`), which
+unfolds them in place and folds them back (the TUI: Enter on it or a click; the app: a press). An unfolded chat's files
+do the same past their first 10 by tokens (`4 more files · ~9.1k`), `Other` staying last. The filter over the tables
+(`Filter chats`, as Chats' own; the TUI's under the chips, the app's in the filters' row) narrows every chats list to
+the chats whose name or space holds what is typed, any case: every match shows, with no fold, and the heads keep the
+period's sums, saying how many it found (`Chats by cost · 3 of 41 chats`, a window's `Chat · 3 of 12 chats`).
 
 `Budget…` on a month (the TUI: Enter too) sets the monthly budget of an account on an API key, its field named as the
 account; an empty field takes it away. It is kept in herdr-fold's own `~/.local/state/herdr-fold/usage.json`, one for
@@ -472,8 +524,11 @@ alone); an agent on a plan says its usage windows there instead, from 80% of one
 says nothing.
 
 The differences: the app has `Export CSV` (the period where macOS's save panel says, a row for each day, agent,
-model and chat) and shows a day's or a row's figures under the pointer; the TUI has neither, steps the periods with
-Tab and the accounts with `a`, and scrolls with ↑ ↓.
+model and chat; a window's, each account's from its own start) and shows a day's or a row's figures under the
+pointer, and a window's bar under its head; the TUI has neither, steps the periods with Tab and the accounts with `a`,
+chooses a chat, a file or a fold with ↑ ↓ (where none shows they scroll), unfolds or opens it with Enter, scrolls with
+Page Up and Page Down, filters as Chats does (a letter but `a` and `q`, or `/` first, starts it; Esc clears it, then
+closes the view), and under 80 cells leaves a window's chats' space, model and turns out.
 
 The chats are read into herdr-fold's token index first (`core/tokens.py`): a first read of many sessions takes a
 while, and the view says `Reading chats…` until the figures are whole. It reads again every minute while open.
@@ -528,5 +583,5 @@ seconds while open, every 5 while a run works.
   `@AGENTS.md` line in a `CLAUDE.md`, entry in the project's `opencode.json` or skill's link.
 - Every other change is the agent's own command, run on your press: a server checked, a sign-in, a sign-out, a
   connector added, `/mcp enable`, a run started, stopped, removed or applied.
-- It keeps no token and reads none. Its own state (the token index, the budgets, the limits it was told) is in
-  `~/.local/state/herdr-fold/`.
+- It keeps no token and reads none. Its own state (the token index, what an unfolded chat's files cost it, the
+  budgets, the limits it was told) is in `~/.local/state/herdr-fold/`.

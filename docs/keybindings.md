@@ -40,10 +40,18 @@ all.
 
 | Key | What it does |
 |---|---|
-| Cmd + Shift + R | find a chat: the sidebar opens its ✦'s list in this tab (on its rail, the sidebar opened in every tab; a sidebar closed by hand comes back, a tab without one goes to the space's first), its filter empty and the keys going to it; Enter goes to a running one or reopens a closed one in a new tab; Esc closes it |
+| Cmd + Shift + R | find a chat: the sidebar opens its ✦'s list in this tab (on its rail, the sidebar opened in every tab; a sidebar closed by hand comes back, a tab without one goes to the space's first; the ✦ back on the row if More hid it), its filter empty and the keys going to it; Enter goes to a running one or reopens a closed one in a new tab; Esc closes it |
 | Space / Shift + ↑ ↓ | in the sidebar's Chats, with nothing typed: mark closed chats, to archive them together with a right click on one of them; Esc unmarks them |
 | → | in the sidebar's Chats, on a Claude chat (its plan's done steps listed first): its checkpoints; there Enter asks Claude what `Restore files to here…` would change, Enter again restores, Esc gives it up, `u` undoes the last restore, ← goes back to the chats |
 | Cmd + F | search the Claude chat: Enter accepts, `n` / `N` next / previous match, Esc goes back to typing; in an editor's tab, the editor's own find (micro, nano) |
+
+## Usage
+
+| Key | What it does |
+|---|---|
+| → | in the sidebar's Agent view, on a Usage row: onto its 5 hours' figure, again onto its week's; Enter opens the Usage view on that account and window, ← goes back to the row |
+| ↑ ↓ / Enter | in the Usage view: choose a chat, one of its files or a list's `N more` row (where none shows, scroll); Enter unfolds a chat to the files it read and wrote, or a list past its first 10, or opens a file's preview; Page Up / Page Down scroll, Tab steps the periods, `a` the accounts, Esc closes it ([The Usage view](harness.md#the-usage-view)) |
+| `/` or typing | in the Usage view: filter every chats list by a chat's name or space, as in Chats (a letter starts it; `/` first for a word starting with `a` or `q`, the view's keys); Backspace edits, Esc clears it |
 
 ## Copy and links
 

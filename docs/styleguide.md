@@ -257,8 +257,9 @@ tab bar's » folds the dock to its rail, and the dock is open or a rail, never h
 sits in a small badge on its icon, as VS Code's activity bar has it (`countBadge`): 14 high, its number 10, a digit's
 centre on the icon's top-right corner, a longer count growing to the left over its own icon, never into the next tab;
 out of the flow, so a count coming, going or growing moves no icon. More, at the tab bar's end, opens its menu under it:
-the views with their checks (their names in words), a rule, Close terminal while the tab's terminal shows (else Show
-terminal), as the TUI's More has it, no check, a rule, About herdr-fold.
+the views with their checks (their names in words), then Chats with its check while the ✦ is on the row (unchecked, it
+leaves the row and the rail), a rule, Close terminal while the tab's terminal shows (else Show terminal), as the TUI's
+More has it, no check, a rule, About herdr-fold.
 
 ### The panel folded to its rail
 
@@ -266,20 +267,20 @@ terminal), as the TUI's More has it, no check, a rule, About herdr-fold.
 without GitHub or a terminal yet; a problem's dot; Changes floating, its icon lit; a view floating beside
 it](../assets/styleguide/rail.webp)
 
-Folded, the dock is a rail of its views' icons (Agent's Lucide's `bot`, a problem of its setup a dot on its corner as
-a folded side's state dot: 9, ringed 2 in `chrome`, red over yellow), those hidden in More's menu left out, then Chats
-(Lucide's `sparkle`, its dot in `ansi3` while chats wait on you, their number in its tip) and Terminal, as the left
+Folded, the dock is a rail of its views' icons (Agent's Lucide's `bot`, a problem of its setup a dot on its corner as a
+folded side's state dot: 9, ringed 2 in `chrome`, red over yellow), then Chats (Lucide's `sparkle`, its dot in `ansi3`
+while chats wait on you, their number in its tip), those hidden in More's menu left out, and Terminal, as the left
 sidebar folds (More stays at the tab bar's end), on the side's level as it (`chrome`, rounded 10, its first icon 8 in,
 level with the left dock's). Chats opens the dock on its list, as the TUI's rail does. A press floats a view beside it
 every time, as wide as the dock, 8 left of the rail and level with the centre card's top (under the tab bar), its icon
 lit meanwhile as Terminal's while it shows, the keys in it (Esc, its icon again, its × or a press beside it closes it,
 never one in a menu it opened; another rail icon, Chats, Terminal, « or More closes it and does its own at once; Esc in
-its view's field or list is that view's first), its head dragging it, the grip at its foot sizing it (12 high, a 24 ×
-4 bar in the border's color, muted under the pointer, the accent while dragged, the resize cursor; its head and three
-rows at least, the rail's height at most, a double click its tallest or back). Terminal shows or hides
-the tab's terminal under the tab, a card 8 under the tab's, the centre's width, 240 high at first and as dragged after
-(as VS Code's panel); while it shows, Terminal is lit: the selected square, its icon and name in the accent. A tab with
-no terminal shows no card there, Terminal unlit with its tip.
+its view's field or list is that view's first), its head dragging it, the grip at its foot sizing it (12 high, a 24 × 4
+bar in the border's color, muted under the pointer, the accent while dragged, the resize cursor; its head and three rows
+at least, the rail's height at most, a double click its tallest or back). Terminal shows or hides the tab's terminal
+under the tab, a card 8 under the tab's, the centre's width, 240 high at first and as dragged after (as VS Code's
+panel); while it shows, Terminal is lit: the selected square, its icon and name in the accent. A tab with no terminal
+shows no card there, Terminal unlit with its tip.
 
 ### Section header and count chip
 
@@ -304,8 +305,8 @@ the button's, above the button where it does not fit under it (the chat's bar), 
 click; it lays over what is below it, and a press beside it closes it. The TUI's menus open the same way.
 A button that opens a list to choose from (Commit's modes, a new chat's agent) carries ⌄ at its right end;
 one that acts at once carries none, nor do the chat's model and mode chips, as center-chat.html draws them. A rule
-parts a menu's kinds of line, as the dock's More its views, Close terminal and About herdr-fold. A line that opens a
-window ends in …, but About.
+parts a menu's kinds of line, as the dock's More its views and Chats, Close terminal and About herdr-fold. A line that
+opens a window ends in …, but About.
 A line's note stands at its end, 11 in `muted`, or in its tone's color (a new chat's agent to `sign in`: `ansi3`).
 A line that cannot be chosen now stays in its place in `muted`, its tip saying why (a running chat's Delete…).
 A filter's menu (Issues', Pull requests') is in groups: a group's name 11 `dim` on a 14 line, 6 over and 2 under it,
@@ -357,6 +358,7 @@ The dock's fifth view, as center-chat.html's Agent panel: an agent's setup as la
 | `11 more` | 24 high, 11 in `muted`, from the names' column (28 in); the hover fill, rounded 6 |
 | Usage | the first section, its head a section's with no count; folded, its figure before Open Usage, 4 apart: the agent's icon 14, 6, then its words 11 in `muted` and its figure semibold in its level's color; a row 26 high, 10 in, a press choosing it: its mark's room 12, the agent's icon 14, its name, its plan 11 in `muted`; at its end each window in a column 74 wide, right-aligned: `5h` or `wk` 11 in `muted`, its bar 22 × 4 on `raised` in its level (`levelFill`, 3:1), its percent 11 semibold in its level's color (`levelInk`, 4.5:1), `–` in `muted`; a model's own week after them in a column 90 wide, its name in the label's place, the first part to go: from 364 px, the plans' words beside it from 392, a row without one keeping its room so the columns stand under each other; an API key its month's figure semibold in its level, `of $150` in `muted`; under a row only while yellow or red, 20 high, 11 in `muted` from the names' column: its reset, or the pace; under 300 px the bars go |
 | Open Usage | at Usage's head's end: 22 square, rounded 6, Lucide's external-link 14 in `muted`, `raised` under the pointer, its tip `Open Usage` |
+| A window's figure | on a Usage row, the 5 hours' and the week's columns: rounded 4, `raised` under the pointer, its tip where it leads (`Open Usage at Claude's 5h limit`, core's words), a press the Agents tab's Usage on that account and window |
 | Chosen row | a press chooses a row: the hover fill under the pointer, the chosen one on `selected`, as every list's, its state's word read on that |
 | Properties | under the layers, on the side's level (`chrome`) with a hairline over it, 12 in, its parts 6 apart, 12: the title 20 high (a connector's logo 14, its name semibold, its state 11 at the end, 8 apart); a line 20 high: its label in `muted` in a column 64 wide, cut, 8, its value in the code font 11 (a phrase, `Used`, `On`, `Plan`, `Read`, in the text's), a third column in `muted` at the end; the built-in subagents' a list, each name and its model and tools in `muted`; the error 8 and 6 in, rounded 6, the code font 11, `ansi1` on its 8% of the level (`errorColors`), the files it named its tip; a rule's first lines in the code font 11, `muted`, a line 16, each cut; a description 11, `muted`, three lines at most; a rule's or a skill's `Read by` (`readers`): its label in the labels' column, each agent a line 24 high, its mark 12, its name in a column 64, how it gets the file 11 in `muted`, cut, its switch (`toggle`, the line's) at the end where core can change it; a line it cannot read here in `dim`, its hint under the block 11 in `muted` |
 | Actions | 8 under the rest, 6 apart, wrapping: 26 high, 12 in, rounded 8, 12; the first on `raised`, the others plain in `muted`, the hover fill under the pointer; while Claude checks a server, `Checking…` faint and the state a spinner 12 in the accent, on its row too |
@@ -465,8 +467,10 @@ chat read](../assets/styleguide/agents-graph-conversation.webp)
 | Properties | at the canvas's lower left, 12 in, or where its head was let go (dragged, 12 inside the canvas; a double click on the head back): a popover 300 wide (`popover`, a hairline, rounded 10, `shadow_lg`), 12 inside, its parts 6 apart, 12: the title 20 high (the node's mark, its name semibold, its state 11 in its tone, × 16 square with Lucide's x 12 in `muted`, 8 apart); a line as the Agent panel's (`propertyLine`), its label in a column 70 wide; a folded node's names as a list, a line 20, the name left and its source or gates right in `muted`, 240 high at most, scrolled past it; the error as the Agent panel's; Open as its buttons (`actButton`), and last `Show in Agent`, plain (raised where it is the only one), on a node the Agent panel has a row of and on the agent's own |
 
 ![Usage, seven days of every agent: the summary, per day by model, the month against its budget, by project and the
-chats, a row asked for marked; a day's tip; thirty days; no model with a price; nothing read yet, nothing
-used, not read yet, the read failed](../assets/styleguide/agents-usage-report.webp)
+chats, a row asked for marked; a day's tip; thirty days; no model with a price; nothing read yet, nothing used, not
+read yet, the read failed; a limit's window, an account a block, a chat unfolded to its files, Codex on an API key
+telling none; the chats past ten folded into one row; the filter typed; seven days of Codex, a chat unfolded to the
+files its commands read](../assets/styleguide/agents-usage-report.webp)
 
 ![Usage against a budget: over it, the pace in yellow; Budget… pressed, a field for an agent on an API key; an amount
 refused; one agent with no budget kept, a narrow tab stacking its
@@ -485,6 +489,11 @@ Usage is one column, 1000 wide at most and centred, the head scrolling with it, 
 | By project | a row 32 high: the name in a column 90 wide, 12, the bar 16 high in `muted`, its right corners 4, as long as its share of the largest in 70% of the room, its value 8 after it; core's note 12 in `muted` beside the title, as the TUI's (the period is the chips') |
 | Table | a hairline frame, rounded 10: its head 36 high, 12 in, the title semibold and core's note 12 in `muted` at its end, a hairline under it; the columns' names 11 in `muted` on a line 28 high with a hairline under it; a row 32 high, 12, its columns 8 apart, the first taking the rest (160 at least), the numbers' right-aligned, a faint line between two rows; a figure's short word (`value`, `spent`) in `muted` 6 after it; a chat's models as marks 6 by 12 with corners 2, 2 apart; the hover fill under the pointer, the row asked for on `selected`; narrower than its columns, scrolled sideways |
 | Budget | a popover 300 wide under `Budget…`, its right edge with the button's (`popover`, a hairline, rounded 10, 12 in, 8 apart): `Monthly budget` semibold; a field's line 28 high, the agent's name in `muted` in 72, the field on `canvas` with a hairline, rounded 8, `$` in `muted` before what is typed, `a month` in `muted` after it; why a field was refused 11 in `ansi1`; Save raised, Cancel plain |
+| Window | a limit's period, a block an account, 20 apart: the table's frame, its head 16 and 12 in, 8 apart: the agent's icon 16, its name semibold, its plan 12 in `muted`, at the end the period's words 12 in `muted`, the percent semibold in its level's color (`levelInk`), `used` in `muted`, a model's own week the same after it (`Fable 24%`); the window's bar 4 high, rounded full, on `raised`, filled to its percent in its level (`levelFill`); its start and reset 12 in `muted`, its tokens and value at the end; the columns' names over a hairline, then its chats as the table's rows (Chat, Space, Model with its swatch, Turns, Tokens, Share medium); none used: `Nothing used in this window` 12 in `muted`. One that tells no window: one line 44 high, the frame's look, its icon, name and plan, its words 12 in `muted` at the end |
+| Chevron | at a chat's row's start in Chats and in a window: 16 square, rounded 4, Lucide's chevron-right 12 in `muted` (chevron-down while unfolded), `raised` and the text's color under the pointer; a press unfolds the chat's files, the row itself still opening the chat; the columns' first name 22 in over it |
+| Filter | `Filter chats` in the filters' row, 200 wide and 26 high, the mod's field (`field`): a hairline, rounded 8, 12 in |
+| Fold | a list past its first 10 (a table's chats, a window's, a chat's files): one row 28 high under a faint line, 12 in (a file's 22 more), the chevron 12 in a box 16 and core's words 12 in `muted` (`23 more chats · ~$4.10`), the hover fill and the text's color under the pointer, a press unfolding the rest under it, chevron-down, and folding it back |
+| A chat's files | under its row, 28 high, 22 in from the title's start, 6 apart: the file's icon 16 (`fileMark`), its path from the chat's folder, cut at its end; at the row's end, in columns 52, 60 and 52 wide, right-aligned, 8 apart: its reads (`4×`, once in `muted`), `~` its tokens, its share; the hover fill under the pointer, a press its preview, its tip its whole path; `Other` in `muted` with what it holds after it; `no tool output kept in this chat`, `Reading files…` after a spinner 12, its read's failure in `ansi1`, each one line in its place |
 
 Runs is one column, 1000 wide at most and centred: the head, then the list's frame (a hairline, rounded 10) down to
 the tab's foot, the chosen run's properties or New run's form at its foot as the graph's under its canvas. Its pictures

@@ -1,13 +1,15 @@
-"""herdr-fold's Usage view in the TUI, opened over the tab from the Agent view's Usage (on an account's row filtered to
-it): core's report in cells: the periods' and accounts' chips, the summary, each day by model, a month against its
-budget (Enter edits it), the projects, chats and models. ↑ ↓ scroll, Esc closes."""
+"""herdr-fold's Usage view in the TUI, opened over the tab from the Agent view's Usage (an account's, a window's):
+core's report in cells, the chips, a chats filter, summary, days, a month, projects, chats, models; a window's blocks.
+↑ ↓ choose a row, Enter unfolds it or opens a preview (no row: the budget), Page Up and Down scroll, Esc closes."""
 import os
 import sys
 import time
+from dataclasses import replace
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import agent_state  # noqa: E402
+import panes  # noqa: E402
 import preview  # noqa: E402
 import report  # noqa: E402
 import statefile  # noqa: E402
@@ -15,20 +17,25 @@ import theme  # noqa: E402
 import tokens  # noqa: E402
 import usage  # noqa: E402
 from icons import glyphs  # noqa: E402
-from layers import SWATCH  # noqa: E402
+from layers import SWATCH, figures as meters  # noqa: E402
 from loop import Loop  # noqa: E402
 from prices import money  # noqa: E402
 from screen import CHOSEN_CHIP, CHOSEN_ROW, INSET, SPIN, SPINNER, Canvas, Style, icons_on, truncate, width  # noqa: E402
 from settings import CLOSE_CELLS, CLOSE_TIP, TIP_DELAY  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
 from words import tokens as short  # noqa: E402
+from chat_list import FILTER  # noqa: E402
 from widgets import TextInput, wrap  # noqa: E402
 
-PERIODS, PERIOD = tuple(report.PERIODS), "7d"   # the periods' chips, and the one it opens on (the app's too)
 POLL = 60.0                   # seconds between two reads while open
 ALL = "All agents"            # the first account chip's words before core's report tells them
 ACCOUNT = "HERDR_FOLD_USAGE_ACCOUNT"          # the account the view opens filtered to (agent_panel.py's Open Usage)
+OPENS = "HERDR_FOLD_USAGE_PERIOD"             # the period it opens on: a window's, from the Agent view's meter of it
 LOADING, FAILED, READING = "Loading usage…", "Couldn't read the usage", "Reading chats…"
+FILES_READING, FILES_FAILED = "Reading files…", "Couldn't read its files"
+SHUT, OPEN = "›", "⌄"         # a chat's row or a list's fold, folded and unfolded
+KEYS = ("q", "a", "/")        # the characters the view takes as keys: another starts the filter, as `/` does
+ABOUT = "~"                   # before an estimated figure: a file's tokens (core's prices.ABOUT, a dollar figure's)
 CHART = 5                     # rows of a day's column, an eighth of a row its least step
 SPARK = " ▁▂▃▄▅▆▇█"           # a cell of a day's column by the eighths of it filled
 MONTH = 24                    # cells of a month's bar: its budget, or its pace where that is more
@@ -36,10 +43,11 @@ PACE = "│"                    # where the month's pace ends, on its bar
 DAY_STEPS = (1, 2, 5, 10, 15)  # days between two of a month's named days: the smallest that fits
 NAME, SPACE, AGENT = 20, 14, 20               # cells a project's name, a chat's space, a model's agent keep
 WIDE = 90                     # cells from which the tables show every column
+WINDOW_WIDE = 80              # cells from which a window's chats show their space, model and turns
 BUDGET, PER_MONTH = "Monthly budget", "a month"     # the budget's form, as the Herdr app's
 SAVE, CANCEL = "Save", "Cancel"
 AMOUNT = 12                   # cells of a budget's field
-TEXTS = ("Space", "Agent")    # core's columns of names, left-aligned: every other is a figure
+TEXTS = ("Space", "Model", "Agent")    # core's columns of names, left-aligned: every other is a figure
 
 
 def figures(period, agents, theme, home, account=None, state=None):
@@ -51,10 +59,27 @@ def figures(period, agents, theme, home, account=None, state=None):
     return {"report": report.report(state, home, period, account, agents=agents, theme=theme), "left": left}
 
 
+def chat_files(period, agent, session, account, home, state=None):
+    """On a job's thread: what a chat's files cost it in PERIOD (ACCOUNT's window), core's chat_files()."""
+    return report.chat_files(state or statefile.folder(), home, period, agent, session, account)
+
+
 def period_said(period, short=False):
-    """PERIOD's words on its chip, as core says them: Today, 7 days, 30 days, the month in full (SHORT: Nov)."""
+    """PERIOD's words on its chip, as core says them: Today, 7 days, 30 days, the month in full (SHORT: Nov), 5h
+    limit, Week limit."""
     month = report.MONTHS[time.localtime().tm_mon - 1]
-    return report.PERIODS[period][1] or (month[:3] if short else month)
+    return report.WINDOWS[period] if period in report.WINDOWS else report.PERIODS[period][1] or (
+        month[:3] if short else month)
+
+
+def tail(path, cells):
+    """PATH in CELLS, its end kept from a folder's edge where one fits (…/routes/shelves.py), else by its letters."""
+    if width(path) <= cells:
+        return path
+    cut = next((n for n, ch in enumerate(path) if ch == os.sep and width(path[n:]) < cells), None)
+    while cut is None and width(path) > cells > 1:
+        path = "…" + path[2:] if path.startswith("…") else "…" + path[1:]
+    return "…" + path[cut:] if cut is not None else path if width(path) <= cells else ""
 
 
 def day_color(day):
@@ -123,10 +148,10 @@ def pace_bar(month, cells=MONTH):
 
 
 class Row:
-    """A line of the view: what it puts where, what answers a press there."""
+    """A line of the view: what it puts where, what answers a press there, the key it is for ↑ ↓ and its band."""
 
     def __init__(self):
-        self.parts, self.regions, self.field = [], [], None
+        self.parts, self.regions, self.field, self.key, self.band = [], [], None, None, None
 
     def put(self, x, words, style=Style(fg="text")):
         self.parts.append((x, words, style))
@@ -137,8 +162,11 @@ class Row:
         return end - width(words)
 
     def draw(self, canvas, y):
+        if self.band:                       # a chosen row: its words on its band, the dim ones readable there
+            canvas.band(y, self.band)
         for x, words, style in self.parts:
-            canvas.put(y, x, words, style)
+            canvas.put(y, x, words, replace(style, bg=style.bg or self.band, fg="muted_row" if self.band
+                                            and style.fg == "muted" else style.fg) if self.band else style)
         for x0, x1, target in self.regions:
             canvas.region(y, x0, x1, target)
         if self.field:
@@ -149,7 +177,8 @@ class Row:
 class UsageView(Loop):
     def __init__(self, terminal, herdr, state_dir, clock=time.monotonic, home=None, state=None):
         super().__init__(terminal, herdr, state_dir, clock)
-        self.period = PERIOD
+        opens = os.environ.get(OPENS, "")
+        self.period = opens if opens in report.PERIODS or opens in report.WINDOWS else report.PERIOD
         asked = os.environ.get(ACCOUNT, "")
         self.agent = asked if usage.KEY.fullmatch(asked) else None     # the account it is narrowed to: None for all
         self.home, self.state = home or os.path.expanduser("~"), state or statefile.folder()
@@ -160,6 +189,14 @@ class UsageView(Loop):
         self.read_at = None
         self.top = 0                      # the first line shown under the chips
         self.form = None                  # the budget's form: {"fields": {account: TextInput}, "at", "error"}
+        self.chosen = None                # the row the keys are on: ("chat", account, agent, session), ("file", …)
+        self.unfolded = {}                # the chats unfolded, (agent, session): its window's account (None)
+        self.files = {}                   # their files as core read them, by (agent, session); None while read
+        self.stops = []                   # the rows ↑ ↓ stop on, as last drawn: (line, key)
+        self.twelve = False               # hours as 12 with AM and PM (the status line's word for this machine)
+        self.more = set()                 # the lists unfolded past their first rows: "chats", ("window", …)…
+        self.field = TextInput(placeholder=FILTER)        # the chats' filter, as Chats' own
+        self.finding = False              # the keys typing into it
         self.pointed = None
         self.over, self.tip = None, False      # since when the mouse rests on the close button; its tip drawn
         self.height, self.count = 1, 0    # the body's rows and its lines, as last drawn
@@ -180,7 +217,8 @@ class UsageView(Loop):
 
         def work():
             told = agents or agent_state.machine_agents(home)
-            return {**figures(period, told, theme, home, agent, state), "agents": told, "asked": (period, agent)}
+            return {**figures(period, told, theme, home, agent, state), "agents": told, "asked": (period, agent),
+                    "twelve": usage.twelve_hours(home)}
 
         self.job("report", work, self.got)
 
@@ -188,10 +226,31 @@ class UsageView(Loop):
         again = "report" in self.again
         self.again.discard("report")
         if found and found["asked"] == (self.period, self.agent):
-            self.report, self.agents = found["report"], found["agents"]
+            self.report, self.agents, self.twelve = found["report"], found["agents"], found["twelve"]
+            self.period = self.report["period"]["id"]     # a window no account in scope tells: core's opening one
             self.reading, self.failed = bool(found["left"]), None
+            for chat in self.unfolded:
+                self.ask_files(chat)
         if again or found and found["left"]:
             self.ask()
+
+    def ask_files(self, chat):
+        """CHAT's files ((agent, session), unfolded) read by core on a job's thread; a failure said in their place."""
+        name, (agent, session) = f"files {chat}", chat
+        if name in self.running:
+            return
+        period, account, home, state = self.period, self.unfolded[chat], self.home, self.state
+
+        def work():
+            try:
+                return {"files": chat_files(period, agent, session, account, home, state), "asked": (period, chat)}
+            except (OSError, ValueError) as err:
+                return {"files": {"error": str(err) or type(err).__name__}, "asked": (period, chat)}
+
+        def got(found):
+            if found["asked"] == (self.period, chat) and chat in self.unfolded:
+                self.files[chat] = found["files"]
+        self.job(name, work, got)
 
     def collect(self):
         """A read that failed says so in the report's place (the loop's error line is the sidebar's)."""
@@ -202,8 +261,14 @@ class UsageView(Loop):
 
     def keyed(self):
         """The accounts a budget can be set for, as core's report tells them: those on an API key, each its key, name
-        and budget."""
-        return (self.report or {}).get("budgets") or []
+        and budget; none under a window, which shows no month."""
+        return [] if (self.report or {}).get("windows") is not None else (self.report or {}).get("budgets") or []
+
+    def periods(self):
+        """The periods' chips, as core's report lists them (a window's where an account in scope tells it); before a
+        report, the calendar's."""
+        told = (self.report or {}).get("filters", {}).get("periods")
+        return [one["id"] for one in told] if told else list(report.PERIODS)
 
     def accounts(self):
         """The accounts' chips, [(key, name)], as core's report names them: every one, then each; before a report, the
@@ -234,36 +299,117 @@ class UsageView(Loop):
         if self.form:
             return self.form_key(key)
         name = key.char if key.name == "char" and not (key.ctrl or key.alt) else key.name
-        if name in ("esc", "q") or (key.name == "char" and key.ctrl and key.char == "c"):
+        typed = key.name == "char" and not (key.ctrl or key.alt) and key.char.isprintable()
+        if typed and (self.finding or key.char not in KEYS) or name == "backspace" and self.field.text:
+            self.find(key)
+        elif name == "/":
+            self.finding = True
+        elif name == "esc" and (self.field.text or self.finding):
+            self.field.clear()                          # the filter's words first, as Chats'
+            self.finding, self.top = False, 0
+        elif name in ("esc", "q") or (key.name == "char" and key.ctrl and key.char == "c"):
             self.quit = True
         elif name in ("tab", "backtab"):
-            step = -1 if name == "backtab" else 1
-            self.choose(period=PERIODS[(PERIODS.index(self.period) + step) % len(PERIODS)])
+            step, keys = -1 if name == "backtab" else 1, self.periods()
+            self.choose(period=keys[(keys.index(self.period) + step) % len(keys) if self.period in keys else 0])
         elif name == "a":
             keys = [key for key, _ in self.accounts()]
             self.choose(agent=keys[(keys.index(self.agent) + 1) % len(keys) if self.agent in keys else 0])
-        elif name in ("up", "down", "pageup", "pagedown", "home", "end"):
-            self.scroll({"up": -1, "down": 1, "pageup": -self.height, "pagedown": self.height,
-                         "home": -self.count, "end": self.count}[name])
+        elif name in ("up", "down"):
+            self.step(-1 if name == "up" else 1)
+        elif name in ("pageup", "pagedown", "home", "end"):
+            self.scroll({"pageup": -self.height, "pagedown": self.height, "home": -self.count, "end": self.count}[name])
+        elif name == "enter" and self.chosen:
+            self.act(self.chosen)
         elif name == "enter" and self.keyed():
             self.open_form()
         return None
 
+    def find(self, key):
+        """KEY typed into the chats' filter, the keys staying in it; another filter shows from the top."""
+        was, self.finding = self.field.text, True
+        self.field.handle(key)
+        if self.field.text != was:
+            self.top = 0
+
+    def listed(self, rows, cut, fold, filtered=True):
+        """ROWS (a list in its own order) as shown: with a filter typed, those it finds (core's found_in()), no fold;
+        else, folded past its first (core's CUT), they, None for the fold's row, and the rest where FOLD is open."""
+        typed = self.field.text.strip()
+        if filtered and typed:
+            return [one for one in rows if report.found_in(one, typed)]
+        if not cut:
+            return rows
+        return rows[:cut["after"]] + [None] + (rows[cut["after"]:] if fold in self.more else [])
+
+    def fold_row(self, cut, fold, pad=None):
+        """A list's fold as table() takes it: its chevron and core's words, dim, pressable (after PAD)."""
+        return ([pad] * bool(pad) + [(OPEN if fold in self.more else SHUT, Style(fg="muted")),
+                                     (cut["words"], Style(fg="muted"))], [], ("more", fold))
+
     def choose(self, **chosen):
-        """Another period or agent: its report read, from its top."""
+        """Another period or agent: its report read, from its top, every chat folded."""
         for name, value in chosen.items():
             setattr(self, name, value)
-        self.top = 0
+        self.top, self.chosen, self.unfolded, self.files, self.more = 0, None, {}, {}, set()
         self.ask()
 
     def scroll(self, rows):
         self.top = max(0, min(self.top + rows, self.count - self.height))
+
+    def step(self, by):
+        """↑ ↓: the next row the keys stop on (a chat's, a file's), kept in view; from none, the first or last one in
+        view; past the first (the keys let go) or the last, or with none in view, the view scrolls."""
+        keys, lines = [key for _, key in self.stops], dict((key, n) for n, key in self.stops)
+        if self.chosen in lines:
+            at = keys.index(self.chosen) + by
+            if not 0 <= at < len(keys):
+                self.chosen = self.chosen if by > 0 else None
+                return self.scroll(by)
+            self.chosen, line = keys[at], lines[keys[at]]
+            self.top = min(line, max(self.top, line - self.height + 1))
+            return None
+        shown = [key for n, key in self.stops if self.top <= n < self.top + self.height]
+        if shown:
+            self.chosen = shown[0] if by > 0 else shown[-1]
+            return None
+        return self.scroll(by)
+
+    def act(self, key):
+        """Enter or a press on the row of KEY: a chat unfolded to its files, or folded; a file in the preview tab."""
+        self.chosen = key
+        if key[0] == "more":
+            self.more ^= {key[1]}
+        elif key[0] == "chat":
+            chat = key[2:4]
+            if chat in self.unfolded:
+                del self.unfolded[chat]
+                self.files.pop(chat, None)
+            else:
+                self.unfolded[chat] = key[1]
+                self.ask_files(chat)
+        elif key[0] == "file":
+            self.show(key[4], key[5])
+
+    def show(self, path, folder):
+        """PATH in the workspace's preview tab (preview.show_file()), on a job's thread: one a new tab gets this tab's
+        panes of the plugin's."""
+        workspace, herdr, state_dir = os.environ.get("HERDR_WORKSPACE_ID"), self.herdr, self.state_dir
+        if not workspace:
+            return
+        root = folder if folder and path.startswith(folder.rstrip(os.sep) + os.sep) else os.path.dirname(path)
+        self.job("show", lambda: preview.show_file(herdr, workspace, preview.this_tab(herdr), root, path, None,
+                                                   state_dir, panes.bring))
 
     def press(self, target):
         if target == "close":
             self.quit = True
         elif target == "budget":
             self.open_form()
+        elif isinstance(target, tuple) and target[0] in ("chat", "file", "more"):
+            self.act(target)
+        elif target == "find":
+            self.finding = True
         elif isinstance(target, tuple) and target[0] == "period" and target[1] != self.period:
             self.choose(period=target[1])
         elif isinstance(target, tuple) and target[0] == "agent" and target[1] != self.agent:
@@ -329,11 +475,16 @@ class UsageView(Loop):
             self.ask()
         due = self.over is not None and not self.tip and now >= self.over + TIP_DELAY
         self.tip = self.tip or due
-        return self.report is None or self.reading or due
+        return self.report is None or self.reading or self.unread() or due
+
+    def unread(self):
+        """Whether an unfolded chat's files are still being read: its spinner turns."""
+        return any(chat not in self.files for chat in self.unfolded)
 
     def deadlines(self):
         tip = [self.over + TIP_DELAY] if self.over is not None and not self.tip else []
-        spin = [self.clock() + SPIN] if self.report is None and not self.failed or self.reading else []
+        spin = [self.clock() + SPIN] if self.report is None and not self.failed or self.reading or self.unread() \
+            else []
         return tip + spin + [self.read_at + POLL]
 
     # --- drawing
@@ -341,9 +492,12 @@ class UsageView(Loop):
     def draw(self):
         cells, rows = self.term.size()
         canvas = Canvas(cells, rows)
-        head = self.chips(canvas)
+        head = self.chips(canvas) + 1                 # the chats' filter under the chips, as Chats' field
+        self.field.draw(canvas, head - 1, INSET, cells - 2 * INSET, 1, Style(fg="text", bg="input"), self.finding)
+        canvas.region(head - 1, INSET, cells - INSET, "find")
         lines = self.lines(cells)
         self.count, self.height = len(lines), max(1, rows - head - 1)
+        self.stops = [(n, line.key) for n, line in enumerate(lines) if line.key]
         at = next((n for n, line in enumerate(lines) if line.field), None)
         if self.form and at is not None and not self.form["shown"]:     # the form just opened: all of it in view
             last = at + len(self.form["fields"]) + 1
@@ -370,21 +524,30 @@ class UsageView(Loop):
         return x + width(words) + 2
 
     def chips(self, canvas):
-        """The periods' chips (the month as Nov where November leaves no room), then the accounts' (under them where
-        one row has no room for both), the close button at the right; the rows they take."""
+        """The calendar's periods' chips (the month as Nov where November leaves no room), the windows', then the
+        accounts' (two cells further): each group beside the last where it fits, else under it, a chip that does not
+        fit on the next row; the close button at the right. The rows they take."""
         cells, corner = canvas.width, canvas.width - CLOSE_CELLS
         lit = self.pointed == "close"
         canvas.put(0, corner, f" {glyphs(self.icons)['close']} ", Style(fg="text" if lit else "subtext",
                                                                         bg="hover" if lit else None))
         canvas.region(0, corner, cells, "close")
-        x, short = INSET, INSET + sum(width(period_said(one)) + 3 for one in PERIODS) - 1 > corner
-        for period in PERIODS:
-            x = self.chip(canvas, 0, x, period_said(period, short), ("period", period), period == self.period) + 1
-        names = self.accounts()
-        y = 0 if x + 2 + sum(width(name) + 3 for _, name in names) - 1 <= corner else 1
-        x = x + 2 if y == 0 else INSET
-        for agent, name in names:
-            x = self.chip(canvas, y, x, name, ("agent", agent), agent == self.agent) + 1
+        periods = self.periods()
+        calendar = [one for one in periods if one in report.PERIODS]
+        short = INSET + sum(width(period_said(one)) + 3 for one in calendar) - 1 > corner
+        groups = [([(("period", one), period_said(one, short), one == self.period) for one in calendar], 1),
+                  ([(("period", one), period_said(one), one == self.period) for one in periods if one not in calendar],
+                   1), ([(("agent", key), name, key == self.agent) for key, name in self.accounts()], 3)]
+        y, x = 0, INSET
+        for chips, apart in groups:
+            need = sum(width(words) + 3 for _, words, _ in chips) - 1
+            if chips and x > INSET:
+                y, x = (y, x + apart - 1) if x + apart - 1 + need <= (corner if y == 0 else cells - INSET) \
+                    else (y + 1, INSET)
+            for target, words, lit in chips:
+                if x > INSET and x + width(words) + 2 > (corner if y == 0 else cells - INSET):
+                    y, x = y + 1, INSET
+                x = self.chip(canvas, y, x, words, target, lit) + 1
         return y + 1
 
     def lines(self, cells):
@@ -401,21 +564,28 @@ class UsageView(Loop):
                 row.put(INSET, found["none"], Style(fg="muted"))
             return [row] + ([Row()] + self.budget_form(cells) if self.form else [])
         end, words = cells - INSET, found["words"]
-        lines = self.summary(found, end)
-        if any(day["total"] for day in found["daily"]):
-            lines += [Row()] + self.per_day(found, end)
-        for month in found["months"]:
-            lines += [Row()] + self.month(found, month, end)
-        if self.form and not found["months"]:
-            lines += [Row()] + self.budget_form(cells)
-        if found["projects"]:
-            lines += [Row(), self.title(end, words["projects"], words["projects_note"])] + self.projects(found, end)
-        lines += [Row()] + self.chats(found, end, cells >= WIDE)
-        lines += [Row()] + self.models(found, end, cells >= WIDE)
+        if found.get("windows") is not None:            # a window's: its accounts' blocks alone
+            lines = []
+            for block in found["windows"]:
+                lines += [Row()] * bool(lines) + self.block(found, block, end, cells >= WINDOW_WIDE)
+        else:
+            lines = self.summary(found, end)
+            if any(day["total"] for day in found["daily"]):
+                lines += [Row()] + self.per_day(found, end)
+            for month in found["months"]:
+                lines += [Row()] + self.month(found, month, end)
+            if self.form and not found["months"]:
+                lines += [Row()] + self.budget_form(cells)
+            if found["projects"]:
+                lines += [Row(), self.title(end, words["projects"], words["projects_note"])] + self.projects(found,
+                                                                                                         end)
+            lines += [Row()] + self.chats(found, end, cells >= WIDE)
+            lines += [Row()] + self.models(found, end, cells >= WIDE)
         lines.append(Row())
-        for start, stop in wrap(words["foot"], max(1, end - INSET)):
-            lines.append(Row())
-            lines[-1].put(INSET, words["foot"][start:stop].rstrip(), Style(fg="muted"))
+        for said in (words["foot"], words["method"]):
+            for start, stop in wrap(said, max(1, end - INSET)):
+                lines.append(Row())
+                lines[-1].put(INSET, said[start:stop].rstrip(), Style(fg="muted"))
         if self.reading:
             frame = SPINNER[int(self.clock() / SPIN) % len(SPINNER)]
             lines.append(Row())
@@ -557,49 +727,147 @@ class UsageView(Loop):
             return self.report["words"]["no_price"]
         return f"{money(one['cost'])} {one['kind']}" if one.get("kind") else money(one["cost"])
 
-    @staticmethod
-    def table(end, head, rows, least, note=""):
-        """A table's lines: its HEAD's name bold, a NOTE dim after it where there is room, and, dim, its columns'
-        names over them; each of ROWS its first cell (parts, kept LEAST cells at least) left, the others in their
-        columns two cells apart, figures right-aligned, names (TEXTS) left."""
-        widths = [max([width(name)] + [width(row[1][n][0]) for row in rows]) for n, name in enumerate(head[1])]
+    def table(self, end, head, rows, least, note="", name=Style(fg="text", bold=True)):
+        """A table's lines: HEAD's name (NAME's look), a NOTE after it, its columns' names dim; each of ROWS (parts,
+        cells, key) its parts left (LEAST cells at least, an "end" part cut at its start), its cells in columns two
+        apart, figures right, names (TEXTS) left; a row with a key pressable, on its band while chosen."""
+        rows = [(row + (None,))[:3] for row in rows]
+        widths = [max([width(name)] + [width(row[1][n][0]) for row in rows if n < len(row[1])])
+                  for n, name in enumerate(head[1])]
         while widths and end - INSET - sum(size + 2 for size in widths) < least:      # the first columns go first
-            widths, head, rows = widths[1:], (head[0], head[1][1:]), [(row[0], row[1][1:]) for row in rows]
+            widths, head, rows = widths[1:], (head[0], head[1][1:]), [(row[0], row[1][1:], row[2]) for row in rows]
         first, x = Row(), end
-        for size, name in reversed(list(zip(widths, head[1]))):
-            first.put(x - size, name, Style(fg="muted")) if name in TEXTS else first.right(x, name, Style(fg="muted"))
+        for size, column in reversed(list(zip(widths, head[1]))):
+            first.put(x - size, column, Style(fg="muted")) if column in TEXTS else first.right(x, column,
+                                                                                              Style(fg="muted"))
             x -= size + 2
-        at = first.put(INSET, truncate(head[0], max(1, x - INSET)), Style(fg="text", bold=True))
+        at = first.put(INSET, truncate(head[0], max(1, x - INSET)), name)
         if note and at + 1 + width(note) <= x:
             first.put(at + 1, note, Style(fg="muted"))
         lines = [first]
-        for parts, cells_ in rows:
-            row, at = Row(), end
-            for size, name, (words, role) in reversed(list(zip(widths, head[1], cells_))):
-                row.put(at - size, words, Style(fg=role)) if name in TEXTS else row.right(at, words, Style(fg=role))
-                at -= size + 2
+        for parts, cells_, key in rows:
+            row, at, x = Row(), end, end                # AT: where its parts end, by its leftmost cell with words
+            for size, column, (words, role) in reversed(list(zip(widths, head[1], cells_))):
+                row.put(x - size, words, Style(fg=role)) if column in TEXTS else row.right(x, words, Style(fg=role))
+                x -= size + 2
+                at = x if words else at
             left = INSET
-            for words, style in parts:
-                words = truncate(words, max(0, at - left))
+            for words, style, *end_kept in parts:
+                words = (tail if end_kept else truncate)(words, max(0, at - left))
                 left = row.put(left, words, style) + 1
+            if key:
+                row.key, row.band = key, "selection" if key == self.chosen else None
+                row.regions.append((INSET, end, key))
             lines.append(row)
         return lines
 
     def chats(self, found, end, wide):
         """Chats, the costliest first: its title and cost; in a wide pane its space, turns, tokens and the cache's share
-        too, under core's columns (a chat's models are the legend's colors)."""
-        words, rows = found["words"], []
+        too, under core's columns (a chat's models are the legend's colors); its first ones and their fold, or what the
+        filter finds; one unfolded with its files under it."""
+        words, rows, shown = found["words"], [], self.listed(found["chats"], found.get("cut"), "chats")
         head = [name for name in found["columns"]["chats"][1:] if name != "Models"]
-        for one in found["chats"]:
+        for one in shown:
             cells_ = {"Space": (truncate(one["space"], SPACE), "subtext"), "Turns": (str(one["turns"]), "subtext"),
                       "Tokens": (short(one["tokens"]), "subtext"),
                       "Cache": ("–" if one["cache"] is None else f"{one['cache']}%", "subtext"),
-                      "Cost": (self.cost(one), "text" if one["cost"] is not None else "muted")}
-            rows.append(([(one["title"], Style(fg="text"))], [cells_[name] for name in head if wide or name == "Cost"]))
-        lines = self.table(end, (words["chats"], head if wide else head[-1:]), rows, 12, words["chats_note"])
-        if found["more"]:
+                      "Cost": (self.cost(one), "text" if one["cost"] is not None else "muted")} if one else {}
+            rows.append((self.chat_parts(one), [cells_[name] for name in head if wide or name == "Cost"],
+                         ("chat", None, one["agent"], one["session"])) if one else self.fold_row(found["cut"], "chats"))
+        table = self.table(end, (words["chats"], head if wide else head[-1:]), rows, 12, " · ".join(
+            [words["chats_note"]] + [self.found_words(found, shown, found["count"])] * bool(self.field.text.strip())))
+        lines = table[:1]
+        for row, one in zip(table[1:], shown):
+            files = self.file_rows(found, one, True) if one else []
+            lines += [row] + (self.table(end, ("", ["Turns", "Tokens", "Share"]), files, 12)[1:] if files else [])
+        if found["more"] and ("chats" in self.more or not found.get("cut")):
             lines.append(Row())
             lines[-1].put(INSET, f"+{found['more']} more", Style(fg="muted"))
+        return lines
+
+    @staticmethod
+    def found_words(found, shown, count):
+        """How many of a list's COUNT chats the filter finds, in core's words: 3 of 41 chats."""
+        return found["words"]["found"].format(shown=len(shown), all=count)
+
+    def chat_parts(self, one):
+        """A chat's row's first cell: its chevron (unfolded or not), its title."""
+        return [(OPEN if (one["agent"], one["session"]) in self.unfolded else SHUT, Style(fg="muted")),
+                (one["title"], Style(fg="text"))]
+
+    def file_rows(self, found, one, wide):
+        """The rows under the chat ONE while it is unfolded, as table() takes them: each file (its path's end kept,
+        its reads, ~ its tokens, its share of the chat), pressable, then Other (WIDE: with what it holds); a chat
+        that keeps no tool output says so; while read, a spinner."""
+        chat, words = (one["agent"], one["session"]), found["words"]
+        if chat not in self.unfolded:
+            return []
+        answer, pad = self.files.get(chat), ("   " if wide else " ", Style())     # the path two cells in
+        if answer is None:
+            frame = SPINNER[int(self.clock() / SPIN) % len(SPINNER)]
+            return [([pad, (f"{frame} {FILES_READING}", Style(fg="muted"))], [])]
+        if "error" in answer:
+            return [([pad, (f"{FILES_FAILED}: {answer['error']}", Style(fg="deleted"))], [])]
+        if not answer["kept"]:
+            return [([pad, (words["no_tools"], Style(fg="muted"))], [])]
+        fold = ("files", one["agent"], one["session"])
+        rows = [([pad, (file["path"], Style(fg="subtext"), "end")],
+                 [(f"{file['reads']}×", "subtext" if file["reads"] > 1 else "muted"),
+                  (f"{ABOUT}{short(file['tokens'])}", "subtext"), (f"{file['share']}%", "subtext")],
+                 ("file", one["agent"], one["session"], None, file["open"], one["folder"])) if file
+                else self.fold_row(answer["cut"], fold, pad)
+                for file in self.listed(answer["files"], answer.get("cut"), fold, filtered=False)]
+        other = [(words["other"], Style(fg="subtext"))] + [(f" {words['other_note']}", Style(fg="muted"))] * wide
+        return rows + [([pad] + other, [("", "muted"), (f"{ABOUT}{short(answer['other']['tokens'])}", "subtext"),
+                                         (f"{answer['other']['share']}%", "subtext")])]
+
+    def block(self, found, block, end, wide):
+        """An account's window (core's windows()): name, plan, its meters as the Agent view's Usage row draws them; its
+        start, reset, tokens and value; its chats by their share, each unfolding (no Space, Model or Turns where not
+        WIDE); one that tells no window its words alone."""
+        row = Row()
+        at = row.put(INSET, block["name"], Style(fg="text", bold=True))
+        at = row.put(at + 1, block["plan"], Style(fg="muted")) if block["plan"] else at
+        if block["none"]:
+            row.put(at + 2, truncate(block["none"], max(0, end - at - 2)), Style(fg="muted"))
+            return [row]
+        shown = {"five": block["meter"], "week": None, "models": block["models"], "tight": None}
+        parts = next((one for one in (meters(shown), meters(shown, models=False), meters(
+            shown, bars=False, models=False)) if sum(width(words) for words, _ in one) <= end - at - 2), [])
+        x = end - sum(width(words) for words, _ in parts)
+        for words, role in parts:
+            x = row.put(x, words, Style(fg=role))
+        lines, when = [row], " · ".join(usage.reset_said(one, self.twelve) for one in (block["since"], block["resets"]))
+        lines.append(Row())
+        lines[-1].put(INSET + 2, truncate(when, end - INSET - 2), Style(fg="muted"))
+        if INSET + 2 + width(when) + 2 + width(block["line"]) > end:      # a narrow pane: under it
+            lines.append(Row())
+            lines[-1].put(INSET + 2, truncate(block["line"], end - INSET - 2), Style(fg="muted"))
+        else:
+            lines[-1].right(end, block["line"], Style(fg="muted"))
+        if not block["chats"]:
+            lines.append(Row())
+            lines[-1].put(INSET + 2, found["words"]["nothing"], Style(fg="muted"))
+            return lines
+        head, rows, fold = found["columns"]["window"], [], ("window", block["account"])
+        shown = self.listed(block["chats"], block.get("cut"), fold)
+        for one in shown:
+            if one is None:
+                rows.append(self.fold_row(block["cut"], fold))
+                continue
+            cells_ = [(truncate(one["space"], SPACE), "subtext"), (one["models"][0]["name"] if one["models"] else "",
+                                                                   "subtext"), (str(one["turns"]), "subtext")]
+            rows.append((self.chat_parts(one), (cells_ if wide else [("", "subtext")]) + [
+                (short(one["tokens"]), "subtext"), ("–" if one["share"] is None else f"{one['share']}%", "text")],
+                ("chat", block["account"], one["agent"], one["session"])))
+            rows += [(parts, ([("", "muted")] * 2 if wide and cells_ else []) + cells_, key)
+                     for parts, cells_, key in ((row + (None,))[:3] for row in self.file_rows(found, one, wide))]
+        columns = head[1:] if wide else ["", *head[-2:]]
+        lines += self.table(end, (f"  {head[0]}", columns), rows, 12, self.found_words(
+            found, shown, block["count"]) if self.field.text.strip() else "", Style(fg="muted"))
+        if block["more"] and (fold in self.more or not block.get("cut")):
+            lines.append(Row())
+            lines[-1].put(INSET, f"+{block['more']} more", Style(fg="muted"))
         return lines
 
     def models(self, found, end, wide):

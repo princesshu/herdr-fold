@@ -271,6 +271,13 @@ class Index(Home):
         self.assertEqual(sorted(row["output"] for row in self.rows(TEN + HOUR, TEN + 2 * HOUR)), [2])
         self.assertEqual(sorted(row["output"] for row in self.rows(TEN, TEN + 2 * HOUR)), [1, 2])
 
+    def test_rows_keep_the_files_asked_for(self):
+        self.session(said("msg_01A", 10, output=1))
+        self.rollout(meta() + turn(GPT) + record("resp_1", 40, output_tokens=8))
+        tokens.index(self.state, self.home)
+        claude = tokens.rows(tokens.load(self.state), TEN, TEN + HOUR, lambda entry: entry["agent"] == "claude")
+        self.assertEqual([(row["agent"], row["output"]) for row in claude], [("claude", 1)])
+
     def test_a_file_that_did_not_change_is_not_opened_again(self):
         self.session(said("msg_01A", output=1))
         self.rollout(meta() + turn(GPT) + record("resp_1", output_tokens=1))

@@ -113,7 +113,7 @@ class Column(unittest.TestCase):
         # the row's seven buttons (Agent among them) a cell apart, »'s block, a cell in from each side: their names
         # where the column first opens, their icons alone at its least; each the row's own cells, never a number apart
         self.assertEqual(column.NARROWEST, sidebar.narrowest(sidebar.PANELS))  # every view's button, the ⋯ and »
-        self.assertEqual(column.FEWEST, sidebar.narrowest(["files", "search", "changes", "agent"]))
+        self.assertEqual(column.FEWEST, sidebar.narrowest(["files", "search", "changes", "agent", "chats"]))
         self.assertEqual(column.IDEAL, sidebar.stack.cells(sidebar.grouped(sidebar.PANELS)))
         without = sidebar.grouped(["files", "search", "changes", "agent", "chats"])
         self.assertEqual((column.IDEAL, sidebar.stack.cells(without)), (80, 69))   # every name; without Issues
@@ -183,6 +183,18 @@ class Column(unittest.TestCase):
         for cells, right in ((300, 140), (150, 105), (60, column.FEWEST + column.FRAME)):
             with self.subTest(cells=cells):
                 self.assertEqual(column.width(self.state, Columns("w1:t1", [], 0.5, 0.5, cells)), right / cells)
+
+    def test_a_column_opened_at_the_agents_room_in_a_narrow_window_is_no_drag(self):
+        # the dock opened by another tab's sidebar in a window too narrow for the width chosen: this tab's column at
+        # the most it may take there is nothing new, so a wider window opens it as wide as chosen again
+        self.write_saved(90)
+        fake = self.herdr(tab(1, 0.3), **{"w2:t1": tab(2, 0.3)})            # 70 of 100 cells: the agent keeps 30
+        fake.width = 100
+        self.assertEqual(column.drag(self.state, "w1:p2", 68), 0)
+        self.assertEqual((column.chosen(self.state), self.sets()), (90, []))
+        fake.tabs["w1:t1"][0]["ratio"] = 0.4                                # dragged narrower there: taken
+        self.assertEqual(column.drag(self.state, "w1:p2", 58), 1)
+        self.assertEqual(column.chosen(self.state), 60)
 
     def test_another_tabs_width_kept_over_its_own_row_is_no_drag(self):
         # a tab whose row takes more (Issues there) set to its least by another tab's drag: its own sidebar takes that
@@ -268,6 +280,77 @@ class Column(unittest.TestCase):
         app.drag("w1:p2")
         self.assertEqual((column.chosen(self.state), fake.tabs["w2:t1"][0]["ratio"]), (90, 0.55))
 
+    def test_a_share_another_tab_set_then_a_window_resized_is_no_drag(self):
+        # another tab's sidebar set this tab's share (the dock opened in a wider window) and this one never saw it: the
+        # window resized after it is no drag, the column back to its cells, nothing remembered; a drag is still taken
+        self.write_saved(90)
+        fake = self.herdr(tab(1, 0.55), **{"w2:t1": tab(2, 0.55)})
+        set_env(self, HERDR_PANE_ID="w1:p2", HOME=self.tmp)
+        self.addCleanup(end_jobs)
+        app = sidebar.App(self.tmp, FakeTerminal(88, 30), mock.Mock(call=fake.cli), self.state)
+        app.reshape()
+        for _ in range(3):
+            end_jobs()
+            app.collect()
+        fake.tabs["w1:t1"][0]["ratio"], fake.width = 0.64, 220              # 90 of 250 cells, then herdr's sidebar back
+        app.drag("w1:p2")
+        self.assertEqual((column.cells(column.read("w1:p2"))[1], column.chosen(self.state)), (90, 90))
+        self.assertEqual(fake.tabs["w2:t1"][0]["ratio"], 0.55)
+        fake.tabs["w1:t1"][0]["ratio"] = round(1 - 70 / 220, 4)              # then dragged to 70 cells
+        app.drag("w1:p2")
+        self.assertEqual(column.chosen(self.state), 70)
+
+    def test_a_tab_not_in_front_set_by_another_tabs_fold_is_no_drag(self):
+        # « pressed while a fold still sets the other tabs: a tab behind, made a rail while the dock is open again, is
+        # no column dragged under its row (it would fold every tab again); nor is one opened under a rail dragged open
+        self.write_saved(90)
+        fake = self.herdr(tab(1, 0.55), **{"w2:t1": tab(2, 0.55)})
+        set_env(self, HERDR_PANE_ID="w1:p2", HOME=self.tmp)
+        set_attrs(self, sidebar, FOLD_REST=0)
+        self.addCleanup(end_jobs)
+        app = sidebar.App(self.tmp, FakeTerminal(88, 30), mock.Mock(call=fake.cli), self.state)
+        app.reshape()
+        for _ in range(3):
+            end_jobs()
+            app.collect()
+        fake.back = {"w1:t1"}
+        fake.tabs["w1:t1"][0]["ratio"] = 0.895                               # the other tab's fold reached this one
+        self.assertEqual((app.drag("w1:p2"), fake.tabs["w1:t1"][0]["ratio"]), (0, 0.55))
+        app.railed = True                                                    # folded; the other tab's open reached it
+        self.assertEqual((app.drag("w1:p2"), fake.tabs["w1:t1"][0]["ratio"]), (0, 0.895))
+        fake.back = set()                                                    # in front, the same are drags
+        fake.tabs["w1:t1"][0]["ratio"] = 0.55
+        self.assertEqual(app.drag("w1:p2"), "open")
+        app.railed = False
+        app.drag("w1:p2")
+        fake.tabs["w1:t1"][0]["ratio"] = 0.895
+        self.assertEqual(app.drag("w1:p2"), "fold")
+
+    def test_a_fold_under_way_stops_once_the_dock_is_opened_again(self):
+        # the job that folds every tab leaves the rest as they are when « is pressed meanwhile: the open asked after
+        # it sets them, a press never waiting for a fold of every tab to end
+        self.write_saved(90)
+        fake = self.herdr(tab(1, 0.55), **{"w2:t1": tab(2, 0.55)})
+        set_env(self, HERDR_PANE_ID="w1:p2", HOME=self.tmp)
+        app = sidebar.App(self.tmp, FakeTerminal(88, 30), mock.Mock(call=fake.cli), self.state)
+        app.railed = False                                                   # opened again since the job was asked
+        self.assertIsNone(app.shape(True, True))
+        self.assertEqual((self.sets(), fake.moves), ([], []))
+
+    def test_a_tab_not_readable_whole_is_looked_at_again(self):
+        # a terminal on its way between two places leaves its tab's widths unknown for a moment: read again, so the
+        # sidebar's only report of a new share is never lost; a share as last seen needs no second look
+        self.herdr()
+        whole, unread = Columns("w1:t1", [], 0.6, 0.4, 200), Columns("w1:t1", [], 0.6, 0.4)
+        reads = iter([unread, unread, whole, whole, whole, whole])
+        set_attrs(self, column, read=lambda pane: next(reads))
+        self.assertEqual(column.steady("w1:p2"), whole)
+        self.assertEqual(len(list(reads)), 0)                                # unread, settled's none, then settled
+        set_attrs(self, column, read=lambda pane: whole, settled=lambda pane: self.fail("settled"))
+        self.assertEqual(column.steady("w1:p2", lambda found: found.left == 0.6), whole)
+        set_attrs(self, column, read=lambda pane: None)                      # no right column on screen: at once
+        self.assertIsNone(column.steady("w1:p2"))
+
     def test_alone_the_rail_takes_an_odd_width_inside_the_frame(self):
         # RAIL cells, or the tenth of the tab herdr keeps at least where that is more, a cell more where that would be
         # even: each icon on the rail's very middle
@@ -299,6 +382,22 @@ class Column(unittest.TestCase):
         self.assertEqual(fake.tabs, {"w1:t1": [split("right", 0.75, pane("w1:p1", "claude"), side(0.7)), False]})
         self.assertEqual(fake.moves[-1][3:9], ("--tab", "w1:t1", "--target-pane", "w1:p2", "--split", "down"))
         self.assertEqual(len(fake.moves), 4)
+
+    def test_opened_the_terminal_is_under_the_sidebar_before_the_column_widens(self):
+        # widened first, the column stood a moment as the sidebar alone, full height, then again with the terminal
+        # under it: its panes take their places while it is the rail's width, and the whole column comes in one step
+        self.write_saved(90)
+        rail = split("right", 0.895, split("down", 0.9, pane("w1:p1", "claude"), pane("w1:p3", "terminal")),
+                     pane("w1:p2", "sidebar"))
+        fake = self.herdr(rail)
+        set_env(self, HERDR_PANE_ID="w1:p2", HOME=self.tmp)
+        set_attrs(self, panes, REDRAW=0)
+        app = sidebar.App(self.tmp, FakeTerminal(13, 30), mock.Mock(call=fake.cli), self.state)
+        arrange, moves = column.arrange, []
+        set_attrs(self, column, arrange=lambda tab, right=None: moves.append(len(fake.moves)) or arrange(tab, right))
+        self.assertIsNone(app.shape(False, False))
+        self.assertEqual(moves, [2])                                         # out of the tab, back in, then the width
+        self.assertEqual((fake.tabs["w1:t1"][0]["ratio"], panes.terminal("w1:p2")[1]), (0.55, False))
 
     def test_without_a_herdr_or_a_remembered_width_nothing_happens(self):
         self.assertIsNone(column.read("w1:p2"))                                # no herdr listening

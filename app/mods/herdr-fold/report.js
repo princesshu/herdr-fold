@@ -1,6 +1,6 @@
 // @ts-check
-// The Agents tab's Usage, pure: core's report (report.py) as its charts and tables draw it. The figures and the
-// words are core's; here are the marks' places (usage.html's Riport) and the index's looks before a report.
+// The Agents tab's Usage, pure: core's report (report.py) as its charts, tables, windows and a chat's files draw it.
+// The figures and the words are core's; here are the marks' places (usage.html's Riport) and the index's looks.
 
 export const PERIOD = "7d";        // the period the view opens on, usage.html's
 export const GAP = 2;              // px of the surface between two segments of a column
@@ -134,6 +134,55 @@ export function modelCells(row) {
   return { name: String(row.name), color: String(row.color), agent: String(row.agent), input: count(row.input),
     write: count(row.write), read: count(row.read), output: count(row.output), cost: String(row.text),
     kind: row.cost === null ? "" : String(row.kind), priced: row.cost !== null };
+}
+
+/** A window's chat ROW (core's windows()' chats) as its table's cells: its title, space, its costliest model's name
+ * and color, turns, tokens and its share of the window ("–" where no price tells it). @param {any} row */
+export const windowCells = (row) => ({ title: String(row.title), space: String(row.space),
+  model: String(row.models?.[0]?.name ?? ""), color: row.models?.[0]?.color ?? null, turns: String(row.turns),
+  tokens: tokens(row.tokens), share: typeof row.share === "number" ? `${row.share}%` : "–" });
+
+/** A chat's key among those unfolded: its agent's and its session's. @param {{ agent: string, session: string }} row */
+export const chatKey = (row) => `${row.agent} ${row.session}`;
+
+/** report.py's arguments for a chat's files: PERIOD, the chat's AGENT and SESSION, its window's ACCOUNT ("" for none).
+ * @param {string} period @param {string} agent @param {string} session @param {string | null} account */
+export const filesArgs = (period, agent, session, account) => ["files", period, agent, session, account ?? ""];
+
+/** ROWS as shown (the TUI's listed()): with TYPED, every chat whose core's find holds it; else folded past core's
+ * CUT, null the fold's row, the rest where OPEN. @param {any[]} rows @param {{ after: number, words: string } | null
+ * | undefined} cut @param {string} typed @param {boolean} open @returns {any[]} */
+export function listed(rows, cut, typed, open) {
+  const words = typed.trim().toLowerCase();
+  if (words) return rows.filter((row) => String(row?.find ?? "").includes(words));
+  return !cut ? rows : [...rows.slice(0, cut.after), null, ...(open ? rows.slice(cut.after) : [])];
+}
+
+/** How many of a list's ALL chats the filter finds, in core's WORDS: 3 of 41 chats. @param {any} words
+ * @param {number} shown @param {number} all */
+export const foundWords = (words, shown, all) => String(words.found).replace("{shown}", String(shown))
+  .replace("{all}", String(all));
+
+/** A chat's files (core's chat_files()) as the rows under it, in core's WORDS: each file its path, its reads (dim
+ * when read once), ~ its tokens and its share, past the first core's fold (the rest where OPEN), then Other; a chat
+ * that keeps no tool output its words alone. @param {any} answer @param {any} words @param {boolean} [open] */
+export function fileRows(answer, words, open = false) {
+  if (!answer?.kept) return [{ kind: "none", path: String(words.no_tools), open: "", note: "", reads: "", dim: true,
+    tokens: "", share: "" }];
+  return [...listed(answer.files ?? [], answer.cut, "", open).map((/** @type {any} */ one) => (one === null
+    ? { kind: "more", path: String(answer.cut.words), open: "", note: "", reads: "", dim: true, tokens: "", share: "" }
+    : { kind: "file", path: String(one.path), open: String(one.open), note: "", reads: `${one.reads}×`,
+      dim: one.reads <= 1, tokens: `${ABOUT}${tokens(one.tokens)}`, share: `${one.share}%` })),
+  { kind: "other", path: String(words.other), open: "", note: String(words.other_note), reads: "", dim: false,
+    tokens: `${ABOUT}${tokens(answer.other.tokens)}`, share: `${answer.other.share}%` }];
+}
+
+/** Where a file's preview opens (preview.js's showPreview()): from FOLDER where PATH is in it (a chat's), else from
+ * its own folder. @param {string} path @param {string} folder */
+export function previewOf(path, folder) {
+  const root = folder.replace(/\/$/, ""), cut = path.lastIndexOf("/");
+  return root && path.startsWith(`${root}/`) ? { root, path: path.slice(root.length + 1) }
+    : { root: path.slice(0, cut) || "/", path: path.slice(cut + 1) };
 }
 
 /** report.py's arguments for COMMAND (report, csv): the period, the account's key and the folder ("" for all), the

@@ -28,6 +28,7 @@ NAMES = {"claude": "Claude", "codex": "Codex"}         # an agent's name where t
 KEY = re.compile(r"claude(:[0-9a-f]{12})?|codex")       # an account's key: its agent's, or claude:<its folder's hash>
 NAMED = 32                      # characters of an account's name at most
 SAID = {"five_hour": ("five", "5h", "5h"), "week": ("week", "wk", "Week")}   # a window's key, label and name
+LIMIT_NAMES = {window: f"{name} limit" for window, (_, _, name) in SAID.items()}   # each as Usage's period
 PLAN = re.compile(r"[A-Za-z][A-Za-z ]{0,23}")           # a plan's word: letters alone, so never an e-mail or an id
 MODEL = re.compile(r"[A-Za-z][A-Za-z0-9 .-]{0,23}")     # a model's name, as Claude's cache names its own week's
 # a model's name in its reset's words: no space in it, as the clients take the words' first word for their label
@@ -382,13 +383,25 @@ def ago(seconds):
     return f"{seconds // 3600} h ago" if seconds < 2 * 86400 else f"{seconds // 86400} d ago"
 
 
+def said_at(at, now):
+    """How a time AT is said from NOW ({time}, {day}: the client's): its time alone within SOON, its day too past it."""
+    return "{day} {time}" if abs(at - now) >= SOON else "{time}"
+
+
 def meter(one, label, said, now):
     """ONE, a window at NOW, as a Usage row draws it: LABEL, its percent ("0%" just reset, "–" not known), level and
     reset in SAID's words ({time}, {day}: the client's); None for none."""
-    when = "{day} {time}" if one and one["resets"] is not None and one["resets"] - now >= SOON else "{time}"
+    when = said_at(one["resets"], now) if one and one["resets"] is not None else "{time}"
     return one and {"label": label, "used": one["used"], "text": "–" if one["used"] is None else f"{one['used']}%",
                     "level": None if one["used"] is None else level(one["used"]),
                     "resets": one["resets"] and {"at": one["resets"], "words": f"{said} resets {when}"}}
+
+
+def meters(reading, now):
+    """READING's windows at NOW as meter()s, by SAID's keys ("five", "week"), and "models": each model's own week
+    labelled with its name."""
+    return {**{part: meter(reading[window], label, said, now) for window, (part, label, said) in SAID.items()},
+            "models": [meter(one, one["name"], one["name"].replace(" ", NBSP), now) for one in reading["models"]]}
 
 
 def section(limits, agents, current, now):
@@ -403,9 +416,11 @@ def section(limits, agents, current, now):
         row = {"key": reading["key"], "agent": agent, "name": reading["name"], "plan": plan_told(reading, agents),
                "own": reading["own"], "current": agent == current and reading["own"], "folder": reading["said"],
                "age": f"Read {ago(now - reading['at'])}", "untold": None}
-        for window, (part, label, said) in SAID.items():
-            row[part] = meter(reading[window], label, said, now)
-        row["models"] = [meter(one, one["name"], one["name"].replace(" ", NBSP), now) for one in reading["models"]]
+        row.update(meters(reading, now))
+        for window, (part, _, _) in SAID.items():        # a window's figure opens the Usage view on it
+            if row[part]:
+                row[part].update(window=window, opens=f"Open Usage at {reading['name']}'s "
+                                                      f"{LIMIT_NAMES[window][0].lower()}{LIMIT_NAMES[window][1:]}")
         known = [one for one in (row["five"], row["week"], *row["models"]) if one and one["used"] is not None]
         row["tight"] = max(known, key=lambda one: one["used"]) if known else None
         row["reset"] = row["tight"]["resets"] if row["tight"] and row["tight"]["level"] in ("warn", "bad") else None

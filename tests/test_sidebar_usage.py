@@ -26,6 +26,13 @@ AGENTS = [{"key": "claude", "name": "Claude", "plan": "Max", "installed": True},
           {"key": "codex", "name": "Codex", "plan": "API key", "installed": True}]
 
 
+# core's words for a window's blocks and a chat's files
+WORDS = {"used": "used", "nothing": "Nothing used in this window", "other": "Other", "found": "{shown} of {all} chats",
+         "other_note": "prompts, replies, other tool output", "no_tools": "no tool output kept in this chat",
+         "method": "~ estimated from the size of each tool result (4 characters a token), counted again on every later "
+                   "message it stayed in the context for; a file's share is of its chat"}
+
+
 def month(today=18.4, pace=46.0, budget=50):
     line = f"~${today:.2f}{f' of ${budget}' if budget else ''} · on pace for ~${pace:.0f}"
     over = bool(budget) and max(pace, today) > budget
@@ -40,6 +47,7 @@ def month(today=18.4, pace=46.0, budget=50):
 
 def chat(title, space, cost, **more):
     return {"session": title[:4], "agent": "claude", "folder": f"/work/{space}", "title": title, "space": space,
+            "find": f"{title} {space}".lower(),
             "models": [{"name": "Opus 5.5", "color": OPUS}], "turns": 38, "tokens": 1_240_000, "cache": 82,
             "cost": cost, "kind": "value", **more}
 
@@ -51,7 +59,7 @@ def reported(months=None, none=None, more=0):
         {"model": name, "name": name, "color": color, "cost": cost}
         for (color, name), cost in zip(NAMES.items(), costs) if cost]} for n, costs in enumerate(DAYS)]
     return {
-        "period": {"id": "7d", "label": "7 days"}, "prices_as_of": "Nov 9, 2026", "none": none,
+        "period": {"id": "7d", "label": "7 days"}, "prices_as_of": "Nov 9, 2026", "none": none, "windows": None,
         "filters": {"periods": [{"id": id, "label": label} for id, label in (
                         ("today", "Today"), ("7d", "7 days"), ("30d", "30 days"), ("month", "November"))],
                     "agents": [{"id": None, "label": "All agents"}, {"id": "claude", "label": "Claude"},
@@ -72,7 +80,7 @@ def reported(months=None, none=None, more=0):
                   chat("Login redirect fix", "harbor-web", 24.1),
                   chat("Document the error format", "lumen-api", 12.3),
                   chat("Plan the tide table", "tidepool", None, cache=None)],
-        "more": more,
+        "more": more, "count": 4 + more, "cut": None,
         "models": [{"model": "o", "name": "Opus 5.5", "color": OPUS, "agent": "Claude", "input": 1_200_000,
                     "write": 3_400_000, "read": 30_100_000, "output": 410_000, "cost": 118.2, "kind": "value",
                     "text": "$118.20"},
@@ -85,10 +93,12 @@ def reported(months=None, none=None, more=0):
                   "projects_note": "API value and spend combined", "chats": "Chats", "chats_note": "by cost",
                   "models": "Models", "budget": "Budget…", "export": "Export CSV", "no_price": "no price",
                   "foot": "~ estimated from token counts at Anthropic's and OpenAI's list prices (Nov 9, 2026); on "
-                          "a plan, what the same use would cost on the API"}}
+                          "a plan, what the same use would cost on the API", **WORDS}}
 
 
-class View(unittest.TestCase):
+class Pane(unittest.TestCase):
+    """The view on a fake terminal, core's report stood in for (self.answer), the months' days November's."""
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)
@@ -104,7 +114,9 @@ class View(unittest.TestCase):
             kept = core.budget(state)
             budgets = [{"key": one["key"], "name": one["name"], "budget": kept.get(one["key"])} for one in agents
                        if one.get("plan") == core.API_KEY]
-            return {"report": {**self.answer, "budgets": budgets}, "left": self.left[0]}
+            told = {**self.answer["period"], "id": period} if period == self.answer["period"]["id"] or \
+                self.answer["windows"] is None and period in core.PERIODS else self.answer["period"]
+            return {"report": {**self.answer, "budgets": budgets, "period": told}, "left": self.left[0]}
         read = mock.patch.object(usage_view, "figures", figures)
         agents = mock.patch.object(usage_view.agent_state, "machine_agents", lambda home: [dict(one) for one in AGENTS])
         # the report's week is November's (usage.html's): the month's chip says it on any day the tests run
@@ -152,13 +164,16 @@ class View(unittest.TestCase):
         app.handle(Mouse("press", x, y, button))
         self.settle(app)
 
+
+class View(Pane):
     # --- the report in cells
 
     def test_the_report_at_60_cells_as_the_mockups_usage_pane(self):
         rows = self.rows(self.open(60))
         self.assertTrue(rows[0].startswith("  Today   7 days   30 days   November "), rows[0])
         self.assertEqual(rows[1], "  All agents   Claude   Codex")                  # no room beside the periods
-        self.assertEqual(rows[2:9], [
+        self.assertEqual(rows[2:10], [
+            " Filter chats",                                                    # the chats' filter, as Chats'
             "",
             " Claude · Max plan  ~$130.90 API value",
             "   no charge on the plan",
@@ -166,7 +181,7 @@ class View(unittest.TestCase):
             " Tokens             38.2M",
             "   81% read from cache",
             ""])
-        self.assertEqual(rows[9:18], [
+        self.assertEqual(rows[10:19], [
             " Per day, by model                       top ~$33.50, Nov 7",
             "     ▂   ▁ ▄",
             "     ▆   ▅ ▇",
@@ -176,25 +191,25 @@ class View(unittest.TestCase):
             "   3 4 5 6 7 8 9",
             " ■ Opus 5.5 83%  ■ Sonnet 5.5 11%  ■ Haiku 5.5 5%",
             " ■ GPT-5 Codex 6%"])
-        self.assertEqual(rows[18:22], [
+        self.assertEqual(rows[19:23], [
             "",
             " November, against its budget               Codex · API key",
             " ▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱▱│▱  ~$18.40 of $50 · on pace for ~$46",
             "  Budget…"])
-        self.assertEqual(rows[22:27], [
+        self.assertEqual(rows[23:28], [
             "",
             " By project                    API value and spend combined",
             " lumen-api   ▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰  $84.20",
             " harbor-web  ▰▰▰▰▰▰▰▰▰▰▰▰              $41.10",
             " tidepool    ▰▰▰▰                      $14.20"])
-        self.assertEqual(rows[27:33], [
+        self.assertEqual(rows[28:34], [
             "",
             " Chats by cost                                         Cost",
-            " Fix the page past the last one                $31.40 value",     # what it is, as the app's
-            " Login redirect fix                            $24.10 value",
-            " Document the error format                     $12.30 value",
-            " Plan the tide table                               no price"])
-        self.assertEqual(rows[33:42], [
+            " › Fix the page past the last one              $31.40 value",     # what it is, as the app's
+            " › Login redirect fix                          $24.10 value",
+            " › Document the error format                   $12.30 value",
+            " › Plan the tide table                             no price"])
+        self.assertEqual(rows[34:43], [
             "",
             " Models                   Cache read  Output           Cost",     # Cache write gives way
             " ■ Opus 5.5                    30.1M    410k  $118.20 value",
@@ -213,10 +228,10 @@ class View(unittest.TestCase):
         y = self.at(self.open(100), " Chats")[0]
         self.assertEqual(rows[y:y + 5], [
             " Chats by cost".ljust(53) + "Space       Turns  Tokens  Cache          Cost",
-            " Fix the page past the last one".ljust(53) + "lumen-api      38    1.2M    82%  $31.40 value",
-            " Login redirect fix".ljust(53) + "harbor-web     38    1.2M    82%  $24.10 value",
-            " Document the error format".ljust(53) + "lumen-api      38    1.2M    82%  $12.30 value",
-            " Plan the tide table".ljust(53) + "tidepool       38    1.2M      –      no price"])
+            " › Fix the page past the last one".ljust(53) + "lumen-api      38    1.2M    82%  $31.40 value",
+            " › Login redirect fix".ljust(53) + "harbor-web     38    1.2M    82%  $24.10 value",
+            " › Document the error format".ljust(53) + "lumen-api      38    1.2M    82%  $12.30 value",
+            " › Plan the tide table".ljust(53) + "tidepool       38    1.2M      –      no price"])
         self.assertEqual(rows[y + 6:y + 10], [
             " Models                   Agent               Input  Cache write  Cache read  Output           Cost",
             " ■ Opus 5.5               Claude               1.2M         3.4M       30.1M    410k  $118.20 value",
@@ -231,8 +246,9 @@ class View(unittest.TestCase):
     def test_a_pane_narrower_than_the_chips_says_nov_and_puts_the_agents_under_the_periods(self):
         rows = self.rows(self.open(40))
         self.assertTrue(rows[0].startswith("  Today   7 days   30 days   Nov "), rows[0])
-        self.assertEqual(rows[1:4], ["  All agents   Claude   Codex", "", " Claude · Max plan  ~$130.90 API value"])
-        self.assertEqual(rows[5], " Codex · API key    ~$46.08 spent in 7…")              # cut, never past it
+        self.assertEqual(rows[1:5], ["  All agents   Claude   Codex", " Filter chats", "",
+                                     " Claude · Max plan  ~$130.90 API value"])
+        self.assertEqual(rows[6], " Codex · API key    ~$46.08 spent in 7…")              # cut, never past it
         self.assertTrue(all(len(row) <= 39 for row in rows[1:]), rows)
         y = self.at(self.open(40), " By project")[0]
         self.assertEqual(rows[y + 1], " lumen-api   ▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰  $84.20")       # the bars give way
@@ -384,18 +400,18 @@ class View(unittest.TestCase):
         app.draw()
         self.assertEqual(self.look(app, "30 days"), Style(fg="text"))
 
-    def test_the_arrows_and_the_wheel_scroll_under_the_chips_never_past_the_last_line(self):
+    def test_the_arrows_scroll_where_no_chat_shows_the_pages_and_the_wheel_always_never_past_the_last_line(self):
         app = self.open(rows=12)
-        self.assertEqual(self.rows(app)[3], " Claude · Max plan  ~$130.90 API value")
+        self.assertEqual(self.rows(app)[4], " Claude · Max plan  ~$130.90 API value")
         self.press(app, "down", "down")
-        self.assertEqual(self.rows(app)[3], " Codex · API key    ~$46.08 spent in 7 days")
+        self.assertEqual(self.rows(app)[4], " Codex · API key    ~$46.08 spent in 7 days")
         self.assertTrue(self.rows(app)[0].startswith("  Today"))                # the chips stay
         self.press(app, "end")
-        self.assertEqual(self.rows(app)[11], " would cost on the API")
+        self.assertEqual(self.rows(app)[11], " chat")
         self.press(app, "pagedown", "home")
         app.handle(Mouse("wheel_down", 5, 5))
         self.settle(app)
-        self.assertEqual(self.rows(app)[3], " Tokens             38.2M")                        # three lines on
+        self.assertEqual(self.rows(app)[4], " Tokens             38.2M")                        # three lines on
         self.press(app, "pageup")
         self.assertEqual(app.top, 0)
 
@@ -425,11 +441,11 @@ class View(unittest.TestCase):
         app = usage_view.UsageView(FakeTerminal(60, 20), mock.Mock(), os.path.join(self.tmp, "plugin"),
                                    clock=lambda: self.now[0], home=self.tmp, state=os.path.join(self.tmp, "state"))
         app.draw()
-        self.assertEqual(self.rows(app)[3][3:], "Loading usage…")
+        self.assertEqual(self.rows(app)[4][3:], "Loading usage…")
         self.assertTrue(self.rows(app)[0].startswith("  Today   7 days   30 days   November "))
         self.assertEqual(self.rows(app)[1], "  All agents   Claude   Codex")
         self.settle(app)
-        self.assertEqual(self.rows(app)[3:5], [" Nothing used in this period", ""])
+        self.assertEqual(self.rows(app)[4:6], [" Nothing used in this period", ""])
         self.assertEqual(self.look(app, "Nothing used"), Style(fg="muted"))
 
     def test_while_chats_are_read_it_says_so_and_reads_on_at_once(self):
@@ -440,11 +456,11 @@ class View(unittest.TestCase):
         end_jobs()
         app.collect()
         app.draw()
-        self.assertEqual(self.rows(app)[3][3:], "Reading chats…")
+        self.assertEqual(self.rows(app)[4][3:], "Reading chats…")
         self.assertIn("report", app.running)                                    # the next look, not a minute later
         self.left[0], self.answer = 0, reported()
         self.settle(app)
-        self.assertEqual((len(self.asked) > 1, app.reading, self.rows(app)[3][:18]),
+        self.assertEqual((len(self.asked) > 1, app.reading, self.rows(app)[4][:18]),
                          (True, False, " Claude · Max plan"))
 
     def test_a_read_that_fails_says_so_in_red_and_the_next_one_clears_it(self):
@@ -452,12 +468,12 @@ class View(unittest.TestCase):
         failing.start()
         app = self.open()
         failing.stop()
-        self.assertEqual(self.rows(app)[3], " Couldn't read the usage: no index")
+        self.assertEqual(self.rows(app)[4], " Couldn't read the usage: no index")
         self.assertEqual(self.look(app, "Couldn't"), Style(fg="deleted"))
         self.now[0] += usage_view.POLL
         app.tick()
         self.settle(app)
-        self.assertEqual(self.rows(app)[3][:18], " Claude · Max plan")
+        self.assertEqual(self.rows(app)[4][:18], " Claude · Max plan")
 
     def test_it_reads_again_every_minute_while_open(self):
         app = self.open()
@@ -530,6 +546,247 @@ class View(unittest.TestCase):
         self.press(app, "enter")
         y = self.at(app, "Monthly budget")[0]
         self.assertEqual(self.rows(app)[y + 1], " Codex  $              a month")
+
+
+def meter(label, used, level):
+    return {"label": label, "used": used, "text": f"{used}%", "level": level, "resets": None}
+
+
+def windowed():
+    """The mockup's 5 h limit (analysis.html#usage-windows): Claude's three chats in lumen-api, Claude work's one,
+    Codex on an API key with none."""
+    def row(session, title, model, turns, tokens, share):
+        return {**chat(title, "lumen-api", None, session=session, turns=turns, tokens=tokens,
+                       models=[{"name": model, "color": OPUS}]), "share": share}
+    found = reported()
+    periods = found["filters"]["periods"] + [{"id": "five_hour", "label": "5h limit"},
+                                             {"id": "week", "label": "Week limit"}]
+    blocks = [
+        {"account": "claude", "agent": "claude", "name": "Claude", "plan": "Max plan", "none": None,
+         "meter": meter("5h", 64, "warn"), "models": [meter("Fable", 24, "ok")],
+         "since": {"at": 1794489840, "words": "since {time}"}, "resets": {"at": 1794507840, "words": "resets {time}"},
+         "tokens": 590_000, "value": 0.69, "line": "590k tokens · ~$0.69 API value", "more": 0, "count": 3,
+         "cut": None, "chats": [
+             row("bump", "Bump the dependencies, run the tests and open a pull request if they pass.", "Sonnet 5.5",
+                 3, 372_000, 63),
+             row("docs", "Update the API docs from the routes; keep the error format section as it is.", "Opus 5.5",
+                 4, 151_000, 26),
+             row("page", "Empty page past the last one", "Opus 5.5", 4, 66_600, 11)]},
+        {"account": "claude:0123456789ab", "agent": "claude", "name": "Claude work", "plan": "Team plan", "none": None,
+         "meter": meter("5h", 8, "ok"), "models": [], "since": {"at": 1794494400, "words": "since {time}"},
+         "resets": {"at": 1794512400, "words": "resets {time}"}, "tokens": 412_000, "value": 0.62,
+         "line": "412k tokens · ~$0.62 API value", "more": 0, "count": 1, "cut": None,
+         "chats": [row("shelf", "Make shelf names case-insensitive", "Opus 5.5", 6, 412_000, 100)]},
+        {"account": "codex", "agent": "codex", "name": "Codex", "plan": "API key", "none": "tells no limit windows"}]
+    return {**found, "period": {"id": "five_hour", "label": "5h limit"}, "windows": blocks,
+            "filters": {**found["filters"], "periods": periods, "agents": found["filters"]["agents"][:2] + [
+                {"id": "claude:0123456789ab", "label": "Claude work"}, found["filters"]["agents"][2]]},
+            "words": {**found["words"], "foot": "Share is of the account's window by API value: each message at its "
+                                                "model's list prices (Nov 9, 2026), a cached read at the cache's"}}
+
+
+DOCS = {"files": [{"path": path, "open": f"/work/lumen-api/{path}", "reads": reads, "tokens": tokens, "share": share}
+                  for path, reads, tokens, share in (
+                      ("docs/api.md", 4, 61_400, 41), ("src/lumen/routes/books.py", 2, 14_200, 9),
+                      ("src/lumen/routes/shelves.py", 2, 12_100, 8), ("src/lumen/store.py", 1, 4_600, 3),
+                      ("src/lumen/routes/errors.py", 1, 2_900, 2))],
+        "other": {"tokens": 55_800, "share": 37}, "kept": True}
+
+
+class Windows(Pane):
+    """A limit's window: an account a block, its chats by their share, a chat unfolding to its files."""
+
+    def setUp(self):
+        super().setUp()
+        self.answer, self.files = windowed(), []
+        set_env(self, **{usage_view.OPENS: "five_hour"})
+
+        def files(period, agent, session, account, home, state=None):
+            self.files.append((period, agent, session, account))
+            return DOCS if session == "docs" else {"files": [], "other": {"tokens": 18_900, "share": 100},
+                                                   "kept": False}
+        patch = mock.patch.object(usage_view, "chat_files", files)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def unfolded(self, cells=80):
+        app = self.open(cells)
+        self.click(app, "Update the API docs")
+        return app
+
+    def test_at_80_cells_as_the_mockup(self):
+        app = self.unfolded()
+        rows = self.rows(app)
+        self.assertEqual([row[:-1] for row in rows[:2]], ["  Today   7 days   30 days   November   5h limit   Week "
+                                                          "limit                 ", "  All agents   Claude   Claude "
+                                                          "work   Code"])
+        self.assertEqual(rows[4:21], [
+            " Claude Max plan                                  5h ▰▰▰▱▱ 64%  Fable ▰▱▱▱▱ 24%",
+            "   since 13:24 · resets 18:24                    590k tokens · ~$0.69 API value",
+            "   Chat                             Space      Model       Turns  Tokens  Share",
+            " › Bump the dependencies, run the…  lumen-api  Sonnet 5.5      3    372k    63%",
+            " ⌄ Update the API docs from the r…  lumen-api  Opus 5.5        4    151k    26%",
+            "     docs/api.md                                              4×  ~61.4k    41%",
+            "     src/lumen/routes/books.py                                2×  ~14.2k     9%",
+            "     src/lumen/routes/shelves.py                              2×  ~12.1k     8%",
+            "     src/lumen/store.py                                       1×   ~4.6k     3%",
+            "     src/lumen/routes/errors.py                               1×   ~2.9k     2%",
+            "     Other  prompts, replies, other tool output                   ~55.8k    37%",
+            " › Empty page past the last one     lumen-api  Opus 5.5        4   66.6k    11%",
+            "",
+            " Claude work Team plan                                              5h ▰▱▱▱▱ 8%",
+            "   since 14:40 · resets 19:40                    412k tokens · ~$0.62 API value",
+            "   Chat                               Space      Model     Turns  Tokens  Share",
+            " › Make shelf names case-insensitive  lumen-api  Opus 5.5      6    412k   100%"])
+        self.assertEqual(rows[22], " Codex API key  tells no limit windows")
+        self.assertEqual(rows[24:26], [" Share is of the account's window by API value: each message at its model's",
+                                       " list prices (Nov 9, 2026), a cached read at the cache's"])
+        self.assertEqual(rows[26], " ~ estimated from the size of each tool result (4 characters a token), counted")
+        self.assertEqual(self.files, [("five_hour", "claude", "docs", "claude")])
+        # the chosen chat on the selection's band, its dim words readable there; a file read once dim
+        self.assertEqual(self.look(app, "⌄ Update"), Style(fg="muted_row", bg="selection"))
+        self.assertEqual(self.look(app, "1×"), Style(fg="muted"))
+        self.assertEqual(self.look(app, "5h ▰▰▰▱▱"), Style(fg="muted"))
+        self.assertEqual(self.look(app, "▰▰▰▱▱ 64%"), Style(fg="modified"))
+
+    def test_at_50_cells_no_space_model_or_turns_the_chips_on_three_rows(self):
+        rows = self.rows(self.unfolded(50))
+        self.assertEqual([rows[0][:-1].rstrip()] + rows[1:3], [
+            "  Today   7 days   30 days   November", "  5h limit   Week limit", "  All agents   Claude   Claude work"
+            "   Codex"])
+        self.assertEqual(rows[5:18], [
+            " Claude Max plan    5h ▰▰▰▱▱ 64%  Fable ▰▱▱▱▱ 24%",
+            "   since 13:24 · resets 18:24",
+            "   590k tokens · ~$0.69 API value",
+            "   Chat                             Tokens  Share",
+            " › Bump the dependencies, run the…    372k    63%",
+            " ⌄ Update the API docs from the r…    151k    26%",
+            "   docs/api.md                  4×  ~61.4k    41%",
+            "   src/lumen/routes/books.py    2×  ~14.2k     9%",
+            "   src/lumen/routes/shelves.py  2×  ~12.1k     8%",
+            "   src/lumen/store.py           1×   ~4.6k     3%",
+            "   src/lumen/routes/errors.py   1×   ~2.9k     2%",
+            "   Other                            ~55.8k    37%",
+            " › Empty page past the last one      66.6k    11%"])
+        rows = self.rows(self.unfolded(44))                                 # a path's end kept
+        self.assertEqual(rows[13:17], ["   …/routes/books.py      2×  ~14.2k     9%",
+                                       "   …/routes/shelves.py    2×  ~12.1k     8%",
+                                       "   src/lumen/store.py     1×   ~4.6k     3%",
+                                       "   …/routes/errors.py     1×   ~2.9k     2%"])
+
+    def test_the_keys_choose_a_row_enter_unfolds_a_chat_and_opens_a_files_preview(self):
+        app = self.open(80)
+        self.press(app, "down")
+        self.assertEqual(app.chosen, ("chat", "claude", "claude", "bump"))
+        self.press(app, "down", "enter")
+        self.assertEqual((app.chosen, list(app.unfolded)), (("chat", "claude", "claude", "docs"), [("claude",
+                                                                                                    "docs")]))
+        self.press(app, "down")
+        self.assertEqual(app.chosen[:5], ("file", "claude", "docs", None, "/work/lumen-api/docs/api.md"))
+        set_env(self, HERDR_WORKSPACE_ID="w1")
+        with mock.patch.object(usage_view.preview, "show_file") as show, \
+                mock.patch.object(usage_view.preview, "this_tab", return_value="t1"):
+            self.press(app, "enter")
+        show.assert_called_once_with(app.herdr, "w1", "t1", "/work/lumen-api", "/work/lumen-api/docs/api.md", None,
+                                     app.state_dir, usage_view.panes.bring)
+        self.press(app, "up", "enter")                                      # folded again
+        self.assertEqual((app.unfolded, app.files), ({}, {}))
+        self.press(app, "up", "up")                                         # past the first: the keys let go
+        self.assertIsNone(app.chosen)
+
+    def test_a_chat_that_keeps_no_tool_output_says_so_in_the_calendars_chats_too(self):
+        set_env(self, **{usage_view.OPENS: "7d"})
+        self.answer = reported()
+        app = self.open(80)
+        self.click(app, "Login redirect fix")
+        y = self.at(app, "⌄ Login redirect fix")[0]
+        self.assertEqual(self.rows(app)[y + 1], "     no tool output kept in this chat")
+        self.assertEqual(self.files, [("7d", "claude", "Logi", None)])
+        self.press(app, "tab")                                              # another period: every chat folded
+        self.assertEqual(app.unfolded, {})
+
+    def test_enter_on_no_row_opens_no_budget_under_a_window(self):
+        app = self.open(80)
+        self.press(app, "enter")
+        self.assertIsNone(app.form)
+
+    def test_tab_steps_through_the_windows_too_and_a_period_core_does_not_tell_falls_back(self):
+        app = self.open(80)
+        self.press(app, "tab")
+        self.assertEqual(self.asked[-1], ("week", None))
+        self.answer = reported()                                            # Codex picked: core answers 7 days
+        self.press(app, "a")
+        self.assertEqual(app.period, "7d")
+        self.assertNotIn("5h limit", self.rows(app)[0])
+
+
+class Folds(Pane):
+    """A long list shows its first ten rows, then its fold's row (core's words); the filter narrows every list."""
+
+    def setUp(self):
+        super().setUp()
+        found = reported()
+        chats = [chat(f"Chat number {n}", "harbor-web" if n % 5 == 0 else "lumen-api", 13.0 - n, session=f"c{n:02d}")
+                 for n in range(13)]
+        self.answer = {**found, "chats": chats, "count": 13,
+                       "cut": {"after": 10, "words": "3 more chats · ~$4.10"}}
+
+    def test_the_first_ten_then_a_row_that_unfolds_the_rest_in_place_and_folds_it_back(self):
+        app = self.open(60, 80)
+        y = self.at(app, "Chats by cost")[0]
+        rows = self.rows(app)
+        self.assertEqual(rows[y + 10:y + 12], [" › Chat number 9                                $4.00 value",
+                                               " › 3 more chats · ~$4.10"])
+        self.assertEqual(self.look(app, "3 more chats"), Style(fg="muted"))
+        self.click(app, "3 more chats")
+        rows = self.rows(app)
+        self.assertEqual(rows[y + 11:y + 13], [" ⌄ 3 more chats · ~$4.10",
+                                               " › Chat number 10                               $3.00 value"])
+        self.assertIn(" › Chat number 12                               $1.00 value", rows)
+        self.press(app, "enter")                                            # chosen by the click: folds back
+        self.assertNotIn(" › Chat number 12                               $1.00 value", self.rows(app))
+
+    def test_typing_filters_every_list_by_title_or_space_every_match_shown(self):
+        app = self.open(60, 80)
+        for key in "harbor":                                                # a letter starts it, as in Chats
+            self.press(app, key)
+        rows = self.rows(app)
+        self.assertEqual(rows[2].rstrip(), " harbor")
+        y = self.at(app, "Chats by cost")[0]
+        self.assertEqual(rows[y:y + 5], [
+            " Chats by cost · 3 of 13 chats" + "Cost".rjust(29),
+            " › Chat number 0                               $13.00 value",
+            " › Chat number 5                                $8.00 value",
+            " › Chat number 10                               $3.00 value",
+            ""])                                                            # every match: no fold
+        self.press(app, "esc")                                              # the filter's words first
+        self.assertEqual((app.field.text, app.quit), ("", False))
+        self.press(app, "/", "a", "q")                                      # after /, a and q are words too
+        self.assertEqual((app.field.text, app.agent, app.quit), ("aq", None, False))
+        self.press(app, "backspace", "backspace", "esc", "esc")
+        self.assertTrue(app.quit)
+
+    def test_a_windows_chats_and_a_chats_files_fold_the_same_way(self):
+        found = windowed()
+        block = found["windows"][0]
+        files = {**DOCS, "files": DOCS["files"] * 3, "cut": {"after": 10, "words": "5 more files · ~81.9k"}}
+        found["windows"][0] = {**block, "chats": block["chats"] * 4, "count": 12,
+                               "cut": {"after": 10, "words": "2 more chats · 22% of the window"}}
+        self.answer = found
+        set_env(self, **{usage_view.OPENS: "five_hour"})
+        with mock.patch.object(usage_view, "chat_files", lambda *args: files):
+            app = self.open(80, 80)
+            self.click(app, "Update the API docs")
+        rows = self.rows(app)
+        y = self.at(app, "5 more files")[0]
+        self.assertEqual(rows[y], "     › 5 more files · ~81.9k")
+        self.assertTrue(rows[y + 1].startswith("     Other  prompts"))         # Other stays last
+        self.assertIn(" › 2 more chats · 22% of the window", rows)
+        for key in "rou":                                                   # 'routes' in a title: 4 of 12 chats
+            self.press(app, key)
+        y = self.at(app, "4 of 12 chats")[0]
+        self.assertTrue(self.rows(app)[y].startswith("   Chat 4 of 12 chats"), self.rows(app)[y])
+        self.assertNotIn("2 more chats", "\n".join(self.rows(app)))              # every match: no fold
 
 
 class Reading(unittest.TestCase):

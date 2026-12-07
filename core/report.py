@@ -1,6 +1,6 @@
 """What each account (usage.accounts()) used, for Usage's report in both clients, from tokens.py's index at prices.py's
-prices: as API value on a plan, as spent with an API key, by day, model, project and chat; a month against its budget
-(herdr-fold's BUDGET file), its pace, the chat's notice, the CSV. Usage (in JSON): main()'s."""
+prices: by day, model, project and chat, in a limit's window by account, a chat's files (files.py's); a month against
+its budget (herdr-fold's BUDGET file), its pace, the chat's notice, the CSV. Usage (in JSON): main()'s."""
 import io
 import json
 import os
@@ -10,6 +10,7 @@ import time
 from csv import writer
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
+import files  # noqa: E402
 import prices  # noqa: E402
 import statefile  # noqa: E402
 import tokens  # noqa: E402
@@ -18,6 +19,9 @@ import words  # noqa: E402
 from prices import money  # noqa: E402
 
 PERIODS = {"today": (1, "Today"), "7d": (7, "7 days"), "30d": (30, "30 days"), "month": (0, None)}
+PERIOD = "7d"                   # the period both clients open on, and a window's where no account in scope tells it
+WINDOWS = usage.LIMIT_NAMES     # the limits' windows as periods: 5h limit, Week limit
+NO_WINDOWS = "tells no limit windows"           # an account on an API key under a window's period
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December")
 BUDGET = usage.SETTINGS         # each API-key account's monthly budget in dollars, and the notices dismissed
@@ -27,6 +31,7 @@ NEAR = 0.8                      # the share of a budget spent from which a chat 
 PACE_DAYS = 7                   # a month's days before its pace is told: two days say nothing of thirty
 TITLE = 80                      # characters of a chat's title kept
 MOST = 200                      # chats listed, the costliest first
+FIRST = 10                      # a list's rows (chats, a chat's files) before its fold: both clients'
 NOTICE = re.compile(rf"({usage.KEY.pattern}):\d{{4}}-(0[1-9]|1[0-2])")    # a notice's key: its account and month
 AMOUNT = re.compile(r"\$?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?")              # a budget as typed: 50, $50, 1,250.50
 CHATS = ("herdr", "plugins", "herdr-fold.sidebar", "chat-index.json")  # the chat list's index in the state home
@@ -34,7 +39,8 @@ NAMES = ("herdr", "plugins", "herdr-fold.sessions-view", "names.json")  # the na
 HEAD = ("day", "agent", "model", "chat", "space", "input", "cache_write_5m", "cache_write_1h", "cache_read",
         "output", "reasoning", "searches", "cost", "kind")
 COLUMNS = {"chats": ["Chat", "Space", "Models", "Turns", "Tokens", "Cache", "Cost"],
-           "models": ["Model", "Agent", "Input", "Cache write", "Cache read", "Output", "Cost"]}
+           "models": ["Model", "Agent", "Input", "Cache write", "Cache read", "Output", "Cost"],
+           "window": ["Chat", "Space", "Model", "Turns", "Tokens", "Share"]}
 
 
 # --- words
@@ -170,10 +176,15 @@ def signed(agents, home):
                          "plan": usage.plan_told(one, agents)} for one in usage.accounts(home)}
 
 
+def plan_said(plan):
+    """A PLAN's word as Usage says it: Max plan, API key; None where it is not told."""
+    return plan if plan in (None, API_KEY) else f"{plan} plan"
+
+
 def said_as(account, told):
     """ACCOUNT with its plan, as a cell's key: Claude · Max plan, Codex · API key, Codex where it is not told."""
-    name, plan = told[account]["name"], told[account]["plan"]
-    return f"{name} · {plan}" if plan == API_KEY else f"{name} · {plan} plan" if plan else name
+    name, plan = told[account]["name"], plan_said(told[account]["plan"])
+    return f"{name} · {plan}" if plan else name
 
 
 def titles(home, chats=None):
@@ -198,7 +209,7 @@ def summed(rows):
     """ROWS' sums: each kind of token, the messages, "tokens" (all of them), "cache" (the percent of the prompt read
     from the cache, None with no prompt), "cost" (None where no row has a price) and "unpriced" (a row has none)."""
     found = {kind: sum(row[kind] for row in rows) for kind in tokens.KINDS + ("messages",)}
-    prompt = found["input"] + found["write_5m"] + found["write_1h"] + found["read"]
+    prompt = sum(found[kind] for kind in tokens.PROMPT)
     costs = [row["cost"] for row in rows if row["cost"] is not None]
     return {**found, "tokens": prompt + found["output"], "cache": round(100 * found["read"] / prompt) if prompt
             else None, "cost": sum(costs) if costs else None, "unpriced": len(costs) < len(rows)}
@@ -222,11 +233,10 @@ def within(path, folder):
     return folder is None or path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
 
 
-def read(state, until, table, told, theme):
-    """Every row of the index in STATE before UNTIL of an account TOLD knows, with its cost at TABLE, its model's name
-    and color (on THEME's card), its day here and whether its account's cost is value or spent."""
-    rows = sorted((row for row in tokens.rows(tokens.load(state), 0, until) if row["account"] in told),
-                  key=lambda row: (row["hour"], row["model"]))
+def priced(found, table, told, theme):
+    """FOUND (tokens.rows()') of the accounts TOLD knows, each with its cost at TABLE, its model's name and color (on
+    THEME's card), its day here and whether its account's cost is value or spent."""
+    rows = sorted((row for row in found if row["account"] in told), key=lambda row: (row["hour"], row["model"]))
     seen, days = list(dict.fromkeys(row["model"] for row in rows)), {}
     colors = {model: prices.model_color(model, seen, *(theme or (None, None))) for model in seen}
     for row in rows:
@@ -323,14 +333,37 @@ def chat(key, rows, sums, named):
               for name, mine, _ in most_first(grouped(rows, lambda row: row["name"]))]
     per_turn = sums["cost"] / own if sums["cost"] is not None and own else None
     tip = [f"{money(per_turn)} a turn"] if per_turn is not None else []
-    return {"session": key[1], "agent": key[0], "folder": rows[0]["folder"],
-            "title": named.get(key[1]) or (text(subs[0]) if subs and len(subs) == len({row["sub"] for row in rows})
-                                           else "") or "Untitled",
-            "space": text(os.path.basename(rows[0]["folder"].rstrip(os.sep))), "models": models, "turns": own,
+    title = named.get(key[1]) or (text(subs[0]) if subs and len(subs) == len({row["sub"] for row in rows})
+                                  else "") or "Untitled"
+    space = text(os.path.basename(rows[0]["folder"].rstrip(os.sep)))
+    return {"session": key[1], "agent": key[0], "folder": rows[0]["folder"], "title": title, "space": space,
+            "find": f"{title} {space}".lower(), "models": models, "turns": own,
             "tokens": sums["tokens"], "cache": sums["cache"], "cost": sums["cost"], "kind": rows[0]["kind"],
             "unpriced": sums["unpriced"], "per_turn": per_turn,
             "tip": " · ".join(tip + ([f"{words.percent(sums['read'] / (sums['tokens'] - sums['output']))} read from "
                                       "cache"] if sums["cache"] is not None else []))}
+
+
+def cut(rows, said):
+    """ROWS (a list in its own order) folded past their FIRST, for both clients: {"after": FIRST, "words": SAID(the
+    rest)}; None where one row at most would hide."""
+    return {"after": FIRST, "words": said(rows[FIRST:])} if len(rows) > FIRST + 1 else None
+
+
+def found_in(row, typed):
+    """Whether a chat's ROW is one TYPED finds: its title or space holds it, any case (both clients' filter)."""
+    return typed.strip().lower() in row["find"]
+
+
+def worth(rows):
+    """What ROWS (chats) cost together, ~ where a price is known, else their tokens."""
+    costs = [one["cost"] for one in rows if one["cost"] is not None]
+    return money(sum(costs), True) if costs else f"{words.tokens(sum(one['tokens'] for one in rows))} tokens"
+
+
+def share_of(rows, value):
+    """What ROWS (a window's chats) took of its VALUE together, as their fold says it; worth() with no price."""
+    return f"{round(100 * sum(one['cost'] or 0 for one in rows) / value)}% of the window" if value else worth(rows)
 
 
 def model(key, rows, sums, told):
@@ -346,62 +379,170 @@ def label_of(row, told):
     return told[row["account"]]["name"] + (" · subagents" if row["agent"] == "claude" and row["sub"] else "")
 
 
+def every(agent, path):
+    """Every message in AGENT's file PATH (tokens.py's), each once by its id, the file read whole CHUNK bytes at a
+    time. OSError when it cannot be read."""
+    found, offset, model = [], 0, ""
+    while True:
+        if agent == "claude":
+            messages, after = tokens.claude_messages(path, offset)
+        else:
+            messages, after, model = tokens.codex_messages(path, offset, tokens.CHUNK, model)
+        found += messages
+        if after - offset < tokens.CHUNK:
+            return tokens.once(found)
+        offset = after
+
+
+def spanned(index, since, until, keep=lambda entry: True):
+    """INDEX's rows (tokens.rows()') from SINCE until UNTIL of the files KEEP keeps, SINCE to the minute: the index
+    keeps hours, so the files it holds the hour SINCE falls inside of are read again for it by message, each id once
+    (the index counts a copy's once too)."""
+    start = min(until, -(-since // 3600) * 3600)
+    found, hour, seen = tokens.rows(index, start, until, keep), since // 3600, set()
+    for path, entry in index["files"].items() if since < start else ():
+        if not keep(entry) or not any(key.startswith(f"{hour}|") for key in entry["hours"]):
+            continue
+        try:
+            messages = every(entry.get("agent"), path)
+        except OSError:
+            continue
+        for one in messages:
+            if since <= one["at"] < start and not (one["id"] and one["id"] in seen):
+                seen.add(one["id"])
+                found.append({**{name: entry.get(name) for name in ("agent", "sub", "session")},
+                              "account": tokens.account_of(entry), "model": one["model"], "hour": hour * 3600,
+                              "folder": entry.get("folder") or "", "over": one["over"],
+                              **{kind: one[kind] for kind in tokens.KINDS}, "messages": 1})
+    return found
+
+
+def opened(window, reading, now):
+    """When WINDOW (five_hour, week) of READING (usage.limits()' of an account) began, while it runs at NOW: its reset
+    less its length; None where it tells none."""
+    one = (reading or {}).get(window)
+    return one["resets"] - usage.WINDOWS[window] if one and one["used"] is not None and one["resets"] \
+        and one["resets"] > now else None
+
+
+def limits(home, now):
+    """Each account's limits at NOW (usage.limits()), by its key."""
+    return {one["key"]: one for one in usage.limits(home, now)}
+
+
 def gathered(state, home, period, account, folder, now, agents, table, theme):
-    """What report() and csv() both start from: the period, HOME's accounts' words, the prices, every account's rows
-    this month and before (ACCOUNT's alone), and the period's in FOLDER."""
+    """What report() and csv() both start from: the period (a window's where an account in scope tells it, else
+    PERIOD), HOME's accounts' words and limits, the prices, every account's rows this month and before (ACCOUNT's
+    alone) and the period's in FOLDER: a window's from each account's own start."""
     if account is not None and (not isinstance(account, str) or not usage.KEY.fullmatch(account)):
         raise ValueError(f"not an account: {account!r}")
+    if period not in PERIODS and period not in WINDOWS:
+        raise ValueError(f"not a period: {period!r}")
     now = int(time.time() if now is None else now)
-    span, told = bounds(period, now), signed(agents, home)
-    table = table or prices.prices(state, now)
-    rows = [row for row in read(state, span["to"], table, told, theme) if account in (None, row["account"])]
-    return now, span, told, table, rows, [row for row in rows if row["hour"] >= span["from"]
-                                          and within(row["folder"], folder)]
+    told, read = signed(agents, home), limits(home, now)
+    starts = {key: opened(period, read.get(key), now) for key in told if account in (None, key)}
+    starts = {key: start for key, start in starts.items() if start is not None}
+    period = PERIOD if period in WINDOWS and not starts else period
+    table, index = table or prices.prices(state, now), tokens.load(state)
+    if period in WINDOWS:
+        found = [row for key, start in starts.items() for row in spanned(
+            index, start, now + 1, lambda entry, key=key: tokens.account_of(entry) == key)]
+        rows = priced(found, table, told, theme)
+        span = {"id": period, "label": WINDOWS[period], "from": min(starts.values()), "to": now + 1}
+        return now, span, told, read, table, rows, [row for row in rows if within(row["folder"], folder)]
+    span = bounds(period, now)
+    rows = [row for row in priced(tokens.rows(index, 0, span["to"]), table, told, theme)
+            if account in (None, row["account"])]
+    return now, span, told, read, table, rows, [row for row in rows if row["hour"] >= span["from"]
+                                                and within(row["folder"], folder)]
+
+
+def windows(inside, span, told, read, account, named, now):
+    """SPAN's window as a block for each account in scope (ACCOUNT's alone), never summed across: its meters as its
+    agent tells them (usage.meters()), start, reset, tokens and API value from INSIDE, its chats (titles NAMED) by their
+    share of that value; one that tells no window its words alone."""
+    found, mine = [], grouped(inside, lambda row: row["account"])
+    for key, one in told.items():
+        if account not in (None, key):
+            continue
+        head = {"account": key, "agent": one["agent"], "name": one["name"], "plan": plan_said(one["plan"])}
+        start = opened(span["id"], read.get(key), now)
+        if start is None:
+            found.append({**head, "none": NO_WINDOWS if one["plan"] == API_KEY else usage.UNTOLD})
+            continue
+        sums, meters = summed(mine.get(key, [])), usage.meters(read[key], now)
+        value, resets = sums["cost"] or 0, read[key][span["id"]]["resets"]
+        chats = [{**chat(group, rows, own, named), "share": round(100 * (own["cost"] or 0) / value) if value else None}
+                 for group, rows, own in most_first(grouped(mine.get(key, []), lambda row: (row["agent"],
+                                                                                            row["session"])))]
+        found.append({**head, "none": None, "meter": meters[usage.SAID[span["id"]][0]], "models": meters["models"],
+                      "since": {"at": start, "words": f"since {usage.said_at(start, now)}"},
+                      "resets": {"at": resets, "words": f"resets {usage.said_at(resets, now)}"},
+                      "tokens": sums["tokens"], "value": sums["cost"],
+                      "line": f"{words.tokens(sums['tokens'])} tokens" + (
+                          f" · {money(sums['cost'], True)} API value" if sums["cost"] is not None else ""),
+                      "chats": chats[:MOST], "more": max(0, len(chats) - MOST), "count": len(chats),
+                      "cut": cut(chats, lambda rest: f"{len(rest)} more chats · {share_of(rest, value)}")})
+    return found
 
 
 def report(state, home, period, account=None, folder=None, now=None, agents=None, table=None, theme=None,
            chats=None):
-    """Usage's report for PERIOD at NOW, ACCOUNT's and FOLDER's alone where given: the summary, each day by model, the
-    API-key accounts' months and budgets, the projects, chats, models, both clients' words. AGENTS: their plans; THEME:
-    (card, text) for the colors. ValueError for another period or what is no account's key."""
-    now, span, told, table, rows, inside = gathered(state, home, period, account, folder, now, agents, table, theme)
-    budgets = budget(state)
-    months = months_of(rows, told, budgets, now)
+    """Usage's report for PERIOD at NOW, ACCOUNT's and FOLDER's alone: the summary, each day by model, the months and
+    budgets, projects, chats, models, words; a window's blocks (windows()). AGENTS: their plans; THEME: (card, text),
+    the colors. ValueError for another period or what is no account's key."""
+    now, span, told, read, table, rows, inside = gathered(state, home, period, account, folder, now, agents, table,
+                                                          theme)
+    budgets, window = budget(state), span["id"] in WINDOWS
+    months = [] if window else months_of(rows, told, budgets, now)
     days, legend, top = daily(inside, span)
     named, by_chat = titles(home, chats), grouped(inside, lambda row: (row["agent"], row["session"]))
     found = [chat(key, mine, sums, named) for key, mine, sums in most_first(by_chat)]
     as_of = time.strptime(table["as_of"], "%Y-%m-%d")
     as_of = f"{MONTHS[as_of.tm_mon - 1][:3]} {as_of.tm_mday}, {as_of.tm_year}"
     month, kinds = MONTHS[time.localtime(now).tm_mon - 1], {row["kind"] for row in inside}
+    told_windows = [name for name in WINDOWS if any(opened(name, read.get(key), now) is not None for key in told
+                                                    if account in (None, key))]
     return {
         "period": span, "prices_as_of": as_of,
-        "filters": {"periods": [{"id": id, "label": label or month} for id, (_, label) in PERIODS.items()],
+        "windows": windows(inside, span, told, read, account, named, now) if window else None,
+        "filters": {"periods": [{"id": id, "label": label or month} for id, (_, label) in PERIODS.items()]
+                    + [{"id": name, "label": WINDOWS[name]} for name in told_windows],
                     "agents": [{"id": None, "label": "All agents"}]
                     + [{"id": key, "label": one["name"]} for key, one in told.items()], "spaces": "All spaces"},
         "summary": cells(inside, told, span),
         "budgets": [{"key": key, "name": one["name"], "budget": budgets.get(key)} for key, one in told.items()
                     if one["plan"] == API_KEY],
-        "none": None if inside else "Nothing used in this period",
+        "none": None if inside or window else "Nothing used in this period",
         "daily": days, "legend": legend, "top": top, "month": months[0] if months else None, "months": months,
         "projects": [{"folder": key, "name": text(os.path.basename(key.rstrip(os.sep))) or key, "cost": sums["cost"],
                       "tokens": sums["tokens"]}
                      for key, _, sums in most_first(grouped(inside, lambda row: row["folder"]))],
-        "chats": found[:MOST], "more": max(0, len(found) - MOST),
+        "chats": found[:MOST], "more": max(0, len(found) - MOST), "count": len(found),
+        "cut": cut(found, lambda rows: f"{len(rows)} more chats · {worth(rows)}"),
         "models": [model(key, mine, sums, told) for key, mine, sums in most_first(grouped(
             inside, lambda row: (row["name"], label_of(row, told))))],
-        "columns": COLUMNS, "csv_name": f"herdr-fold usage {day(span['from'])[0]} to {day(span['to'] - 43200)[0]}.csv",
+        "columns": COLUMNS, "csv_name": f"herdr-fold usage {span['label']} {day(now)[0]}.csv" if window
+        else f"herdr-fold usage {day(span['from'])[0]} to {day(span['to'] - 43200)[0]}.csv",
         "words": {"daily": "Per day, by model", "month": f"{month}, against its budget", "projects": "By project",
                   "projects_note": "API value and spend combined" if len(kinds) > 1 else "spent" if kinds == {"spent"}
                   else "API value", "chats": "Chats", "chats_note": "by cost", "models": "Models",
-                  "budget": "Budget…", "export": "Export CSV", "no_price": "no price",
-                  "foot": f"{prices.ABOUT} estimated from token counts at Anthropic's and OpenAI's list prices "
-                          f"({as_of}); on a plan, what the same use would cost on the API"}}
+                  "budget": "Budget…", "export": "Export CSV", "no_price": "no price", "used": "used",
+                  "nothing": "Nothing used in this window", "other": "Other", "found": "{shown} of {all} chats",
+                  "other_note": "prompts, replies, other tool output", "no_tools": "no tool output kept in this chat",
+                  "foot": f"Share is of the account's window by API value: each message at its model's list prices "
+                          f"({as_of}), a cached read at the cache's" if window else
+                          f"{prices.ABOUT} estimated from token counts at Anthropic's and OpenAI's list prices "
+                          f"({as_of}); on a plan, what the same use would cost on the API",
+                  "method": f"{prices.ABOUT} estimated from the size of each tool result ({files.CHARS} characters a "
+                            "token), counted again on every later message it stayed in the context for; a file's "
+                            "share is of its chat"}}
 
 
 def notices(state, home, now=None, agents=None, table=None):
     """The chats' notices now: each API-key account's whose month asks for one and is not dismissed, of the app's own
     accounts alone (its chats run on them)."""
-    now, _, told, _, rows, _ = gathered(state, home, "today", None, None, now, agents, table, None)
+    now, _, told, _, _, rows, _ = gathered(state, home, "today", None, None, now, agents, table, None)
     found = (notice(month, dismissed(state), now) for month in months_of(rows, told, budget(state), now)
              if month["own"])
     return [one for one in found if one]
@@ -411,7 +552,7 @@ def csv(state, home, period, account=None, folder=None, now=None, agents=None, t
     """PERIOD's usage as CSV (HEAD's columns): a row for each day, account, model and conversation, its tokens by
     kind, its cost in dollars (empty with no price) and whether that is value or spent. A title that would start a
     formula in a spreadsheet is written after an apostrophe."""
-    _, _, told, _, _, inside = gathered(state, home, period, account, folder, now, agents, table, None)
+    _, _, told, _, _, _, inside = gathered(state, home, period, account, folder, now, agents, table, None)
     named, out = titles(home, chats), io.StringIO()
     lines = writer(out)
     lines.writerow(HEAD)
@@ -427,10 +568,28 @@ def csv(state, home, period, account=None, folder=None, now=None, agents=None, t
     return out.getvalue()
 
 
+def chat_files(state, home, period, agent, session, account=None, now=None):
+    """What AGENT's chat SESSION read and wrote cost it in PERIOD at NOW (files.of(), folded past FIRST): a window's
+    from ACCOUNT's start (PERIOD's where it tells none), a calendar period's whole days. ValueError for a period."""
+    now = int(time.time() if now is None else now)
+    if period not in PERIODS and period not in WINDOWS:
+        raise ValueError(f"not a period: {period!r}")
+    start = opened(period, limits(home, now).get(account), now) if period in WINDOWS else None
+    span = {"from": start, "to": now + 1} if start is not None else bounds(
+        period if period in PERIODS else PERIOD, now)
+    index = tokens.load(state)
+    rows = spanned(index, span["from"], span["to"], lambda entry: entry.get("agent") == agent
+                   and entry.get("session") == session)
+    chat_tokens = sum(row[kind] for row in rows for kind in tokens.PROMPT + ("output",))
+    found = files.of(state, index, agent, session, span["from"], span["to"], chat_tokens)
+    return {**found, "cut": cut(found["files"], lambda rest: f"{len(rest)} more files · {prices.ABOUT}"
+                                                               f"{words.tokens(sum(one['tokens'] for one in rest))}")}
+
+
 def main(argv):
     """herdr-fold's Herdr app mod runs this, answering in JSON: report PERIOD [ACCOUNT] [FOLDER] (--agents=JSON the
-    agents' list, --surface=#hex --text=#hex the theme's card and text); budget [ACCOUNT DOLLARS]; notice
-    [--agents=JSON]; dismiss KEY; csv PERIOD [ACCOUNT] [FOLDER] (as text)."""
+    agents' list, --surface=#hex --text=#hex the theme's card and text); files PERIOD AGENT SESSION [ACCOUNT] (a chat's
+    files); budget [ACCOUNT DOLLARS]; notice [--agents=JSON]; dismiss KEY; csv PERIOD [ACCOUNT] [FOLDER] (as text)."""
     options = dict(arg[2:].split("=", 1) for arg in argv[2:] if arg.startswith("--") and "=" in arg)
     command, args = argv[1] if len(argv) > 1 else "", [arg for arg in argv[2:] if not arg.startswith("--")]
     state, home = statefile.folder(), os.path.expanduser("~")
@@ -441,6 +600,8 @@ def main(argv):
         if command == "report" and 1 <= len(args) <= 3:
             theme = (options.get("surface"), options.get("text"))
             print(json.dumps(report(state, home, args[0], theme=theme, **asked)))
+        elif command == "files" and len(args) in (3, 4):
+            print(json.dumps(chat_files(state, home, *args[:3], args[3] if len(args) == 4 and args[3] else None)))
         elif command == "csv" and 1 <= len(args) <= 3:
             sys.stdout.write(csv(state, home, args[0], **asked))
         elif command == "budget" and len(args) in (0, 2):
@@ -455,8 +616,8 @@ def main(argv):
             raise ValueError("unknown command")
     except (ValueError, RecursionError):
         print("usage: report.py report PERIOD [ACCOUNT] [FOLDER] [--agents=JSON] [--surface=#hex --text=#hex] | "
-              "budget [ACCOUNT DOLLARS] | notice [--agents=JSON] | dismiss KEY | csv PERIOD [ACCOUNT] [FOLDER]",
-              file=sys.stderr)
+              "files PERIOD AGENT SESSION [ACCOUNT] | budget [ACCOUNT DOLLARS] | notice [--agents=JSON] | "
+              "dismiss KEY | csv PERIOD [ACCOUNT] [FOLDER]", file=sys.stderr)
         return 2
     return 0
 

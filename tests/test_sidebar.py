@@ -1167,7 +1167,7 @@ class PaneMenu(unittest.TestCase):
         self.brought = []
         self.app = sidebar.App(self.tmp, FakeTerminal(COLS, 30), self.Herdr(), os.path.join(self.tmp, "state"))
 
-    PANELS = ["✓ Files", "✓ Search", "✓ Changes", "✓ Agent", None]     # Issues: on GitHub only; Chats: the list's
+    PANELS = ["✓ Files", "✓ Search", "✓ Changes", "✓ Agent", "✓ Chats", None]    # Issues: on GitHub only; the ✦ last
     PAST = 62                 # a cell of the row past its buttons (69 cells: More ends at 61, »'s block from 63)
 
     def test_it_offers_the_other_panes_and_brings_the_one_chosen(self):
@@ -1249,11 +1249,10 @@ class PaneMenu(unittest.TestCase):
             self.assertEqual(sorted(json.load(f)["hidden_panels"]), ["changes", "files", "search"])
 
     def test_every_view_hidden_by_another_tab_leaves_the_first_shown(self):
-        # a tab on GitHub hid every view but Issues, which this folder, on no GitHub, does not have; an older
-        # version's Chats among them is no view of the row
+        # a tab on GitHub hid every view but Issues, which this folder, on no GitHub, does not have
         os.makedirs(os.path.join(self.tmp, "state"), exist_ok=True)
         with open(os.path.join(self.tmp, "state", "settings.json"), "w") as f:
-            json.dump({"hidden_panels": ["chats", "files", "search", "changes", "agent"]}, f)
+            json.dump({"hidden_panels": ["files", "search", "changes", "agent"]}, f)
         self.app.next_poll = 0
         self.app.tick()
         self.assertEqual(self.app.row(), ["files"])
@@ -1323,8 +1322,51 @@ class PaneMenu(unittest.TestCase):
                        "--focus"), calls)
         self.assertIsNone(self.app.menu)
         self.app.handle(Mouse("press", self.PAST, ROW, 2))
-        self.assertEqual(self.app.menu[0].choices[-3:], [None, "Waiting for you…", "Settings…"])     # nothing more
+        self.assertEqual(self.app.menu[0].choices[-3:], [None, "Waiting for you…", "Settings…"])   # no more
         self.assertNotIn("About", " ".join(self.menu_rows()))
+
+    def test_chats_unchecked_leaves_the_row_in_every_tab_and_comes_back_checked(self):
+        # the owner, 2026-12-07: Chats among the views in More, after Agent, its ✓ while the ✦ is on the row
+        self.pick("✓ Chats")
+        self.app.draw()
+        self.assertEqual(text(self.app.canvas, NAMES).split(), ["Files", "Search", "Changes", "Agent", "More"])
+        self.assertEqual(self.app.needs, sidebar.narrowest(["files", "search", "changes", "agent"]))   # the room too
+        with open(os.path.join(self.tmp, "state", "settings.json")) as f:
+            self.assertEqual(json.load(f)["hidden_panels"], ["chats"])
+        other = sidebar.App(self.tmp, FakeTerminal(COLS, 30), self.Herdr(), os.path.join(self.tmp, "state"))
+        self.assertNotIn("chats", other.on_row())                          # a tab's sidebar started later
+        self.pick("  Chats")
+        self.assertIn("chats", self.app.on_row())
+
+    def test_unchecking_chats_closes_its_list_here_and_in_another_tab(self):
+        other = sidebar.App(self.tmp, FakeTerminal(COLS, 30), self.Herdr(), os.path.join(self.tmp, "state"))
+        for app in (self.app, other):
+            app.open_chats()
+        self.app.draw()
+        self.app.open_menu(*self.app.dots)                                 # More, over the list
+        self.pick("✓ Chats")
+        self.assertEqual((self.app.chats, self.app.keyed()), (False, "files"))
+        other.next_poll = 0
+        other.tick()                                                       # at its next look
+        self.assertFalse(other.chats)
+
+    def test_chats_is_never_the_last_view_shown(self):
+        # one view always stays; the ✦ is none of them, hidden on its own or after them
+        for choice in ("✓ Files", "✓ Search", "✓ Changes", "✓ Chats"):
+            self.pick(choice)
+        self.assertIsNone(self.app.note)
+        self.pick("✓ Agent")
+        self.assertEqual((self.app.note, self.app.on_row()), ("One panel stays shown", ["agent"]))
+        self.app.draw()
+        self.assertEqual(text(self.app.canvas, NAMES).split(), ["Agent", "More"])
+
+    def test_cmd_shift_r_brings_the_hidden_chats_back_with_its_list(self):
+        # as a hidden view's key brings it back
+        self.pick("✓ Chats")
+        self.app.handle(Key(sidebar.FIND))
+        self.assertEqual((self.app.chats, self.app.on_row()[-1]), (True, "chats"))
+        with open(os.path.join(self.tmp, "state", "settings.json")) as f:
+            self.assertEqual(json.load(f)["hidden_panels"], [])
 
     def test_mores_dot_shows_while_a_newer_is_out(self):
         # a newer version: a dot on More, in the accent, its tip saying which; none on Settings… in its menu (the
@@ -1418,7 +1460,7 @@ class PaneMenu(unittest.TestCase):
         self.app.herdr = mock.Mock(call=call)
         self.app.draw()
         self.app.handle(Mouse("press", self.PAST, ROW, 2))
-        self.assertEqual(self.menu_rows()[-3:], ["Close terminal", "Waiting for you…", "Settings…"])   # not itself
+        self.assertEqual(self.menu_rows()[-3:], ["Close terminal", "Waiting for you…", "Settings…"])
         self.assertNotIn("Close sidebar", self.menu_rows())
         self.pick("Close terminal")
         deadline = time.monotonic() + 5
@@ -1540,9 +1582,9 @@ class Dock(unittest.TestCase):
             for _ in range(3):
                 end_jobs()
                 self.app.collect()
-        self.assertEqual(sidebar.column.kept(self.state)["least"]["w1:t1"], sidebar.narrowest(self.app.row()))
+        self.assertEqual(sidebar.column.kept(self.state)["least"]["w1:t1"], sidebar.narrowest(self.app.on_row()))
         # its icons alone: Changes', Agent's, Chats' and More's a cell apart, a cell of air, »'s block, a cell in
-        self.assertEqual(sidebar.narrowest(self.app.row()),
+        self.assertEqual(sidebar.narrowest(self.app.on_row()),
                          2 * sidebar.stack.EDGE + 5 * sidebar.stack.ICON_BUTTON + 4 * sidebar.stack.GAP)
         self.assertEqual(sidebar.narrowest(list(sidebar.PANELS)), column.NARROWEST)
 
@@ -1576,18 +1618,17 @@ class Dock(unittest.TestCase):
         new.take(self.app.left())
         self.assertEqual(new.shown(), "changes")
 
-    def test_chats_hidden_in_the_settings_goes_on_the_next_write(self):
-        # Chats is the ✦'s list, never a view of the row: hidden, it goes on the next write
+    def test_chats_hidden_in_the_settings_stays_hidden_on_the_next_write(self):
+        # Chats unchecked in More (another tab, or before a restart): the ✦ off the row, kept on the next write
         os.makedirs(self.state, exist_ok=True)
         path = os.path.join(self.state, "settings.json")
         with open(path, "w") as f:
             json.dump({"hidden_panels": ["chats", "search"]}, f)
-        self.assertEqual(sidebar.load_settings(path)["hidden_panels"], ["chats", "search"])
         app = self.sidebar()
-        self.assertEqual(app.row(), ["files", "changes", "agent"])
+        self.assertEqual((app.row(), app.on_row()), (["files", "changes", "agent"], ["files", "changes", "agent"]))
         app.hide("files", True)
         with open(path) as f:
-            self.assertEqual(json.load(f)["hidden_panels"], ["search", "files"])
+            self.assertEqual(json.load(f)["hidden_panels"], ["chats", "search", "files"])
 
     def test_its_icons_alone_each_named_in_its_tip(self):
         app = self.sidebar(cols=40)                                       # under 47 cells: no names
@@ -1824,6 +1865,12 @@ class Rail(unittest.TestCase):
         self.assertEqual(canvas.rows[4][2][1].fg, "subtext")
         self.app.work["chats"].view.items = [replace(waiting, state="working")]
         self.assertEqual(self.rows()[13], f"  {marks['ai']}")              # none waits: no count
+
+    def test_chats_hidden_in_more_leaves_the_rail_too(self):
+        self.app.hide("chats", True)
+        self.folded()
+        self.assertNotIn(glyphs(True)["ai"], "\n".join(self.rows()))
+        self.assertNotIn("icon:chats", {target for _y, _x0, _x1, target in self.app.canvas.regions})
 
     def test_a_rail_icons_tip_is_its_name_whole_in_the_rails_cells(self):
         # its name, its count after it, under its hover's half row; edge to edge where the content's inset has no room

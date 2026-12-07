@@ -18,7 +18,7 @@ import costs  # noqa: E402
 import statefile  # noqa: E402
 import tokens  # noqa: E402
 from filekinds import MEDIA, kind_of  # noqa: E402
-from jsonl import claude_project, claude_project_dir, obj, open_regular, parse  # noqa: E402
+from jsonl import PATCHED, claude_project, claude_project_dir, obj, open_regular, parse  # noqa: E402
 from words import THIS_COMPUTER, model_name  # noqa: E402
 
 NAMES = {"claude": "Claude", "codex": "Codex"}
@@ -60,7 +60,6 @@ WRITES = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "
 MAIN = ("file_path", "notebook_path", "command", "pattern", "url", "query", "description")    # a step's words
 PR = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/(\d+)")       # as `gh pr create` prints the one it opened
 OPENS_PR = "gh pr create"
-PATCHED = re.compile(r"^\*\*\* (?:Add|Update) File: (.+?)\s*$", re.M)    # apply_patch's files, added or changed
 # a media connector's call as its input tells it: its model and prompt, at its top or one level in (fal's "input")
 MODELS = ("model", "model_id", "modelId", "endpoint_id", "endpointId", "endpoint", "app_id")
 PROMPTS = ("prompt", "text", "prompt_text", "promptText", "description")

@@ -594,6 +594,7 @@ class FakeHerdrSocket:
     def __init__(self, path, tabs):
         self.tabs, self.calls, self.width = {tab: list(value) for tab, value in tabs.items()}, [], 200
         self.moves, self.commands, self.lock = [], [], threading.Lock()
+        self.back = set()                                   # the tabs not in front (tab.get's "focused")
         self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.server.bind(path)
         self.server.listen()
@@ -695,6 +696,8 @@ class FakeHerdrSocket:
             return {"panes": [{"pane_id": p["pane_id"], "label": p.get("label"), "tab_id": tab}
                               for tab, (root, _) in self.tabs.items() for p in self.panes(root)]}
         tab = params.get("tab_id") or self.tab_of(params["pane_id"])
+        if method == "tab.get":
+            return {"tab": {"tab_id": tab, "focused": tab not in self.back}}
         root, zoomed = self.tabs[tab]
         if method == "layout.export":
             return {"layout": {"tab_id": tab, "zoomed": zoomed, "root": root}}

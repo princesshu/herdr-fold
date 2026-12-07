@@ -516,13 +516,17 @@ class Section(unittest.TestCase):
         self.assertEqual(found, {"id": "usage", "title": "Usage", "none": "Not known yet", "rows": [{
             "key": "claude", "agent": "claude", "name": "Claude", "plan": "Max", "own": True, "current": True,
             "folder": None, "age": "Read 1 min ago",
+            # a window's figure opens the Usage view on it: its tip says where
             "five": {"label": "5h", "used": 72, "text": "72%", "level": "warn",
-                     "resets": {"at": FIVE, "words": "5h resets {time}"}},
+                     "resets": {"at": FIVE, "words": "5h resets {time}"}, "window": "five_hour",
+                     "opens": "Open Usage at Claude's 5h limit"},
             "week": {"label": "wk", "used": 16, "text": "16%", "level": "ok",
-                     "resets": {"at": WEEK, "words": "Week resets {day} {time}"}},       # days away: its day
+                     "resets": {"at": WEEK, "words": "Week resets {day} {time}"},        # days away: its day
+                     "window": "week", "opens": "Open Usage at Claude's week limit"},
             "models": [],
             "tight": {"label": "5h", "used": 72, "text": "72%", "level": "warn",
-                      "resets": {"at": FIVE, "words": "5h resets {time}"}},
+                      "resets": {"at": FIVE, "words": "5h resets {time}"}, "window": "five_hour",
+                      "opens": "Open Usage at Claude's 5h limit"},
             # the reset under the row only while its window is yellow or red
             "reset": {"at": FIVE, "words": "5h resets {time}"}, "untold": None}]})
         row, = self.rows([self.reading("claude", (32, FIVE), (16, WEEK))])
@@ -552,9 +556,11 @@ class Section(unittest.TestCase):
 
     def test_a_window_just_reset_says_0_or_not_known(self):
         row, = self.rows([self.reading("claude", (0, None), (41, WEEK)), ])
-        self.assertEqual(row["five"], {"label": "5h", "used": 0, "text": "0%", "level": "ok", "resets": None})
+        self.assertEqual(row["five"], {"label": "5h", "used": 0, "text": "0%", "level": "ok", "resets": None,
+                                       "window": "five_hour", "opens": "Open Usage at Claude's 5h limit"})
         row, = self.rows([self.reading("codex", (None, None), (41, WEEK))], "codex")
-        self.assertEqual(row["five"], {"label": "5h", "used": None, "text": "–", "level": None, "resets": None})
+        self.assertEqual(row["five"], {"label": "5h", "used": None, "text": "–", "level": None, "resets": None,
+                                       "window": "five_hour", "opens": "Open Usage at Codex's 5h limit"})
         row, = self.rows([self.reading("claude", (None, None), (None, None))])
         self.assertEqual((row["tight"], row["reset"]), (None, None))
         row, = self.rows([self.reading("claude", (91, FIVE), None)])

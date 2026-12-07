@@ -21,6 +21,7 @@ TOLERANCE = 0.002           # shares this close are the same width (a cell is ab
 LIMITS = (0.3, 0.9)
 SPLIT = (0.1, 0.9)          # the shares herdr lets a split have
 SETTLE = 0.2                # seconds a tab's widths stay put before a pane takes them as chosen
+LOOKS = 5                   # times a tab not at rest or not readable whole (a pane on its way) is looked at again
 # the right column's cells inside herdr's frame: the row's buttons a cell apart and »'s block (stack.cells())
 WITHOUT_ISSUES = [(group, [panel for panel in panels if panel != "issues"]) for group, panels in GROUPS]
 NARROWEST = stack.cells(GROUPS, names=False)    # every view's icon alone and More's (49): never narrower
@@ -285,6 +286,28 @@ def settled(pane):
     return second
 
 
+def steady(pane, same=lambda tab: False):
+    """PANE's tab's columns to judge a resize by: as read where SAME(them) holds (the share last seen: no drag), else
+    once settled(), looked at again LOOKS times at most: a pane's only report of its new share is never lost to a
+    terminal on its way between two places. None: no right column on screen, or never at rest."""
+    for _ in range(LOOKS):
+        tab = read(pane)
+        if tab is None or tab.cells and same(tab):
+            return tab
+        tab = settled(pane)
+        if tab:
+            return tab
+    return None
+
+
+def front(tab):
+    """Whether TAB is the one in front, where alone a split can be dragged; so too where herdr cannot say."""
+    try:
+        return (call("tab.get", {"tab_id": tab}).get("tab") or {}).get("focused") is not False
+    except OSError:
+        return True
+
+
 def rested(pane, tab, seconds, wait=time.sleep):
     """Whether PANE's tab's columns are TAB's still after SECONDS more: a drag let go there, not a pause on its way."""
     wait(seconds)
@@ -351,8 +374,8 @@ def frame(tab, pane, inside):
 
 def drag(state_dir, pane, inside, here=None):
     """PANE's right column (INSIDE cells inside its frame; HERE: its tab's columns, settled) was dragged: kept at least
-    least() wide and at most most(), snapped(), its cells remembered and set in every other tab; as chosen, or at its
-    own least for a narrower one (another tab's drag set it so), nothing new. How many were set."""
+    least() wide and at most most(), snapped(), its cells remembered and set in every other tab; as chosen, at its own
+    least for a narrower one or at the agent's room for a wider (another tab set it so), nothing new. How many set."""
     here = here or settled(pane)
     if not here:
         return 0
@@ -363,7 +386,8 @@ def drag(state_dir, pane, inside, here=None):
         right = fixed
         arrange(here, right=right / here.cells)
     kept = chosen(state_dir)
-    if not LIMITS[0] <= 1 - right / here.cells <= LIMITS[1] or kept is not None and right == max(kept, narrowest):
+    held = kept is not None and right == max(narrowest, min(kept, most(here.cells)))
+    if not LIMITS[0] <= 1 - right / here.cells <= LIMITS[1] or held:
         return 0
     return spread(state_dir, pane, right)
 

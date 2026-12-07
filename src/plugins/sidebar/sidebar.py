@@ -46,7 +46,7 @@ VIEW_KEYS = {"1": "files", "2": "search", "3": "changes", "4": "issues", "5": "a
 TERMINAL_KEY = "6"            # on the rail, the tab's terminal raised or lowered: the digit after the views' keys
 FIND = "f7"
 DOCK_KEY = "f6"               # the dock folded or opened again, in every tab (herdr's action: Cmd + Option + B)
-CHATS = "chats"       # the ✦'s: its list opens over the sidebar (on the rail, the dock opened), no view of the row
+CHATS = "chats"       # the ✦'s: its list opens over the sidebar (on the rail, the dock opened); after the views
 AGENT = "agent"       # the Agent view: a dot by its icon while its setup has a problem
 DOT = STATE_MARK["blocked"]   # a mark by an icon in the row and on the rail: there is something; its number in the tip
 VIEWS = tuple(panel for panel in PANELS if panel != CHATS)
@@ -83,10 +83,10 @@ def grouped(panels):
             if any(panel in panels for panel in members)]
 
 
-def narrowest(views):
-    """The cells the row takes with the ✦ and the VIEWS shown, its icons alone: what the column keeps to at least
-    (column.need())."""
-    return stack.cells(grouped([CHATS, *views]), names=False)
+def narrowest(panels):
+    """The cells the row takes with PANELS on it (the ✦ among them while shown), its icons alone: what the column keeps
+    to at least (column.need())."""
+    return stack.cells(grouped(panels), names=False)
 
 
 def load_settings(path):
@@ -168,7 +168,7 @@ class App(Loop):
         self.watcher = watch.Watcher(self.work["files"].tree.expanded_dirs, git.git_dir(self.root), clock)
         self.pointed = None                               # under the mouse: a button, the ⋯, », a rail's icon
         self.terminal = None                              # on the rail, the tab's terminal: (share, under the agent)
-        self.split = None                                 # the agent's share this sidebar last set or saw
+        self.split = None                       # the agent's share this sidebar last set or saw, its tab's cells then
         self.dots = (0, None, 0)                          # where the ⋯'s menu opens: open_menu()'s arguments
         self.needs = None                                 # the cells this tab's row was said to take
         self.menu = None                                  # the pane's own menu: (Menu, its row, its column, its tab)
@@ -190,14 +190,19 @@ class App(Loop):
         hidden = self.settings["hidden_panels"]
         return [panel for panel in self.panels() if panel not in hidden] or self.panels()[:1]
 
+    def on_row(self):
+        """What the row (and the rail) has: the views on it, then the ✦ unless it is hidden in the ⋯."""
+        return self.row() + ([] if CHATS in self.settings["hidden_panels"] else [CHATS])
+
     def hide(self, panel, hidden):
-        """View PANEL hidden (HIDDEN) or shown again, in every tab, on what settings.json holds then (another tab's
-        sidebar may hide one at the same moment); never the last one shown, nor a name no view has."""
+        """PANEL (a view, or the ✦) hidden (HIDDEN) or shown again, in every tab, on what settings.json holds then
+        (another tab's sidebar may hide one at the same moment); never the last view shown (the ✦ is none), nor a name
+        no panel has. The ✦ hidden closes its list."""
         last = []
 
         def change(settings):
-            others = [name for name in settings["hidden_panels"] if name != panel and name in VIEWS]
-            if hidden and not [name for name in self.panels() if name not in others + [panel]]:
+            others = [name for name in settings["hidden_panels"] if name != panel and name in PANELS]
+            if hidden and panel in VIEWS and not [name for name in self.panels() if name not in others + [panel]]:
                 last.append(panel)
                 return settings
             return {**settings, "hidden_panels": others + [panel] if hidden else others}
@@ -205,13 +210,15 @@ class App(Loop):
         self.save(change)
         if last:
             self.note = "One panel stays shown"
+        if CHATS not in self.on_row():
+            self.close_chats()
         self.fit()
 
     def fit(self):
         """The cells the row takes now, said to the column when they changed (column.need()); once more when they
         change while that runs, so the last change lands last."""
-        if narrowest(self.row()) != self.needs:
-            self.needs = narrowest(self.row())
+        if narrowest(self.on_row()) != self.needs:
+            self.needs = narrowest(self.on_row())
             self.tell_need()
 
     def tell_need(self):
@@ -226,8 +233,8 @@ class App(Loop):
             self.tell_need()
 
     def groups(self):
-        """The row's groups (the rail's too): the ✦ and the views shown, a group without any left out."""
-        return grouped([CHATS, *self.row()])
+        """The row's groups (the rail's too): the views shown and the ✦ (on_row()), a group without any left out."""
+        return grouped(self.on_row())
 
     def shown(self):
         """The view shown: the one kept for this folder while it is on the row here (hidden, or Issues off GitHub, it
@@ -374,12 +381,15 @@ class App(Loop):
         return super().follow_theme()
 
     def follow_settings(self):
-        """What another tab's sidebar or Settings chose (settings.json) taken here: the views hidden or shown again
-        in a ⋯, the icons chosen in Settings or by an i in Files; whether anything shown changed."""
+        """What another tab's sidebar or Settings chose (settings.json) taken here: the views and the ✦ hidden or shown
+        again in a ⋯ (the ✦ hidden: its list closed here too), the icons chosen in Settings or by an i in Files; whether
+        anything shown changed."""
         shown = False
         kept = load_settings(self.saw("settings.json"))
         if kept["hidden_panels"] != self.settings["hidden_panels"]:
             self.settings["hidden_panels"], shown = kept["hidden_panels"], True
+            if CHATS not in self.on_row():
+                self.close_chats()
             self.fit()
         if kept["icons"] != self.settings["icons"]:
             self.settings["icons"], shown = kept["icons"], True
@@ -672,28 +682,31 @@ class App(Loop):
                 column.arrange(here, right=least / here.cells)
 
     def drag(self, pane):
-        """On the job's thread: PANE resized. Dragged (a share not the one last seen): the open dock kept that wide,
-        under its row's least "fold" once let go; the rail more than UNFOLD cells wider "open" (dragged()). Else
-        (herdr's sidebar folded, a window resized) back to its cells at once."""
-        tab = column.read(pane)
-        if tab and (self.split is None or abs(tab.left - self.split) > column.TOLERANCE):
-            tab = column.settled(pane)                   # dragged: where it was let go, not on the way
-        if not tab or not tab.cells:
+        """On the job's thread: PANE resized. Dragged (a share not the one last seen, the tab in front and as wide as
+        then): the open dock kept that wide, under its row's least "fold" once let go; the rail more than UNFOLD cells
+        wider "open" (dragged()). Else (a window resized, another tab's fold on its way here) back to its cells."""
+        share, wide = self.split or (None, 0)
+
+        def same(tab):
+            return share is not None and abs(tab.left - share) <= column.TOLERANCE
+
+        tab = column.steady(pane, same)                  # dragged: where it was let go, not on the way
+        if not tab:
             return 0
-        dragged = self.split is None or abs(tab.left - self.split) > column.TOLERANCE
+        dragged = share is None or not same(tab) and tab.cells == wide and column.front(tab.tab)
         inside = self.term.size()[0]
         least = column.least(self.state_dir, tab.tab) + column.frame(tab, pane, inside)
         if dragged and not self.railed:
-            if self.split is not None and tab.left > self.split and column.cells(tab)[1] < least:   # under its row
+            if share is not None and tab.left > share and column.cells(tab)[1] < least:     # under its row
                 return "fold" if column.rested(pane, tab, FOLD_REST) else 0
             moved = column.drag(self.state_dir, pane, inside, tab)
-            self.split = (column.read(pane) or tab).left                    # as it stands now, set back or not
+            self.split = ((column.read(pane) or tab).left, tab.cells)       # as it stands now, set back or not
             return moved
         right = column.width(self.state_dir, tab, self.railed)
         if dragged and self.railed and column.cells(tab)[1] - round(right * tab.cells) > UNFOLD:
             return "open"
         column.arrange(tab, right=right)
-        self.split = round(column.share(1 - right), 4)
+        self.split = (round(column.share(1 - right), 4), tab.cells)
         return 0
 
     def dragged(self, answer):
@@ -707,8 +720,9 @@ class App(Loop):
     # --- the pane's own menu: each of the tab's other panes closed or shown back
 
     def open_menu(self, y, x, right=None):
-        """The ⋯ menu at Y, X (with RIGHT, its right edge there instead): the views, each with a ✓ while shown, as
-        Adobe's Window menu; each of the tab's other panes closed or shown back (panels.menu()); its own windows."""
+        """The ⋯ menu at Y, X (with RIGHT, its right edge there instead): the views, then Chats, each with a ✓ while on
+        the row, as Adobe's Window menu; each of the tab's other panes closed or shown back (panels.menu()); its own
+        windows."""
         pane = os.environ.get("HERDR_PANE_ID")
         try:
             listed = self.herdr.call("pane", "list").get("panes") or []
@@ -716,14 +730,18 @@ class App(Loop):
             listed = []
         tab = next((p["tab_id"] for p in listed if p.get("pane_id") == pane), None)
         present = {p.get("label") for p in listed if p.get("tab_id") == tab} & set(panels.KINDS)
-        shown = self.row()
-        lines = [f"{'✓' if panel in shown else ' '} {PANELS[panel]['name']}" for panel in self.panels()]
+        shown = self.on_row()
+        lines = [f"{'✓' if panel in shown else ' '} {PANELS[panel]['name']}" for panel in self.checked()]
         own = self.own_lines()                          # the panel with the keys: its own lines first
         lines = own + [None] + lines if own else lines
         for part in (panels.menu(present) if tab else [], self.windows() if os.name != "nt" else []):
             lines += [None] + part if part else []
         menu = Menu(lines)
         self.menu = (menu, y, x if right is None else right - menu.width(), tab, present)
+
+    def checked(self):
+        """What More lists with a ✓: the views it can show here, then the ✦ (Chats)."""
+        return self.panels() + [CHATS]
 
     @staticmethod
     def windows():
@@ -773,8 +791,8 @@ class App(Loop):
         if choice in self.own_lines():
             self.act(self.views[self.keyed()].menu_pick(choice), self.keyed())
             return None
-        panel = next((name for name in self.panels() if choice[2:] == PANELS[name]["name"]), None)
-        if panel:                                       # a view's ✓: hidden, or shown again
+        panel = next((name for name in self.checked() if choice[2:] == PANELS[name]["name"]), None)
+        if panel:                                       # a view's ✓ or the ✦'s: hidden, or shown again
             self.hide(panel, choice.startswith("✓"))
             return None
         if choice in (MACHINES, SETTINGS):
@@ -818,8 +836,10 @@ class App(Loop):
         self.work[panel].came(panel)
 
     def open_chats(self, find=False):
-        """The Chats list open over the sidebar, with the keys (on the rail, the dock opened as « does); FIND: its
-        filter emptied (Cmd+Shift+R). Any other menu closes."""
+        """The Chats list open over the sidebar, with the keys (on the rail, the dock opened as « does; the ✦ hidden in
+        the ⋯: shown again, as a view's key shows it); FIND: its filter emptied (Cmd+Shift+R). Any other menu closes."""
+        if CHATS not in self.on_row():
+            self.hide(CHATS, False)
         self.menu = None
         for view in self.views.values():
             view.close_menu()
@@ -901,14 +921,16 @@ class App(Loop):
 
     def shape(self, rail, every):
         """On the job's thread: this tab's column (EVERY: every tab's, this one first) as wide as the dock takes, its
-        terminal under the agent on the RAIL, else under the sidebar (moved before a column narrows, after it widens);
-        a tab whose agent is zoomed left to its own sidebar (column.owe()). What failed, or None."""
+        terminal under the agent on the RAIL, else under the sidebar (moved first: the column changes in one step);
+        a zoomed tab left to its own sidebar (column.owe()); given up once the dock is not as asked. What failed."""
         here = os.environ.get("HERDR_PANE_ID")
         if not here:
             return None
         failed, done, skipped = None, [], []
         sidebars, kept = column.sidebars() if every else {}, panes.kept_terminal(self.state_dir)
         for pane in [here] + [other for other in sidebars.values() if other != here]:
+            if self.railed != rail:                     # folded or opened again meanwhile: that one's job sets the rest
+                break
             tab = column.read(pane)
             if not tab or not tab.cells:
                 skipped += [pane] if column.hidden(pane) else []        # its own sidebar sets it once shown
@@ -918,14 +940,12 @@ class App(Loop):
                 if found and not found[1]:                              # its height in the right column: raised so
                     kept = panes.keep_terminal(self.state_dir, share=found[0])
                 low = kept["share"] if kept["raised"] else panes.COLLAPSED     # under the agent: raised, or its least
-                moved = rail and panes.place_terminal(self.herdr.call, pane, True, low)
+                moved = panes.place_terminal(self.herdr.call, pane, rail, low if rail else kept["share"])
                 if moved:
                     tab = column.read(pane) or tab                      # the column's place in the tree may move
                 right = column.width(self.state_dir, tab, rail)
                 column.arrange(tab, right=right)
-                self.split = round(column.share(1 - right), 4) if pane == here else self.split
-                if not rail:
-                    moved = panes.place_terminal(self.herdr.call, pane, False, kept["share"])
+                self.split = (round(column.share(1 - right), 4), tab.cells) if pane == here else self.split
                 if moved:                                               # a shell's prompt drawn again from the top
                     panes.clear_shell(self.herdr.call, pane)
                 done.append(pane)

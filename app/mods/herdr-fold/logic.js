@@ -1925,10 +1925,11 @@ export function panelShown(root) {
 
 // the right dock's views, as the TUI's row has them: one stack (DOCK) of their blocks under the row of buttons, one
 // shown at a time; a view hidden from More's menu is its block hidden. The ✦ after them, not a view: its Chats list
-// (CHATS_BLOCK) shows in that stack in a view's place, as the TUI's opens over its sidebar
+// (CHATS_BLOCK) shows in that stack in a view's place, as the TUI's opens over its sidebar; More hides it as a view
 export const VIEWS_APP = ["files", "search", "changes", "issues", "agent"];
 export const CHATS_BLOCK = "fold-chats";
-export const PANEL_NAMES = { files: "Files", search: "Search", changes: "Changes", issues: "Issues", agent: "Agent" };
+export const PANEL_NAMES = { files: "Files", search: "Search", changes: "Changes", issues: "Issues", agent: "Agent",
+  [CHATS_BLOCK]: "Chats" };
 // px inside a card, on every side: a terminal's text, a view's words and fields; a row's hover pad reaches halfway in
 // (PAD / 2). Here, as the dock's sizes need it; parts.js hands it to the views.
 export const PAD = 12;
@@ -1940,6 +1941,9 @@ const available = (/** @type {string} */ panel, /** @type {boolean} */ github) =
  * @param {any} root @param {boolean} github @returns {string[]} */
 export const shownPanels = (root, github) => VIEWS_APP
   .filter((panel) => available(panel, github) && find(root, panel) && !find(root, panel).hidden);
+
+/** Whether layout ROOT's row and rail have the ✦: its list's block not hidden from More's menu. @param {any} root */
+export const starShown = (root) => !find(root, CHATS_BLOCK)?.hidden;
 
 /** The view layout ROOT shows, as the TUI's: CHOSEN (the space's own) while it is on the row, else Files, else the
  * row's first. @param {any} root @param {boolean} github @param {string | null} [chosen] @returns {string | null} */
@@ -1970,17 +1974,18 @@ export const chatsListed = (root) => panelOpen(root) && find(root, DOCK)?.active
 /** Whether layout ROOT's dock is open: neither its rail nor hidden. @param {any} root */
 export const panelOpen = (root) => panelShown(root) && !panelRailed(root);
 
-/** The ✦, Cmd+Shift+R, Esc in its list (layout ROOT): listed, the view back (shownView's of CHOSEN); else the list,
- * the dock opened from its rail or shown again (KEPT px, BOTTOM), as the TUI's. @param {any} root @param {boolean}
- * github @param {string | null} chosen @param {number} [kept] @param {Bottom} [bottom] @returns {[string, any][]} */
+/** The ✦, Cmd+Shift+R, Esc in its list (ROOT): listed, the view back (CHOSEN's); else the list, the ✦ back if hidden,
+ * the dock opened from its rail or shown (KEPT px, BOTTOM), as the TUI's. @param {any} root @param {boolean} github
+ * @param {string | null} chosen @param {number} [kept] @param {Bottom} [bottom] @returns {[string, any][]} */
 export function chatsToggle(root, github, chosen, kept = undefined, bottom = undefined) {
   if (!find(root, PANEL)) return [];
   if (chatsListed(root)) {
     const view = shownView(root, github, chosen);
     return view ? [["layout.select", { stack: DOCK, child: view }]] : [];
   }
-  return [...(find(root, DOCK)?.active === CHATS_BLOCK ? [] : [/** @type {[string, any]} */ (["layout.select",
-    { stack: DOCK, child: CHATS_BLOCK }])]), ...(panelOpen(root) ? [] : railOpen(root, kept, bottom))];
+  return [...(starShown(root) ? [] : [/** @type {[string, any]} */ (["layout.show", { id: CHATS_BLOCK }])]),
+    ...(find(root, DOCK)?.active === CHATS_BLOCK ? [] : [/** @type {[string, any]} */ (["layout.select",
+      { stack: DOCK, child: CHATS_BLOCK }])]), ...(panelOpen(root) ? [] : railOpen(root, kept, bottom))];
 }
 
 // the dock's icon tabs atop its card (its stack's header), center-chat.html's .ptabs: TABS_PAD over and under them,
@@ -2017,7 +2022,7 @@ export async function repoTold(here, ask, known) {
  * @param {any} root @param {boolean} github @param {string | null} [chosen] @returns {[string, any][]} */
 export function panelsFollow(root, github, chosen = null) {
   const want = shownView(root, github, chosen), active = find(root, DOCK)?.active;
-  if (active === CHATS_BLOCK) return [];                     // the Chats list over the view, till it closes
+  if (active === CHATS_BLOCK && starShown(root)) return [];  // the Chats list over the view, till it closes or hides
   return want && want !== active ? [["layout.select", { stack: DOCK, child: want }]] : [];
 }
 
@@ -2039,19 +2044,23 @@ export function pickCommands(root, panel, { github = false, kept = undefined, bo
 }
 
 /** More's views, as the TUI's: each with its ✓ while shown (ON), Issues on GitHub only; the last one shown can't be
- * unchecked (OFF). @param {any} root @param {boolean} github */
+ * unchecked (OFF); then Chats, its ✓ while the ✦ is on the row, never that last one. @param {any} root
+ * @param {boolean} github */
 export function panelChoices(root, github) {
   const shown = shownPanels(root, github);
-  return VIEWS_APP.filter((panel) => available(panel, github) && find(root, panel))
+  const views = VIEWS_APP.filter((panel) => available(panel, github) && find(root, panel))
     .map((panel) => ({ panel, label: PANEL_NAMES[panel], on: shown.includes(panel),
       off: shown.length === 1 && shown[0] === panel }));
+  return find(root, CHATS_BLOCK) ? [...views, { panel: CHATS_BLOCK, label: PANEL_NAMES[CHATS_BLOCK],
+    on: starShown(root), off: false }] : views;
 }
 
-/** The commands that hide PANEL from layout ROOT's dock (HIDE) or show it again; hidden, the stack on CHOSEN or
- * another; never the last. @param {any} root @param {string} panel @param {boolean} hide @param {boolean} github
- * @param {string | null} [chosen] @returns {[string, any][]} */
+/** The commands that hide PANEL (a view, or the ✦'s CHATS_BLOCK) from layout ROOT's dock (HIDE) or show it again;
+ * hidden, the stack on CHOSEN or another; never the last view. @param {any} root @param {string} panel
+ * @param {boolean} hide @param {boolean} github @param {string | null} [chosen] @returns {[string, any][]} */
 export function hideCommands(root, panel, hide, github, chosen = null) {
-  if (!find(root, panel) || (hide && !shownPanels(root, github).some((other) => other !== panel))) return [];
+  const last = VIEWS_APP.includes(panel) && !shownPanels(root, github).some((other) => other !== panel);
+  if (!find(root, panel) || (hide && last)) return [];
   const after = JSON.parse(JSON.stringify(root));
   find(after, panel).hidden = hide;
   return [[hide ? "layout.hide" : "layout.show", { id: panel }], ...panelsFollow(after, github, chosen)];
@@ -2186,12 +2195,12 @@ export function columnToggle(root, bottom = undefined) {
 }
 
 /** Cmd+Shift+O in layout ROOT, as the TUI's Restore panels: every view More hid shown again (Issues on GITHUB only),
- * the dock if hidden, its blocks and terminal following BOTTOM (on its rail, under the tab). @param {any} root
- * @param {boolean} github @param {Bottom} bottom @returns {[string, any][]} */
+ * the ✦ too, the dock if hidden, its blocks and terminal following BOTTOM (on its rail, under the tab).
+ * @param {any} root @param {boolean} github @param {Bottom} bottom @returns {[string, any][]} */
 export function restoreCommands(root, github, bottom) {
   const after = JSON.parse(JSON.stringify(root));
-  const ids = [...VIEWS_APP.filter((view) => available(view, github) && find(after, view)?.hidden),
-    ...(find(after, PANEL)?.hidden ? [PANEL] : [])];
+  const ids = [...VIEWS_APP.filter((view) => available(view, github)), CHATS_BLOCK, PANEL]
+    .filter((id) => find(after, id)?.hidden);
   for (const id of ids) find(after, id).hidden = false;
   return [...ids.map((id) => /** @type {[string, any]} */ (["layout.show", { id }])), ...railFollow(after, bottom)];
 }

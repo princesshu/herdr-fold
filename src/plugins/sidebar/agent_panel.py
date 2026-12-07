@@ -29,7 +29,7 @@ from fileops import system_clipboard
 from harness_edit import place
 from layers import MONTH, RULES, SERVER, Layers, tree_rows
 from screen import SPIN, SPINNER
-from usage_view import ACCOUNT, figures
+from usage_view import ACCOUNT, OPENS, figures
 
 POLL = 30.0                   # seconds between two reads while shown, as the Herdr app's panel reads
 AWAY = 300.0                  # the same behind another view: the row's dot alone needs it
@@ -241,14 +241,16 @@ class Agent(Family):
         if again or found and found["left"]:
             self.ask_costs()
 
-    def do_open_usage(self, account=None):
+    def do_open_usage(self, account=None, window=None):
         """The Usage view (usage_view.py, the plugin's pane `usage`) opened over the tab, filtered to ACCOUNT (an
-        account's row's key) where given; not on Windows, where the plugin has no pane of its own (Settings neither)."""
+        account's row's key) where given, on WINDOW's period (a window's figure pressed: five_hour, week); not on
+        Windows, where the plugin has no pane of its own (Settings neither)."""
         if os.name == "nt":
             return
         self.host.job("usage-view", lambda: self.host.herdr.call(
             "plugin", "pane", "open", "--plugin", PLUGIN, "--entrypoint", "usage", "--focus",
-            *(("--env", f"{ACCOUNT}={account}") if account else ())))
+            *(("--env", f"{ACCOUNT}={account}") if account else ()), *(("--env", f"{OPENS}={window}") if window
+                                                                       else ())))
 
     def do_open_runs(self):
         """The Runs view (runs_view.py, the plugin's pane `runs`) opened over the tab, in its folder (a new run's); not

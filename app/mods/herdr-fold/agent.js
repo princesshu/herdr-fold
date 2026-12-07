@@ -1239,14 +1239,20 @@ export class AgentView {
       .when(Boolean(after), (e) => e.child(div().child(after)));
   }
 
-  /** ROW of Usage, the N-th: icon, name, plan; its windows in their levels, the models' as COLUMNS (usageColumns())
-   * has room for (no bars under NARROW), a month, or why none; under it the reset or the pace while yellow or red.
-   * @param {Usage} row @param {number} n @param {Look} look @param {{ models: number, plans: boolean }} columns */
+  /** ROW of Usage, the N-th: icon, name, plan; its windows in their levels (a press: Usage on it), the models' as
+   * COLUMNS has room for, a month, or why none; under it the reset or the pace while yellow or red. @param {Usage} row
+   * @param {number} n @param {Look} look @param {{ models: number, plans: boolean }} columns */
   meter(t, row, n, look, columns) {
     const id = `usage:${row.key}`, chosen = this.chosen === id, ground = chosen ? t.selected : t.surface;
     const bars = look.px >= NARROW, windows = Boolean(row.five || row.week);
     const window = (/** @type {import("./layers.js").Meter | null} */ one, wide = WINDOW) => h_flex().w(wide)
       .flex_none().gap(4).justify_end().items_center().text_size(11).text_color(t.muted)
+      .when(Boolean(one?.window) && !this.still, (e) => e.id(`agent-usage-${this.slides}${n}-${one?.window}`)
+        .rounded(4).cursor_pointer().tooltip(one?.opens ?? "").hover((/** @type {any} */ s) => s.bg(t.raised))
+        .on_click((/** @type {any} */ _e, /** @type {any} */ cx) => {
+          cx.stop_propagation();
+          this.graph?.({ view: "usage", account: row.key, window: one?.window });
+        }))
       .when(Boolean(one), (e) => e.child(div().min_w(0).truncate().child(one?.label ?? ""))
         .when(bars, (e) => e.child(h_flex().w(METER).h(4).flex_none().rounded_full().overflow_hidden().bg(t.raised)
           .child(div().h_full().flex_basis(0).flex_grow(Math.max(0, Math.min(100, one?.used ?? 0))).rounded_full()

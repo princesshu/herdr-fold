@@ -5,7 +5,8 @@ import { div } from "gpui-kit";
 import { EditorState, v_flex, h_flex, InputState, ScrollHandle, TextareaState } from "gpui-base";
 import { home, knownAgents } from "herdr";
 import { BY_EXTENSION, BY_NAME, FILE, ICONS, NETWORKS } from "./icons.js";
-import { agentsSaid, commitRows, chatRows, diffRows, fieldWidth, findAll, FLOAT_GRIP, floatHeight, foldedSections,
+import { agentsSaid, CHATS_BLOCK, commitRows, chatRows, diffRows, fieldWidth, findAll, FLOAT_GRIP, floatHeight,
+  foldedSections,
   LIST, listHeight, menuHeight, networksSeen, paletteEntries, paletteKey, PALETTE_NAMED, panelChoices, pushOffer, RAIL,
   RAIL_BELOW, searchRows, SETTINGS, shortCount, TAB_H, TAB_ICON, TABS_H, terminalChoice, TERMINALS, updateReady,
   VIEWS_APP } from "./logic.js";
@@ -16,7 +17,7 @@ import { MachinesView } from "./machinestab.js";
 import { Answer } from "./card.js";
 import { Chat } from "./chat.js";
 import { Checkpoints } from "./checkpoint.js";
-import { ChatsView } from "./chats.js";
+import { ChatsView, FILTER } from "./chats.js";
 import { IssuesView, setItems } from "./issues.js";
 import { BranchPull, PullsView } from "./pulls.js";
 import { Review } from "./review.js";
@@ -63,7 +64,7 @@ const HALVES = {
   "agent-connectors": [["states", [0, 1, 2, 3, 4, 5, 6, 14, 15]], ["adding"]],
   "agent-editing": [["rules", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]], ["settings"]],
   "agents-graph": [["wiring", [0, 1, 2, 6, 7, 8, 9]], ["conversation"]],
-  "agents-usage": [["report", [0, 1, 2, 7, 8, 9, 10, 11]], ["budget"]],
+  "agents-usage": [["report", [0, 1, 2, 7, 8, 9, 10, 11, 12, 13, 14, 15]], ["budget"]],
   "agents-runs": [["list", [0, 1, 2, 3, 8, 9, 10]], ["new-run"]],
   chats: [["list", [0, 1, 2, 3, 4]], ["states"]],
   "chat-plus": [["menu", [0, 1, 2, 3, 4, 5, 6]], ["context"]],
@@ -84,9 +85,10 @@ const INERT_TABS = { pick: () => {}, chats: () => {} };       // the dock tabs' 
 const INERT_END = { more: () => {}, press: () => {}, away: () => {}, fold: () => {} };  // the bar end's
 /** The tab bar's end as it first shows: the dock open, More's menu shut. */
 const END = { open: true, menu: false };
-/** A layout's right dock with Search hidden from More's menu, for its views, the tab's terminal at its foot. */
+/** A layout's right dock with Search hidden from More's menu, for its views and the ✦'s Chats, the tab's terminal at
+ * its foot. */
 const DOCKED = { id: "root",
-  children: [...VIEWS_APP.map((id) => ({ id, hidden: id === "search" })), { id: TERMINALS }] };
+  children: [...VIEWS_APP.map((id) => ({ id, hidden: id === "search" })), { id: CHATS_BLOCK }, { id: TERMINALS }] };
 
 const STAGED = [{ path: "src/lumen/routes/books.py", code: "M" }];
 const CHANGES = [{ path: "docs/api.md", code: "M" }, { path: "src/lumen/pagination.py", code: "?" },
@@ -501,7 +503,7 @@ let chatViews = 0;                    // each drawn list's own slides (ChatsView
 function chatsOf(fields = {}) {
   const view = Object.assign(Object.create(ChatsView.prototype), { slides: `${++chatViews}-`, items: TALKS,
     loaded: true, note: null, failed: null, archived: new Set(["claude:s9"]), typed: "",
-    find: InputState.new({ placeholder: "Filter chats" }), opened: new Set(), closed: new Set(), naming: null,
+    find: InputState.new({ placeholder: FILTER }), opened: new Set(), closed: new Set(), naming: null,
     asking: null, leaving: new Set(), programs: {} }, fields);
   if (view.typed) view.find.set_value(view.typed);
   view.naming?.input.set_value(view.naming.item.title);
@@ -1496,7 +1498,19 @@ export function guide(proto, cx) {
     ["Nothing used in this period", agentsOf(null, { view: "usage", usage: usageViewOf(REPORT_NONE) }), 150, 1100],
     ["Not read yet", agentsOf(null, { view: "usage" }), 96, 540],
     ["The read failed: why, in its place", agentsOf(null, { view: "usage", usage: usageViewOf(null,
-      { error: "report.py: Permission denied" }) }), 96, 540]],
+      { error: "report.py: Permission denied" }) }), 96, 540],
+    ["A limit's window (analysis.html#usage-windows): an account a block, its percent as its agent tells it, its "
+      + "chats by their share of its API value, one unfolded to its files; Codex on an API key tells none",
+    agentsOf(null, { view: "usage", usage: usageViewOf(REPORT_WINDOW, { unfolded: new Map([["claude w-docs",
+      "claude"]]), files: new Map([["claude w-docs", DOCS_FILES]]) }) }), 1000, 1100],
+    ["Chats past ten: the first ten by cost, then a row that unfolds the rest in place with what it cost",
+      usagePart(usageViewOf(REPORT_LONG), "chats", REPORT_LONG), 470, 1100],
+    ["The filter typed: every chat whose name or space holds it, how many of the period's",
+      usagePart(usageViewOf(REPORT_LONG, { typed: "harbor" }), "chats", REPORT_LONG), 220, 1100],
+    ["Seven days of Codex: a chat unfolded to the files its commands read, one that keeps no tool output",
+      usagePart(usageViewOf(REPORT_CODEX_FILES, { agent: "codex", unfolded: new Map([["codex c-cards", null],
+        ["codex c-notes", null]]), files: new Map([["codex c-cards", CARDS_FILES], ["codex c-notes", { kept: false,
+        files: [], other: { tokens: 18_900, share: 100 } }]]) }), "chats", REPORT_CODEX_FILES), 300, 1100]],
     // the Agents tab's Runs: [name, view, height, width]
     agentsRuns: [["Runs, as runs.html's: working first, then each day; the hero image's run chosen, its pictures "
       + "small", agentsOf(null, { view: "runs", runs: runsViewOf(RUNS_ANSWER, { chosen: "claude:9e8d7c6b" }) }), 820,
@@ -1877,7 +1891,8 @@ const monthOf = (today, pace, budget = 50) => {
 };
 /** A chat's row. @param {any[]} row */
 const talk = ([session, title, space, models, turns, tokens, cache, cost, kind]) => ({
-  session, agent: kind === "spent" ? "codex" : "claude", folder: `/work/${space}`, title, space, turns, tokens, cache,
+  session, agent: kind === "spent" ? "codex" : "claude", folder: `/work/${space}`, title, space,
+  find: `${title} ${space}`.toLowerCase(), turns, tokens, cache,
   cost, kind, models: models.map((/** @type {keyof typeof MODEL} */ key) => ({ name: MODEL[key][1],
     color: MODEL[key][2] })), tip: `$${(cost / turns).toFixed(2)} a turn · ${cache}% read from cache` });
 const COSTLY = [["a1b2c3d4-0001", "Fix the page past the last one", "lumen-api", ["opus", "haiku"], 38, 9_400_000, 84,
@@ -1903,7 +1918,12 @@ const TOKENS_CELL = { key: "Tokens", value: 38_200_000, text: "38.2M", line: "81
 const REPORT_WORDS = { daily: "Per day, by model", month: "November, against its budget", projects: "By project",
   projects_note: "API value and spend combined", chats: "Chats", chats_note: "by cost", models: "Models",
   budget: "Budget…", export: "Export CSV", no_price: "no price", foot: "~ estimated from token counts at "
-    + "Anthropic's and OpenAI's list prices (Nov 9, 2026); on a plan, what the same use would cost on the API" };
+    + "Anthropic's and OpenAI's list prices (Nov 9, 2026); on a plan, what the same use would cost on the API",
+  used: "used", nothing: "Nothing used in this window", found: "{shown} of {all} chats", other: "Other",
+  other_note: "prompts, replies, other tool "
+    + "output", no_tools: "no tool output kept in this chat", method: "~ estimated from the size of each tool result "
+    + "(4 characters a token), counted again on every later message it stayed in the context for; a file's share is "
+    + "of its chat" };
 const REPORT = { period: { id: "7d", label: "7 days" }, prices_as_of: "Nov 9, 2026", none: null, more: 0,
   filters: { periods: [{ id: "today", label: "Today" }, { id: "7d", label: "7 days" }, { id: "30d", label: "30 days" },
     { id: "month", label: "November" }], agents: [{ id: null, label: "All agents" }, { id: "claude", label: "Claude" },
@@ -1914,10 +1934,12 @@ const REPORT = { period: { id: "7d", label: "7 days" }, prices_as_of: "Nov 9, 20
   projects: [{ folder: "/work/lumen-api", name: "lumen-api", cost: 84.2, tokens: 20_700_000 },
     { folder: "/work/harbor-web", name: "harbor-web", cost: 41.1, tokens: 12_100_000 },
     { folder: "/work/tidepool", name: "tidepool", cost: 14.2, tokens: 5_400_000 }],
-  chats: COSTLY, models: PRICED, csv_name: "herdr-fold usage 2026-11-03 to 2026-11-09.csv",
+  chats: COSTLY, count: COSTLY.length, cut: null, models: PRICED,
+  csv_name: "herdr-fold usage 2026-11-03 to 2026-11-09.csv",
   columns: { chats: ["Chat", "Space", "Models", "Turns", "Tokens", "Cache", "Cost"],
-    models: ["Model", "Agent", "Input", "Cache write", "Cache read", "Output", "Cost"] },
-  words: REPORT_WORDS };
+    models: ["Model", "Agent", "Input", "Cache write", "Cache read", "Output", "Cost"],
+    window: ["Chat", "Space", "Model", "Turns", "Tokens", "Share"] },
+  windows: null, words: REPORT_WORDS };
 // the month over its budget (usage.html's Keret): ~$45.10 of $50 by the 9th, on pace for ~$58
 const REPORT_OVER = { ...REPORT, month: monthOf(45.1, 58), months: [monthOf(45.1, 58)], summary: [CLAUDE_CELL,
   { ...CODEX_CELL, value: 21.4, text: "~$21.40" }, TOKENS_CELL] };
@@ -1938,6 +1960,52 @@ const REPORT_UNPRICED = { ...REPORT, legend: [], months: [], month: null, daily:
     folder: "/work/harbor-web", name: "harbor-web", cost: null, tokens: 1_010_000 }], chats: [{ ...COSTLY[4],
     title: "Review the search spike", cost: null, tip: "", models: [{ name: "codex-auto-review", color: "#8b8b8b" }] }],
 models: PRICED.slice(4), words: { ...REPORT_WORDS, projects_note: "API value" } };
+// a limit's window (analysis.html#usage-windows): Claude's 5 h from 13:24, Claude work's from 14:40, Codex on an API
+// key with none; the docs chat unfolded to its files
+const LIMIT = (/** @type {string} */ label, /** @type {number} */ used, /** @type {string} */ level) => ({ label,
+  used, text: `${used}%`, level, resets: null });
+const SHARED = (/** @type {string} */ session, /** @type {string} */ title, /** @type {keyof typeof MODEL} */ key,
+  /** @type {number} */ turns, /** @type {number} */ tokens, /** @type {number} */ share) => ({ ...talk([session, title,
+  "lumen-api", [key], turns, tokens, 80, 0.1, "value"]), share });
+const REPORT_WINDOW = { ...REPORT, period: { id: "five_hour", label: "5h limit" }, filters: { ...REPORT.filters,
+  periods: [...REPORT.filters.periods, { id: "five_hour", label: "5h limit" }, { id: "week", label: "Week limit" }],
+  agents: [...REPORT.filters.agents.slice(0, 2), { id: "claude:0123456789ab", label: "Claude work" },
+    REPORT.filters.agents[2]] },
+  windows: [{ account: "claude", agent: "claude", name: "Claude", plan: "Max plan", none: null,
+    meter: LIMIT("5h", 64, "warn"), models: [LIMIT("Fable", 24, "ok")],
+    since: { at: 1794489840, words: "since {time}" }, resets: { at: 1794507840, words: "resets {time}" },
+    tokens: 590_000, value: 0.69, more: 0,
+    line: "590k tokens · ~$0.69 API value", chats: [
+      SHARED("w-bump", "Bump the dependencies, run the tests and open a pull request if they pass.", "sonnet", 3,
+        372_000, 63),
+      SHARED("w-docs", "Update the API docs from the routes; keep the error format section as it is.", "opus", 4,
+        151_000, 26),
+      SHARED("w-page", "Empty page past the last one", "opus", 4, 66_600, 11)] },
+  { account: "claude:0123456789ab", agent: "claude", name: "Claude work", plan: "Team plan", none: null,
+    meter: LIMIT("5h", 8, "ok"), models: [], since: { at: 1794494400, words: "since {time}" },
+    resets: { at: 1794512400, words: "resets {time}" }, tokens: 412_000, value: 0.62, more: 0,
+    line: "412k tokens · ~$0.62 API value",
+    chats: [SHARED("w-shelf", "Make shelf names case-insensitive", "opus", 6, 412_000, 100)] },
+  { account: "codex", agent: "codex", name: "Codex", plan: "API key", none: "tells no limit windows" }],
+  words: { ...REPORT_WORDS, foot: "Share is of the account's window by API value: each message at its model's list "
+    + "prices (Nov 9, 2026), a cached read at the cache's" } };
+// fourteen chats in 7 days: the first ten, then the fold with what the rest cost
+const LONG = [...COSTLY, ...["Rename the shelf fields", "Add an index on title", "Bump pytest", "Tidy the README",
+  "Paginate shelves", "Cache the tide table", "Fix the footer links", "Draft the 0.5 notes", "Log slow queries"].map(
+  (title, n) => talk([`a1b2c3d4-01${n}`, title, ["lumen-api", "tidepool", "harbor-web"][n % 3], ["sonnet"], 6 - (n % 4),
+    900_000 - n * 70_000, 80, Math.round((4.2 - n * 0.4) * 100) / 100, "value"]))];
+const REPORT_LONG = { ...REPORT, chats: LONG, count: LONG.length, cut: { after: 10, words: "4 more chats · ~$6.40" } };
+const DOCS_FILES = { kept: true, other: { tokens: 55_800, share: 37 }, files: [["docs/api.md", 4, 61_400, 41],
+  ["src/lumen/routes/books.py", 2, 14_200, 9], ["src/lumen/routes/shelves.py", 2, 12_100, 8],
+  ["src/lumen/store.py", 1, 4_600, 3], ["src/lumen/routes/errors.py", 1, 2_900, 2]].map(([path, reads, tokens,
+  share]) => ({ path, open: `${LUMEN}/${path}`, reads, tokens, share })) };
+// Codex's chats in 7 days: one unfolded to the files its commands read, one that keeps no tool output
+const REPORT_CODEX_FILES = { ...REPORT_CODEX, chats: [talk(["c-cards", "Fix the layout shift on the pricing cards",
+  "harbor-web", ["codex"], 40, 3_400_000, 90, 4.45, "spent"]), talk(["c-notes",
+  "Draft the release notes from the commits since v1.3", "harbor-web", ["codex"], 1, 18_900, 22, 0.1, "spent"])] };
+const CARDS_FILES = { kept: true, other: { tokens: 1_200_000, share: 36 }, files: [["index.html", 21, 1_300_000, 38],
+  ["styles/pricing.css", 17, 870_000, 26]].map(([path, reads, tokens, share]) => ({ path,
+  open: `/work/harbor-web/${path}`, reads, tokens, share })) };
 const REPORT_NONE = { ...REPORT, none: "Nothing used in this period", summary: [], daily: [], legend: [], months: [],
   month: null, projects: [], chats: [], models: [] };
 const ON_KEY = [{ key: "claude", name: "Claude", plan: "Max" }, { key: "codex", name: "Codex", plan: "API key" }];
@@ -1949,10 +2017,12 @@ const SCOPES = [{ name: "lumen-api", folder: LUMEN }, { name: "harbor-web", fold
 function usageViewOf(report, fields = {}) {
   const view = Object.assign(Object.create(UsageView.prototype), { period: report?.period?.id ?? "7d", agent: null,
     folder: null, report, error: null, indexing: null, agents: ON_KEY, tip: null, marked: null, budget: null,
-    listing: false, cursor: null, listPlaces: [], listScroll: null, reveal: false,
+    listing: false, cursor: null, listPlaces: [], listScroll: null, reveal: false, unfolded: new Map(),
+    files: new Map(), more: new Set(), typed: "",
+    find: InputState.new({ placeholder: FILTER, value: fields.typed ?? "" }),
     revealed: false, still: true, scroll: ScrollHandle.new() }, fields);
   for (const name of ["follow", "read", "bringUp", "pick", "list", "budgets", "save", "exportCsv", "open", "plans",
-    "ask"]) view[name] = () => {};
+    "ask", "readFiles", "unfold"]) view[name] = () => {};
   return view;
 }
 

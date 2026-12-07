@@ -21,7 +21,7 @@ import { accountEnv, afterCommit, background, branchLabel, changeColor, changeNa
   browsable, opener, changeSides, fileIcon, stillResumed, CHAT_TAB, orphanChats, menuPlace, menuHeight, VIEWS_APP,
   CHATS_BLOCK, BADGE, badgeSpot, DOCK, TAB_GAP, TAB_H, TAB_ICON, TAB_IN, TABS_H, TABS_IN, TABS_PAD, TABS_SIDE,
   RAIL_BELOW, shownPanels, panelsFollow, pickCommands, panelChoices, hideCommands, PAD, waitingChats, shortCount,
-  stuckSection,
+  stuckSection, starShown,
   chosenFor, keepChosen, chatsListed, chatsToggle, tabFit, repoTold, issuesParts, NOTE_MS, CENTER, BOTTOM_PX,
   TERMINALS_WEIGHT, floatMin, floatMax, railFloatPx, keepFloat, dragPx, FLOAT_GRIP, restWidth, UNFOLD, SETTLE, dockRest,
   sidebarRest,
@@ -327,12 +327,13 @@ test("Cmd+Shift+E hides the dock entirely or shows it as it was; Cmd+Shift+O bri
   const shown = JSON.parse(JSON.stringify(root));
   const bottom = { shown: true, px: BOTTOM_PX };
   assert.deepEqual(columnToggle(hidden, bottom), [["layout.show", { id: PANEL }], ...railFollow(shown, bottom)]);
-  // Restore panels: the views More hid (Issues on GitHub only), the dock, the terminal under the tab on its rail
-  for (const view of ["search", "issues"]) find(hidden, view).hidden = true;
+  // Restore panels: the views More hid (Issues on GitHub only) and the ✦, the dock, the terminal under the tab on its
+  // rail
+  for (const view of ["search", "issues", CHATS_BLOCK]) find(hidden, view).hidden = true;
   assert.deepEqual(restoreCommands(hidden, false, bottom), [["layout.show", { id: "search" }],
-    ["layout.show", { id: PANEL }], ...railFollow(shown, bottom)]);
-  assert.deepEqual(restoreCommands(hidden, true, bottom).slice(0, 3).map(([, args]) => args.id),
-    ["search", "issues", PANEL]);
+    ["layout.show", { id: CHATS_BLOCK }], ["layout.show", { id: PANEL }], ...railFollow(shown, bottom)]);
+  assert.deepEqual(restoreCommands(hidden, true, bottom).slice(0, 4).map(([, args]) => args.id),
+    ["search", "issues", CHATS_BLOCK, PANEL]);
   assert.deepEqual(restoreCommands(root, true, bottom), railFollow(root, bottom));
 });
 
@@ -919,8 +920,8 @@ test("a view's button or key shows it in the stack, hidden in More: shown again,
 
 test("More's views as the TUI's, each with its check; the last one shown stays; hidden, the stack moves on", () => {
   assert.deepEqual(panelChoices(dock({ search: { hidden: true } }), true).map((c) => [c.panel, c.on]),
-    [["files", true], ["search", false], ["changes", true], ["issues", true], ["agent", true]]);
-  assert.deepEqual(panelChoices(dock(), false).map((c) => c.panel), ["files", "search", "changes", "agent"]);
+    [["files", true], ["search", false], ["changes", true], ["issues", true], ["agent", true], [CHATS_BLOCK, true]]);
+  assert.deepEqual(panelChoices(dock(), false).map((c) => c.label), ["Files", "Search", "Changes", "Agent", "Chats"]);
   const last = dock({ files: { hidden: true }, search: { hidden: true }, issues: { hidden: true },
     agent: { hidden: true } });
   assert.deepEqual(panelChoices(last, true)[2], { panel: "changes", label: "Changes", on: true, off: true });
@@ -930,6 +931,31 @@ test("More's views as the TUI's, each with its check; the last one shown stays; 
   assert.deepEqual(panelsFollow(dock({ [DOCK]: { active: "issues" } }), false, "issues"),
     [["layout.select", { stack: DOCK, child: "files" }]]);                       // off GitHub meanwhile
   assert.deepEqual(panelsFollow(dock({ [DOCK]: { active: CHATS_BLOCK } }), true, "changes"), []);   // the list stays
+});
+
+test("Chats in More after the views, the owner's (2026-12-07): its ✓ while the ✦ is on the row and the rail; hidden "
+  + "on its own, never the last view; its key brings it back", () => {
+  const off = dock({ [CHATS_BLOCK]: { hidden: true } });
+  assert.deepEqual([starShown(dock()), starShown(off)], [true, false]);
+  assert.deepEqual(panelChoices(off, true).at(-1), { panel: CHATS_BLOCK, label: "Chats", on: false, off: false });
+  assert.deepEqual(hideCommands(dock(), CHATS_BLOCK, true, true), [["layout.hide", { id: CHATS_BLOCK }]]);
+  assert.deepEqual(hideCommands(off, CHATS_BLOCK, false, true), [["layout.show", { id: CHATS_BLOCK }]]);
+  // its list showing: hidden, the view back in its place
+  assert.deepEqual(hideCommands(dock({ [DOCK]: { active: CHATS_BLOCK } }), CHATS_BLOCK, true, true, "changes"),
+    [["layout.hide", { id: CHATS_BLOCK }], ["layout.select", { stack: DOCK, child: "changes" }]]);
+  // never the last one shown: Agent alone left, Chats still hides, Agent stays
+  const last = dock({ files: { hidden: true }, search: { hidden: true }, changes: { hidden: true },
+    issues: { hidden: true }, [DOCK]: { active: "agent" } });
+  assert.deepEqual(panelChoices(last, true).map((c) => [c.panel, c.off]).slice(-2), [["agent", true],
+    [CHATS_BLOCK, false]]);
+  assert.deepEqual(hideCommands(last, CHATS_BLOCK, true, true), [["layout.hide", { id: CHATS_BLOCK }]]);
+  assert.deepEqual(hideCommands(last, "agent", true, true), []);
+  // Cmd+Shift+R (and a chat's clock): the ✦ back with its list, the dock opened from its rail
+  assert.deepEqual(chatsToggle(off, true, "files"), [["layout.show", { id: CHATS_BLOCK }],
+    ["layout.select", { stack: DOCK, child: CHATS_BLOCK }]]);
+  const railed = dock({ [PANEL]: { size: { px: RAIL } }, [CHATS_BLOCK]: { hidden: true } });
+  assert.deepEqual(chatsToggle(railed, true, "files", 420).slice(0, 3), [["layout.show", { id: CHATS_BLOCK }],
+    ["layout.select", { stack: DOCK, child: CHATS_BLOCK }], ["layout.resize", { id: PANEL, px: 420 }]]);
 });
 
 test("More's line after the views, the TUI's: Close terminal while it shows, else Show terminal, the rail's toggle",
@@ -1082,19 +1108,24 @@ test("the tab bar's end over the dock: More, then » or «; the ✦ the dock's o
   const order = ['"bar-more", "ellipsis"', "panelToggle(t, open, acts.fold)"].map((part) => end.indexOf(part));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), "More, » in that order");
   assert.doesNotMatch(tabs, /sparkle|bar-chats|waiting/, "no ✦ at the bar's end: Chats has one home, the dock");
-  // More has no dot: a newer herdr-fold is the status bar's to say; its menu's views, Close or Show terminal (the
-  // rail's toggle), then one line opening Settings at About (Settings itself is the sidebar's and ⌘,'s)
+  // More has no dot: a newer herdr-fold is the status bar's to say; its menu's views and Chats (panelChoices), Close
+  // or Show terminal (the rail's toggle), then Settings at About (Settings: the sidebar's, ⌘,)
   assert.match(end, /\{ size: 15, left: true, press: acts\.press \}/);
   assert.match(end, /menu \? null : "More"/);                             // its tip never over its own menu
   assert.match(panel, new RegExp(String.raw`\[\.\.\.\(chats \? \[chats, null\] : \[\]\), \.\.\.panels, null,\s*`
     + String.raw`\{ \.\.\.terminalChoice\(root\), act: toggleBottom \}, null,\s*`
     + String.raw`\{ label: "About herdr-fold", act: \(\) => openSettings\("about"\) \}\], bounds\)`));
+  assert.doesNotMatch(panel, /CHATS_LINE/, "Chats is a ✓ among the views, no line of its own");
   assert.doesNotMatch(tabs + panel, /Settings…|Agents open in:/);
   assert.match(tabs, /\.child\(div\(\)\.flex_1\(\)\)\s*\.child\(barEnd\(t, bar, acts/);       // at the bar's end
   // the dock's row: the views, then the ✦ (Lucide's sparkle, its waiting dot at its corner, the number in its tip),
-  // raised while its list shows, kept in a narrow card; the rail: after Agent, before Terminal, its press the toggle
+  // raised while its list shows, kept in a narrow card; the rail: after Agent, before Terminal, its press the toggle;
+  // both without it while More hides it
   const dock = panel.slice(panel.indexOf("export function dockTabs"), panel.indexOf("export function liveDockTabs"));
-  assert.ok(dock.includes("const lit = opened ? STAR : shown, tabs = tabFit(px, [...views, STAR], [lit, STAR]);"));
+  assert.ok(dock.includes("tabs = tabFit(px, [...views, ...(star ? [STAR] : [])], [lit, STAR]);"));
+  assert.match(panel, /px: panelPx\(root\) \?\? PANEL_PX, star: starShown\(root\),/);
+  assert.match(panel, /const on = [^;]*\(panel === STAR \? star : shown/);
+  assert.match(panel, /export const liveRail = [^]*?waiting: waiting\(\), star: starShown\(layout\(\)\) \}/);
   assert.match(panel, /panel === STAR && waiting \? t\.ansi3 : null;/);
   assert.match(panel, /panel === STAR && waiting \? `\$\{waiting\} waiting`/);     // Chats · 2 waiting
   assert.ok(panel.includes("{ pick: (/** @type {string} */ panel) => pickPanel(panel), chats: () => toggleChats() }"));

@@ -16,13 +16,13 @@ a dot while its setup has a problem. Without a Nerd Font (Settings' Icons, or `i
 - Chats, under the AI sparkle, opens the Chats list over the sidebar, with the keys; its lit button, Esc, a click
   outside it or another pane closes it.
 - More opens the pane's own menu: the shown view's own lines first (the Agent view's Open Usage, Open Runs, Show graph,
-  its ways to add a connector and Refresh; the open Chats list's Show archived), then the views, each checked while
-  shown (one unchecked leaves the row in every tab: `hidden_panels` in `settings.json`; one always stays), the tab's
-  other panes, then Waiting for you… (`waiting_view.py`, herdr's popup, Cmd + Shift + A too: every agent waiting on
-  you here and on the machines, Enter goes to one), on the Mac where herdr-fold's package is Machines… and Machines
-  graph, then Settings…
-  (`settings.py`, herdr's popup: General with the icons, Notifications with the note when an agent waits on you, About
-  with the version, the update check and its switch, What's new). More has a dot while a newer version is out.
+  its ways to add a connector and Refresh; the open Chats list's Show archived), then the views and Chats, each checked
+  while on the row (one unchecked leaves the row in every tab: `hidden_panels` in `settings.json`; one view always
+  stays; Cmd + Shift + R brings Chats back), the tab's other panes, then Waiting for you… (`waiting_view.py`, herdr's
+  popup, Cmd + Shift + A too: every agent waiting on you here and on the machines, Enter goes to one), on the Mac where
+  herdr-fold's package is Machines… and Machines graph, then Settings… (`settings.py`, herdr's popup: General with the
+  icons, Notifications with the note when an agent waits on you, About with the version, the update check and its
+  switch, What's new). More has a dot while a newer version is out.
 - Narrower than the names need (80 cells, 69 without Issues), the row shows its icons alone, each name in its tip.
 - The » at the row's end, or Cmd + Option + B, folds the dock to its rail in every tab: the icons alone, one under
   another, the terminal moved under the agent. A press on an icon, or a view's key, opens the dock again on that view;

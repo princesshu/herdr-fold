@@ -300,29 +300,31 @@ after its views, Chats: the four-point star, its tip `Chats`, which shows [the C
 raised meanwhile. Changes shows its count on its icon in a small round accent badge, as the rail does, short when large
 (1.2k, 18k, 1.3m), whichever view shows, the count in its tip too (`Changes · 6`). All six fit from 192 px; at the
 dock's narrowest the last ones leave the row, never the one shown nor Chats. More and » stand at the tab bar's right
-end, over the dock, open or folded, each an icon, its tip opening to its left. More lists the views by name, each with a
-check while it shows, as Adobe's Window menu: one unchecked leaves the tabs, and one always stays; below them Close
-terminal while [the tab's terminal](#the-tabs-terminal) shows, else Show terminal, as the TUI's More has them, which
-hides it or shows it back wherever it stands (faint where none can show, its tip `No terminal in this tab`); last, About
-herdr-fold opens [Settings](#settings) at About. », in the row of the left sidebar's own toggle, or Cmd + Option + B
-folds the dock to a rail, as the left sidebar folds, and « in the same place (or the key) opens it again as wide as it
-was; the Chats list in the dock's view place closes as it folds. Dragged, it settles once let go, as the TUI sidebar
-does: narrower than 160 px it folds to its rail; its rail dragged more than 24 px wider opens it as « does, a smaller
-nudge leaving the rail as it was; the width it is let go at open is the one « opens it to. Folded or dragged, the dock
-is open or a rail, never hidden: Cmd + Shift + E alone hides it ([Keys](#keys)). The rail, as Adobe's collapsed panels,
-on the side's level as the folded left sidebar, its first icon level with that one's: each view shown (Agent under
-Lucide's bot, as the rail's icons are one color), Chats and the tab's Terminal, each a square with its name under it,
-Changes with its count on its icon's corner, Chats with its dot while chats wait on you. A press on Chats opens the dock
-on its list, as the TUI's rail does; a press on a view floats it beside the rail, under the tab bar, every time there,
-one at a time, its icon lit meanwhile and the keys in it: its icon again, Esc, its × or a press beside it closes it, as
-the dock opening does (a press in a menu it opened is its own). Another icon on the rail, Chats, Terminal, « or More
-closes it and does its own at once, as Adobe switches its panels: the next float opens, the dock opens, the terminal
-shows, More's menu opens, a press never only closing it. Esc goes to its view first while that is editing (a search
-typed, a commit message, a name being given, a list open), then the keys go back to the float, and the next Esc closes
-it. Its head drags it while it is open, and it is as tall as last dragged by the grip at its foot (at least its head and
-three rows, at most the rail's height; a double click there its tallest, or back to the height dragged last), each view
-keeping its own and opening at it; its width is the dock's; a view's key floats it too. Terminal shows or hides the
-tab's terminal under the tab, as VS Code's panel, lit in the accent while it shows.
+end, over the dock, open or folded, each an icon, its tip opening to its left. More lists the views by name, then Chats,
+each with a check while it shows, as Adobe's Window menu: one unchecked leaves the tabs and the rail (Chats its list
+too), and one view always stays, Chats never counting as it (Cmd + Shift + R brings it back with its list, as a view's
+key does its view); below them Close terminal while [the tab's terminal](#the-tabs-terminal) shows, else Show terminal,
+as the TUI's More has them, which hides it or shows it back wherever it stands (faint where none can show, its tip `No
+terminal in this tab`); last, About herdr-fold opens [Settings](#settings) at About. », in the
+row of the left sidebar's own toggle, or Cmd + Option + B folds the dock to a rail, as the left sidebar folds, and « in
+the same place (or the key) opens it again as wide as it was; the Chats list in the dock's view place closes as it
+folds. Dragged, it settles once let go, as the TUI sidebar does: narrower than 160 px it folds to its rail; its rail
+dragged more than 24 px wider opens it as « does, a smaller nudge leaving the rail as it was; the width it is let go at
+open is the one « opens it to. Folded or dragged, the dock is open or a rail, never hidden: Cmd + Shift + E alone hides
+it ([Keys](#keys)). The rail, as Adobe's collapsed panels, on the side's level as the folded left sidebar, its first
+icon level with that one's: each view shown (Agent under Lucide's bot, as the rail's icons are one color), Chats and the
+tab's Terminal, each a square with its name under it, Changes with its count on its icon's corner, Chats with its dot
+while chats wait on you. A press on Chats opens the dock on its list, as the TUI's rail does; a press on a view floats
+it beside the rail, under the tab bar, every time there, one at a time, its icon lit meanwhile and the keys in it: its
+icon again, Esc, its × or a press beside it closes it, as the dock opening does (a press in a menu it opened is its
+own). Another icon on the rail, Chats, Terminal, « or More closes it and does its own at once, as Adobe switches its
+panels: the next float opens, the dock opens, the terminal shows, More's menu opens, a press never only closing it. Esc
+goes to its view first while that is editing (a search typed, a commit message, a name being given, a list open), then
+the keys go back to the float, and the next Esc closes it. Its head drags it while it is open, and it is as tall as last
+dragged by the grip at its foot (at least its head and three rows, at most the rail's height; a double click there its
+tallest, or back to the height dragged last), each view keeping its own and opening at it; its width is the dock's; a
+view's key floats it too. Terminal shows or hides the tab's terminal under the tab, as VS Code's panel, lit in the
+accent while it shows.
 
 ### Files
 
@@ -571,8 +573,11 @@ Graph, how the space's agent is wired in the folder, Usage, what the agents used
 they ran in the background. All are in [The agent's harness](harness.md#the-graph), with [the Usage
 view](harness.md#the-usage-view) and [the Runs view](harness.md#the-runs-view). The palette's Agents opens the tab on
 its graph and the Agent panel's `Show in graph` on a row's node; the palette's Usage, the panel's Open Usage and a
-chat's `Usage` open it on Usage (Open Usage on one of an agent's [accounts](harness.md#usage) on that account); the
-palette's Runs and the status bar's `1 run working` on Runs; opened again, the same tab is shown.
+chat's `Usage` open it on Usage (Open Usage on one of an agent's [accounts](harness.md#usage) on that account, a
+window's figure on its row on that account's window, `5h limit` or `Week limit`, each account's chats by their share
+of it, a chat's chevron unfolding the files it read; a list past 10 rows folds the rest into one row, and `Filter
+chats` in the filters' row narrows every list); the palette's Runs and the status bar's `1 run working` on Runs;
+opened again, the same tab is shown.
 
 ![The Agents tab's graph, Wiring: Claude in lumen-api, Opus 5.5 at High, Edit automatically, its hooks on it, between
 the project's CLAUDE.md, AGENTS.md, its SessionStart hook and five skills on the left and Read · Edit · Write and Bash
@@ -580,8 +585,10 @@ with their allow, ask and deny gates and a hook (in brief, the canvas being narr
 GitHub, Linear, Runway and Sentry behind an ask on the right; six more subagents on
 demand](../assets/screenshots/app-agents-graph.webp)
 
-![The Agents tab's Usage, seven days of all spaces: Claude on Max as API value, Codex on an API key spent, 36.1M tokens,
-per day by model, December against Codex's $150 budget, and by project](../assets/screenshots/app-agents-usage.webp)
+![The Agents tab's Usage on the 5h limit, all spaces: Claude on Max at 64% of its 5 hours, Fable's week at 24%, since
+00:06 and resetting at 05:06, its three chats by their share of the window, the API docs chat unfolded to the files it
+read and wrote (docs/api.md first) and Other; Codex on an API key telling no limit
+windows](../assets/screenshots/app-agents-usage.webp)
 
 ## Machines
 
@@ -670,8 +677,8 @@ The keys are in one table for both clients: [Keys](keybindings.md#the-herdr-app)
 takes the TUI's keys, and a few are the app's own. Where a shared key does its work the app's way:
 
 - Cmd + Shift + G and Cmd + Shift + I open the dock on their view; while the dock is a rail, the view floats beside
-  it. Cmd + Shift + R shows the Chats list in the dock, opening it from its rail or hidden, as the TUI's opens its
-  sidebar.
+  it. Cmd + Shift + R shows the Chats list in the dock, opening it from its rail or hidden (the ✦ back if More hid
+  it), as the TUI's opens its sidebar.
 - Cmd + Shift + C writes the message into Changes' field, and Commit says Commit & Push for this one commit: Enter
   commits and pushes, ✦ writes another, Esc cancels. With nothing to commit it offers to push the commits ahead.
 - Cmd + Shift + E hides the dock entirely, open or its rail, and shows it again as it was; Cmd + Option + B stays

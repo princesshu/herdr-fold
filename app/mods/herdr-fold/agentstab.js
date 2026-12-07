@@ -19,6 +19,7 @@ import { openAgentPanel } from "./panel.js";
 import { actButton, agentMark, appZoom, brandMark, BUTTON, codeFont, icon, PAD, propertyLine, scopeTag, segmented,
   swatch, viewId } from "./parts.js";
 import { showPreview } from "./preview.js";
+import { previewOf } from "./report.js";
 import { RunsView } from "./runsview.js";
 import { UsageView } from "./usageview.js";
 
@@ -370,8 +371,7 @@ export class AgentsView {
 
   /** NODE's file in the space's preview tab. @param {string} path */
   open(path) {
-    const cut = path.lastIndexOf("/");
-    showPreview({ kind: "file", root: path.slice(0, cut) || "/", path: path.slice(cut + 1), on: null });
+    showPreview({ kind: "file", ...previewOf(path, ""), on: null });
   }
 
   render(t, cx) {
@@ -382,10 +382,10 @@ export class AgentsView {
     }
     const ask = agentsAsked(shared(AGENTS_ASK), space.id, this.answered, Date.now());
     if (ask?.view === "usage") {                  // Open Usage, Usage: the Usage view, a chat's row marked
-      this.answered = ask.at;                     // or an account's row's account filtered to
+      this.answered = ask.at;                     // or an account's row's account filtered to, on its window
       this.view = "usage";
       this.usage.ask(typeof ask.session === "string" ? ask.session : null,
-        typeof ask.account === "string" ? ask.account : null);
+        typeof ask.account === "string" ? ask.account : null, typeof ask.window === "string" ? ask.window : null);
     } else if (ask?.view === "runs") {            // the palette's Runs, the status bar's runs working
       Object.assign(this, { answered: ask.at, view: "runs" });
     } else if (ask) {
@@ -420,7 +420,7 @@ export class AgentsView {
   draw(t, look) {
     if (this.view !== "graph") {
       const head = this.head(t, this.usage.scope(t, look.scopes ?? []), null, true);
-      return this.frame(t).child(this.view === "usage" ? this.usage.draw(t, head)
+      return this.frame(t).child(this.view === "usage" ? this.usage.draw(t, head, look.programs)
         : this.runs.draw(t, head, look.space));
     }
     const found = this.found, name = found?.name ?? NAMES[look.agent] ?? look.programs[look.agent]?.name ?? look.agent;

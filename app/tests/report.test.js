@@ -3,9 +3,9 @@
 // tip and month line, the projects' bars, the summary's and the tables' cells, the budget's fields, the index's looks.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { amountTyped, axisLabels, budgetRows, chatCells, columns, GAP, indexed, markedRow, modelCells, money,
-  monthLine, PERIOD, projectBars, reportArgs, summaryCells, ticks, tipFor, tokens, whole }
-  from "../mods/herdr-fold/report.js";
+import { amountTyped, axisLabels, budgetRows, chatCells, chatKey, columns, fileRows, filesArgs, foundWords, GAP,
+  indexed, listed, markedRow, modelCells, money, monthLine, PERIOD, previewOf, projectBars, reportArgs, summaryCells,
+  ticks, tipFor, tokens, whole, windowCells } from "../mods/herdr-fold/report.js";
 
 const OPUS = "#3987e5", SONNET = "#d95926", HAIKU = "#199e70", CODEX = "#c98500";
 /** A day as core's report has it. @param {string} label @param {[string, string, number][]} models */
@@ -228,4 +228,65 @@ test("the index is looked at again until nothing is left, stopped where a look r
 test("a budget typed is an amount as core takes one, or nothing (no budget)", () => {
   for (const good of ["50", "$50", "1,250.50", " 12.5 ", "", "  ", "0"]) assert.equal(amountTyped(good), true, good);
   for (const bad of ["12x", "-5", "1,25", "$", "5 0", "1e3"]) assert.equal(amountTyped(bad), false, bad);
+});
+
+// analysis.html#usage-windows: Claude's 5 h window, the docs chat unfolded to its files
+const WORDS = { other: "Other", other_note: "prompts, replies, other tool output",
+  no_tools: "no tool output kept in this chat" };
+
+test("a window's chat is its cells: its costliest model's name and color, its share of the window", () => {
+  const row = { agent: "claude", session: "docs", title: "Update the API docs", space: "lumen-api", turns: 4,
+    tokens: 151_000, share: 26, models: [{ name: "Opus 5.5", color: OPUS }, { name: "Haiku 5.5", color: HAIKU }] };
+  assert.deepEqual(windowCells(row), { title: "Update the API docs", space: "lumen-api", model: "Opus 5.5",
+    color: OPUS, turns: "4", tokens: "151k", share: "26%" });
+  assert.equal(windowCells({ ...row, share: null, models: [] }).share, "–");     // no price tells it: never 0%
+  assert.equal(chatKey(row), "claude docs");
+  assert.deepEqual(filesArgs("five_hour", "claude", "docs", "claude"), ["files", "five_hour", "claude", "docs",
+    "claude"]);
+  assert.deepEqual(filesArgs("7d", "codex", "t1", null), ["files", "7d", "codex", "t1", ""]);
+});
+
+test("a chat's files are its rows: each read, ~ its tokens and share, Other; none kept says so", () => {
+  const answer = { kept: true, other: { tokens: 55_800, share: 37 }, files: [
+    { path: "docs/api.md", open: "/Users/dev/lumen-api/docs/api.md", reads: 4, tokens: 61_400, share: 41 },
+    { path: "src/lumen/store.py", open: "/Users/dev/lumen-api/src/lumen/store.py", reads: 1, tokens: 4_600,
+      share: 3 }] };
+  assert.deepEqual(fileRows(answer, WORDS).map((one) => [one.kind, one.path, one.reads, one.dim, one.tokens,
+    one.share, one.note]), [
+    ["file", "docs/api.md", "4×", false, "~61.4k", "41%", ""],
+    ["file", "src/lumen/store.py", "1×", true, "~4.6k", "3%", ""],          // read once: dim
+    ["other", "Other", "", false, "~55.8k", "37%", "prompts, replies, other tool output"]]);
+  assert.deepEqual(fileRows({ kept: false, files: [], other: { tokens: 18_900, share: 100 } }, WORDS)
+    .map((one) => [one.kind, one.path]), [["none", "no tool output kept in this chat"]]);
+});
+
+test("a file's preview opens from its chat's folder where it is in it, else from its own", () => {
+  assert.deepEqual(previewOf("/Users/dev/lumen-api/docs/api.md", "/Users/dev/lumen-api/"),
+    { root: "/Users/dev/lumen-api", path: "docs/api.md" });
+  assert.deepEqual(previewOf("/Users/dev/notes.md", "/Users/dev/lumen-api"), { root: "/Users/dev", path: "notes.md" });
+  assert.deepEqual(previewOf("/hosts", ""), { root: "/", path: "hosts" });
+});
+
+test("a long list shows its first rows, its fold, the rest only unfolded; a filter finds every match", () => {
+  const rows = Array.from({ length: 13 }, (_, n) => ({ title: `Chat ${n}`, find: `chat ${n} ${n % 5 ? "lumen-api"
+    : "harbor-web"}` }));
+  const cut = { after: 10, words: "3 more chats · ~$4.10" };
+  assert.deepEqual(listed(rows, cut, "", false).map((one) => one?.title ?? null), [...rows.slice(0, 10)
+    .map((one) => one.title), null]);
+  assert.deepEqual(listed(rows, cut, "", true).slice(9).map((one) => one?.title ?? null), ["Chat 9", null, "Chat 10",
+    "Chat 11", "Chat 12"]);
+  assert.deepEqual(listed(rows, cut, " HARBOR ", false).map((one) => one.title), ["Chat 0", "Chat 5", "Chat 10"]);
+  assert.equal(listed(rows, null, "", false), rows);                    // no fold: as they are
+  assert.equal(foundWords({ found: "{shown} of {all} chats" }, 3, 41), "3 of 41 chats");
+});
+
+test("a chat's files fold past their first, Other stays last", () => {
+  const answer = { kept: true, other: { tokens: 1_000, share: 5 }, cut: { after: 10, words: "2 more files · ~2.4k" },
+    files: Array.from({ length: 12 }, (_, n) => ({ path: `f${n}.py`, open: `/w/f${n}.py`, reads: 1, tokens: 1_200,
+      share: 6 })) };
+  const folded = fileRows(answer, WORDS).map((one) => one.kind);
+  assert.deepEqual(folded.slice(9), ["file", "more", "other"]);
+  assert.equal(fileRows(answer, WORDS)[10].path, "2 more files · ~2.4k");
+  assert.deepEqual(fileRows(answer, WORDS, true).map((one) => one.kind).slice(9), ["file", "more", "file", "file",
+    "other"]);
 });
