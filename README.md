@@ -26,14 +26,14 @@ terminal](assets/screenshots/tui-hero.webp)
 
 In the workspace's own order, the TUI's (herdr in Ghostty) and the Herdr app's alike unless a line says otherwise:
 
-- **Spaces and sessions**: a space per repository, Claude, Codex, OpenCode or Copilot on the left; how long an agent
-  has waited on you, AI Sessions with each chat's state, Cmd + D / Cmd + E through them: [Spaces](docs/usage.md#spaces).
+- **Spaces and sessions**: a space per repository, Claude, Codex, OpenCode or Copilot on the left; how long each agent
+  has waited, Waiting for you, AI Sessions with each chat's state: [Spaces](docs/usage.md#spaces).
 - **The chat** (the Herdr app): Claude as a timeline, its questions answered in the prompt's place, its agent, model,
   mode, effort, context and cost in its bar; Start in a home space: [The chat](docs/app.md#the-chat).
 - **Checkpoints**: a Claude chat's files back to how they were at one of its prompts, Claude saying first what changes,
   with one Undo: [in the app](docs/app.md#checkpoints), [in the TUI](docs/usage.md#checkpoints).
-- **The dock**: Files, Search, Changes and, for a repository on GitHub, Issues, one view at a time beside the agent,
-  above the terminal; folded, a rail of icons: [The sidebar](docs/sidebar.md), [the app's dock](docs/app.md#the-dock).
+- **The dock**: Files, Search, Changes, Issues, the Agent panel and Chats, one view at a time beside the agent, above
+  the terminal; folded, a rail of icons: [The sidebar](docs/sidebar.md), [the app's dock](docs/app.md#the-dock).
 
   ![The four views: Files with its git marks, Search narrowed to the folder chosen in Files, Changes with a message,
   the issue it fixes and the Graph, Issues by priority](assets/screenshots/tui-sidebar.webp)
@@ -42,17 +42,17 @@ In the workspace's own order, the TUI's (herdr in Ghostty) and the Herdr app's a
 - **Pull requests**: the branch's own under Changes, a new one's title and body written by the agent, the repository's
   list beside Issues, and in the app a review with comments on its lines: [Pull requests](docs/usage.md#pull-requests).
 - **Issues to the agent** in one key; the next commit closes the issue: [GitHub issues](docs/usage.md#github-issues).
-- **Chats**: every space's Claude, Codex, OpenCode and Copilot chats, running and closed, a click or Cmd + Shift + R
-  away, the chosen one's task list under it: [Chats](docs/usage.md#chats).
+- **Chats**: the open spaces' Claude, Codex, OpenCode and Copilot chats, a second Claude account's too, a click or
+  Cmd + Shift + R away, the chosen one's task list under it: [Chats](docs/usage.md#chats).
 - **The Agent panel**: the agent's rules, skills, subagents, permissions, hooks, connectors and limits, each part
   changed from a form that shows the line it writes, with Undo: [The agent's harness](docs/harness.md).
 - **Media connectors**: image, voice and video services (fal, ElevenLabs, FLUX, Runway…) added from the Agent panel;
   what they make shows in the preview with its prompt: [Media services](docs/harness.md#media-services).
 - **The terminal** under the dock in every tab, on the space's machine; a file the agent names opens at its line in one
   key: [Opening a file the agent named](docs/usage.md#opening-a-file-the-agent-named).
-- **The preview tab and editing files**: a picture, a PDF, a page or Markdown as it looks, a diff, a commit; a text file
-  in an editor: [in the TUI](docs/usage.md#editing-files), [in the app](docs/app.md#editing-files).
-- **Graph, Usage and Runs**: how the agent is wired, what the agents cost, what ran in the background:
+- **The preview tab and editing files**: a picture, a PDF, a page or Markdown as it looks, zoomed to 800%; a diff; a
+  text file in an editor: [in the TUI](docs/usage.md#editing-files), [in the app](docs/app.md#the-preview-tab).
+- **Graph, Usage and Runs**: how the agent is wired, its cost and each limit window by chat and file, background runs:
   [Graph](docs/harness.md#the-graph), [Usage](docs/harness.md#the-usage-view), [Runs](docs/harness.md#the-runs-view).
 - **Remote machines**: spaces on Linux, macOS and Windows machines over SSH: [Remote machines](#remote-machines).
 - **Themes and the status line**: twelve color themes for Ghostty, herdr, the prompt and the app, Ghostty's app icon
@@ -124,10 +124,10 @@ them: [Keys](docs/keybindings.md).
 ## Remote machines
 
 Step 8 of the installer connects any machine the Mac reaches over SSH: from `~/.ssh/config`, by address, from a
-Tailscale or NetBird network where one is installed, or from those announcing SSH on the local network; Ctrl + B, then
-Shift + M (Add a machine) adds one later, `./machines.sh through` one behind another. The agents, the sidebar and the
-terminal run on the machine, and keep running when the Mac sleeps; `./machines.sh` says why one is away, and the
-sidebar's Machines… and the app's Machines tab show how each is reached: [Remote machines](docs/remote-machines.md).
+Tailscale or NetBird network, or announcing SSH on the local network; Ctrl + B, then Shift + M (Add a machine) adds one
+later, `./machines.sh through` one behind another. The agents, the sidebar and the terminal run on the machine, and keep
+running when the Mac sleeps; `./machines.sh` says why one is away, the sidebar's Machines… and the app's Machines tab
+how each is reached, a restart or security updates it needs told once: [Remote machines](docs/remote-machines.md).
 
 ## Updating
 

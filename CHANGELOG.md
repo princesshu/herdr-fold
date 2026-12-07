@@ -6,6 +6,17 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-07
+
+The whole environment `herdr-fold 0.6.1` and its plugins `herdr-fold.sidebar 0.6.1`, `herdr-fold.sessions-view 0.6.1`
+and `herdr-fold.spaces 0.6.1`, with herdr-fold's mod for herdr's desktop app.
+
+### Changed
+
+- The README lists what 0.5.0 and 0.6.0 brought: Waiting for you, the open spaces' chats and a second Claude account's,
+  the dock's Agent panel and Chats, the preview's zoom, Usage by limit window by chat and file, and a machine's restart
+  and security updates.
+
 ## [0.6.0] - 2026-12-07
 
 The whole environment `herdr-fold 0.6.0` and its plugins `herdr-fold.sidebar 0.6.0`, `herdr-fold.sessions-view 0.6.0`
@@ -735,7 +746,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.6.1
 [0.6.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.6.0
 [0.5.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.5.0
 [0.4.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.4.2
