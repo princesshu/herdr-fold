@@ -31,8 +31,8 @@ import { notesOn, soundsOn } from "./settings.js";
 import { tokens } from "./report.js";
 import { bottomLayout, callWords, CARD_HEAD, clock, connectorRow, planStrip, planWords, RHYTHM as R, setForms,
   signinRow, stepLayout, timeline, timelineMarkdown, userLayout } from "./timeline.js";
-import { CHAT_LABEL, CHAT_TAB, CHAT_WAITS, chatWait, fileIcon, keepWait,
-  lastLine, said, spaceAt, waiting } from "./logic.js";
+import { CHAT_LABEL, CHAT_TAB, CHAT_TABS, CHAT_WAITS, chatTabOf, chatWait, fileIcon, homeAsked, keepChatTab,
+  keepWait, lastLine, said, spaceAt, waiting } from "./logic.js";
 
 const WORKING = 500, IDLE = 2000;     // ms between two reads of the session file, while the agent works and not
 const COLUMN = 680;                   // px: the timeline's and the prompt's width at most, mid-tab (connectors.html's)
@@ -144,16 +144,18 @@ export async function newAgentIn(space, prompt = "", folder = null) {
   return choice.name;
 }
 
-/** A new space as WHERE makes it (space.new's machine and folder; none: as the app makes one), its agent started as
- * + starts one (nextAgent's), as for one the app makes; a folder's own space there (spaceAt's) shown instead.
- * @param {{ machine?: string, folder?: string }} [where] */
-export async function newSpace(where = {}) {
-  const machine = where.machine ?? spaces().find((s) => s.active)?.machine ?? null;
+/** A new space at WHERE (space.new's machine, folder; none: the app's), its agent started as + starts one; a folder's
+ * own space (spaceAt's) shown instead; at a machine's home as HOMEOF tells it, homeAsked's. @param {{ machine?: string,
+ * folder?: string }} [where] @param {((machine: string) => Promise<string | null>) | null} [homeOf] */
+export async function newSpace(where = {}, homeOf = null) {
+  const active = spaces().find((s) => s.active)?.machine ?? null, machine = where.machine ?? active;
   const there = where.folder ? spaceAt(spaces(), machine, where.folder) : null;
   if (there) return void command("space.select", { id: there.id });
   const { agent, as } = nextAgent(machine || null);
   const choice = as === "terminal" ? await choiceOf(agent, machine || null) : null;
-  command("space.new", choice ? terminalSpace(choice, where) : where);
+  const asked = homeOf && homeAsked(where, active), home = asked ? await homeOf(asked) : null;
+  const at = home ? { ...where, folder: home } : where;
+  command("space.new", choice ? terminalSpace(choice, at) : at);
   if (choice) usedAgent(choice.key);
 }
 
@@ -180,7 +182,7 @@ export class Chat {
     this.core = core;
     this.pythonOn = pythonOn;
     this.session = String(props.session);
-    /** @type {string | null} the tab it is drawn in: the one focused once tab.new has selected it */
+    /** @type {string | null} the tab it is drawn in (ownTab's) */
     this.tab = null;
     /** @type {string | null} the agent's terminal */
     this.address = null;
@@ -344,7 +346,7 @@ export class Chat {
         { keystroke: "cmd-u", action: UPLOAD, context: CHAT_KEYS }]) > 0;
     }
     cx.timer.after(0, (cx) => {
-      this.tab = focused()?.tab ?? null;
+      this.tab = this.ownTab();
       this.front = this.inFront() && Boolean(window()?.active);
       this.readSetup(cx);                         // its rules and skills, the mode it starts in
       cx.spawn(async (cx) => {
@@ -399,9 +401,9 @@ export class Chat {
     return terminals().find((t) => t.address === this.address) ?? null;
   }
 
-  /** The agent found again (its tab the one it was started for; the keys left where they are, as the copy drawn anew
-   * may not be shown) or started with its first PROMPT (the empty chat's: its first message); true when started. A tab
-   * DRAWN anew whose session was started before (its agent ended since) resumes it. */
+  /** The agent found again (labelled with the chat's own tab, shown in no other; the keys left where they are, as the
+   * copy drawn anew may not be shown) or started with its first PROMPT (the empty chat's: its first message); true when
+   * started. A tab DRAWN anew whose session was started before (its agent ended since) resumes it. */
   async start(prompt = String(this.props.prompt ?? ""), drawn = true) {
     const space = this.space, folder = this.props.folder || space?.folder || (space?.machine === null ? home() : "");
     if (!folder) throw new Error("its space has no folder");
@@ -409,7 +411,10 @@ export class Chat {
     const kept = terminals().find((t) => t.labels?.[CHAT_LABEL] === this.session && t.state === "live");
     if (kept) {
       this.address = kept.address;
-      this.tab = kept.labels?.[CHAT_TAB] ?? this.tab;
+      this.labelTab(kept.address, kept.labels?.[CHAT_TAB]);
+      if (panes().some((p) => p.terminal === kept.address && p.tab !== this.tab)) {
+        command("terminal.park", { terminal: kept.address });    // shown in another tab (an older copy's tab)
+      }
       this.recheck = 1;                           // its mode as its screen says it now
       this.fresh = false;
       return false;
@@ -697,6 +702,21 @@ export class Chat {
       ...(this.tab ? { action: { name: "tab.select", args: { id: this.tab } } } : {}) });
   }
 
+  /** Its own tab (chatTabOf's), kept for a copy drawn anew (CHAT_TABS): never the tab merely in front then, so its
+   * agent is never labelled with, nor shown in, a terminal's tab. */
+  ownTab() {
+    const kept = shared(CHAT_TABS), tab = chatTabOf(this.session, kept, terminals(), focused()?.tab ?? null, panes());
+    const next = keepChatTab(kept, this.session, tab, spaces().flatMap((s) => (s.tabs ?? []).map((t) => t.id)));
+    if (JSON.stringify(next) !== JSON.stringify(kept ?? {})) setShared(CHAT_TABS, next);
+    return tab;
+  }
+
+  /** The agent at ADDRESS labelled with the chat's own tab where its label (WAS) names another (an older copy's) or
+   * none. @param {string} address @param {string | null | undefined} was */
+  labelTab(address, was) {
+    if (this.tab && was !== this.tab) hc(["label", address, `${CHAT_TAB}=${this.tab}`]);
+  }
+
   /** Whether the chat is the tab in front, its own pane focused (a pane can be split off it there). */
   inFront() {
     const now = focused();
@@ -803,6 +823,10 @@ export class Chat {
   send(cx) {
     const text = withFiles(promptText(this.input.value()), this.files, this.folder(), this.adapter.files ?? "@");
     if (!text || (!this.address && !this.fresh)) return;
+    if (!this.tab) {                              // drawn anew with none found: typed in, its tab is in front now
+      this.tab = this.ownTab();
+      if (this.address) this.labelTab(this.address, null);
+    }
     if (this.fresh) this.begin(text, cx);
     else this.tell(text);
     this.files = [];

@@ -4,9 +4,7 @@ herdr-fold is made and maintained by [princesshu](https://github.com/princesshu)
 
 ## Issues
 
-Write an issue yourself. An issue written by an AI tool, or one that names an AI tool as its author or co-author, is
-deleted. This is about this repository's issues only: how you use AI with herdr-fold is up to you. A security issue goes
-in a private report, not in an issue: see [Security](SECURITY.md).
+A security issue goes in a private report, not in an issue: see [Security](SECURITY.md).
 
 ## Running the tests
 

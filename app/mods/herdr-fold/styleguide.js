@@ -352,8 +352,7 @@ const APP_KEYS = [...Object.entries({ "cmd-t": "tab.new", "cmd-p": "mod.open:pic
   "cmd-shift-e": "herdr-fold.column", "cmd-shift-o": "herdr-fold.restore", "cmd-shift-l": "herdr-fold.open-file",
   "cmd-k cmd-t": "herdr-fold.theme",
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`cmd-${n}`, `space.select:${n}`])),
-  "cmd-down": "space.next", "cmd-up": "space.prev", "cmd-t": "tab.next", "cmd-r": "tab.prev", "cmd-d": "agent.next",
-  "cmd-e": "agent.prev",
+  "cmd-down": "space.next", "cmd-up": "space.prev", "cmd-d": "agent.next", "cmd-e": "agent.prev",
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`ctrl-b ${n}`, `tab.select:${n}`])),
   "ctrl-b w": "mod.open:picker" })
   .map(([keys, action]) => ({ section: "layout:herdr-fold", keys, action }))];

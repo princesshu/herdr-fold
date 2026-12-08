@@ -68,9 +68,9 @@ an agent in a space waits on you, as the TUI's Space rows do:
 | Part | What it does |
 |---|---|
 | A space | its avatar in the color every app mod gives it (a worktree's, the branch icon, under its checkout's space), its name, then its branch (where its folder only holds a repository, that one's: the active pane's among several), main too, as the TUI shows it, with the repository where it is not the name (never what its name says already), ↑ the commits to push and ↓ to pull; and `waiting 12m` in yellow while an agent there waits on you, blocked or done and not seen yet, or a chat tab there asks you something or is done and not seen yet (until it is in front), the longest wait when several do; at its end its most urgent agent's state, as the TUI's Spaces marks it (working, blocked, done, a ring when idle). A click shows it, a drag puts it elsewhere among its machine's spaces, a right click opens the app's own menu for it |
-| Home | each machine's home folder is always a row, `home` (its avatar `~`), first among its machine's spaces: this computer's, and each connected machine's. The app ends a space with its last tab (it asks first), so with no space there the row stays as a stand-in with nothing open: its avatar an outline, its name dim, no branch. A click opens a terminal there, the space the app calls `~`; the stand-in has no menu, and it is never dragged, nor anything dropped above it. Any other space closed is gone, as the app has it. Folded to its dock, the floating list shows the same rows |
+| Home | each machine's home folder is always a row, `home` (its avatar `~`), first among its machine's spaces: this computer's, and each connected machine's. The app ends a space with its last tab (it asks first), so with no space there the row stays as a stand-in with nothing open: its avatar an outline, its name dim, no branch. A click opens a terminal there, the space the app calls `~`, on another machine in the home folder that machine tells (`core/tree.py`'s `home`), never where its core started (a core started at `/` would open it at its root); the stand-in has no menu, and it is never dragged, nor anything dropped above it. Any other space closed is gone, as the app has it. Folded to its dock, the floating list shows the same rows |
 | A root | a space on a machine's root, which the app names by its path (`/`, `C:\`), is named by a word, as in the TUI: `root`, or the drive, `C:`. Its avatar is home's kind: a glyph tile in home's color, `/` or the drive's letter |
-| A machine | once another machine is known, a head for each: this computer first, then the others by name, each 8 under the one above it and wearing its network's mark ([Remote machines](remote-machines.md#networks)) while they stand under no network's head (below), how each is (asleep, unreachable…), `restart` in red while it waits for one ([A machine's restart and updates](remote-machines.md#a-machines-restart-and-updates): its properties in the Machines tab say why), + for a new space there on its hover, its dot green while connected; a click folds its spaces away, and folded, it says their longest wait. A machine with no space yet shows `Loading…` while its layout loads, then `New space there`, a click making one. A machine rebuilt or replaced says so, and Connect adds it again the way it was added. One behind another stands under it, a step further in, its tip the way to it (`Through lumen-api (198.51.100.30)`); one on several routes is one head under the route in use, its tip naming the others |
+| A machine | once another machine is known, a head for each: this computer first, then the others by name, each 8 under the one above it and wearing its network's mark ([Remote machines](remote-machines.md#networks)) while they stand under no network's head (below), how each is (asleep, unreachable…), `restart` in red while it waits for one ([A machine's restart and updates](remote-machines.md#a-machines-restart-and-updates): its properties in the Machines tab say why), + for a new space there on its hover (in the folder of the shown space's focused terminal where that is on the same machine, else in its home folder as that machine tells it, as the home row's), its dot green while connected; a click folds its spaces away, and folded, it says their longest wait. A machine with no space yet shows `Loading…` while its layout loads, then `New space there`, a click making one, in its home folder too. A machine rebuilt or replaced says so, and Connect adds it again the way it was added. One behind another stands under it, a step further in, its tip the way to it (`Through lumen-api (198.51.100.30)`); one on several routes is one head under the route in use, its tip naming the others |
 | A network | once five remote machines or more are on two networks or more, they stand under their network's head (its mark, its name, its machines' count, none while it has none of its own), in the routes' order: the local network, Tailscale, NetBird, ZeroTier, WireGuard, another tunnel, Cloudflare, public; those no network tells last, as before. While its client on this Mac is not on, its head says so (`off`, `signed out`…) and its tip says why and what to do, in `./machines.sh`'s words (`NetBird is not running on this computer.`, `Start it: netbird up`). A click folds its machines away, and folded, it says their longest wait. A network on with none of its machines added yet shows its head all the same, with `Add 3 machines…` (its tip names them): a click asks about each in a terminal tab on this Mac (`./machines.sh new netbird`, from the package's folder the installer kept), then sets up the ones you took |
 | + | a new space, its agent started as + after the last tab starts one ([New chats](#new-chats)) |
 | The foot | Settings…, which opens [Settings](#settings), and Add machine…, as the app's own foot has them |
@@ -695,9 +695,10 @@ takes the TUI's keys, and a few are the app's own. Where a shared key does its w
 - Ctrl + B, then Shift + N opens the Mac's folder picker, then the space there, its agent started as Spaces' + starts
   one.
 
-The layout takes the app's own Cmd + 1…9 (its tabs), Cmd + T (a new tab: + and >_ after the tabs), Cmd + D (Split right:
-the palette), Cmd + N (New space: Spaces' + and the palette) and Cmd + , (the app's Settings: herdr-fold's Settings,
-whose Application rows open it); the app's other navigation keys stay as it has them.
+The layout takes the app's own Cmd + 1…9 (its tabs), Cmd + D (Split right: the palette), Cmd + N (New space: Spaces' +
+and the palette) and Cmd + , (the app's Settings: herdr-fold's Settings, whose Application rows open it); the app's
+other navigation keys stay as it has them, Cmd + T (a new terminal tab, as >_) and Cmd + Shift + ] / [ (the next /
+previous tab) among them, the TUI's keys for these.
 
 The mod takes commands for keys of your own: `herdr-fold.commit-push`, `herdr-fold.write`, `herdr-fold.commit` and
 `herdr-fold.sync`, and `herdr-fold.files`, `herdr-fold.changes`, `herdr-fold.search` and `herdr-fold.issues` and
@@ -732,9 +733,14 @@ gh signed in to GitHub there, for Issues).
 `./install.sh` sets it up: choose `2` (the Herdr app) or `3` (both) at its first question
 ([Installation](installation.md#the-tui-the-herdr-app-or-both)); where the app is not on the Mac yet, it offers the
 app's own installer. It puts the mod, the layout, its themes and its keys in place and shows the layout in a running
-app; an update closes a running app for that moment and opens it again, on the new version
-([Run it again](installation.md#run-it-again)). An update of the TUI alone asks once, `Set up herdr-fold in the Herdr
-app too?`, where the app is on the Mac.
+app, or at the app's next start, its welcome then shut; an app never started opens behind the installer once, as its
+first start writes the app's own keys, which herdr-fold's join, and a `keys.json` an earlier installer made before
+that start, without the app's own keys (no shortcuts but herdr-fold's, Cmd + Q among the missing), is set aside on an
+update for the app to write them, yours from it joining them
+([What changes](installation.md#what-changes-on-your-mac)). An update closes a running app for that moment and opens
+it again, on the new version ([Run it again](installation.md#run-it-again)). An update of the TUI alone asks once,
+`Set up herdr-fold in the Herdr app too?`, where the app is on the Mac; one of an install from before 0.3.0 asks the
+first question instead.
 `./uninstall.sh` takes it off again, alone or with the TUI, herdr-fold's settings in the app too: a running app closes
 for that moment and opens again ([Uninstall](uninstall.md)).
 

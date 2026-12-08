@@ -2,13 +2,14 @@
 records, so nothing records it twice; and where the Herdr app keeps its home."""
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 
-from support import SRC, set_env
+from support import PACKAGE, SRC, set_env
 
 sys.path.insert(0, SRC)
 import parts  # noqa: E402
@@ -62,6 +63,29 @@ class Installed(unittest.TestCase):
             out = subprocess.run([sys.executable, "-B", parts.__file__, "--preview", *marks], capture_output=True,
                                  text=True)
             self.assertEqual((out.returncode, out.stdout.strip()), (0, address))
+
+
+class Page(unittest.TestCase):
+    """src/install/parts.html, the page the installer's first question opens from the package it runs."""
+
+    def test_the_page_loads_nothing_from_outside(self):
+        with open(os.path.join(SRC, "install", "parts.html"), encoding="utf-8") as f:
+            self.assertNotRegex(f.read(), r"https?:|//[\w.-]+\.\w")
+
+    def test_each_part_shows_its_picture_and_the_package_ships_it(self):
+        """A picture a card names, in the package where the page is: a file git has, as herdr's marketplace, a clone
+        and a zip of the repository bring only those."""
+        page = os.path.join(SRC, "install", "parts.html")
+        with open(page, encoding="utf-8") as f:
+            cards = re.findall(r'<section class="card">(.*?)</section>', f.read(), re.S)
+        pictures = [re.findall(r'<img src="([^"]+)"', card) for card in cards]
+        self.assertEqual([len(found) for found in pictures], [1, 1])          # the TUI's and the Herdr app's
+        shipped = subprocess.run(["git", "ls-files", "-z"], cwd=PACKAGE, capture_output=True, text=True,
+                                 check=True).stdout.split("\0")
+        for [rel] in pictures:
+            path = os.path.normpath(os.path.join(os.path.dirname(page), rel))
+            self.assertTrue(path.startswith(PACKAGE + os.sep) and os.path.isfile(path), rel)
+            self.assertIn(os.path.relpath(path, PACKAGE), shipped, rel)
 
 
 class AppHome(unittest.TestCase):

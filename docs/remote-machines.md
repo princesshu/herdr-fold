@@ -15,7 +15,13 @@ It prepares each machine for the parts installed on the Mac, the TUI, the Herdr 
    links the sidebar, AI Sessions and Spaces; the sidebar comes with the settings, in the Mac's theme colors (a theme
    picked later reaches a machine with its next update), and runs with the machine's Python;
 4. with the Herdr app ([The Herdr app](app.md)): adds the machine to the app, whose core (herdr-core) copies itself
-   there, a single file as herdr's; a machine the app has already is left as it is.
+   there, a single file as herdr's; a machine the app has already is left as it is. The core's own copy goes by scp,
+   which a Windows SSH server with PowerShell as its shell closes: so for a Windows machine this Mac downloads its
+   core's version's Windows build from herdr's releases (releases.herdr.dev), checks it against the release's
+   SHA-256 and keeps it in `~/.cache/herdr-fold/herdr-core/` for the next machine (that version alone), then sends
+   it in plain commands, as the package goes, into `%USERPROFILE%\AppData\Local\Programs\herdr-core`, where the core
+   looks; the machine itself downloads and runs nothing for it, nothing of the copy stays there beside the core,
+   failed or not, and one with that version or a newer one gets none.
 
 What is the machine's own is saved first, in `~/.local/state/herdr-fold/` there (on Windows in the user folder):
 
@@ -340,7 +346,7 @@ Machines graph) the way to each as a tree in the preview tab ([The Machines view
 |---|---|
 | Linux | x86_64 or ARM. The prompt applies only inside herdr panes. |
 | macOS | System Settings → General → Sharing → turn on **Remote Login**. For repos in the Documents folder, in the same place: ⓘ → **Allow full disk access for remote users**. |
-| Windows | x86_64, Windows 10 1803 or newer (for its tar). Needs OpenSSH Server (Settings → System → Optional features → OpenSSH Server, then start the sshd service), with cmd or PowerShell as its shell; no file transfer (scp, SFTP): the package goes in plain commands. For an admin user the key goes in `C:\ProgramData\ssh\administrators_authorized_keys`. The installer installs Python with winget, or, if that fails over SSH, with the python.org installer for the current user. The right column is the sidebar and a terminal here too (`sidebar.ps1`); Claude's status line is the same Python script as elsewhere, started through PowerShell. The prompt works only where PowerShell profiles are allowed. New spaces come from the command line, see [Using it](usage.md#spaces). |
+| Windows | x86_64, Windows 10 1803 or newer (for its tar). Needs OpenSSH Server (Settings → System → Optional features → OpenSSH Server, then start the sshd service), with cmd or PowerShell as its shell; no file transfer (scp, SFTP): the package goes in plain commands, and for the Herdr app herdr-core too, downloaded and checked on this Mac ([above](#what-the-installer-does-on-a-machine)). For an admin user the key goes in `C:\ProgramData\ssh\administrators_authorized_keys`. The installer installs Python with winget, or, if that fails over SSH, with the python.org installer for the current user. The right column is the sidebar and a terminal here too (`sidebar.ps1`); Claude's status line is the same Python script as elsewhere, started through PowerShell. The prompt works only where PowerShell profiles are allowed. New spaces come from the command line, see [Using it](usage.md#spaces). |
 
 ## Commands
 

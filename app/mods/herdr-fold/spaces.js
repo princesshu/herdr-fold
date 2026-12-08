@@ -6,10 +6,10 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, focused, hc, home, machines, openOverlay, panes, pickFolder, setShared, shared, spaces, watchFolder,
   window, run as command } from "herdr";
 import { chatWaits, newSpace } from "./chat.js";
-import { GIT, MACHINE_RESTART, THIS_COMPUTER } from "./helper.js";
-import { atHome, avatarFill, CENTRED, folderKey, HOME_NAME, homeFirst, homeId, homesEmpty, homesSeen, importCommand,
-  LIST, listHeight, nested, NETWORKS_FOLDED, NETWORKS_SEEN, nextWaits, placeKey, placeLabel, spaceColor, spaceColors,
-  spaceLabel, spacesItems, spaceWaits, toAddWords, toggleUnread, hovering, waited, withHomes }
+import { GIT, MACHINE_RESTART, THIS_COMPUTER, TREE } from "./helper.js";
+import { atHome, avatarFill, CENTRED, folderKey, HOME_NAME, homeFirst, homeId, homesEmpty, homesSeen, homeSpace,
+  importCommand, LIST, listHeight, nested, NETWORKS_FOLDED, NETWORKS_SEEN, nextWaits, placeKey, placeLabel, spaceColor,
+  spaceColors, spaceLabel, spacesItems, spaceWaits, toAddWords, toggleUnread, hovering, waited, withHomes }
   from "./logic.js";
 import { icon, iconButton, listHead, networkMark, stateMark } from "./parts.js";
 
@@ -58,13 +58,23 @@ export function floatFit() {
     rows: list.filter((s) => (s.machine ?? null) === machine).map(() => ({ tree: false })) }))) - LIST.head;
 }
 
-/** A terminal opened in MACHINE's home (null: this computer), its space the app's "~": a stand-in's click.
- * @param {string | null} machine */
-export function openHome(machine) {
+/** MACHINE's home folder as it tells it (core's tree.py home; PYTHON: main.js's), kept with the homes known; null
+ * where it cannot tell. @param {string} machine @param {(source: string, args: string[], root: any,
+ * on: string | null) => Promise<any>} python @returns {Promise<string | null>} */
+async function machineHome(machine, python) {
+  const told = homes[machine] ? null : await python(TREE, ["home"], undefined, machine).catch(() => null);
+  if (typeof told?.home === "string" && told.home) homes[machine] = told.home;
+  return homes[machine] || null;
+}
+
+/** A terminal opened in MACHINE's home (null: this computer), its space the app's "~": a stand-in's click; another
+ * machine's home asked of it first (machineHome's), never where its core started. @param {string | null} machine
+ * @param {any} python */
+export async function openHome(machine, python) {
   const id = homeId(machine), now = Date.now();
   if (now - (opening[id] ?? 0) < OPENING) return;
   opening[id] = now;
-  command("space.new", machine ? { machine } : { machine: "", folder: home() });
+  command("space.new", homeSpace(machine, machine ? await machineHome(machine, python) : home()));
 }
 
 /** Ctrl+B, Shift+N, as the TUI's: a folder picked on this Mac, a new space there, its agent started as
@@ -505,7 +515,7 @@ export class SpacesView {
         .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("New space there")
         .on_click((_e, cx) => {
           cx.stop_propagation();
-          newSpace({ machine: m ?? "" }).catch(() => {});
+          newSpace({ machine: m ?? "" }, (on) => machineHome(on, this.python)).catch(() => {});
         }).child(icon("plus", CENTRED.headAddIcon[1]))))
       .child(div().size(CENTRED.headDot[1]).rounded_full().flex_none().bg(g.connected ? t.ansi2 : t.dim))
       .child(icon(g.folded ? "chevron-right" : "chevron-down", CENTRED.headChevron[1]));
@@ -540,7 +550,7 @@ export class SpacesView {
         if (pressed !== null && over === r.id && pressed !== r.id) {
           const index = spaces().findIndex((s) => s.id === r.id);
           if (index !== -1) command("space.move", { id: pressed, index: index + 1 });
-        } else if (pressed === r.id && r.empty) openHome(r.machine ?? null);
+        } else if (pressed === r.id && r.empty) void openHome(r.machine ?? null, this.python);
         else if (pressed === r.id) command("space.select", { id: r.id });
         cx.notify();
       })
@@ -577,7 +587,8 @@ export class SpacesView {
     return h_flex().id(`machine-new-${g.machine ?? "local"}`).h(LIST.tree).flex_none().pl(8 + indent).pr(8).gap(6)
       .items_center().rounded(6).text_size(12).text_color(t.dim).cursor_pointer()
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
-      .on_click(() => void newSpace({ machine: g.machine ?? "" }).catch(() => {}))
+      .on_click(() => void newSpace({ machine: g.machine ?? "" }, (on) => machineHome(on, this.python))
+        .catch(() => {}))
       .child(icon("plus", 12)).child("New space there");
   }
 }

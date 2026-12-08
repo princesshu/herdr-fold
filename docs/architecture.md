@@ -16,7 +16,7 @@ place, links three herdr plugins of its own, and puts its mod, layout, themes an
 | `herdr-plugin.toml` | the whole environment as a herdr plugin (Full Setup), for herdr's marketplace: it opens `install.sh` in a herdr tab, once for each copy herdr keeps (`lib/offer_install.sh`) |
 | `Brewfile` | the programs: herdr, Ghostty, starship, gh, bat, git-delta, ripgrep, micro |
 | `files.txt` | which file goes where on this Mac |
-| `lib/` | the shell helpers: texts (`i18n.sh`), status lines (`output.sh`), file rules (`files.sh`), the loading animation (`loading.sh`), shared settings (`common.sh`); `offer_install.sh`, the whole-environment plugin's hook; `herdr_app.py`, herdr-fold in the Herdr app for the installer and the uninstaller (the mod, its layout and keys, in the app's home, the app's state of the layout pruned to it; the tabs' terminals its layout names, ended), and where the app's core is |
+| `lib/` | the shell helpers: texts (`i18n.sh`), status lines (`output.sh`), file rules (`files.sh`), the loading animation (`loading.sh`), shared settings (`common.sh`); `offer_install.sh`, the whole-environment plugin's hook; `herdr_app.py`, herdr-fold in the Herdr app for the installer and the uninstaller (the mod, its layout and keys, in the app's home, the app's state of the layout pruned to it; a first install's layout shown and the app's welcome seen at its next start, the keys once the app has written its own; the tabs' terminals its layout names, ended), and where the app's core is |
 
 ### Settings
 
@@ -34,7 +34,7 @@ place, links three herdr plugins of its own, and puts its mod, layout, themes an
 | `src/herdr_layout.py` | builds the space for a repo, on this Mac or on a remote machine |
 | `src/new_workspace.py` | the folder picker of a new space |
 | `src/open_file.py` | the files the focused pane's output names, each with its line (Cmd + Shift + L): a text file opens at that line in your editor, in a tab of its own, anything else in the sidebar's preview tab |
-| `src/restore_panes.py` | after a restart, starts herdr-fold's still-empty agent panes again (Spaces runs it when herdr starts); run by hand, it brings each tab's right column back too, through the sidebar's `panes.py` |
+| `src/restore_panes.py` | after a restart, starts herdr-fold's still-empty agent panes again (Spaces runs it when herdr starts); run by hand, it brings each tab's right column back too, through the sidebar's `panes.py`, an earlier version's chat column closed first |
 | `src/toggle_column.py` | hides and shows the right column (Cmd + Shift + E) |
 | `src/close_tab.py` | closes a tab (Cmd + W), never a space's main tab; asks first for a tab with a chat |
 | `src/commit_push.py` | commit and push with an AI-written message (Cmd + Shift + C) |
@@ -96,7 +96,7 @@ place, links three herdr plugins of its own, and puts its mod, layout, themes an
 | `src/lang/en.txt` | every text the scripts print, one `key = text` per line (see [Translating](translating.md)) |
 | `src/i18n.py` | looks the texts up for the Python scripts |
 | `src/parts.py` | which of herdr-fold's parts are installed, the TUI and the Herdr app, as the installer's records say; the address of the installer's first question's page; where the Herdr app keeps its home |
-| `src/install/parts.html` | the page the installer's first question opens in the browser: the TUI (with its picture) and the Herdr app, the one installed or the app on this Mac marked |
+| `src/install/parts.html` | the page the installer's first question opens in the browser: the TUI and the Herdr app, each with its picture, the one installed or the app on this Mac marked |
 | `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md` | the front page, what changed in each version (About's What's new opens it, so the installer puts it beside the scripts), how to work on herdr-fold, how to report a vulnerability |
 | `LICENSE`, `THIRD_PARTY_NOTICES.md` | the MIT license, and what herdr-fold builds on with its licenses (About's Third-party notices); both go beside the scripts, on every machine |
 | `.editorconfig`, `.gitattributes`, `.gitignore` | UTF-8, 120 characters a line, LF line endings, and what git leaves out |

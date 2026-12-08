@@ -1,15 +1,19 @@
 """Tests for machines.sh prepare (fake ssh, a profile path with a space): a machine gets exactly its kind's files, keeps
 its own, its AI chats and profile bytes, joins the Herdr app's core too (`remove`: only what herdr-fold added).
 Windows needs pwsh (PATH or PWSH); its profiles report as blocked (pwsh on macOS would write the real ~/Documents)."""
+import functools
 import glob
 import hashlib
+import http.server
 import json
 import os
 import shutil
 import stat
 import subprocess
 import tempfile
+import threading
 import unittest
+import zipfile
 
 from support import (FAILING_SCP, FAKE_PYTHON, FAKE_SSH, FORGET_PLUGIN, PACKAGE, PWSH, SRC, catalog_text, copy_package,
                      logged, painted_model, run_in_terminal, stubs)
@@ -782,9 +786,10 @@ class HostNotAnOption(unittest.TestCase):
         self.assertFalse(os.path.exists(mark))
 
 
-# the app's core: logs its calls; lists the machines named in $STUB_HC_HAS
+# the app's core: logs its calls; lists the machines named in $STUB_HC_HAS; its version an invented one
 FAKE_HC = """#!/bin/sh
 printf '%s\\n' "hc $*" >> "$HOME/hc-calls"
+[ "$*" = --version ] && echo "hc 0.1.23"
 if [ "$*" = "machine ls --json" ]; then
   if [ -n "$STUB_HC_BROKEN" ]; then echo '{"error":{"message":"the socket path is too long"}}' >&2; exit 2
   elif [ -n "$STUB_HC_HAS" ]; then printf '{"machines": [{"name": "%s"}]}\\n' "$STUB_HC_HAS"
@@ -876,6 +881,98 @@ class AppMachines(Prepare, unittest.TestCase):
         self.add()
         self.remove()
         self.assertNotIn("hc machine rm box", self.hc_calls())
+
+
+class Releases(http.server.SimpleHTTPRequestHandler):
+    """herdr's release server as a folder: what was asked of it in the server's .asked; no log lines."""
+
+    def do_GET(self):
+        self.server.asked.append(self.path)
+        super().do_GET()
+
+    def log_message(self, *args):
+        pass
+
+
+@unittest.skipUnless(PWSH, "no PowerShell (pwsh) on this machine")
+class WindowsAppMachines(Prepare, unittest.TestCase):
+    """A Windows machine joins the Herdr app: this Mac downloads its hc version's Windows build (an invented release
+    here), checks it, and sends it in plain commands as the payload goes (scp fails in every test, as it does there
+    with PowerShell as the SSH server's shell); the machine fetches nothing; then hc adds it."""
+    os_name = "windows"
+
+    def setUp(self):
+        super().setUp()
+        stubs(os.path.join(self.tmp, "stubs"), {"herdr-core": FAKE_HC})
+        state = os.path.join(self.profile, ".local", "state", "herdr-fold")
+        os.makedirs(state, exist_ok=True)
+        with open(os.path.join(state, "plugins.txt"), "w") as f:
+            f.write("herdr-fold.app\n")
+        version = os.path.join(self.tmp, "releases", "core", "0.1.23")
+        os.makedirs(version)
+        archive = os.path.join(version, "herdr-core-windows-x86_64.zip")
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("herdr-core.exe", "#!/bin/sh\necho hc 0.1.23\n")
+            z.writestr("conpty/conpty.dll", "an invented library")
+        with open(archive, "rb") as f:
+            self.sum = hashlib.sha256(f.read()).hexdigest()
+        self.server = http.server.ThreadingHTTPServer(
+            ("127.0.0.1", 0), functools.partial(Releases, directory=os.path.join(self.tmp, "releases")))
+        self.server.asked = []
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.env["HERDR_RELEASES_URL"] = f"http://127.0.0.1:{self.server.server_port}"
+        self.manifest(self.sum)
+        self.core = os.path.join(self.profile, "AppData", "Local", "Programs", "herdr-core")
+
+    def manifest(self, checksum):
+        url = f"{self.env['HERDR_RELEASES_URL']}/core/0.1.23/herdr-core-windows-x86_64.zip"
+        with open(os.path.join(self.tmp, "releases", "core", "0.1.23", "manifest.json"), "w") as f:
+            json.dump({"version": "0.1.23", "targets": {"windows-x86_64": {"url": url, "sha256": checksum}}}, f)
+
+    def hc_added(self):
+        return "hc machine add box --name box --install" in logged(os.path.join(self.profile, "hc-calls"))
+
+    def test_it_gets_this_macs_hc_in_plain_commands_before_hc_adds_it(self):
+        shown = self.add()
+        with open(os.path.join(self.core, "herdr-core.exe")) as f:
+            self.assertEqual(f.read(), "#!/bin/sh\necho hc 0.1.23\n")
+        self.assertTrue(os.path.isfile(os.path.join(self.core, "conpty", "conpty.dll")))
+        self.assertEqual([name for name in os.listdir(self.profile) if name.startswith(".herdr-fold")], [])
+        self.assertEqual(self.server.asked, ["/core/0.1.23/manifest.json",
+                                             "/core/0.1.23/herdr-core-windows-x86_64.zip"])      # the Mac's, once
+        self.assertTrue(self.hc_added())
+        self.assertIn(catalog_text("machines.app_added", "box"), shown)
+
+    def test_one_with_that_hc_already_is_sent_none(self):
+        os.makedirs(self.core)
+        with open(os.path.join(self.core, "herdr-core.exe"), "w") as f:
+            f.write("#!/bin/sh\necho hc 0.1.23\n")
+        os.chmod(os.path.join(self.core, "herdr-core.exe"), 0o755)
+        self.add()
+        self.assertEqual(self.server.asked, [])
+        self.assertEqual(os.listdir(self.core), ["herdr-core.exe"])
+        self.assertTrue(self.hc_added())
+
+    def test_one_that_fails_there_leaves_nothing_of_it_there(self):
+        archive = os.path.join(self.tmp, "releases", "core", "0.1.23", "herdr-core-windows-x86_64.zip")
+        with open(archive, "w") as f:
+            f.write("not an archive, its sum the manifest's")
+        with open(archive, "rb") as f:
+            self.manifest(hashlib.sha256(f.read()).hexdigest())
+        shown = self.add()
+        self.assertIn(catalog_text("machines.app_core_failed", "box", ""), shown)
+        self.assertEqual([name for name in os.listdir(self.profile) if name.startswith(".herdr-fold")], [])
+        self.assertFalse(os.path.exists(os.path.join(self.core, "herdr-core.exe")))
+        self.assertTrue(self.hc_added())
+
+    def test_a_build_that_does_not_match_its_sum_is_never_sent_and_hc_still_tries(self):
+        self.manifest("0" * 64)
+        shown = self.add()
+        self.assertIn(catalog_text("machines.app_core_failed", "box", ""), shown)
+        self.assertFalse(os.path.exists(self.core))
+        self.assertTrue(self.hc_added())
 
 
 if __name__ == "__main__":

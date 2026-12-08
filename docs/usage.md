@@ -51,7 +51,8 @@ a root, by its path (`~`, `/`, `C:\`), takes herdr-fold's name at the next pane 
 herdr starts): `home`, `root`, or the drive, `C:`. A space whose folder is deleted says **deleted** beside its branch,
 in the theme's red.
 
-Cmd + ↓ / Cmd + ↑ step through the spaces, Cmd + → / Cmd + ← through the panes, Cmd + T / Cmd + R through the tabs.
+Cmd + ↓ / Cmd + ↑ step through the spaces, Cmd + → / Cmd + ← through the panes, Cmd + Shift + ] / Cmd + Shift + [
+through the tabs; Cmd + T opens a new tab with a shell.
 
 From the command line (the only way on a Windows machine):
 
@@ -313,15 +314,17 @@ says why: `A running chat is not deleted: close it first`. An OpenCode or Copilo
 its chats in its own database and Copilot in its own session store (`/session delete` in Copilot), so Archive is their
 way off the list.
 
-A chat is one row however long it runs: Claude Code compacts and resumes it in its own file, under its id, so its
-name and its archive hold. Not listed: the agents' own helpers (subagents, Codex's reviewer) and what a program ran
-through Claude's Agent SDK (a hook's review of each change, a script's question), which name themselves after the
-chat they work for; `claude -p`'s runs are. Nor what [the Runs view](harness.md#the-runs-view) lists: `codex exec`'s
-runs and Claude's background sessions, which come to Chats once Runs' Open as chat or Remove took them off Claude's
-list. A project folder linked to another's (`~/.claude/projects`) lists its chats once, and so does an account's
-folder made as a copy of another's: each chat by its newest copy, which Delete… moves to the Trash with the others.
-Copy chat leaves out what a compacted chat holds twice: the summary Claude wrote in your place, and the messages it
-kept and wrote again.
+A chat is one row however long it runs: Claude Code compacts and resumes it in its own file, under its id, so its name
+and its archive hold. Its name is the one you gave it, else its agent's own title, else its first prompt's first line;
+an answer to a menu typed as a prompt (`1`, `y`, `ok`: one word of three characters at most) names nothing, so the next
+prompt does, and a chat with no other prompt is `Untitled`, in both clients and in Usage. Not listed: the agents' own
+helpers (subagents, Codex's reviewer) and what a program ran through Claude's Agent SDK (a hook's review of each change,
+a script's question), which name themselves after the chat they work for; `claude -p`'s runs are. Nor what [the Runs
+view](harness.md#the-runs-view) lists: `codex exec`'s runs and Claude's background sessions, which come to Chats once
+Runs' Open as chat or Remove took them off Claude's list. A project folder linked to another's (`~/.claude/projects`)
+lists its chats once, and so does an account's folder made as a copy of another's: each chat by its newest copy, which
+Delete… moves to the Trash with the others. Copy chat leaves out what a compacted chat holds twice: the summary Claude
+wrote in your place, and the messages it kept and wrote again.
 
 ### Checkpoints
 

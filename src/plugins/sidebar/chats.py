@@ -19,10 +19,11 @@ import fileops  # noqa: E402
 import statefile  # noqa: E402
 import usage  # noqa: E402
 from jsonl import chat_files, claude_project, codex_home, newest_first, obj, open_regular, parse  # noqa: E402
+from words import UNTITLED  # noqa: E402
 
 INDEX = "chat-index.json"             # what was read of each file, and where it stopped
 SETTINGS = "chats.json"               # the list's settings, the archived chats among them
-INDEX_VERSION = 4                     # another version's index (its shape, its types) is not read: the files are
+INDEX_VERSION = 5                     # another version's index (its shape, its types) is not read: the files are
 # how Claude names a chat a program ran through the Agent SDK (its "entrypoint"): a hook's review of every change, a
 # script's question, never the user's own chat. claude -p's (sdk-cli), the editors' and the desktop app's are listed
 PROGRAMS = ("sdk-py", "sdk-ts")
@@ -33,6 +34,9 @@ TAIL = 8 << 20                        # bytes from a chat's end the formatted co
 # a text that is not the user's own prompt: the agent's system text or a command (<…>), the project's notes, a note
 # that a reply was cut off
 NOT_A_PROMPT = ("<", "# AGENTS.md", "[Request interrupted")
+# a menu's answer typed as a prompt (1, y, ok: one word of this many characters at most) names no chat: the next
+# prompt does, else its agent's own title, else words.py's UNTITLED
+ANSWER = 3
 # the agents whose chats are listed, and the word before an id each one's CLI reopens
 NAMES = {"claude": "Claude", "codex": "Codex", "opencode": "OpenCode", "copilot": "Copilot"}
 RESUME = {"claude": "--resume", "codex": "resume", "opencode": "--session", "copilot": "--resume"}
@@ -170,10 +174,22 @@ def folder_files(kind, folder):
 
 # --- what a file holds
 
-def first_prompt(texts):
-    """The first line of the first text that is the user's own."""
+def first_prompt(texts, answers=False):
+    """The first line of the first text that is the user's own; a menu's answer (ANSWER) only with ANSWERS."""
     return next((text.strip().splitlines()[0] for text in texts
-                 if text.strip() and not text.lstrip().startswith(NOT_A_PROMPT)), "")
+                 if text.strip() and not text.lstrip().startswith(NOT_A_PROMPT)
+                 and (answers or len(text.split()) > 1 or len(text.strip()) > ANSWER)), "")
+
+
+def prompted(entry, texts):
+    """ENTRY given TEXTS' first prompt (first_prompt's), else marked SAID where they hold a menu's answer (a chat,
+    its prompt still to come): whether it has its prompt now."""
+    prompt = first_prompt(texts)[:PROMPT]
+    if prompt:
+        entry["prompt"] = prompt
+    elif first_prompt(texts, True):
+        entry["said"] = True
+    return bool(prompt)
 
 
 def texts_of(content):
@@ -256,11 +272,11 @@ def read_claude(entry, raw):
         entry["ai"] = text(parse(raw).get("aiTitle")) or entry.get("ai")
     elif "prompt" not in entry and b'"type":"user"' in raw and b'"isSidechain":false' in raw:
         message = parse(raw)
+        if message.get("isMeta") or message.get("isCompactSummary"):        # Claude's own text: messages()'s rule
+            return
         entry["folder"] = entry.get("folder") or text(message.get("cwd"))
-        entry["prompt"] = first_prompt(texts_of(obj(message.get("message")).get("content")))[:PROMPT] or None
-        if not entry["prompt"]:
-            del entry["prompt"]
-        elif message.get("entrypoint") in PROGRAMS:
+        if prompted(entry, texts_of(obj(message.get("message")).get("content"))) \
+                and message.get("entrypoint") in PROGRAMS:
             entry["helper"] = True
 
 
@@ -275,10 +291,9 @@ def read_codex(entry, raw):
             entry["run"] = True
     elif b'"role":"user"' in raw:
         payload = obj(parse(raw).get("payload"))
-        if payload.get("type") == "message" and payload.get("role") == "user":
-            prompt = first_prompt(parts(payload.get("content"), "input_text"))[:PROMPT]
-            if prompt:
-                entry.update(prompt=prompt, done=True)
+        if payload.get("type") == "message" and payload.get("role") == "user" \
+                and prompted(entry, parts(payload.get("content"), "input_text")):
+            entry["done"] = True
 
 
 def read_copilot(entry, raw):
@@ -288,10 +303,9 @@ def read_copilot(entry, raw):
         entry["folder"] = text(obj(obj(parse(raw).get("data")).get("context")).get("cwd")) or ""
     elif b'"type":"user.message"' in raw:
         event = parse(raw)
-        if event.get("type") == "user.message" and "agentId" not in event:
-            prompt = first_prompt([text(obj(event.get("data")).get("content")) or ""])[:PROMPT]
-            if prompt:
-                entry.update(prompt=prompt, done=True)
+        if event.get("type") == "user.message" and "agentId" not in event \
+                and prompted(entry, [text(obj(event.get("data")).get("content")) or ""]):
+            entry["done"] = True
 
 
 def workspace(path):
@@ -374,13 +388,14 @@ def opencode_rows(query, *args):
 
 def opencode_chats(names):
     """OpenCode's chats with a prompt of the user's (OPENCODE_CHATS'), named as AI Sessions names them, else as
-    OpenCode does, else by that prompt."""
+    OpenCode does, else by that prompt (a menu's answer: UNTITLED)."""
     found = []
     for id, title, folder, updated, first in opencode_rows(OPENCODE_CHATS):
-        prompt = first_prompt([text(parse(first or "").get("text")) or ""])[:PROMPT]
-        if isinstance(id, str) and prompt and isinstance(updated, (int, float)):
-            found.append(Chat("opencode", id, names.get(id) or text(title) or prompt, text(folder) or "",
-                              updated / 1000))
+        entry = {}
+        prompted(entry, [text(parse(first or "").get("text")) or ""])
+        if isinstance(id, str) and entry and isinstance(updated, (int, float)):
+            found.append(Chat("opencode", id, names.get(id) or text(title) or entry.get("prompt", UNTITLED),
+                              text(folder) or "", updated / 1000))
     return found
 
 
@@ -507,27 +522,27 @@ def save_index(state_dir, index):
 
 
 def chat(kind, path, entry, names, threads, runs=frozenset(), accounts=None):
-    """The chat ENTRY describes; None for a file without a prompt of the user's, for Codex's helpers and a program's
-    run of Claude, and for what Runs lists instead: a run of `codex exec`, a background session of RUNS'. A Claude
-    chat's account where ACCOUNTS (claude_accounts()') names it."""
-    if not entry.get("prompt") or entry.get("helper") or entry.get("run"):
+    """The chat ENTRY describes; None for a file without a prompt of the user's (a menu's answer: UNTITLED), for
+    Codex's helpers and a program's run of Claude, and for what Runs lists instead: a run of `codex exec`, a
+    background session of RUNS'. A Claude chat's account where ACCOUNTS (claude_accounts()') names it."""
+    if not (entry.get("prompt") or entry.get("said")) or entry.get("helper") or entry.get("run"):
         return None
-    account = ""
+    account, prompt = "", entry.get("prompt", UNTITLED)
     if kind == "claude":
         session = os.path.basename(path)[:-len(".jsonl")]
         if session in runs:
             return None
-        title = names.get(session) or entry.get("custom") or entry.get("ai") or entry["prompt"]
+        title = names.get(session) or entry.get("custom") or entry.get("ai") or prompt
         account = (accounts or {}).get(claude_root(path)) or ""
     elif kind == "copilot":                             # its folder its id, as Copilot names it
         session, own = os.path.basename(os.path.dirname(path)), workspace(path)
-        return Chat(kind, session, names.get(session) or own.get("name") or entry["prompt"],
+        return Chat(kind, session, names.get(session) or own.get("name") or prompt,
                     own.get("cwd") or entry.get("folder") or "", entry["mtime"])
     else:
         session = entry.get("id")
         if not session:
             return None
-        title = names.get(session) or threads.get(session) or entry["prompt"]
+        title = names.get(session) or threads.get(session) or prompt
     return Chat(kind, session, title, entry.get("folder") or "", entry["mtime"], account=account,
                 config=account and claude_root(path))
 

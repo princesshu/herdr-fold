@@ -1,7 +1,7 @@
 # Generated from core/tree.py by tools/build.py: change it there, then run /usr/bin/python3 tools/build.py
 """The file tree of the TUI sidebar's Files and the Herdr app mod's: folders first, then files, by name; links listed,
 not followed; a folder read only when open (an ignored or closed one never walked); a very full one ends in … N more.
-Usage: tree.py list ROOT [--hidden] [--limit N] FOLDER... (paths from ROOT, "" itself): each one's entries, as JSON."""
+Usage: tree.py list ROOT [--hidden] [--limit N] FOLDER... (paths from ROOT, "" itself) | home (the app's home row's)."""
 import json
 import os
 import sys
@@ -153,6 +153,10 @@ def listing(root, folders, hidden=False, limit=5000):
 
 
 def main(argv):
+    """Each folder's entries, or this machine's home folder (a core started at / opens a space there at /), as JSON."""
+    if argv[1:] == ["home"]:
+        print(json.dumps({"home": os.path.expanduser("~")}))
+        return 0
     args, options = argv[2:], {"hidden": False, "limit": 5000}
     if "--hidden" in args:
         args.remove("--hidden")
@@ -162,7 +166,7 @@ def main(argv):
         options["limit"] = int(args[at + 1]) if args[at + 1].isdigit() else 0
         del args[at:at + 2]
     if argv[1:2] != ["list"] or len(args) < 2 or not options["limit"]:
-        print("usage: tree.py list ROOT [--hidden] [--limit N] FOLDER...", file=sys.stderr)
+        print("usage: tree.py list ROOT [--hidden] [--limit N] FOLDER... | home", file=sys.stderr)
         return 2
     try:
         print(json.dumps({"folders": listing(args[0], args[1:], **options)}))

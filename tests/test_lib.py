@@ -264,6 +264,18 @@ class PluginFolders(unittest.TestCase):
         self.run_lib("drop_plugin_folders herdr-fold.spaces")
         self.assertEqual(os.listdir(self.states), [])
 
+    def test_an_earlier_releases_plugins_leave_nothing(self):
+        """0.3.0's Tab Layout and the Workspaces before Spaces kept the same records: taken off on an update, nothing of
+        them stays."""
+        for plugin, names in (("herdr-fold.tab-layout", ("spaces.json", "focus.json")),
+                              ("herdr-fold.workspaces", ("spaces.json", "closed.json", "spaces.json.lock"))):
+            os.makedirs(os.path.join(self.states, plugin))
+            for name in names:
+                with open(os.path.join(self.states, plugin, name), "w") as f:
+                    f.write("{}\n")
+        self.run_lib("drop_plugin_folders $RETIRED_PLUGIN_IDS")
+        self.assertEqual(os.listdir(self.states), [])
+
     def test_a_windows_machines_remove_takes_off_every_plugin(self):
         with open(os.path.join(PACKAGE, "remote", "prepare-windows.ps1"), encoding="utf-8") as f:
             script = f.read()

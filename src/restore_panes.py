@@ -28,6 +28,7 @@ def told(where):
         "terminal_failed": lambda label, err: t("restore.terminal_failed", where, label, err),
         "column_next_to": lambda label, name: t("restore.column_next_to", where, label, name or t("restore.the_agent")),
         "column_failed": lambda label, err: t("restore.column_failed", where, label, err),
+        "column_gone": lambda label: t("restore.column_gone", where, label),
         "done": lambda label, role: t("restore.done", where, label, role, started(role)),
         "start_failed": lambda label, role, err: t("restore.start_failed", where, label, role, err),
     }

@@ -212,6 +212,9 @@ height = "60%"
 [ui]
 copy_on_select = false
 sidebar_width = 30
+# A new tab (Ghostty: Cmd+T → Ctrl+B, c) opens at once with its shell, as on macOS and in the Herdr app: no name asked
+# first, Ctrl+B, Shift+T names it
+prompt_new_tab_name = false
 
 # An agent in another tab that starts waiting on you says so once, in herdr's own toast at the bottom right: "claude
 # needs attention" (a question) or "claude finished" (an answer not read yet), with its space and tab. The sidebar's

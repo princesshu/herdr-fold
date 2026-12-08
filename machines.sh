@@ -962,11 +962,15 @@ prepare_files() {   # prepare_files <target> <os> [remove]
 # `echo x<piece> >> ~\.herdr-fold.b64` runs in cmd, PowerShell (the space before >>; x: digits alone are a number) and
 # Git Bash, under cmd's 8191-char limit, over one connection whose socket is in this run's private folder.
 WIN_PIECE=7000
+win_clear() {   # win_clear <target>: nothing of a payload left on the machine, its text, archive or folder
+  win_ps "$1" 'Remove-Item -Recurse -Force (Join-Path $env:USERPROFILE .herdr-fold),
+    (Join-Path $env:USERPROFILE .herdr-fold.b64), (Join-Path $env:USERPROFILE .herdr-fold.tgz) -ErrorAction Ignore' \
+    >/dev/null 2>&1
+}
 win_put() {   # win_put <target> <folder> <socket>: the folder's files into ~\.herdr-fold on the machine
   local data shared=(-o ControlMaster=auto -o "ControlPath=$3" -o ControlPersist=10)
   data=$(COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs -C "$2" -czf - . | base64 | tr -d '\n') || return 1
-  win_ps "$1" 'Remove-Item -Recurse -Force (Join-Path $env:USERPROFILE .herdr-fold),
-    (Join-Path $env:USERPROFILE .herdr-fold.b64) -ErrorAction SilentlyContinue' >/dev/null
+  win_clear "$1"
   while [ -n "$data" ]; do
     ssh -n "${SSH_OPTS[@]}" "${shared[@]}" -- "$1" "echo x${data:0:WIN_PIECE} >> .herdr-fold.b64" >/dev/null || break
     data=${data:WIN_PIECE}
@@ -998,7 +1002,7 @@ copy_and_prepare() {   # copy_and_prepare <tmp> <target> <os> <lang> [remove]: t
       win_put "$target" "$tmp/payload" "$tmp/ssh" \
         && ssh "${SSH_OPTS[@]}" -- "$target" 'powershell -NoProfile -ExecutionPolicy Bypass' \
              "-File .herdr-fold\\prepare-windows.ps1 $args" </dev/null | tr -d '\r' | machine_phases
-    )
+    ) || { win_clear "$target"; return 1; }       # a prepare cut short leaves none of the payload there
   else
     stage_payload "$tmp" prepare-unix.sh "$mode"
     COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs -C "$tmp" -czf - . |
@@ -1093,8 +1097,38 @@ link_plugins() {
   python3 "$HOME/.config/herdr-fold/restore_panes.py" --machine "$name"
 }
 
-# add_to_app NAME TARGET — the machine joins the Herdr app's core too (cmd_add, with the app's part installed), which
-# copies itself there; one the app has already is left as it is, and not recorded
+# win_core TARGET HC — a Windows machine gets this Mac's hc version before hc adds it, in plain commands as the payload
+# goes: hc copies itself with scp, which a Windows SSH server with PowerShell as its shell closes. The Mac downloads and
+# checks it (herdr_app.py windows-core), the machine fetches nothing; one with that version or newer is left as it is.
+win_core() {
+  local version there zip tmp rc
+  version=$("$2" --version 2>/dev/null | awk '{ print $NF }')
+  case $version in ''|*[!0-9.]*) return 0 ;; esac                # one that names none copies itself, as before
+  there=$(win_ps "$1" '$exe = Join-Path $env:USERPROFILE "AppData\Local\Programs\herdr-core\herdr-core.exe"
+if (Test-Path $exe) { [Console]::Out.Write(((& $exe --version) -replace "^hc\s+")) }' 2>/dev/null)
+  [ -z "$there" ] || older "$there" "$version" || return 0
+  zip=$(python3 "$DOT/lib/herdr_app.py" windows-core "$HERDR_RELEASES" "$version" 2>&1) || { echo "$zip"; return 1; }
+  tmp=$(mktemp -d) && mkdir "$tmp/payload" && cp "$zip" "$tmp/payload/herdr-core.zip" || return 1
+  # unpacked where hc looks for it; one there already swapped the way hc's own installer does, its terminals running on
+  win_put "$1" "$tmp/payload" "$tmp/ssh" && win_ps "$1" '$ErrorActionPreference = "Stop"
+$staged = Join-Path $env:USERPROFILE ".herdr-fold"
+$dir = Join-Path $env:USERPROFILE "AppData\Local\Programs\herdr-core"
+try {
+  Expand-Archive (Join-Path $staged "herdr-core.zip") (Join-Path $staged "hc") -Force
+  $new = Join-Path $staged "hc\herdr-core.exe"
+  $exe = Join-Path $dir "herdr-core.exe"
+  if (Test-Path $exe) { & $exe update --from $new | Out-Null; if ($LASTEXITCODE) { throw "hc update failed" } }
+  else { New-Item -ItemType Directory -Force $dir | Out-Null; Copy-Item -Recurse -Force $new, "$staged\hc\conpty" $dir }
+  Copy-Item -Recurse -Force "$staged\hc\THIRD-PARTY-NOTICES" $dir -ErrorAction SilentlyContinue
+} finally { Remove-Item -Recurse -Force $staged -ErrorAction SilentlyContinue }'
+  rc=$?
+  [ $rc = 0 ] || win_clear "$1"                   # what went over, gone again; the core there as it was
+  rm -rf "$tmp"
+  return $rc
+}
+
+# add_to_app NAME TARGET OS — the machine joins the Herdr app's core too (cmd_add, with the app's part installed), which
+# copies itself there (win_core on Windows); one the app has already is left as it is, and not recorded
 add_to_app() {
   local hc out
   hc=$(hc_bin) || { warn "$(t machines.app_no_hc "$1")"; return 0; }
@@ -1107,6 +1141,9 @@ except (ValueError, AttributeError):                 # no list: as if the app ha
 sys.exit(0 if any(isinstance(m, dict) and m.get("name") == sys.argv[1] for m in machines) else 1)' "$1"; then
     verbose && have "$(t machines.app_already "$1")"
     return 0
+  fi
+  if [ "$3" = windows ] && ! out=$(loading "$(t machines.app_core "$1")" win_core "$2" "$hc" 2>&1); then
+    warn "$(t machines.app_core_failed "$1" "${out##*$'\n'}")"
   fi
   if out=$("$hc" machine add "$2" --name "$1" --install 2>&1 </dev/null); then
     mkdir -p "$(dirname "$APP_MACHINES")" && echo "$1" >> "$APP_MACHINES"
@@ -1132,7 +1169,7 @@ cmd_add() {
         || { warn "$(t machines.connect_failed)"; failed=1; continue; }
     fi
     ! of_parts tui $parts || finish_machine "$name" "$target" "$os"
-    ! of_parts app $parts || add_to_app "$name" "$target"
+    ! of_parts app $parts || add_to_app "$name" "$target" "$os"
   done 3< <(machines "$@")
   return $failed
 }

@@ -26,12 +26,15 @@ One part goes and the other keeps working: what both use goes with the last.
   ones closed) and AI Sessions' waits. The remote machines stay in the Herdr app, and connected in herdr:
   `herdr machine remove <id>` disconnects one.
 - **The Herdr app**: herdr-fold's mod, layout, themes, keys and settings in it, its chats' own files (what Claude waits
-  on, the answers, the bar's numbers; the chats stay), and the machines herdr-fold added there, as below. An
-  update of the TUI does not offer it again; choosing it in the installer brings it back.
+  on, the answers, the bar's numbers; the chats stay), the Windows machines' copy of the app's core
+  (`~/.cache/herdr-fold/herdr-core/`), a `keys.json` the installer set aside and has not merged yet (kept in
+  `changed-<date>/` with keys of yours in it), and the machines herdr-fold added there, as below. An update of the TUI
+  does not offer it again; choosing it in the installer brings it back.
 - **The last part**, or both: also the files both use (the status line, its `time.json` and the limits it keeps, Usage's
   token counts, prices and budgets, Runs' last list, the editor tab's drafts, the update check's last answer, the record
   of where the package is, the themes, the texts), Claude's earlier status line, the sidebar's settings (which keep the
-  issue linked to each repository's next commit), the archived chats and the chat list's index, the records, what was
+  issue linked to each repository's next commit), the archived chats and the chat list's index (0.3.0's names for them
+  too, where they were not taken over yet), the records, what was
   made on first use (`~/.cache/herdr-fold`, the preview's helpers), herdr-fold's plugin from herdr's marketplace and the
   package folder.
 
@@ -46,8 +49,9 @@ One part goes and the other keeps working: what both use goes with the last.
   (the layout's `layouts/.state/herdr-fold.json`, the mod's `data/herdr-fold/` and its folder in `~/Library/Application
   Support/gpui-shell/apps/`), the preview tab's pictures (`herdr-fold-pictures/`), and the machines herdr-fold added
   there. A running app shows its main layout first, the terminals herdr-fold started for its tabs end, and it closes
-  for that moment and opens again, as it would write herdr-fold's settings back (your terminals keep running). Your own
-  mods, layouts, themes, keys, settings, machines and terminals stay;
+  for that moment and opens again, as it would write herdr-fold's settings back (your terminals keep running); a closed
+  one opens on its own layout again. Your own mods, layouts, themes, keys, settings, machines and terminals stay, and so
+  does the app's record that its welcome was seen;
 - Claude's earlier status line comes back (or herdr-fold's just goes);
 - with the last part, herdr-fold's own Hosts go: first each machine that reaches herdr through one of them
   (`herdr-fold.<name>`) goes back to its first route's address, on the machine list and in herdr, a line each (herdr
@@ -81,4 +85,7 @@ This takes the machine off the list and the package off the machine (its files, 
 puts Claude's earlier status line and the machine's own files that the package replaced back. The chats and
 their names in AI Sessions stay there, and it says where the names are. Files changed there since stay on the
 machine, in `~/.local/state/herdr-fold/prepared-changed-<date>/`
-([Remote machines](remote-machines.md#what-the-installer-does-on-a-machine)).
+([Remote machines](remote-machines.md#what-the-installer-does-on-a-machine)). The machine leaves the Herdr app too,
+where herdr-fold added it; the app's core there (herdr-core, which copies itself there, or which this Mac sent to a
+Windows machine) stays, as the core's own copy does: its terminals may still run there. Nothing else of the package
+is left on the machine, after a prepare cut short too.

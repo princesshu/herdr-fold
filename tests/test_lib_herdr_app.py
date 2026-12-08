@@ -1,12 +1,17 @@
 """Tests for lib/herdr_app.py, which sets up herdr-fold in the Herdr app for install.sh: the mod, the layout and the
 keys go into the app's home and come off again, and nothing of the person's own is changed."""
+import functools
+import hashlib
+import http.server
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+import zipfile
 from unittest import mock
 
 from support import PACKAGE, set_env
@@ -38,12 +43,17 @@ class Install(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp)
         self.home, self.state = os.path.join(tmp, "app"), os.path.join(tmp, "state")
         os.makedirs(self.home)
+        self.started()
 
     def write(self, rel, text):
         path = os.path.join(self.home, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
+
+    def started(self):
+        """The app as its first start leaves it: its own keys.json (an invented key of its own)."""
+        self.write("keys.json", json.dumps({"global": {"cmd-t": "tab.new"}}))
 
     def test_install_puts_the_mod_the_layout_and_the_keys(self):
         self.assertEqual(herdr_app.install(PACKAGE, self.home, self.state), 0)
@@ -54,7 +64,82 @@ class Install(unittest.TestCase):
         for rel in [("layouts", "herdr-fold.json")] + [("themes", name) for name in os.listdir(themes)]:
             self.assertEqual(read(os.path.join(self.home, *rel)), read(os.path.join(PACKAGE, "app", *rel)))
         with open(os.path.join(PACKAGE, "app", "keys.json"), encoding="utf-8") as f:
-            self.assertEqual(keys(self.home), json.load(f))
+            self.assertEqual(keys(self.home), {"global": {"cmd-t": "tab.new"}, **json.load(f)})
+
+    def test_an_app_never_started_gets_no_keys_file_its_first_start_would_take_for_the_persons(self):
+        os.remove(os.path.join(self.home, "keys.json"))
+        self.assertEqual(herdr_app.install(PACKAGE, self.home, self.state), 5)
+        self.assertFalse(os.path.exists(os.path.join(self.home, "keys.json")))
+        self.assertFalse(os.path.exists(os.path.join(self.state, "app-keys.json")))
+        self.assertTrue(os.path.isfile(os.path.join(self.home, "mods", "herdr-fold", "main.js")))
+
+    def test_its_keys_join_the_apps_own_once_its_first_start_wrote_them(self):
+        os.remove(os.path.join(self.home, "keys.json"))
+        herdr_app.install(PACKAGE, self.home, self.state)
+        self.assertEqual(herdr_app.first_keys(PACKAGE, self.home, self.state, seconds=0), 5)
+        self.write("keys.json", "{")                                            # its first start, writing
+        timer = threading.Timer(0.3, self.started)
+        timer.start()
+        self.addCleanup(timer.cancel)
+        self.assertEqual(herdr_app.first_keys(PACKAGE, self.home, self.state, seconds=5), 0)
+        self.assertEqual(keys(self.home)["global"], {"cmd-t": "tab.new"})
+        self.assertEqual(keys(self.home)["layout:herdr-fold"]["cmd-shift-g"], "herdr-fold.changes")
+
+    def broken(self, own=None):
+        """keys.json as an earlier installer made it before the app's first start: herdr-fold's sections alone (its
+        terminal key among them), and OWN, the person's own sections."""
+        old = {"layout:herdr-fold": {"cmd-shift-g": "herdr-fold.changes"},
+               "terminal": {"shift-enter": "send:\u001b\r"}, **(own or {})}
+        self.write("keys.json", json.dumps(old))
+        return old
+
+    def first_start(self):
+        """The app's first start, after the file went aside: its own keys."""
+        self.write("keys.json", json.dumps({"global": {"cmd-q": "app.quit"}, "terminal": {"cmd-c": "terminal.copy"}}))
+
+    def test_a_keys_file_without_the_apps_own_keys_goes_aside_and_the_app_writes_its_own(self):
+        self.broken()
+        self.assertEqual(herdr_app.install(PACKAGE, self.home, self.state), 5)
+        self.assertEqual([name for name in os.listdir(self.home) if name.startswith("keys.json")], [])
+        self.first_start()
+        kept, changed = [], os.path.join(self.state, "changed-20261208-120000")
+        self.assertEqual(herdr_app.first_keys(PACKAGE, self.home, self.state, changed, kept.append, seconds=0), 0)
+        installed = keys(self.home)
+        self.assertEqual(installed["global"], {"cmd-q": "app.quit"})
+        self.assertEqual(installed["terminal"], {"cmd-c": "terminal.copy", "shift-enter": "send:\u001b\r"})
+        self.assertEqual(installed["layout:herdr-fold"], herdr_app.package_keys(PACKAGE)["layout:herdr-fold"])
+        # nothing of the person's was in it: nothing kept, nothing left
+        self.assertEqual((kept, os.path.exists(changed)), ([], False))
+        self.assertEqual(sorted(os.listdir(self.state)), ["app-keys.json", "app-themes.json"])
+        self.assertEqual([name for name in os.listdir(self.home) if name.startswith("keys.json")], ["keys.json"])
+        self.assertEqual(herdr_app.install(PACKAGE, self.home, self.state), 0)          # set aside once only
+
+    def test_the_persons_own_keys_in_it_come_back_and_the_file_is_kept_as_a_changed_one(self):
+        old = self.broken({"layout:mine": {"cmd-j": "space.next"}})
+        herdr_app.install(PACKAGE, self.home, self.state)
+        self.first_start()
+        kept, changed = [], os.path.join(self.state, "changed-20261208-120000")
+        herdr_app.first_keys(PACKAGE, self.home, self.state, changed, kept.append, seconds=0)
+        self.assertEqual(keys(self.home)["layout:mine"], {"cmd-j": "space.next"})
+        self.assertEqual(kept, [os.path.join(changed, "keys.json")])        # the app's home outside this test's home
+        self.assertEqual(json.loads(read(kept[0])), old)
+        self.assertNotIn("app-keys-aside.json", os.listdir(self.state))
+
+    def test_uninstall_leaves_no_file_set_aside(self):
+        self.broken({"layout:mine": {"cmd-j": "space.next"}})
+        herdr_app.install(PACKAGE, self.home, self.state)                   # the app never opened since
+        kept, changed = [], os.path.join(self.state, "changed-20261208-120000")
+        herdr_app.uninstall(PACKAGE, self.home, self.state, changed=changed, say=kept.append)
+        self.assertEqual(kept, [os.path.join(changed, "keys.json")])
+        self.assertNotIn("app-keys-aside.json", os.listdir(self.state))
+
+    def test_a_keys_file_with_the_apps_own_keys_is_never_set_aside(self):
+        for theirs in ({"global": {"cmd-q": "app.quit"}}, {"terminal": {"ctrl-x": "send:\u0018"}}):
+            self.write("keys.json", json.dumps({**theirs, "layout:herdr-fold": {"cmd-shift-g": "herdr-fold.changes"}}))
+            self.assertEqual(herdr_app.install(PACKAGE, self.home, self.state), 0)
+            for section, bound in theirs.items():
+                self.assertEqual({key: keys(self.home)[section][key] for key in bound}, bound)
+        self.assertNotIn("app-keys-aside.json", os.listdir(self.state))
 
     def layout_theme(self):
         with open(os.path.join(self.home, "layouts", "herdr-fold.json"), encoding="utf-8") as f:
@@ -98,7 +183,7 @@ class Install(unittest.TestCase):
     def test_an_emptied_section_goes(self):
         herdr_app.install(PACKAGE, self.home, self.state)
         herdr_app.uninstall(PACKAGE, self.home, self.state)
-        self.assertEqual(keys(self.home), {})
+        self.assertEqual(keys(self.home), {"global": {"cmd-t": "tab.new"}})
 
     def test_unreadable_keys_are_left_alone(self):
         self.write("keys.json", "{")
@@ -175,7 +260,7 @@ class Install(unittest.TestCase):
     def test_install_records_the_keys_it_put(self):
         herdr_app.install(PACKAGE, self.home, self.state)
         with open(os.path.join(self.state, "app-keys.json"), encoding="utf-8") as f:
-            self.assertEqual(json.load(f), keys(self.home))
+            self.assertEqual(json.load(f), herdr_app.package_keys(PACKAGE))
         herdr_app.uninstall(PACKAGE, self.home, self.state)
         self.assertFalse(os.path.exists(os.path.join(self.state, "app-keys.json")))
 
@@ -185,7 +270,7 @@ class Install(unittest.TestCase):
         os.makedirs(self.state)
         with open(os.path.join(self.state, "app-keys.json"), "w", encoding="utf-8") as f:
             json.dump(earlier, f)
-        self.write("keys.json", json.dumps({**earlier, "layout:herdr-fold": {
+        self.write("keys.json", json.dumps({**earlier, "terminal": {"cmd-c": "terminal.copy"}, "layout:herdr-fold": {
             "cmd-shift-x": "herdr-fold.gone", "cmd-shift-y": "x.mine", "cmd-k": "herdr-fold.issues"}}))
         herdr_app.install(PACKAGE, self.home, self.state)
         installed = keys(self.home)
@@ -201,13 +286,31 @@ class Install(unittest.TestCase):
             json.dump(earlier, f)
         self.write("keys.json", json.dumps(herdr_app.merge_keys(keys(self.home), earlier)))
         herdr_app.uninstall(PACKAGE, self.home, self.state)
-        self.assertEqual(keys(self.home), {})
+        self.assertEqual(keys(self.home), {"global": {"cmd-t": "tab.new"}})
 
     def test_shared_values_the_mod_no_longer_names_go(self):
         self.write("shared.json", json.dumps({"herdr-fold.graph_folded": True, "herdr-fold.view": "changes",
                                               "herdr-fold.panel-width": 420, "sidebar.width": 268}))
         herdr_app.install(PACKAGE, self.home, self.state)
-        self.assertEqual(shared(self.home), {"herdr-fold.panel-width": 420, "sidebar.width": 268})
+        self.assertEqual(shared(self.home), {"herdr-fold.panel-width": 420, "sidebar.width": 268,
+                                             **herdr_app.WELCOMED, **herdr_app.SHOWN})
+
+    def test_a_first_install_shows_the_layout_at_the_apps_next_start_and_its_welcome_is_seen(self):
+        # the app's welcome's Choose your panels offers its own layout's Files and Changes, which herdr-fold's lacks
+        herdr_app.install(PACKAGE, self.home, self.state)
+        self.assertEqual(shared(self.home), {"frame.welcomed": "skipped", "layout": "herdr-fold"})
+
+    def test_an_update_keeps_the_layout_shown_and_what_the_welcome_was_told(self):
+        herdr_app.install(PACKAGE, self.home, self.state)
+        chosen = {"frame.welcomed": "finished", "workspace.panels": ["files"], "layout": "main"}
+        self.write("shared.json", json.dumps(chosen))
+        herdr_app.install(PACKAGE, self.home, self.state)
+        self.assertEqual(shared(self.home), chosen)
+
+    def test_uninstall_leaves_the_app_its_own_layout(self):
+        herdr_app.install(PACKAGE, self.home, self.state)
+        herdr_app.uninstall(PACKAGE, self.home, self.state)
+        self.assertEqual(shared(self.home), {"frame.welcomed": "skipped"})
 
     def test_uninstall_takes_herdr_folds_shared_values_off(self):
         self.write("shared.json", json.dumps({"herdr-fold.view": "changes", "herdr-fold.waits": {},
@@ -379,6 +482,100 @@ class Found(unittest.TestCase):
         os.chmod(binary, 0o755)
         out = subprocess.run([sys.executable, "-I", herdr_app.__file__, "cli"], capture_output=True, text=True, env=env)
         self.assertEqual((out.returncode, out.stdout.strip()), (0, binary))
+
+
+class Releases(http.server.SimpleHTTPRequestHandler):
+    """herdr's release server as a folder; what was asked of it in .asked (the server's)."""
+
+    def do_GET(self):
+        self.server.asked.append(self.path)
+        super().do_GET()
+
+    def log_message(self, *args):
+        pass
+
+
+class WindowsCore(unittest.TestCase):
+    """windows_core: the Mac downloads herdr-core's Windows build from herdr's release server (an invented one here),
+    checks it against the release's manifest and keeps it per version; a Windows machine gets it from there."""
+
+    def setUp(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        self.root, self.cache = os.path.join(tmp, "releases"), os.path.join(tmp, "cache")
+        os.makedirs(os.path.join(self.root, "core", "0.1.23"))
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0),
+                                                      functools.partial(Releases, directory=self.root))
+        self.server.asked = []
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.releases = f"http://127.0.0.1:{self.server.server_port}"
+        archive = os.path.join(self.root, "core", "0.1.23", "herdr-core-windows-x86_64.zip")
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("herdr-core.exe", "an invented build")
+        with open(archive, "rb") as f:
+            self.sum = hashlib.sha256(f.read()).hexdigest()
+        self.manifest()
+
+    def manifest(self, **target):
+        """The version's manifest, its Windows target as the release's (url, sha256) but for TARGET."""
+        url = f"{self.releases}/core/0.1.23/herdr-core-windows-x86_64.zip"
+        found = {"url": url, "sha256": self.sum, **target}
+        with open(os.path.join(self.root, "core", "0.1.23", "manifest.json"), "w") as f:
+            json.dump({"version": "0.1.23", "targets": {"windows-x86_64": found}}, f)
+
+    def core(self):
+        return herdr_app.windows_core(self.releases, "0.1.23", self.cache)
+
+    def test_it_is_downloaded_checked_and_kept_for_the_next_machine(self):
+        path = self.core()
+        self.assertTrue(zipfile.is_zipfile(path))
+        self.assertEqual(self.core(), path)
+        self.assertEqual(self.server.asked, ["/core/0.1.23/manifest.json",
+                                             "/core/0.1.23/herdr-core-windows-x86_64.zip"])
+
+    def test_one_that_does_not_match_its_sum_is_refused_and_not_kept(self):
+        self.manifest(sha256="0" * 64)
+        with self.assertRaisesRegex(RuntimeError, "does not match"):
+            self.core()
+        self.assertFalse(os.path.exists(os.path.join(self.cache, "0.1.23")))
+
+    def test_only_the_version_in_use_is_kept(self):
+        os.makedirs(os.path.join(self.cache, "0.1.22"))
+        self.core()
+        self.assertEqual(os.listdir(self.cache), ["0.1.23"])
+
+    def test_one_with_no_sum_is_refused_unfetched(self):
+        self.manifest(sha256=None)
+        with self.assertRaisesRegex(RuntimeError, "no SHA-256"):
+            self.core()
+        self.assertEqual(self.server.asked, ["/core/0.1.23/manifest.json"])
+
+    def test_one_elsewhere_is_refused_unfetched(self):
+        self.manifest(url="https://elsewhere.example/herdr-core-windows-x86_64.zip")
+        with self.assertRaisesRegex(RuntimeError, "not on"):
+            self.core()
+
+    def test_no_release_says_why(self):
+        with self.assertRaisesRegex(RuntimeError, "no manifest"):
+            herdr_app.windows_core(self.releases, "9.9.9", self.cache)
+
+    def test_a_copy_damaged_since_is_downloaded_again(self):
+        path = self.core()
+        with open(path, "ab") as f:
+            f.write(b"damaged")
+        self.assertEqual(herdr_app.sum_of(self.core()), self.sum)
+        self.assertEqual(len(self.server.asked), 4)
+
+    def test_the_command_line_prints_its_path_or_says_why(self):
+        run = [sys.executable, "-I", herdr_app.__file__, "windows-core", self.releases, "0.1.23"]
+        out = subprocess.run(run, capture_output=True, text=True, env={"HOME": self.cache, "PATH": "/usr/bin:/bin"})
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertTrue(out.stdout.strip().startswith(os.path.join(self.cache, ".cache", "herdr-fold", "herdr-core")))
+        out = subprocess.run(run[:-1] + ["0.1.24"], capture_output=True, text=True, env={"HOME": self.cache})
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("no manifest", out.stderr)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """The plugin's panes in every tab with a right column (the sidebar above a terminal, which the dock's rail puts under
 the agent): --restore brings back the tab's panes closed by hand, --closed shows the closed-pane tip once, --new-tab
 lays out a new tab, --startup brings them back. Usage: python3 panes.py --restore | --closed | --new-tab | --startup"""
+import glob
 import json
 import os
 import re
@@ -13,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import column  # noqa: E402
 import panels  # noqa: E402
 import statefile  # noqa: E402
-from chats import change, keep, setting, state_folder          # noqa: E402
+from chats import archive, archived_in, change, keep, setting, state_folder          # noqa: E402
 from preview import Herdr, quote_powershell  # noqa: E402
 
 SETTLE = 2.0                  # seconds a pane the plugin closes itself on the way takes to be back
@@ -33,6 +34,9 @@ SHELLS = {"zsh", "bash", "sh", "dash", "fish", "ksh", "nu", "pwsh", "powershell"
 # At startup herdr is still running its own `claude --resume` commands (those without a chat exit after a few
 # seconds): a pane is decided about only once its state is the same over this many consecutive checks (every POLL s).
 STEADY, POLL, STARTUP_LIMIT = 3, 2, 120
+# What 0.3.0 and before left: each tab's chat column, a pane of this name before the right column (sidebar.py
+# --conversations), and its files in the state folder, the settings with the archived chats first
+OLD_COLUMN, OLD_FILES = "conversations", ("conversations.json", "conversation-index.json")
 
 
 def typed(path, windows=os.name == "nt", home=os.path.expanduser("~")):
@@ -362,12 +366,46 @@ def when_steady(call, starting, look, act):
         time.sleep(POLL)
 
 
+def old_column(call, pane):
+    """Whether PANE, named OLD_COLUMN, is the old chat column: Python (the sidebar it ran, restarted into this version
+    with --conversations for its folder), the shell it left, or not started yet; never an agent's pane named so."""
+    state = state_of(call, pane)
+    return state in (None, "shell") or all(name.startswith("python") for name in state.split(","))
+
+
+def retire(call, workspaces, state_dir, local, say):
+    """What 0.3.0 and before left (OLD_COLUMN, OLD_FILES): every tab's chat column closed, its list the ✦'s now; on
+    this machine (LOCAL) the right column that took its room set back to its width, and the chats it archived kept
+    archived, its files gone."""
+    gone = archived_in(statefile.read(os.path.join(state_dir, OLD_FILES[0]))) if local else set()
+    if gone:
+        archive(state_dir, gone)
+    for name in OLD_FILES if local else ():         # and a write of one cut short
+        for path in [os.path.join(state_dir, name)] + glob.glob(os.path.join(state_dir, f".{name}.*.tmp")):
+            if os.path.isfile(path):
+                os.remove(path)
+    for ws, label in workspaces:
+        found = asked(call, "pane", "list", "--workspace", ws).get("panes") or []
+        old = {p["pane_id"]: p["tab_id"] for p in found if p.get("label") == OLD_COLUMN and old_column(call, p)}
+        for pane in old:
+            asked(call, "pane", "close", pane)
+        if not old:
+            continue
+        say("ok", "column_gone", label)
+        for pane in found if local else ():
+            tab = column.read(pane["pane_id"]) if pane.get("label") == "sidebar" and pane["tab_id"] in old.values() \
+                else None
+            if tab and tab.cells:                           # set before its sidebar takes the wider column as dragged
+                column.arrange(tab, right=column.width(state_dir, tab, column.railed(state_dir)))
+
+
 def restore_all(call, state_dir, sidebar_run=None, scope="", starting=False, say=lambda *told: None):
-    """Every tab's right column back at herdr's start (STARTING), or for restore_panes.py (SCOPE: a connected machine,
-    through its CALL): what a tab never lost by hand, a lone started agent's, herdr's first shell's, an empty sidebar.
-    SAY(mark, what, workspace, *details) tells each move; SIDEBAR_RUN as in bring()."""
+    """Every tab's right column back at herdr's start (STARTING), or for restore_panes.py (SCOPE: a machine, through its
+    CALL), an older version's retired first: what a tab never lost by hand, a lone started agent's, herdr's first
+    shell's, an empty sidebar. SAY(mark, what, workspace, *details) tells each move; SIDEBAR_RUN as in bring()."""
     run = sidebar_run or (lambda cwd: sidebar_command())
     workspaces = [(w["workspace_id"], w.get("label") or "") for w in call("workspace", "list").get("workspaces") or []]
+    retire(call, workspaces, state_dir, not scope, say)
     columned = set()
 
     def look():

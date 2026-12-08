@@ -16,7 +16,9 @@ programs, its downloads) and its analytics count nothing; your own Homebrew sett
 
 The first question picks the parts, its page in the browser showing each: `1` the TUI, `2` the Herdr app, `3` both.
 The default is what is installed already, else both where the Herdr app is on this Mac, else the TUI;
-`HERDR_FOLD_PARTS` answers it without the question. Each step then sets up only what the chosen parts need:
+`HERDR_FOLD_PARTS` answers it without the question. An install from before this question (older than 0.3.0) never
+answered it: its update asks it too, also with its earlier choices kept, the Herdr app added to the default where it
+is on this Mac. Each step then sets up only what the chosen parts need:
 
 | | The TUI | The Herdr app |
 |---|---|---|
@@ -108,8 +110,8 @@ fences, in the theme's colors).
 
 | Step | Question | When | Default |
 |---|---|---|---|
-| Start | `Update with your earlier choices? No: the entire install process again, step by step` | herdr-fold is installed here already, instead of Enter to start | yes: the theme, settings, status line, plugins, GitHub and machines stay as chosen, and only something new is asked about (a program Homebrew is to install) |
-| Start | `Install for`: `1` the TUI, `2` the Herdr app, `3` both | a first install, or no to the update question; its page opens in your browser | what is installed, else both where the Herdr app is on this Mac, else the TUI |
+| Start | `Update with your earlier choices? No: the entire install process again, step by step` | herdr-fold is installed here already, instead of Enter to start | yes: the theme, settings, status line, plugins, GitHub and machines stay as chosen, and only something new is asked about (a program Homebrew is to install, the parts for an install from before 0.3.0) |
+| Start | `Install for`: `1` the TUI, `2` the Herdr app, `3` both | a first install, no to the update question, or an update of an install from before 0.3.0, which never answered it; its page opens in your browser | what is installed (for an install from before 0.3.0, with the Herdr app where it is on this Mac and never said no to), else both where the Herdr app is on this Mac, else the TUI |
 | 1 Prerequisites | `Install it now?` | Homebrew is missing | yes (asks for your Mac password) |
 | 1 Prerequisites | `Install it now, with its own installer from releases.herdr.dev?` | the Herdr app is chosen and not on this Mac, in a terminal (without one, or after a no, the installer names `curl -fsSL https://releases.herdr.dev/app/install.sh \| sh` for later and goes on with the rest) | yes: the app in `~/Applications`, its `herdr-app` in `~/.local/bin` |
 | 2 Apps | `Go ahead with Homebrew?` | a program is missing, or Homebrew's herdr is older than 0.9.5; the lines above it name which. No: nothing is installed, and the installer stops with the `brew` commands to run | yes |
@@ -183,7 +185,8 @@ For either part:
 - Claude Code's `statusLine` in `~/.claude/settings.json`, and Codex's `[tui] status_line` in its `config.toml` (its
   `CODEX_HOME`, else `~/.codex`).
 - `~/.cache/herdr-fold/`: the preview's helpers, compiled the first time a PDF, an SVG, a page, a video or an audio
-  file is shown.
+  file is shown, and in `herdr-core/` the Herdr app's core's Windows build for a Windows machine, once checked
+  ([Remote machines](remote-machines.md#what-the-installer-does-on-a-machine)): only the version in use.
 - `~/.local/share/herdr-fold`: only when installed from herdr's marketplace, the package itself: herdr keeps its
   copy in a folder per version, so Ctrl+B, Shift+M, the next update and the uninstaller run from this one.
 
@@ -215,6 +218,16 @@ keys (the `layout:herdr-fold` section of `keys.json`), and the preview tab's pic
 (`herdr-fold-pictures/`, a day at most). Your own mods, layouts, themes and keys stay. An update takes off what an
 earlier version put there and this one no longer brings: a theme, a key, and, with the app closed, a setting the mod
 no longer keeps.
+
+The first install shows herdr-fold's layout: in a running app at once, else at the app's next start, when the app's
+own welcome stays shut too (its Choose your panels is about the app's own layout's two panels; every panel stays on,
+and the palette's Welcome opens it). The app writes its own keys at its first start, and a `keys.json` there before
+would be taken for yours, without them: an app never started opens behind the installer once, as after an update,
+and herdr-fold's keys join its own; where it does not open, they join them at the next `./install.sh`. A `keys.json`
+an earlier installer made that way, with none of the app's own keys in it (no Cmd + Q, no Cmd + W), is set aside in
+`~/.local/state/herdr-fold/` and the app writes its own the same way; herdr-fold's keys and any of yours from it join
+them, and the file goes, or, with keys of yours in it, is kept in `changed-<date>/`. A `keys.json` with the app's own
+keys is never set aside.
 
 Only when you say yes, or when something is missing:
 
@@ -266,7 +279,9 @@ install. Its license, the SIL Open Font License 1.1, is beside each copy.
 Run `./install.sh` again any time, for example after getting a newer `herdr-fold` folder, to add a machine or to add the
 other part ([above](#the-tui-the-herdr-app-or-both)). What is done is skipped, what changed is updated, and what an
 earlier version left behind is listed and removed once you say yes (one you changed is saved first); an earlier
-release's plugin, Workspaces or Tab Layout, comes off herdr. Your parts, theme, status line choices and machine list
+release's plugin, Workspaces or Tab Layout, comes off herdr, and the chat column of 0.3.0 and before (a pane named
+`conversations` before the right column) closes in every tab, here and on the connected machines, the chats it
+archived staying archived. Your parts, theme, status line choices and machine list
 stay.
 
 What runs takes the new version at once. In a running herdr every sidebar starts it in place, on the folder it

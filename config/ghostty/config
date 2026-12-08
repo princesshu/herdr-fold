@@ -66,11 +66,12 @@ keybind = super+up=text:\x02\x1b[A
 keybind = super+down=text:\x02\x1b[B
 keybind = super+left=text:\x02\x1b[Z
 keybind = super+right=text:\x02\t
-# Cmd+T / Cmd+R → the next / previous tab of the space (herdr: Ctrl+B, n / p), wrapping around: the thumb on Cmd,
-# the index finger between the two, R on the left for the previous tab, T on the right for the next, tapped again to
-# step on. Ghostty's own new tab on Cmd+T would open outside herdr.
-keybind = super+t=text:\x02n
-keybind = super+r=text:\x02p
+# Cmd+T → a new tab of the space with a shell, herdr-fold's column beside it (herdr: Ctrl+B, c); Cmd+Shift+] / [ →
+# the next / previous tab, wrapping around (herdr: Ctrl+B, n / p), the keys by their place, whatever the layout types
+# there. Ghostty's own tabs on these keys would open and step outside herdr.
+keybind = super+t=text:\x02c
+keybind = super+shift+bracket_right=text:\x02n
+keybind = super+shift+bracket_left=text:\x02p
 # Cmd+D / Cmd+E → the next / previous Claude/Codex session of the space, one-handed, even while typing (herdr's
 # Ctrl+Option+Shift+↓ / ↑). A Cmd key, as Ghostty sends it once per press; Ctrl+Tab was doubled or taken by macOS.
 # REMAPPABLE: change the left-hand side of the line, then press Cmd+Shift+,

@@ -13,6 +13,7 @@ from support import SRC, FakeHerdrSocket, set_attrs, set_env, stubs
 
 sys.path.insert(0, os.path.join(SRC, "plugins", "sidebar"))
 import chats          # noqa: E402
+import column  # noqa: E402
 import panels  # noqa: E402
 import panes  # noqa: E402
 
@@ -500,10 +501,10 @@ class RestoreAll(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.state)
         set_attrs(self, panes, POLL=0)
 
-    def restore(self, found, agents=None, cwd=None, starting=False, space="app"):
+    def restore(self, found, agents=None, cwd=None, starting=False, space="app", scope=""):
         """FOUND: (tab, label, foreground programs, comma-separated) per pane of workspace w1, all in folder CWD;
         AGENTS: {pane: name or None}, the agents herdr reports (a name: one started so); SPACE: the workspace's
-        name. herdr's calls; what it said is in self.said."""
+        name; SCOPE: a connected machine's. herdr's calls; what it said is in self.said."""
         calls, agents = [], agents or {}
         listed = [{"pane_id": f"w1:p{n}", "tab_id": tab, "label": label, **({"cwd": cwd} if cwd else {})}
                   for n, (tab, label, _) in enumerate(found, 1)]
@@ -526,7 +527,7 @@ class RestoreAll(unittest.TestCase):
                 listed[:] = [p for p in listed if p["pane_id"] != args[2]]
             return {}
         self.said = []
-        panes.restore_all(herdr, self.state, starting=starting, say=lambda *told: self.said.append(told))
+        panes.restore_all(herdr, self.state, scope=scope, starting=starting, say=lambda *told: self.said.append(told))
         return calls
 
     def splits_of(self, calls):
@@ -647,6 +648,62 @@ class RestoreAll(unittest.TestCase):
                               ("w1:t1", "terminal", "pwsh")], agents={"w1:p1": "app"}, cwd="C:\\Users\\dev\\app",
                              starting=True)
         self.assertEqual([c[2] for c in calls if c[:2] == ("pane", "run")], ["w1:p2"])
+
+    def closed(self, calls):
+        return [c[2] for c in calls if c[:2] == ("pane", "close")]
+
+    def test_an_earlier_versions_chat_column_closes_in_every_tab(self):
+        # 0.3.0's column: its sidebar restarted into this version (--conversations its folder), or the shell it left
+        calls = self.restore([("w1:t1", "claude", "claude"), ("w1:t1", "conversations", "Python"),
+                              ("w1:t1", "sidebar", "Python"), ("w1:t1", "terminal", "zsh"),
+                              ("w1:t2", "claude", "claude"), ("w1:t2", "conversations", "zsh"),
+                              ("w1:t2", "sidebar", "Python"), ("w1:t2", "terminal", "zsh")],
+                             agents={"w1:p1": "app", "w1:p5": "app-2"})
+        self.assertEqual(self.closed(calls), ["w1:p2", "w1:p6"])
+        self.assertEqual(self.said, [("ok", "column_gone", "app")])
+
+    def test_at_herdrs_start_and_on_a_machine_it_closes_too(self):
+        found = [("w1:t1", "claude", "claude"), ("w1:t1", "conversations", "zsh"), ("w1:t1", "sidebar", "Python"),
+                 ("w1:t1", "terminal", "zsh")]
+        self.assertEqual(self.closed(self.restore(found, agents={"w1:p1": "app"}, starting=True)), ["w1:p2"])
+        self.assertEqual(self.closed(self.restore(found, agents={"w1:p1": "app"}, scope="lab")), ["w1:p2"])
+
+    def test_an_agents_pane_someone_named_so_stays(self):
+        calls = self.restore([("w1:t1", "conversations", "claude"), ("w1:t2", "conversations", "vim")])
+        self.assertEqual(self.closed(calls), [])
+        self.assertEqual(self.said, [])
+
+    def test_the_right_column_gets_back_its_width_before_its_sidebar_takes_the_room_as_dragged(self):
+        tmp = tempfile.mkdtemp(dir="/tmp")                      # a socket's name has room for 104 bytes
+        self.addCleanup(shutil.rmtree, tmp)
+        set_env(self, HERDR_SOCKET_PATH=os.path.join(tmp, "h.sock"))
+        # herdr gave the closed column's room to the right column: 80 of the tab's 200 cells
+        right = OnTheRail.split("down", 0.5, OnTheRail.pane("w1:p3", "sidebar"), OnTheRail.pane("w1:p4", "terminal"))
+        tab = OnTheRail.split("right", 0.6, OnTheRail.pane("w1:p1", "claude"), right)
+        fake = FakeHerdrSocket(os.path.join(tmp, "h.sock"), {"w1:t1": (tab, False)})
+        self.addCleanup(fake.server.close)
+        self.restore([("w1:t1", "claude", "claude"), ("w1:t1", "conversations", "Python"),
+                      ("w1:t1", "sidebar", "Python"), ("w1:t1", "terminal", "zsh")], agents={"w1:p1": "app"})
+        tab = column.read("w1:p3")
+        self.assertEqual(column.cells(tab)[1], column.room(self.state, tab))
+
+    def test_the_chats_an_earlier_version_archived_stay_archived_and_its_files_go(self):
+        with open(os.path.join(self.state, "conversations.json"), "w") as f:
+            json.dump({"archived": ["claude:a1", "codex:b2"], "collapsed": True, "width": 34}, f)
+        with open(os.path.join(self.state, "conversation-index.json"), "w") as f:
+            json.dump({"version": 2}, f)
+        with open(os.path.join(self.state, ".conversations.json.x1.tmp"), "w") as f:      # a write cut short
+            f.write("{")
+        chats.archive(self.state, {"claude:c3"})
+        self.restore([("w1:t1", "", "zsh"), ("w1:t2", "", "zsh")], scope="lab")      # a machine's: this Mac's stay
+        self.assertTrue(os.path.isfile(os.path.join(self.state, "conversations.json")))
+        self.restore([("w1:t1", "", "zsh"), ("w1:t2", "", "zsh")])
+        self.assertEqual(chats.archived(self.state), {"claude:a1", "codex:b2", "claude:c3"})
+        self.assertFalse([name for name in os.listdir(self.state) if "conversation" in name])
+
+    def test_an_install_from_after_writes_no_chats_file(self):
+        self.restore([("w1:t1", "", "zsh"), ("w1:t2", "", "zsh")])
+        self.assertNotIn(chats.SETTINGS, os.listdir(self.state))
 
 
 if __name__ == "__main__":

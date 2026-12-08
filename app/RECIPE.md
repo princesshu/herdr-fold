@@ -151,11 +151,12 @@ view, and twelve themes.
   Cmd + N a new agent (a chat, as +), Cmd + , Settings, Cmd + B the left sidebar folded or opened (never hidden), Cmd +
   Option + B the right dock the same, Cmd + Shift + E the dock hidden or shown, Cmd + Shift + O Restore panels, Cmd +
   Shift + L a file the terminal's output names; herdr-fold's TUI keys for moving: Cmd + 1…9 and Cmd + ↓ / ↑ spaces,
-  Cmd + T / R tabs, Cmd + D / E agents, Ctrl + B then 1…9 a tab, Ctrl + B then w Go to space or tab, Ctrl + B then
-  Shift + N a new space in a folder, Ctrl + B then Shift + M Add machine…, Cmd + K then Cmd + T the theme, Cmd + Shift +
-  P the command palette. In `mod:herdr-fold`, while one of its views has the keys: Cmd + S saves and Cmd + F finds in
-  the editor tab and the preview tab's code. In the `terminal` section, every layout: Shift + Enter sent as Option +
-  Enter (a new line in Claude Code).
+  Cmd + D / E agents, Ctrl + B then 1…9 a tab, Ctrl + B then w Go to space or tab, Ctrl + B then Shift + N a new space
+  in a folder, Ctrl + B then Shift + M Add machine…, Cmd + K then Cmd + T the theme, Cmd + Shift + P the command
+  palette; Cmd + T (a new terminal tab) and Cmd + Shift + ] / [ (the next / previous tab) stay the app's own. In
+  `mod:herdr-fold`, while one of its views has the keys: Cmd + S saves and Cmd + F finds in the editor tab and the
+  preview tab's code. In the `terminal` section, every layout: Shift + Enter sent as Option + Enter (a new line in
+  Claude Code).
 
 ## Built from
 

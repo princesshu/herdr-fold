@@ -335,7 +335,7 @@ def chat(key, rows, sums, named):
     per_turn = sums["cost"] / own if sums["cost"] is not None and own else None
     tip = [f"{money(per_turn)} a turn"] if per_turn is not None else []
     title = named.get(key[1]) or (text(subs[0]) if subs and len(subs) == len({row["sub"] for row in rows})
-                                  else "") or "Untitled"
+                                  else "") or words.UNTITLED
     space = text(os.path.basename(rows[0]["folder"].rstrip(os.sep)))
     return {"session": key[1], "agent": key[0], "folder": rows[0]["folder"], "title": title, "space": space,
             "find": f"{title} {space}".lower(), "models": models, "turns": own,
@@ -560,7 +560,7 @@ def csv(state, home, period, account=None, folder=None, now=None, agents=None, t
     found = []
     for (iso, account, name, session), mine in grouped(
             inside, lambda row: (row["day"], row["account"], row["name"], row["session"])).items():
-        sums, title = summed(mine), named.get(session) or "Untitled"
+        sums, title = summed(mine), named.get(session) or words.UNTITLED
         found.append([iso, told[account]["name"], name, "'" + title if title[0] in "=+-@" else title,
                       text(os.path.basename(mine[0]["folder"].rstrip(os.sep))), sums["input"], sums["write_5m"],
                       sums["write_1h"], sums["read"], sums["output"], sums["reasoning"], sums["searches"],

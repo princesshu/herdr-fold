@@ -108,6 +108,22 @@ one of herdr-fold's own three (`sudo apt update && sudo apt upgrade`, `sudo dnf 
 sudo asks for its password there, in that terminal. What a look found is kept on this Mac, its owner's alone
 (`~/.local/state/herdr-fold/machine-checks.json`).
 
+A Windows machine that joins the Herdr app gets the app's core (herdr-core) from this Mac, never from the network: the
+core's own copy goes by scp, which a Windows SSH server with PowerShell as its shell closes. `./machines.sh` reads the
+version of this Mac's core (`hc --version`, digits and dots alone), and where the machine has none, or an older one,
+this Mac downloads that version's manifest from herdr's release server, `https://releases.herdr.dev/core/<version>/
+manifest.json` (where herdr's own Windows install script looks), and the Windows build it names, refused unless it is
+on that server and the manifest gives its SHA-256 (64 hex digits); the download is refused, and not kept, unless its
+SHA-256 is that one (`lib/herdr_app.py`, `windows_core`). Once checked it is kept in `~/.cache/herdr-fold/herdr-core/
+<version>/`, its sum beside it, and checked again before each use, so several machines take one download; that version
+alone is kept, a failed download leaves nothing, and the uninstaller takes the folder off with the app's part. It goes
+to the machine in plain commands over herdr-fold's own ssh, as the package does, and is unpacked into
+`%USERPROFILE%\AppData\Local\Programs\herdr-core` (an older core there swapped by its own `update --from`, its
+terminals running on); what went over is gone again from the machine, failed or not. The Windows machine itself
+downloads nothing and runs no downloaded script for it. Where any of this fails, one line says so and the core's own
+copy is still tried. `HERDR_RELEASES_URL`, the core's own name for its
+release server, points both at another.
+
 To list what it sees (`./machines.sh through`), a machine on the list runs herdr-fold's `remote/look-around.py`, sent
 over its own SSH as Python's input: it only reads its Tailscale and NetBird status, what announces SSH next to it and
 its `~/.ssh/config`, each command stopped after 5 seconds, and scans nothing. Its answer is read here for 40 seconds and

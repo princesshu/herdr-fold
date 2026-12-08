@@ -4,7 +4,7 @@ import os
 import re
 import unittest
 
-from support import APP_STUB, PACKAGE, PartsInstall, catalog_text, stubs
+from support import APP_STUB, PartsInstall, catalog_text, stubs
 
 
 class FirstQuestion(PartsInstall, unittest.TestCase):
@@ -63,6 +63,30 @@ class FirstQuestion(PartsInstall, unittest.TestCase):
         self.assertNotIn(catalog_text("install.app_ask"), out)
         self.assertEqual(self.parts(), ["tui"])
 
+    def from_before_the_question(self):
+        """The TUI installed as 0.2.0 left it, before the question came (0.3.0): its records and its version, no word
+        of the Herdr app."""
+        self.run_script("install.sh")                                     # the TUI, the app not on this Mac yet
+        self.write(".local/state/herdr-fold/version", "0.2.0\n")
+
+    def test_an_update_from_before_the_question_asks_it(self):
+        """Its earlier choices hold no parts: the update asks, the app added to the default where it is on this Mac,
+        and sets up what is chosen, with no second question about the app."""
+        self.from_before_the_question()
+        self.with_app()
+        out = self.asked()                                                # Enter: the earlier choices, the default
+        self.assertIn(catalog_text("install.update_ask"), out)
+        self.assertIn(f"{catalog_text('install.parts_ask')} [3]", out)
+        self.assertNotIn(catalog_text("install.app_ask"), out)
+        self.assertEqual(self.parts(), ["tui", "app"])
+        self.assertTrue(self.in_app("mods/herdr-fold/main.js"))
+
+    def test_without_the_app_on_this_mac_the_tui_is_its_default(self):
+        self.from_before_the_question()
+        out = self.asked()
+        self.assertIn(f"{catalog_text('install.parts_ask')} [1]", out)
+        self.assertEqual(self.parts(), ["tui"])
+
     def test_the_app_added_to_a_tui_install(self):
         self.with_app()
         self.with_parts("tui")
@@ -98,6 +122,16 @@ class MissingApp(PartsInstall, unittest.TestCase):
         self.assertEqual(self.curls(), ["curl -fsSL https://releases.herdr.dev/app/install.sh"])
         self.assertIn("herdr-fold.app", self.recorded())
         self.assertEqual(self.parts(), ["tui", "app"])
+
+    def test_an_update_from_before_the_question_sets_up_the_app_chosen(self):
+        """The colleague's way: the earlier choices kept, 2 chosen, the app's installer offered; no fresh install."""
+        self.run_script("install.sh")
+        self.write(".local/state/herdr-fold/version", "0.2.0\n")
+        out = self.asked({"install.parts_ask": "2"})
+        self.assertIn(catalog_text("install.app_install_ask"), out)
+        self.assertEqual(self.curls(), ["curl -fsSL https://releases.herdr.dev/app/install.sh"])
+        self.assertEqual(self.parts(), ["tui", "app"])
+        self.assertIn(catalog_text("install.parts_kept_tui"), out)
 
     def test_without_a_terminal_the_installer_never_runs(self):
         out = self.with_parts("both")
@@ -162,20 +196,6 @@ class ChosenParts(PartsInstall, unittest.TestCase):
         self.assertTrue(os.path.isfile(self.path(".config/ghostty/config")))
         self.assertTrue(self.in_app("mods/herdr-fold/main.js"))
         self.assertEqual(self.parts(), ["tui", "app"])
-
-
-class Page(unittest.TestCase):
-    def test_the_page_loads_nothing_from_outside(self):
-        """src/install/parts.html: no address of another place, and every picture it shows is the package's own."""
-        page = os.path.join(PACKAGE, "src", "install", "parts.html")
-        with open(page, encoding="utf-8") as f:
-            text = f.read()
-        self.assertNotRegex(text, r"https?:|//[\w.-]+\.\w")
-        pictures = re.findall(r'src="([^"]+)"', text)
-        self.assertEqual(len(pictures), 1)                  # the TUI's; the Herdr app's comes with its new picture
-        for rel in pictures:
-            path = os.path.normpath(os.path.join(os.path.dirname(page), rel))
-            self.assertTrue(path.startswith(PACKAGE + os.sep) and os.path.isfile(path), rel)
 
 
 if __name__ == "__main__":

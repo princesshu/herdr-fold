@@ -126,6 +126,84 @@ class InstallApp(AppInstall, unittest.TestCase):
         with open(os.path.join(self.app_home, "shared.json")) as f:
             return json.load(f)
 
+    def test_an_app_never_started_opens_once_and_its_first_start_shows_herdr_folds_layout(self):
+        """The app closed and never started: herdr-fold's layout in its shared values and its welcome shut, no
+        keys.json made (its first start would take one for the person's own, without its keys); it opens behind the
+        installer, and herdr-fold's keys join the ones its first start wrote."""
+        self.with_app()
+        bundle = self.in_bundle()
+        opened, first = os.path.join(self.tmp, "opened"), {"global": {"cmd-t": "tab.new"}}
+        stubs(self.fakes, {"open": f'#!/bin/sh\necho "$*" >> {opened}\n'
+                                   f"printf '%s' '{json.dumps(first)}' > '{self.app_home}/keys.json'\n"})
+        out = self.run_script("install.sh")
+        with open(opened) as f:
+            self.assertEqual(f.read().splitlines(), [f"-g {bundle}"])
+        self.assertEqual(self.settings(), {"frame.welcomed": "skipped", "layout": "herdr-fold"})
+        with open(os.path.join(self.app_home, "keys.json")) as f:
+            keys = json.load(f)
+        self.assertEqual(keys["global"], first["global"])
+        self.assertEqual(keys["layout:herdr-fold"]["cmd-n"], "herdr-fold.new-agent")
+        self.assertIn(catalog_text("install.app_keys_joined"), out)
+
+    def test_an_app_never_started_that_does_not_open_gets_no_keys_file(self):
+        self.with_app()
+        out = self.run_script("install.sh")                             # not in a bundle: nothing opens
+        self.assertFalse(self.in_app("keys.json"))
+        self.assertIn(catalog_text("install.app_keys_later"), out)
+        self.assertEqual(self.settings()["layout"], "herdr-fold")
+
+    def broken_keys(self, own=None):
+        """The app as an earlier installer left it: installed before its first start, so its keys.json holds
+        herdr-fold's sections alone (and OWN, the person's), none of the app's own; it opens as its first start does."""
+        self.with_app()
+        self.run_script("install.sh")
+        with open(os.path.join(self.app_home, "keys.json"), "w") as f:
+            json.dump({"layout:herdr-fold": {"cmd-shift-g": "herdr-fold.changes"}, **(own or {})}, f)
+        self.in_bundle()
+        first = {"global": {"cmd-q": "app.quit"}, "terminal": {"cmd-c": "terminal.copy"}}
+        stubs(self.fakes, {"open": f"#!/bin/sh\nprintf '%s' '{json.dumps(first)}' > '{self.app_home}/keys.json'\n"})
+
+    def keys(self):
+        with open(os.path.join(self.app_home, "keys.json")) as f:
+            return json.load(f)
+
+    def test_an_update_repairs_a_keys_file_without_the_apps_own_keys_and_leaves_nothing(self):
+        self.broken_keys()
+        out = self.run_script("install.sh")
+        self.assertEqual(self.keys()["global"], {"cmd-q": "app.quit"})
+        self.assertEqual(self.keys()["layout:herdr-fold"]["cmd-n"], "herdr-fold.new-agent")
+        self.assertIn(catalog_text("install.app_keys_joined"), out)
+        state = os.path.join(self.home, ".local", "state", "herdr-fold")
+        self.assertEqual([name for name in os.listdir(state) if name.startswith(("changed-", "app-keys-aside"))], [])
+        self.assertEqual([name for name in os.listdir(self.app_home) if name.startswith("keys.json")], ["keys.json"])
+
+    def test_the_persons_own_keys_in_it_come_back_and_it_is_kept_as_changed(self):
+        self.broken_keys({"layout:mine": {"cmd-j": "space.next"}})
+        out = self.run_script("install.sh")
+        self.assertEqual(self.keys()["layout:mine"], {"cmd-j": "space.next"})
+        state = os.path.join(self.home, ".local", "state", "herdr-fold")
+        kept = [name for name in os.listdir(state) if name.startswith("changed-")]
+        self.assertEqual(len(kept), 1)
+        self.assertTrue(os.path.isfile(os.path.join(state, kept[0], ".config", "herdr-app", "keys.json")))
+        self.assertIn(catalog_text("install.app_keys_kept", f"~/.local/state/herdr-fold/{kept[0]}/.config/herdr-app/"
+                                                             "keys.json"), out)
+
+    def test_uninstall_leaves_no_core_copy_and_no_keys_set_aside(self):
+        self.broken_keys()
+        stubs(self.fakes, {"open": None})                                   # the app does not open: the file waits
+        self.run_script("install.sh")
+        state = os.path.join(self.home, ".local", "state", "herdr-fold")
+        self.assertTrue(os.path.isfile(os.path.join(state, "app-keys-aside.json")))
+        core = os.path.join(self.home, ".cache", "herdr-fold", "herdr-core", "0.1.23")
+        os.makedirs(core)
+        with open(os.path.join(core, "herdr-core-windows-x86_64.zip"), "w") as f:
+            f.write("a checked copy, for the Windows machines")
+        self.env["HERDR_FOLD_PARTS"] = "app"
+        self.run_script("uninstall.sh")
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".cache", "herdr-fold", "herdr-core")))
+        self.assertFalse(os.path.exists(os.path.join(state, "app-keys-aside.json")))
+        self.assertEqual([name for name in os.listdir(state) if name.startswith("changed-")], [])
+
     def test_uninstall_closes_a_running_app_for_herdr_folds_settings_and_opens_it_again(self):
         """A running app holds the mods' shared values and writes them all back: closed meanwhile, as its terminals
         run on in its core, and opened again behind the uninstaller."""

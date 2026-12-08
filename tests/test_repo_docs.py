@@ -81,7 +81,7 @@ class Switches(unittest.TestCase):
 
 
 MODS = {"super": "Cmd", "shift": "Shift", "alt": "Option", "ctrl": "Ctrl"}
-ARROWS = {"up": "↑", "down": "↓", "left": "←", "right": "→"}
+NAMED = {"up": "↑", "down": "↓", "left": "←", "right": "→", "bracket_left": "[", "bracket_right": "]"}
 
 
 def spoken(chord):
@@ -89,7 +89,7 @@ def spoken(chord):
     if chord.startswith("prefix+"):
         return "Ctrl + B, then " + spoken(chord[len("prefix+"):])
     keys = chord.split("+")
-    return " + ".join(MODS.get(k) or ARROWS.get(k) or (k.upper() if len(k) == 1 else k.capitalize()) for k in keys)
+    return " + ".join(MODS.get(k) or NAMED.get(k) or (k.upper() if len(k) == 1 else k.capitalize()) for k in keys)
 
 
 KEYBIND = re.compile(r"^keybind = (?:performable:)?([^=]+)=(.*)$", re.M)
@@ -166,8 +166,18 @@ class Keys(unittest.TestCase):
         self.assertNotIn("ctrl+tab", bound)
         self.assertNotIn("ctrl+shift+tab", bound)
 
+    def test_cmd_t_opens_a_tab_and_cmd_shift_brackets_step_the_tabs(self):
+        # the owner, 2026-12-08: Cmd+T a new tab with a shell, as everywhere on macOS; Cmd+Shift+] / [ the next /
+        # previous tab, the Herdr app's own keys too, by the keys' place on the keyboard; Cmd+R is free again
+        bound = dict(KEYBIND.findall(package_text("config/ghostty/config")))
+        self.assertEqual([sent(bound[chord]) for chord in ("super+t", "super+shift+bracket_right",
+                                                           "super+shift+bracket_left")],
+                         ["prefix+c", "prefix+n", "prefix+p"])
+        self.assertNotIn("super+r", bound)
+
     def test_chords_are_spoken_the_way_the_docs_write_them(self):
         self.assertEqual(spoken("super+shift+c"), "Cmd + Shift + C")
+        self.assertEqual(spoken("super+shift+bracket_right"), "Cmd + Shift + ]")
         self.assertEqual(spoken("prefix+shift+m"), "Ctrl + B, then Shift + M")
         self.assertEqual(sent(r"text:\x1b[1;8B"), "ctrl+alt+shift+down")
         self.assertEqual((sent(r"text:\x02u"), sent(r"text:\x02I")), ("prefix+u", "prefix+shift+i"))
@@ -404,14 +414,14 @@ class Templates(unittest.TestCase):
         self.assertIn("~/.local/state/herdr-fold/version", form)
         self.assertIn("git rev-parse --short HEAD", form.split("~/.local/state/herdr-fold/version", 1)[1])
 
-    def test_every_issue_form_asks_that_a_person_wrote_it(self):
-        # one written by an AI tool, or naming one as its author or co-author, is deleted (CONTRIBUTING.md)
+    def test_no_issue_form_turns_away_an_ai_written_report(self):
+        # the owner, 2026-12-08: an issue an AI tool helped write is welcome; every check a form keeps is required
         for name in ("bug_report.yml", "feature_request.yml"):
             form = package_text(f".github/ISSUE_TEMPLATE/{name}")
+            self.assertNotIn("I wrote this myself", form, name)
             checks = form.split("type: checkboxes", 1)[1] if "type: checkboxes" in form else ""
-            self.assertIn("I wrote this myself", checks, name)
             self.assertEqual(checks.count("- label:"), checks.count("required: true"), name)
-        self.assertIn("written by an AI tool", package_text("CONTRIBUTING.md"))
+        self.assertNotIn("written by an AI tool", package_text("CONTRIBUTING.md"))
 
     def test_blank_issues_point_to_the_forms_and_security_reports_stay_private(self):
         config = package_text(".github/ISSUE_TEMPLATE/config.yml")

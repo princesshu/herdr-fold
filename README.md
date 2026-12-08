@@ -106,7 +106,7 @@ Your own files are saved first, in `~/.local/state/herdr-fold/`. Your chats are 
 |---|---|
 | Cmd + 1…9, Cmd + ↓ / Cmd + ↑ | jump to a space; next / previous space |
 | Cmd + → / Cmd + ← | next / previous pane: the agent, the sidebar, the terminal |
-| Cmd + T / Cmd + R | next / previous tab |
+| Cmd + T, Cmd + Shift + ] / Cmd + Shift + [ | new tab with a shell; next / previous tab |
 | Cmd + D / Cmd + E | next / previous session |
 | Cmd + Shift + U | mark the agent unread, to come back to |
 | Ctrl + B, then Shift + N / Shift + M | new space / add a machine |

@@ -367,11 +367,15 @@ export function previewName(what) {
   return `${PREVIEWED}#${what.number} ${title}`;
 }
 
+/** Whether TAB (an id) holds a herdr-fold view among PANES (the app's panes()): a chat, a preview, an editor; never a
+ * terminal's tab. @param {unknown} tab @param {{ tab: string, mod?: string }[]} panes */
+const holdsView = (tab, panes) => typeof tab === "string" && panes.some((p) => p.tab === tab && p.mod === "herdr-fold");
+
 /** SPACE's preview tab: a tab named as one with herdr-fold as its pane (PANES, the app's panes()); or null.
  * @param {{ tabs?: { id: string, name: string }[] } | undefined} space
  * @param {{ tab: string, mod?: string }[]} panes */
 export const previewTab = (space, panes) => space?.tabs?.find((t) => t.name.startsWith(PREVIEWED) &&
-  panes.some((p) => p.tab === t.id && p.mod === "herdr-fold")) ?? null;
+  holdsView(t.id, panes)) ?? null;
 
 /** The sync button's words after its icon: how far the branch is from its upstream, as the TUI sidebar says it.
  * @param {{ upstream: string | null, ahead: number, behind: number } | null} status */
@@ -923,14 +927,16 @@ export function paletteEntries(commands, layouts, mac, own = null) {
     .map(({ entry }) => ({ ...entry, id: `${entry.name}:${JSON.stringify(entry.args)}` }));
 }
 
-/** ENTRY's key where layout NAME shows, as LIST binds its action (`name`, `name:value` its first argument's): the
- * layout's own, else a global one the layout leaves, else a terminal's; null. @param {Binding[]} list
- * @param {{ name: string, args: Record<string, unknown> }} entry @param {unknown} name */
+/** ENTRY's key where layout NAME shows, as LIST binds its action (`name`, `name:value` its first argument's): its own,
+ * else a global one it leaves (Cmd first: the TUI's Cmd + Shift + ], not Ctrl + Tab), else a terminal's; null.
+ * @param {Binding[]} list @param {{ name: string, args: Record<string, unknown> }} entry @param {unknown} name */
 export function entryKey(entry, list, name) {
   const value = Object.values(entry.args)[0];
   const action = value === undefined ? entry.name : `${entry.name}:${value}`;
   const own = list.filter((k) => k.section === `layout:${name}`);
-  const global = list.find((k) => k.section === "global" && k.action === action && !own.some((o) => o.keys === k.keys));
+  const globals = list.filter((k) => k.section === "global" && k.action === action
+    && !own.some((o) => o.keys === k.keys));
+  const global = globals.find((k) => k.keys.startsWith("cmd-")) ?? globals[0];
   return (own.find((k) => k.action === action) ?? global
     ?? list.find((k) => k.section === "terminal" && k.action === action))?.keys ?? null;
 }
@@ -1435,6 +1441,14 @@ const ownPlace = (name) => name === HOME_NAME || ROOT_PATH.test(name);
 export const spaceColor = (s, colors) => (ownPlace(s.name) ? OWN : colors[s.id] ?? PROJECTS[0]);
 /** The stand-in's id for MACHINE's home (null: this computer). @param {string | null} machine */
 export const homeId = (machine) => `home:${machine ?? ""}`;
+/** space.new's arguments for MACHINE's home row (null: this computer) at FOLDER, its home as that machine tells it;
+ * none told, as the app starts one. @param {string | null} machine @param {string | null} folder */
+export const homeSpace = (machine, folder) => ({ machine: machine ?? "", ...(folder ? { folder } : {}) });
+/** The machine whose home, as it tells it, a new space at WHERE (space.new's) opens in, where the app would pick that
+ * home itself (another machine, no folder, the shown space's ACTIVE machine elsewhere), which can be its core's root.
+ * @param {{ machine?: string, folder?: string }} where @param {string | null} active @returns {string | null} */
+export const homeAsked = (where, active) => (where.machine && !where.folder && where.machine !== active ? where.machine
+  : null);
 const folderOnly = (/** @type {string} */ path) => path.replace(/[\\/]+$/, "");
 
 /** Whether space S is at its machine's home (PS: the app's panes()): one the app itself calls "~" (nobody named it, its
@@ -2288,6 +2302,29 @@ export function strays(tree, labelled) {
  * they come back), so it ends once its tab is gone. */
 export const CHAT_TAB = "herdr-fold.chat-tab";
 export const CHAT_LABEL = "herdr-fold.chat";       // its other label: its session, by which it is found again
+export const CHAT_TABS = "herdr-fold.chat-tabs";   // shared: each chat's tab by its session, kept from its first draw
+
+/** SESSION's chat tab, a copy drawn anew too (the mod reloaded): KEPT's (CHAT_TABS), its live agent's (TERMINALS'),
+ * else FOCUSED (tab.new shows it); a tab with a herdr-fold view (PANES) no other chat holds. @param {string} session
+ * @param {unknown} kept @param {any[]} terminals @param {string | null} focused @param {any[]} panes */
+export function chatTabOf(session, kept, terminals, focused, panes) {
+  const tabs = /** @type {Record<string, string>} */ (kept && typeof kept === "object" ? kept : {});
+  const agents = terminals.filter((t) => t.state === "live" && t.labels?.[CHAT_TAB]);
+  const labelled = agents.find((t) => t.labels[CHAT_LABEL] === session)?.labels[CHAT_TAB];
+  const taken = new Set([...Object.entries(tabs).filter(([s]) => s !== session).map(([, tab]) => tab),
+    ...agents.filter((t) => t.labels[CHAT_LABEL] !== session).map((t) => t.labels[CHAT_TAB])]);
+  return [tabs[session], labelled, focused].find((tab) => holdsView(tab, panes)
+    && (tab === tabs[session] || !taken.has(tab))) ?? null;
+}
+
+/** KEPT (CHAT_TABS) with SESSION's TAB (null: none), the tabs no longer among TABS (ids) dropped; none listed (the
+ * app starting) drops none. @param {unknown} kept @param {string} session @param {string | null} tab
+ * @param {string[]} tabs @returns {Record<string, string>} */
+export function keepChatTab(kept, session, tab, tabs) {
+  const was = Object.entries(kept && typeof kept === "object" ? kept : {});
+  return Object.fromEntries([...was.filter(([s, t]) => s !== session && (!tabs.length || tabs.includes(t))),
+    ...(tab ? [[session, tab]] : [])]);
+}
 
 // a chat waiting on you, in herdr-fold's own signals: its tab, its space's row, the ✦'s count, Chats, sound, toast
 export const CHAT_WAITS = "herdr-fold.chat-waits";      // shared: each chat waiting on you, by its tab
@@ -2524,7 +2561,7 @@ export function draftName(path) {
  * @param {{ tabs?: { id: string, name: string }[] } | undefined} space @param {string} name
  * @param {{ tab: string, mod?: string }[]} panes */
 export const modTab = (space, name, panes) => space?.tabs?.find((t) => t.name === name &&
-  panes.some((p) => p.tab === t.id && p.mod === "herdr-fold"))?.id ?? null;
+  holdsView(t.id, panes))?.id ?? null;
 
 /** The key an editor's unsaved changes are kept under in UNSAVED (shared): the space and its tab's name.
  * @param {string} space @param {string} tab */

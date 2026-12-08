@@ -11,6 +11,7 @@ from model_windows import WINDOWS  # noqa: E402
 DATED = re.compile(r"-(\d{8}|\d{4}-\d\d-\d\d)$")        # a model id's date
 ONE_M = "[1m]"                  # Claude's spelling of a model with its 1M-token window
 THIS_COMPUTER = "This computer"  # the machine herdr-fold runs on, in both clients (a graph's column, a run's place)
+UNTITLED = "Untitled"            # a chat with no title of its own (Chats, Usage): a menu's answer its only prompt
 MAKERS = ("anthropic", "openai")                        # a model id's maker, before it
 FAMILIES = ("opus", "sonnet", "haiku")                  # Claude's families by name; every model of OpenAI's: codex
 # an agent's wait on you as both clients say it (a Space row, the Machines graph): its word, under a minute, its units

@@ -1,6 +1,6 @@
 id = "herdr-fold"
 name = "Full Setup"
-version = "0.6.2"
+version = "0.7.0"
 min_herdr_version = "0.9.5"
 description = """\
   The whole herdr-fold setup from one installer: Claude Code, Codex, OpenCode and GitHub Copilot CLI with their \

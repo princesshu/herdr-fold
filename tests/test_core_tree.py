@@ -163,6 +163,14 @@ class CommandLine(unittest.TestCase):
         make(plain, "x.txt")
         self.assertEqual(self.rows(self.list("", root=plain)[""]), [("x.txt", False, None, False)])
 
+    def test_home_is_this_machines_home_folder_wherever_it_runs(self):
+        # the app's home row opens a space on another machine there: its core, started at /, would open it at /
+        home = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home)
+        done = subprocess.run([sys.executable, "-B", TREE, "home"], capture_output=True, text=True, cwd="/",
+                              env={**os.environ, "HOME": home, "USERPROFILE": home})
+        self.assertEqual((done.returncode, json.loads(done.stdout)), (0, {"home": home}))
+
     def test_a_folder_outside_the_root_is_refused(self):
         done = subprocess.run([sys.executable, "-B", TREE, "list", os.path.join(self.root, "src"), ".."],
                               capture_output=True, text=True)

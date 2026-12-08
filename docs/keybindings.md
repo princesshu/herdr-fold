@@ -33,7 +33,8 @@ all.
 | `e` | in the preview of a page or an SVG: Edit, the file in your editor in a tab of its own |
 | `+` or `=`, `-`, `0`, `1` | in the preview of an image, an SVG or a PDF: zoom in, out, Fit, 100% (the status row's − level +, a click on the level lists the levels); the arrows and `h` `j` `k` `l` move a zoomed picture, Ctrl + wheel zooms about the pointer, a drag moves it in whole cells |
 | ← → or `h` `l`, Shift + wheel | in the preview of a text, a diff or a graph's tree wider than the pane: scroll sideways (a sideways swipe too); a drag moves it in whole cells, the wheel and Page Up / Page Down up and down |
-| Cmd + T / Cmd + R | next / previous tab of the space, wrapping around; keep Cmd held and tap again to step on |
+| Cmd + T | new tab of the space with a shell, the sidebar and terminal beside it as in any new tab |
+| Cmd + Shift + ] / Cmd + Shift + [ | next / previous tab of the space, wrapping around; keep Cmd + Shift held and tap again to step on |
 | Ctrl + B, then 1…9 | tab 1…9 of the space |
 | Cmd + W | close the active tab, never the main tab (a space's first); a tab with a chat asks first; in an editor's tab, the editor quits instead ([below](#the-editor-tab)) |
 
@@ -101,7 +102,8 @@ In herdr-fold's layout the app takes the TUI's keys. The same in both:
 |---|---|
 | Cmd + 1…9 | space 1…9 |
 | Cmd + ↓ / Cmd + ↑ | next / previous space |
-| Cmd + T / Cmd + R | next / previous tab |
+| Cmd + T | new tab with a shell (in the app, as >_ after the tabs) |
+| Cmd + Shift + ] / Cmd + Shift + [ | next / previous tab |
 | Cmd + D / Cmd + E | next / previous agent (the TUI: session of the space) |
 | Cmd + B / Cmd + Option + B | the left sidebar / the right column folded or opened |
 | Cmd + Shift + G / Cmd + Shift + I | Changes / Issues |
@@ -144,7 +146,8 @@ In another terminal, the same commands are on herdr's keys:
 | Cmd + 1…9 | Option + 1…9 |
 | Cmd + ↓ / Cmd + ↑ | Ctrl + B, then ↓ / Ctrl + B, then ↑ |
 | Cmd + → / Cmd + ← | Ctrl + B, then Tab / Ctrl + B, then Shift + Tab |
-| Cmd + T / Cmd + R | Ctrl + B, then n / Ctrl + B, then p |
+| Cmd + T | Ctrl + B, then c |
+| Cmd + Shift + ] / Cmd + Shift + [ | Ctrl + B, then n / Ctrl + B, then p |
 | Cmd + D / Cmd + E | Ctrl + B, then Shift + ↓ / Ctrl + B, then Shift + ↑ |
 | Cmd + B | Ctrl + B, then b |
 | Cmd + Shift + E | Ctrl + B, then f |

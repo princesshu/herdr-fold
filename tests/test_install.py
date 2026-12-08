@@ -682,6 +682,27 @@ class InstallCleanup(PackageHome, unittest.TestCase):
         for plugin in ("herdr-fold.sessions-view", "herdr-fold.spaces", "herdr-fold.sidebar"):
             self.assertIn(plugin, plugins)
 
+    def test_an_earlier_versions_chat_column_closes_in_every_tab(self):
+        """0.3.0's chat column, a pane named conversations before the right column: its sidebar restarted into this
+        version, or the shell it left. The install closes it in every tab, an update and a step-by-step run alike."""
+        tabs = [("w1:t1", ["claude", "conversations", "sidebar", "terminal"]), ("w1:t2", ["conversations"])]
+        listed = [{"pane_id": f"{tab}:{label}", "tab_id": tab, "label": label} for tab, labels in tabs
+                  for label in labels]
+        for name, data in (("workspaces.json", {"result": {"workspaces": [{"workspace_id": "w1", "label": "app"}]}}),
+                           ("panes.json", {"result": {"panes": listed}})):
+            with open(os.path.join(self.tmp, name), "w") as f:
+                json.dump(data, f)
+        with open(os.path.join(self.tmp, "programs"), "w") as f:
+            f.write("w1:t1:claude claude\nw1:t1:conversations Python\nw1:t1:sidebar Python\n"
+                    "w1:t1:terminal zsh\nw1:t2:conversations zsh\n")
+        self.env.update(STUB_WORKSPACES=os.path.join(self.tmp, "workspaces.json"),
+                        STUB_PANES=os.path.join(self.tmp, "panes.json"),
+                        STUB_PROGRAMS=os.path.join(self.tmp, "programs"))
+        out = self.install()
+        closed = [call for call in self.herdr_calls() if call.startswith("herdr pane close")]
+        self.assertEqual(closed, ["herdr pane close w1:t1:conversations", "herdr pane close w1:t2:conversations"])
+        self.assertIn(catalog_text("restore.column_gone", catalog_text("restore.this_machine"), "app"), out)
+
     def test_connected_machines_are_updated_without_a_question(self):
         log = os.path.join(self.tmp, "machines-calls")
         with open(os.path.join(self.pkg, "machines.sh"), "w") as f:     # a stand-in that only records its command

@@ -13,8 +13,9 @@ import { accountEnv, afterCommit, background, branchLabel, changeColor, changeNa
   previewTab, priorityBar, priorityColor, pushOffer, pythonCommand, railed, resumeArgv, rowActions, safeMarkdown, said,
   searchRows, searchSummary, secretQuestion, shownView, strays, syncLabel, tabLabel, TALL, terminalId, TERMINALS,
   urgent, withoutTabs, withTerminal, written, waited, nextWaits, toggleUnread, spaceWaits, placeLabel, nested,
-  folderKey, atHome, homeFirst, homeId, homesEmpty, homesSeen, withHomes, HOME_NAME, spaceLabel, spaceColor,
-  placeKey, spaceColors, avatarFill, MARK, listBody, listHeight, panelRailed, railFollow, railToggle, RAIL, RAIL_BLOCK,
+  folderKey, atHome, homeAsked, homeFirst, homeId, homesEmpty, homesSeen, homeSpace, withHomes, HOME_NAME,
+  spaceLabel, spaceColor, placeKey, spaceColors, avatarFill, MARK, listBody, listHeight, panelRailed, railFollow,
+  railToggle, RAIL, RAIL_BLOCK,
   PANEL_PX, activeTerminal, hovering, tabRows, titleSide, fieldWidth, FIELD, FIELD_LEAST, paletteKey, toggleRoom,
   keyNames, keyWord, paletteEntries, entryKey, palettePlace, PALETTE_NAMED, PALETTE_GROUPS, PALETTE_OWNED,
   mediaKind, clipTime, aboutState, stacks, swapDraft,
@@ -28,7 +29,7 @@ import { accountEnv, afterCommit, background, branchLabel, changeColor, changeNa
   sidebarRail, SIDEBAR_PX, sidebarFollow, sidebarToggle, floatStale, floating, floatX, floatTop, FLOAT_GAP, restAt,
   pressCloses, foldCommands, fitFloatPx,
   terminalsAt, bottomPx, bottomShown, placeTerminals, bottomToggle, terminalChoice, NO_TERMINAL, find, CHAT_LABEL,
-  chatWait, keepWait, WAY_OUT,
+  chatWait, keepWait, WAY_OUT, chatTabOf, keepChatTab,
   waiting, chatAgents, updateNotice, ABOUT, aboutHeight, licenseOf, aboutTargets, agentsSaid, barStatuses, spaceAt,
   updateReady, SETTINGS,
   SECTIONS, APP_SECTIONS, settingsSection, sectionStep, settingsTargets, columnToggle, restoreCommands, keyMenuBounds,
@@ -301,8 +302,8 @@ test("the TUI's navigation keys in herdr-fold's layout: spaces, tabs and agents,
   const all = JSON.parse(readFileSync(new URL("../keys.json", import.meta.url), "utf8"))["layout:herdr-fold"];
   const app = Object.fromEntries(Object.entries(all).filter(([, action]) => !String(action).startsWith("herdr-fold.")));
   assert.deepEqual(app, { ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`cmd-${n}`,
-    `space.select:${n}`])), "cmd-down": "space.next", "cmd-up": "space.prev", "cmd-t": "tab.next", "cmd-r": "tab.prev",
-  "cmd-d": "agent.next", "cmd-e": "agent.prev",
+    `space.select:${n}`])), "cmd-down": "space.next", "cmd-up": "space.prev", "cmd-d": "agent.next",
+  "cmd-e": "agent.prev",
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`ctrl-b ${n}`, `tab.select:${n}`])),
   "ctrl-b w": "mod.open:picker" });
   // Cmd+← → stay the terminal's line start and end (the app's): its pane.go steps only a tab's splits, and the TUI's
@@ -312,11 +313,15 @@ test("the TUI's navigation keys in herdr-fold's layout: spaces, tabs and agents,
   assert.ok(!["cmd-left", "cmd-right"].some((keys) => keys in terminal || keys in all));
   assert.ok(Object.keys(all).filter((keys) => keys.includes(" ")).every((keys) => /^(ctrl-b|cmd-k) \S+$/.test(keys)));
   assert.ok(!["cmd-shift-n", "cmd-shift-m", "cmd-shift-t"].some((keys) => keys in all));     // no stand-ins left
-  const bound = Object.entries(all).map(([keys, action]) => ({ section: "layout:herdr-fold", keys, action }));
-  const named = paletteEntries(["space.next", "tab.prev", "agent.next"].map((name) => ({ name, args: [], about: "" })),
-    [], true);
+  // Cmd+T a new tab and Cmd+Shift+] / [ the next / previous tab: the app's own, as everywhere on macOS
+  assert.ok(!["cmd-t", "cmd-r", "cmd-shift-]", "cmd-shift-["].some((keys) => keys in all));
+  const bound = [...Object.entries({ "cmd-t": "tab.new", "cmd-shift-[": "tab.prev" }).map(([keys, action]) => ({
+    section: "global", keys, action })),
+  ...Object.entries(all).map(([keys, action]) => ({ section: "layout:herdr-fold", keys, action }))];
+  const named = paletteEntries(["space.next", "tab.new", "tab.prev", "agent.next"].map((name) => ({ name, args: [],
+    about: "" })), [], true);
   assert.deepEqual(Object.fromEntries(named.map((entry) => [entry.name, entryKey(entry, bound, "herdr-fold")])),
-    { "space.next": "cmd-down", "tab.prev": "cmd-r", "agent.next": "cmd-d" });
+    { "space.next": "cmd-down", "tab.new": "cmd-t", "tab.prev": "cmd-shift-[", "agent.next": "cmd-d" });
 });
 
 test("Cmd+Shift+E hides the dock entirely or shows it as it was; Cmd+Shift+O brings back all that was hidden", () => {
@@ -366,7 +371,7 @@ test("every new agent's way in decides by Open agents in in one place; a new spa
   const made = Object.entries(mods).flatMap(([name, text]) => (text.match(/command\("space\.new"/g) ?? [])
     .map(() => name));
   assert.deepEqual(made.sort(), ["chat.js", "spaces.js"]);
-  assert.match(mods["spaces.js"], /export function openHome[^]*?command\("space\.new"/);
+  assert.match(mods["spaces.js"], /export async function openHome[^]*?command\("space\.new"/);
   for (const name of ["spaces.js", "sidebar.js", "files.js", "title.js"]) assert.match(mods[name], /newSpace\(/, name);
   assert.doesNotMatch(all, /mod: "new-menu"/);              // the app's list started each agent's CLI, as it was
 });
@@ -500,9 +505,12 @@ test("an entry's key: the layout's own, else a global one the layout leaves, els
     { section: "global", keys: "cmd-p", action: "mod.open:picker" },
     { section: "layout:herdr-fold", keys: "cmd-n", action: "herdr-fold.new-agent" },
     { section: "layout:herdr-fold", keys: "cmd-shift-t", action: "tab.new" },
+    { section: "global", keys: "ctrl-tab", action: "tab.next" },
+    { section: "global", keys: "cmd-shift-]", action: "tab.next" },
     { section: "terminal", keys: "cmd-f", action: "terminal.search" }];
   const at = (/** @type {string} */ name, args = {}) => entryKey({ name, args }, list, "herdr-fold");
   assert.equal(at("tab.new"), "cmd-shift-t");                         // the layout's own over global
+  assert.equal(at("tab.next"), "cmd-shift-]");                        // a Cmd key over the app's Ctrl + Tab, the TUI's
   assert.equal(entryKey({ name: "tab.new", args: {} }, list, "main"), "cmd-t");
   assert.equal(at("pane.split", { direction: "right" }), "cmd-d");   // its first argument's value in the action
   assert.equal(at("pane.split", { direction: "down" }), null);
@@ -2256,6 +2264,20 @@ test("a machine's home is first among its machine's rows, a stand-in where no sp
   assert.equal(homeId(null), "home:");
 });
 
+test("another machine's home opens at the folder it tells, never where its core started", () => {
+  // a remote core started at / opened the home row's space at / (a colleague's): its home asked of it goes along
+  assert.deepEqual(homeSpace("lab", "/home/dev"), { machine: "lab", folder: "/home/dev" });
+  assert.deepEqual(homeSpace(null, "/Users/dev"), { machine: "", folder: "/Users/dev" });
+  assert.deepEqual(homeSpace("lab", null), { machine: "lab" });                // none told: as the app opens it
+  // a new space there takes it where the app would pick that home itself: no folder, the shown space elsewhere
+  assert.equal(homeAsked({ machine: "lab" }, null), "lab");
+  assert.equal(homeAsked({ machine: "lab" }, "mini"), "lab");
+  assert.equal(homeAsked({ machine: "lab" }, "lab"), null);              // the focused terminal's folder there
+  assert.equal(homeAsked({ machine: "lab", folder: "/srv/api" }, null), null);
+  assert.equal(homeAsked({ machine: "" }, "lab"), null);                 // this computer: the app's own
+  assert.equal(homeAsked({}, null), null);
+});
+
 test("a space showing the repository inside its folder is no checkout, nor a worktree under one", () => {
   // its folder is no repository: core/git.py's place found one inside it (marked inside), which its row names
   const row = (id, g) => ({ w: { id }, g });
@@ -2426,6 +2448,27 @@ test("a chat's wait is kept by its tab, gone once answered; a closed chat's is d
   assert.deepEqual(Object.keys(kept), ["tb2"]);                             // t1 has ended: its tab is gone
   assert.deepEqual(keepWait(kept, "tb2", null, new Set(["t2"])), {});
   assert.deepEqual(keepWait(null, "tb1", null, new Set()), {});
+});
+
+test("a chat drawn anew keeps its own tab, never the terminal tab in front (New terminal stays a shell)", () => {
+  const panes = [{ pane: "p1", tab: "tb-chat", mod: "herdr-fold", terminal: null },
+    { pane: "p2", tab: "tb-shell", terminal: "t1" }, { pane: "p3", tab: "tb-new", mod: "herdr-fold", terminal: null }];
+  assert.equal(chatTabOf("s1", {}, [], "tb-chat", panes), "tb-chat");                 // a new chat: tab.new shows it
+  assert.equal(chatTabOf("s1", { s1: "tb-chat" }, [], "tb-shell", panes), "tb-chat");  // the mod reloaded meanwhile
+  assert.equal(chatTabOf("s1", {}, [], "tb-shell", panes), null);
+  assert.equal(chatTabOf("s1", null, [chatAgent("t9", "tb-chat", "s1")], "tb-shell", panes), "tb-chat");
+  assert.equal(chatTabOf("s1", {}, [chatAgent("t9", "tb-shell", "s1")], "tb-shell", panes), null);   // an older copy's
+  assert.equal(chatTabOf("s2", { s1: "tb-chat" }, [], "tb-chat", panes), null);          // another chat's tab
+  assert.equal(chatTabOf("s2", {}, [chatAgent("t9", "tb-chat", "s1")], "tb-chat", panes), null);
+  assert.equal(chatTabOf("s1", { s1: "tb-closed" }, [], "tb-new", panes), "tb-new");      // reopened in a new tab
+});
+
+test("each chat's tab is kept by its session, the closed tabs' dropped, none while no tab is listed yet", () => {
+  assert.deepEqual(keepChatTab({ s1: "tb1", s2: "tb-closed" }, "s3", "tb3", ["tb1", "tb3"]), { s1: "tb1", s3: "tb3" });
+  assert.deepEqual(keepChatTab({ s1: "tb1" }, "s1", "tb2", ["tb2"]), { s1: "tb2" });
+  assert.deepEqual(keepChatTab({ s1: "tb1" }, "s1", null, ["tb1"]), {});
+  assert.deepEqual(keepChatTab({ s1: "tb1" }, "s2", "tb2", []), { s1: "tb1", s2: "tb2" });   // the app starting
+  assert.deepEqual(keepChatTab("broken", "s1", "tb1", ["tb1"]), { s1: "tb1" });
 });
 
 test("the chats waiting mark their tabs and spaces (the longest wait) while their agents run", () => {

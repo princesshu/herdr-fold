@@ -16,6 +16,20 @@ APP_MACHINES="$HOME/.local/state/herdr-fold/app-machines.txt"
 SSH_HOSTS="$HOME/.config/herdr-fold/ssh_config"
 INCLUDE_REFUSED="$HOME/.local/state/herdr-fold/include-refused"
 
+# herdr's release server, of the Herdr app and its core, hc (HERDR_RELEASES_URL, hc's own name for it, another)
+HERDR_RELEASES=${HERDR_RELEASES_URL:-https://releases.herdr.dev}
+
+# older VERSION THAN — whether VERSION (x.y.z) is older than THAN; not for one that is no version
+older() {
+  python3 -c '
+import sys
+try:
+    have, need = (tuple(int(part) for part in v.split(".")[:3]) for v in sys.argv[1:])
+except ValueError:
+    sys.exit(1)
+sys.exit(0 if have < need else 1)' "$1" "$2"
+}
+
 # The Herdr app's core, hc (herdr-core): on PATH, else beside the app's command line
 hc_bin() {
   python3 "$DOT/lib/herdr_app.py" core

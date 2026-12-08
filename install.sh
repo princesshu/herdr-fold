@@ -41,12 +41,12 @@ started=${HERDR_FOLD_STARTED:-} update=${HERDR_FOLD_UPDATE:-}; unset HERDR_FOLD_
 [ "$started" = 1 ] || update=
 state="$HOME/.local/state/herdr-fold"
 this_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$DOT/herdr-plugin.toml" | head -n 1)
+earlier=$(cat "$state/version" 2>/dev/null)                   # the version installed here, if any recorded it
 if [ "$started" != 1 ]; then
   echo "$(t install.intro)"
   echo
   # installed here already: one question, the earlier choices or every question again
   if [ -f "$state/installed.txt" ] && interactive; then
-    earlier=$(cat "$state/version" 2>/dev/null)
     if [ -n "$earlier" ]; then echo "  $(t install.update_found "$earlier" "$this_version")"
     else echo "  $(t install.update_found_earlier "$this_version")"; fi
     ask "$(t install.update_ask)" y && update=1
@@ -149,10 +149,14 @@ app=$(python3 "$DOT/lib/herdr_app.py" cli)
 had=$(python3 "$DOT/src/parts.py" "$state" | xargs)
 parts=$(parts_of "${HERDR_FOLD_PARTS:-}")
 [ -n "$parts" ] || [ -z "${HERDR_FOLD_PARTS:-}" ] || warn "$(t install.parts_unknown "$HERDR_FOLD_PARTS")"
-if [ -z "$parts" ] && updating && [ -n "$had" ]; then parts=$had; fi
+# The question came with 0.3.0: an install from before it (older, or no version recorded) never answered it, so its
+# update asks it too, the Herdr app added to the default where it is on this Mac and was never said no to
+answered=; [ -n "$earlier" ] && ! older "$earlier" 0.3.0 && answered=1
+offered=; [ -n "$app" ] && ! grep -qxF declined:herdr-fold.app "$state/plugins.txt" 2>/dev/null && offered=1
+earlier_parts=; [ -n "$parts" ] || ! updating || [ -z "$had" ] || [ -z "$answered" ] || parts=$had earlier_parts=1
 if [ -z "$parts" ]; then
-  if [ -n "$had" ]; then default=$had
-  elif [ -n "$app" ] && ! grep -qxF declined:herdr-fold.app "$state/plugins.txt" 2>/dev/null; then default="tui app"
+  if [ -n "$had" ]; then default=$had; [ -n "$answered" ] || [ -z "$offered" ] || default="$had app"
+  elif [ -n "$offered" ]; then default="tui app"
   else default=tui; fi
   case $default in tui) number=1 ;; app) number=2 ;; *) number=3 ;; esac
   listed=0
@@ -201,7 +205,7 @@ else
 fi
 # The Herdr app, its part chosen and not on this Mac: its own installer (releases.herdr.dev: the app in ~/Applications,
 # herdr-app in ~/.local/bin), after a yes in a terminal; a no, or no terminal, names it for later and goes on
-APP_INSTALLER=https://releases.herdr.dev/app/install.sh
+APP_INSTALLER=$HERDR_RELEASES/app/install.sh
 if [ -z "$app" ] && of_parts app $parts; then
   warn "$(t install.app_missing)"
   if interactive && ask "$(t install.app_install_ask)" y; then
@@ -260,13 +264,7 @@ foreign_herdr() {
 }
 herdr_too_old() {
   local version; version=$("${HERDR_BIN_PATH:-herdr}" --version 2>/dev/null | awk '{ print $NF }')
-  [ -n "$version" ] && python3 -c '
-import sys
-try:
-    have, need = (tuple(int(part) for part in v.split(".")[:3]) for v in sys.argv[1:])
-except ValueError:
-    sys.exit(1)
-sys.exit(0 if have < need else 1)' "$version" "$HERDR_MIN"
+  [ -n "$version" ] && older "$version" "$HERDR_MIN"
 }
 # Ghostty finds a herdr not from Homebrew only in ~/.local/bin, elsewhere it is named (mise's by its shim, which
 # outlives a version's folder); Homebrew's, if there too, it finds first
@@ -603,10 +601,11 @@ if of_parts tui $parts; then
   fi
 fi
 # herdr-fold in the Herdr app (herdr's desktop app), its part chosen: its mod, layout and keys; a running app shows
-# the layout at once. An update of the TUI alone, the app on this Mac and never asked about: asked once
+# the layout at once. The TUI's earlier choice kept on an update, the app on this Mac and never asked about: asked once
 app_wanted() {
   of_parts app $parts && return 0
-  if [ -z "${HERDR_FOLD_PARTS:-}" ] && updating && ! grep -qxF declined:herdr-fold.app "$plugins" 2>/dev/null \
+  if [ -z "${HERDR_FOLD_PARTS:-}" ] && [ -n "$earlier_parts" ] \
+    && ! grep -qxF declined:herdr-fold.app "$plugins" 2>/dev/null \
     && ask "$(t install.app_ask)" y; then                     # HERDR_FOLD_PARTS answers it as it does the first
     parts="$parts app"; return 0
   fi
@@ -622,11 +621,11 @@ if [ -n "$app" ] && app_wanted; then
     note "$(t install.app_closing)"
     if python3 "$DOT/lib/herdr_app.py" close; then closed=1; else warn "$(t install.app_still_open)"; fi
   fi
-  python3 "$DOT/lib/herdr_app.py" install "$DOT" "$theme"; rc=$?
+  keys_kept=$(python3 "$DOT/lib/herdr_app.py" install "$DOT" "$theme" "$changed"); rc=$?
   case $rc in
-    0|3)
+    0|3|5)
       echo herdr-fold.app >> "$plugins.new"; ok "$(t install.app_done)"
-      [ $rc = 0 ] || warn "$(t install.app_keys_unread "$(shown "$app_home/keys.json")")"
+      [ $rc != 3 ] || warn "$(t install.app_keys_unread "$(shown "$app_home/keys.json")")"
       out=$("$app" check "$app_home/mods/herdr-fold" 2>&1) || warn "$(t install.app_check_failed "${out##*$'\n'}")"
       for editor in gpui-kit.d.ts herdr.d.ts jsconfig.json; do    # what the check writes for an editor beside it
         rm -f "$app_home/mods/herdr-fold/$editor"
@@ -636,7 +635,20 @@ if [ -n "$app" ] && app_wanted; then
     4) warn "$(t install.app_not_herdr_folds "$(shown "$app_home/mods/herdr-fold")")" ;;
     *) warn "$(t install.app_failed)" ;;
   esac
-  [ -z "$closed" ] || python3 "$DOT/lib/herdr_app.py" open || warn "$(t install.app_not_reopened)"
+  [ -z "$closed" ] || python3 "$DOT/lib/herdr_app.py" open || { warn "$(t install.app_not_reopened)"; closed=; }
+  # no keys.json (never started, or one without the app's own keys set aside): opened behind the installer, as after
+  # an update, it writes its own as it starts, which herdr-fold's then join; a file made before is taken for yours
+  if [ $rc = 5 ]; then
+    if { [ -n "$closed" ] || { ! "$app" status >/dev/null 2>&1 && python3 "$DOT/lib/herdr_app.py" open; }; } \
+      && keys_kept=$(loading "$(t install.app_first_start)" \
+                       python3 "$DOT/lib/herdr_app.py" keys "$DOT" "$changed"); then
+      ok "$(t install.app_keys_joined)"
+    else
+      note "$(t install.app_keys_later)"
+    fi
+  fi
+  # a keys.json set aside with keys of yours in it: they are back, and it is kept as a file you changed
+  [ -z "$keys_kept" ] || saved "$(t install.app_keys_kept "$(shown "$keys_kept")")"
 fi
 mv "$plugins.new" "$plugins"
 [ ${#linked[@]} = 0 ] || ok "$(t install.plugins "$(joined "${linked[@]}")")"

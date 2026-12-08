@@ -6,6 +6,52 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-08
+
+The whole environment `herdr-fold 0.7.0` and its plugins `herdr-fold.sidebar 0.7.0`, `herdr-fold.sessions-view 0.7.0`
+and `herdr-fold.spaces 0.7.0`, with herdr-fold's mod for herdr's desktop app.
+
+### Changed
+
+- Cmd + T opens a new tab of the space with a shell in both clients, as everywhere on macOS: in the TUI at once, no
+  name asked first, the sidebar and terminal beside it; in the Herdr app the app's own new tab, as >_. Cmd + Shift + ]
+  / Cmd + Shift + [ step to the next / previous tab in both, the app's own keys. Cmd + T and Cmd + R no longer step the
+  tabs, and Cmd + R is free; an update takes the old keys off the Herdr app's `keys.json`.
+- An issue an AI tool helped write is welcome: the issue forms and CONTRIBUTING.md no longer turn it away.
+
+### Fixed
+
+- An update from 0.3.0 or before closes the old chat column (a pane named `conversations`) in every tab, here and on
+  the connected machines, at the update and at herdr's next start; the right column takes back its width, and the chats
+  it archived stay archived.
+- An update of an install from before 0.3.0 asks which parts to install, the TUI, the Herdr app or both, even with its
+  earlier choices kept, the Herdr app added to the default where it is on the Mac; choosing it sets the app up without a
+  fresh install.
+- The installer's parts page shows the Herdr app's picture beside the TUI's.
+- A Windows machine joins the Herdr app: this Mac downloads its core's version's Windows build from herdr's releases,
+  checks it against the release's SHA-256, keeps that one version for the next machine, and sends it in plain commands,
+  where the core's own copy by scp failed (`scp: Connection closed`) on an SSH server with PowerShell as its shell; the
+  machine itself downloads and runs nothing for it, and nothing of the copy stays there.
+- A first install into a Herdr app that is not running shows herdr-fold's layout at the app's next start, where the app
+  opened its own layout; the app's welcome, whose Choose your panels offered only its own Files and Changes, stays
+  shut, every panel on.
+- The installer no longer makes the Herdr app's `keys.json` before the app's first start, which left the app without its
+  own keys (Cmd + W, Cmd + T, Cmd + C and Cmd + V in a terminal): an app never started opens behind the installer once,
+  and herdr-fold's keys join the ones it writes.
+- An update repairs a Herdr app whose `keys.json` an earlier installer made before the app's first start, which left it
+  without its own shortcuts (Cmd + Q, Cmd + W, Cmd + C and Cmd + V in a terminal): the file is set aside, the app writes
+  its own keys, and herdr-fold's and your own from it join them; a file with keys of yours is kept in `changed-<date>/`,
+  else nothing stays.
+- Nothing of 0.3.0 and before stays after an update: its chat files, and Tab Layout's and Workspaces' records with
+  their folders; the uninstaller takes those off too, and the Herdr app's set-aside keys and its core's Windows copy
+  with the app's part.
+- A chat is no longer named after an answer typed to a menu (`1`, `y`, `ok`): its next prompt names it, else its agent's
+  own title, else `Untitled`, in both clients and in Usage; such a chat stays listed.
+- The app: a chat keeps its own tab when herdr-fold reloads (an update), so its Claude never lands in, or marks, the
+  terminal tab in front.
+- The app's home row and a machine's New space there open another machine's space in that machine's home folder, not at
+  its root.
+
 ## [0.6.2] - 2026-12-07
 
 The whole environment `herdr-fold 0.6.2` and its plugins `herdr-fold.sidebar 0.6.2`, `herdr-fold.sessions-view 0.6.2`
@@ -768,7 +814,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.7.0
 [0.6.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.6.2
 [0.6.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.6.1
 [0.6.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.6.0

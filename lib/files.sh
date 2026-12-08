@@ -26,8 +26,8 @@ FOLD_PLUGIN_IDS="herdr-fold herdr-fold.sidebar herdr-fold.sessions-view herdr-fo
 RETIRED_PLUGIN_IDS="herdr-fold.workspaces herdr-fold.tab-layout"
 
 # drop_plugin_folders ID… — the empty folders herdr keeps of a plugin after `plugin unlink` (its config folder, its
-# state folder once nothing of the plugin's is left in it, Spaces' and AI Sessions' records gone first, the chat names
-# kept); nothing of a plugin herdr still lists, nothing when herdr cannot say what it has
+# state folder once nothing of the plugin's is left in it, the records of Spaces and of those it replaced, AI Sessions'
+# gone first, the chat names kept); nothing of a plugin herdr still lists, nothing when herdr cannot say what it has
 drop_plugin_folders() {
   local listed id state
   listed=$(herdr plugin list --json 2>/dev/null | python3 -c '
@@ -40,8 +40,8 @@ except (ValueError, KeyError, TypeError):
     grep -qxF "$id" <<< "$listed" && continue
     state="$HOME/.local/state/herdr/plugins/$id"
     case "$id" in
-      herdr-fold.spaces) rm -f "$state"/{spaces,focus,closed}.json "$state"/.{spaces,focus,closed}.json.*.tmp \
-        "$state/home.lock" ;;
+      herdr-fold.spaces|herdr-fold.workspaces|herdr-fold.tab-layout) rm -f "$state"/{spaces,focus,closed}.json \
+        "$state"/.{spaces,focus,closed}.json.*.tmp "$state"/{spaces,focus,closed}.json.lock "$state/home.lock" ;;
       herdr-fold.sessions-view) rm -f "$state"/{waits.json,clock.lock} "$state"/{names,waits}.json.lock \
         "$state"/.{names,waits}.json.*.tmp ;;
     esac

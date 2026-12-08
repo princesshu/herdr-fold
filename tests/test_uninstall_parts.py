@@ -66,12 +66,15 @@ class UninstallParts(PartsInstall, unittest.TestCase):
         self.write(CHAT, '{"context": 34}')
         self.write(TIME, '{"twelve": false}')
         self.write(LIMITS, '{"week": {"used": 16, "resets": 1794848400}, "at": 1794571200}')
+        self.write(".cache/herdr-fold/herdr-core/0.1.23/herdr-core-windows-x86_64.zip", "the Windows machines' core")
+        for old in ("conversations.json", "conversation-index.json"):         # 0.3.0's, herdr not started since
+            self.write(os.path.join(self.SIDEBAR, old), "{}")
         out = self.with_parts("both", "uninstall.sh")
         self.assertFalse(self.in_app("mods/herdr-fold/main.js"))
         for rel in (".config/ghostty/config", ".config/herdr-fold/statusline.py", ".cache/herdr-fold",
                     ".local/state/herdr-fold/installed.txt", ".local/state/herdr-fold/plugins.txt",
                     ".local/state/herdr-fold/update.json", ".local/state/herdr-fold/chat", TIME,
-                    ".local/state/herdr-fold/limits"):
+                    ".local/state/herdr-fold/limits", ".local/state/herdr-fold/app-keys-aside.json", self.SIDEBAR):
             with self.subTest(rel=rel):
                 self.assertFalse(self.there(rel))
         self.assertIn(catalog_text("uninstall.done"), out)

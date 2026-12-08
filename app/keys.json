@@ -29,8 +29,6 @@
     "cmd-9": "space.select:9",
     "cmd-down": "space.next",
     "cmd-up": "space.prev",
-    "cmd-t": "tab.next",
-    "cmd-r": "tab.prev",
     "cmd-d": "agent.next",
     "cmd-e": "agent.prev",
     "ctrl-b 1": "tab.select:1",

@@ -16,10 +16,3 @@ body:
     id: tried
     attributes:
       label: What you tried
-  - type: checkboxes
-    id: written
-    attributes:
-      label: Before you send it
-      options:
-        - label: I wrote this myself; no AI tool wrote it, and none is named as its author or co-author.
-          required: true

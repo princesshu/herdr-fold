@@ -49,7 +49,7 @@ step "$(t uninstall.step_herdr)"
 # runs then; asking a stopped one would start it) and it closes for the moment herdr-fold's shared values go (it holds
 # them and writes them back), then the mod, the layout and the keys go
 app_off() {
-  local app status closed=; app=$(python3 "$DOT/lib/herdr_app.py" cli)
+  local app status closed= kept; app=$(python3 "$DOT/lib/herdr_app.py" cli)
   if [ -n "$app" ] && status=$("$app" status 2>/dev/null); then
     grep -q '"layout": *"herdr-fold"' <<<"$status" && "$app" do layout.switch --name main >/dev/null 2>&1
     python3 "$DOT/lib/herdr_app.py" end-terminals
@@ -57,8 +57,10 @@ app_off() {
     if python3 "$DOT/lib/herdr_app.py" close; then closed=1
     else warn "$(t uninstall.app_still_open "$(shown "$(python3 "$DOT/lib/herdr_app.py" home)/shared.json")")"; fi
   fi
-  python3 "$DOT/lib/herdr_app.py" uninstall "$DOT" && ok "$(t uninstall.app_off)"
+  kept=$(python3 "$DOT/lib/herdr_app.py" uninstall "$DOT" "$changed") && ok "$(t uninstall.app_off)"
+  [ -z "$kept" ] || saved "$(t install.app_keys_kept "$(shown "$kept")")"
   rm -rf "$state/chat"                  # its chats' own files: what Claude waits on, the answers, the bar's numbers
+  rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/herdr-fold/herdr-core"      # the Windows machines' core, kept once checked
   [ -z "$closed" ] || python3 "$DOT/lib/herdr_app.py" open || warn "$(t uninstall.app_not_reopened)"
 }
 # the plugins and integrations first: a running herdr then calls nothing that is about to go. A plugin herdr no longer
@@ -172,7 +174,8 @@ sidebar_state="$HOME/.local/state/herdr/plugins/herdr-fold.sidebar"
   "$sidebar_state/dock.json.lock" "$sidebar_state/panels.json.lock"
 [ -z "$last" ] || rm -f "$sidebar_state/settings.json" "$sidebar_state/chats.json" \
   "$sidebar_state/chat-index.json" "$sidebar_state/settings.json.lock" "$sidebar_state/chats.json.lock" \
-  "$sidebar_state/chat-index.json.lock" "$sidebar_state"/.*.tmp              # .*.tmp: a write cut short
+  "$sidebar_state/chat-index.json.lock" "$sidebar_state"/.*.tmp \
+  "$sidebar_state"/{conversations,conversation-index}.json     # .*.tmp: a write cut short; 0.3.0's chats, not yet gone
 rmdir "$sidebar_state" 2>/dev/null                                  # only when nothing else is in it
 # the empty folders herdr keeps of the plugins taken off above (the chat names stay); with the last part, the whole
 # environment's marks once it is off (left on, it would offer the installer again on herdr's start)
