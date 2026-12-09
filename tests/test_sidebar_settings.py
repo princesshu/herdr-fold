@@ -59,6 +59,11 @@ class Popup(unittest.TestCase):
         patch = mock.patch.object(settings.update, "check", check)
         patch.start()
         self.addCleanup(patch.stop)
+        when = settings.when                     # today stays NOON's day, a run that passes midnight as well
+        today = mock.patch.object(settings, "when",
+                                  lambda seconds, now=None: when(seconds, NOON if now is None else now))
+        today.start()
+        self.addCleanup(today.stop)
         app = settings.Settings(FakeTerminal(WIDE, HIGH), self.herdr, self.state, clock=clock,
                                 context={"workspace_id": "w1", "tab_id": "w1:t1", "focused_pane_id": "w1:p2",
                                          "workspace_cwd": self.tmp})
