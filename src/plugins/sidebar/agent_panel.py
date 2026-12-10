@@ -286,13 +286,14 @@ class Agent(Family):
                 state = statefile.folder()
                 tokens.index(state, home)
                 cost = costs.costs(state, agent, talk, agents)
-            return graph.graph(agent, root, home, talk, cost)
-
-        def then(made):
+            made = graph.graph(agent, root, home, talk, cost)
             twelve = usage.twelve_hours(home)
-            self.host.note = None if made else NO_GRAPH
-            if made:
-                self.host.open_preview(preview.graph_spec(made, lambda run: tree_rows(made, run, twelve)), root)
+            return made and preview.graph_spec(made, lambda run: tree_rows(made, run, twelve))
+
+        def then(spec):                 # the tree is made on the job's thread: a failure there is the error line
+            self.host.note = None if spec else NO_GRAPH
+            if spec:
+                self.host.open_preview(spec, root)
 
         self.host.job("graph", work, then)
 

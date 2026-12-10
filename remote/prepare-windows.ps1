@@ -292,8 +292,8 @@ elseif (Test-Command starship) { Line have starship }
 else {
     try {
         Get-Verified `
-            'https://github.com/starship/starship/releases/download/v1.27.0/starship-x86_64-pc-windows-msvc.zip' `
-            (Join-Path $Tmp 'ss.zip') '7764F861805376AF2812DD78C84FADC16B714CF3F346BAED9B597BFDA8484403'
+            'https://github.com/starship/starship/releases/download/v1.28.0/starship-x86_64-pc-windows-msvc.zip' `
+            (Join-Path $Tmp 'ss.zip') '072C2829E53D009B32BFA11A176900C2E7EE8348245BCC5B48E4F283519BE227'
         Expand-Exe (Join-Path $Tmp 'ss.zip') 'starship.exe'
         Line ok starship
     }

@@ -16,33 +16,16 @@ import unittest
 
 from support import PACKAGE, PNG_SIGNATURE, font_names, is_font, is_webp, publishable_files, set_env
 
+sys.path.insert(0, os.path.join(PACKAGE, "tools"))
+import private_data  # noqa: E402
+
 PRIVATE_WORDS = os.path.join(os.path.expanduser("~"), ".config", "herdr-fold", "private-words.txt")
 
-EMAIL = re.compile(r"\b([A-Za-z0-9._%+-]+)@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})\b")
-EMAIL_DOMAINS_OK = ("example.com", "example.org", "example.net", "tail0000.ts.net")
-IPV4 = re.compile(r"(?<![\w.])(\d{1,3}(?:\.\d{1,3}){3})(?![\w.])")
-# documentation ranges, loopback, and a small placeholder range for Tailscale; every other Tailscale address (the
-# 100.64/10 block) and home network address is caught
-IPV4_OK = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "100.115.92.0/23",
-                                             "127.0.0.0/8", "0.0.0.0/32")]
 TAILSCALE = shutil.which("tailscale") or "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 TAILNET_ID = re.compile(r"\btail[0-9a-f]{4,}\b")
 TS_NET = re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.ts\.net\b")
-# a home folder: under /Users, /home or C:\\Users, in the name of Claude's project folder, and the tilde-user form
-HOME_PATH = re.compile(r"/Us" r"ers/([^/\s'\"`<>]+)|/ho" r"me/([^/\s'\"`<>]+)"
-                       r"|[A-Za-z]:(?:\\\\|\\|/)Users(?:\\\\|\\|/)([^\\/\s'\"`<>]+)"
-                       r"|(?<![A-Za-z0-9])-Us" r"ers-([A-Za-z0-9_.]+)|(?<![\w~])~([A-Za-z_][\w.-]*)(?=/)")
 # a user's own temporary folder on a Mac: its path is the same for no one else
 TEMP_PATH = re.compile(r"/var/fol" r"ders/[^/\s]+/[^/\s]+")
-IPV6 = re.compile(r"(?<![\w:.])([0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7})(?![\w:])")
-# the documentation range, loopback and unspecified
-IPV6_OK = [ipaddress.ip_network(n) for n in ("2001:db8::/32", "::1/128", "::/128")]
-MAC = re.compile(r"(?<![0-9A-Fa-f:-])((?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2})(?![0-9A-Fa-f:-])")
-MAC_OK = re.compile(r"00:00:5e:00:53:[0-9a-f]{2}|00:00:00:00:00:00")         # RFC 7042's documentation addresses
-HOME_NAMES_OK = {"dev", "a", "a_b", "you", "x", "Shared", "Test"}
-SECRET = re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}"
-                    r"|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}"
-                    r"|-----BEGIN [A-Z ]*PRIVATE KEY")
 SESSION = re.compile(r"/private/tmp/cla" r"ude|claude-\d{3}/|/scratch" r"pad/")
 # AI attribution of any kind: a co-author or assisted-by trailer, a "generated with" or "created by" line, an AI session
 # link or mark (the commit messages Claude or Codex writes for the sidebar are a feature, not a credit)
@@ -153,49 +136,17 @@ def tailnet():
         return tailnet_from({})
 
 
-def allowed_email(local, domain):
-    domain = domain.lower()
-    if (local, domain) == ("git", "github.com"):           # ssh remote syntax, not a mailbox
-        return True
-    if domain == "users.noreply.github.com":                # no mailbox: a GitHub login, public on every commit
-        return True
-    return domain.endswith(".example") or any(domain == ok or domain.endswith("." + ok) for ok in EMAIL_DOMAINS_OK)
-
-
 def findings(text, words=(), names=(), addresses=()):
     """(line number, category) for everything personal in TEXT; a private word or a tailnet name is named by its place
     in its list, never by itself."""
     found = []
     for n, line in enumerate(text.splitlines(), 1):
-        found += [(n, "e-mail address") for m in EMAIL.finditer(line) if not allowed_email(m.group(1), m.group(2))]
-        for m in IPV4.finditer(line):
-            try:
-                ip = ipaddress.ip_address(m.group(1))
-            except ValueError:
-                continue
-            if m.group(1) in addresses:
-                found.append((n, "tailnet address"))
-            elif not any(ip in net for net in IPV4_OK):
-                found.append((n, "IP address"))
-        for m in IPV6.finditer(line):
-            if sum(1 for group in m.group(1).split(":") if group) < 3:      # ::1, a slice [::2], a::b
-                continue
-            try:
-                ip = ipaddress.IPv6Address(m.group(1))
-            except ValueError:
-                continue
-            if not any(ip in net for net in IPV6_OK) and m.group(1).lower() not in addresses:
-                found.append((n, "IP address"))
-        found += [(n, "MAC address") for m in MAC.finditer(line)
-                  if not MAC_OK.fullmatch(m.group(1).lower().replace("-", ":"))]
+        found += [(n, kind) for kind, _ in private_data.emails(line) + private_data.ips(line, addresses)
+                  + private_data.macs(line)]
         found += [(n, "temporary folder path") for _ in TEMP_PATH.finditer(line)]
         found += [(n, "Tailscale name") for m in TAILNET_ID.finditer(line) if m.group(0) != "tail0000"]
         found += [(n, "Tailscale name") for m in TS_NET.finditer(line) if not m.group(0).endswith("tail0000.ts.net")]
-        for m in HOME_PATH.finditer(line):
-            if next(g for g in m.groups() if g is not None) not in HOME_NAMES_OK:
-                found.append((n, "home folder path"))
-        if SECRET.search(line):
-            found.append((n, "secret"))
+        found += [(n, kind) for kind, _ in private_data.homes(line) + private_data.secrets(line)]
         if SESSION.search(line):
             found.append((n, "temporary session path"))
         if ATTRIBUTION.search(line):

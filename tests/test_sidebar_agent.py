@@ -1018,6 +1018,15 @@ class Usage(unittest.TestCase):
         self.assertIsNone(self.press("U"))
 
 
+OFFERED = ["fal", "ElevenLabs", "FLUX", "Runway", "Figma"]      # the services core offers to add, after its two ways
+
+
+def add_by_url(view):
+    """Connectors' form opened as a person does it: More's Add a connector…, then the way By URL…."""
+    view.menu_pick("Add a connector…")
+    return view.pick("By URL…")
+
+
 def wired(ran=False):
     """lumen-api's graph as agent-graph.html draws it, in core's shape (graph.py's node() and edge()); RAN: with what
     usage.html's chat ran laid in, as core's run() does."""
@@ -1158,6 +1167,13 @@ class Tree(unittest.TestCase):
                          ["1 api-routes → 2 Read · Edit · Write →", "  3 Bash → 4 code-reviewer → 5 github"])
         path = layers.tree_rows(wired(True), True)[1]
         self.assertEqual(path[:3], [("1", "accent"), (" api-routes", None), (" → ", "dim")])
+
+    def test_a_subagent_that_ran_with_no_cost_yet_has_its_lines_without_a_cost(self):
+        made = wired(True)                              # the chat's cost is not indexed yet: no state on its properties
+        made["nodes"][7]["run"]["properties"]["state"] = None
+        lines = layers.tree(made, True)
+        self.assertFalse([line for line in lines if "0.42" in line])
+        self.assertTrue([line for line in lines if line.lstrip().startswith("Started")], lines)
 
     def test_a_chat_with_no_costs_yet_is_its_path_and_calls(self):
         made = wired(True)
@@ -1617,31 +1633,50 @@ class Connectors(unittest.TestCase):
         y, start = self.at(canvas, "Connectors")
         x = text(canvas, y).index("+", start)
         self.assertIsNone(self.view.handle(Mouse("press", x, y, 0)))
-        offered = [f"Add {name}…" for name in ("fal", "ElevenLabs", "FLUX", "Runway", "Figma")]
-        self.assertEqual(self.view.menu.menu.choices, ["Add from claude.ai…", "Add by URL…", *offered])
-        self.assertEqual(self.view.menu.y, y + 1)                               # under the head, the + in view
-        self.assertEqual(self.view.pick("Add from claude.ai…"), Action("open_url", (connectors.CLAUDE_AI,)))
+        self.assertEqual(self.view.menu.menu.choices, ["From claude.ai…", "By URL…", *OFFERED])
+        popup = self.view.menu                                                  # under the head, the + in view
+        self.assertEqual((popup.y, popup.x), (None, None))
+        self.assertEqual(self.view.plus[0], y + 1)
+        self.assertEqual(self.view.pick("From claude.ai…"), Action("open_url", (connectors.CLAUDE_AI,)))
         self.view.handle(Mouse("press", x, y, 0))
-        self.assertIsNone(self.view.pick("Add by URL…"))
-        self.assertTrue(self.view.form and self.view.editing)                   # More's line, done the same
+        self.assertIsNone(self.view.pick("By URL…"))
+        self.assertTrue(self.view.form and self.view.editing)
+
+    def test_the_ways_walk_with_the_keys_from_a_or_more_and_codexs_single_way_opens_its_form_at_once(self):
+        self.view.set(metered())
+        self.assertIsNone(self.press("a"))
+        self.assertEqual(self.view.menu.menu.choices[:2], ["From claude.ai…", "By URL…"])
+        self.draw()
+        self.press("down")
+        self.press("esc")
+        self.assertIsNone(self.view.menu)
+        self.press("a")
+        self.press("down")
+        self.assertIsNone(self.press("enter"))
+        self.assertEqual(self.view.form["at"], "name")
+        single = layers.Layers(icons=True)
+        single.set({**lumen(), "agent": "codex", "connect": {"add": {**A.connecting("codex", "/w")["add"],
+                                                                     "menu": [{"id": "url", "label": "By URL…",
+                                                                               "url": None}]}}})
+        single.handle(Key("char", "a"))
+        self.assertTrue(single.form and not single.menu)
 
     def test_the_more_menu_opens_usage_runs_and_the_graph_adds_a_connector_two_ways_and_reads_again(self):
         self.view.set(metered())
         lines = self.view.menu_lines()
-        offered = [f"Add {name}…" for name in ("fal", "ElevenLabs", "FLUX", "Runway", "Figma")]
-        self.assertEqual(lines, ["Open Usage", "Open Runs", "Show graph", "Add from claude.ai…", "Add by URL…",
-                                 *offered, "Refresh"])
-        self.assertEqual([getattr(line, "key", None) for line in lines], ["U", "r", "g", None, "a"] + [None] * 6)
+        self.assertEqual(lines, ["Open Usage", "Open Runs", "Show graph", "Add a connector…", "Refresh"])
+        self.assertEqual([getattr(line, "key", None) for line in lines], ["U", "r", "g", "a", None])
         self.assertEqual(self.view.menu_pick("Open Usage"), Action("open_usage", ()))
         self.assertEqual(self.view.menu_pick("Open Runs"), Action("open_runs", ()))
         self.assertEqual(self.view.menu_pick("Show graph"), Action("show_graph", ()))
-        self.assertEqual(self.view.menu_pick("Add from claude.ai…"), Action("open_url", (connectors.CLAUDE_AI,)))
         self.assertEqual(self.view.menu_pick("Refresh"), Action("refresh_agent", ()))
-        self.assertIsNone(self.view.menu_pick("Add by URL…"))
+        self.assertIsNone(self.view.menu_pick("Add a connector…"))
+        self.assertEqual(self.view.pick("From claude.ai…"), Action("open_url", (connectors.CLAUDE_AI,)))
+        self.assertIsNone(add_by_url(self.view))
         self.assertTrue(self.view.form and self.view.editing)
         codex = layers.Layers(icons=True)
         codex.set({**lumen(), "agent": "codex", "connect": A.connecting("codex", "/work/lumen-api")})
-        self.assertEqual(codex.menu_lines(), ["Open Runs", "Show graph", "Add by URL…", *offered, "Refresh"])
+        self.assertEqual(codex.menu_lines(), ["Open Runs", "Show graph", "Add a connector…", "Refresh"])
         # OpenCode: its setup read, no graph drawn of it, nothing added to it from here
         opencode = layers.Layers(icons=True)
         opencode.set({**lumen(), "agent": "opencode", "connect": A.connecting("opencode", "/work/lumen-api")})
@@ -1660,7 +1695,8 @@ class Connectors(unittest.TestCase):
     def test_an_offered_service_fills_the_form_the_keys_on_add(self):
         # its maker's hosted MCP: Connect signs in to it in the browser once it is added, never a key
         self.view.set(metered())
-        self.assertIsNone(self.view.menu_pick("Add ElevenLabs…"))
+        self.view.menu_pick("Add a connector…")
+        self.assertIsNone(self.view.pick("ElevenLabs"))
         form = self.view.form
         self.assertEqual((form["name"].text, form["url"].text, form["at"]),
                          ("elevenlabs", "https://api.elevenlabs.io/v1/mcp", "add"))
@@ -1669,14 +1705,15 @@ class Connectors(unittest.TestCase):
 
     def test_a_opens_the_form_from_the_keys_where_a_connector_can_be_added(self):
         self.press("a")
-        self.assertEqual((bool(self.view.form), self.view.chosen), (True, ("section", "connectors")))
+        self.assertEqual((bool(self.view.menu), self.view.chosen), (True, ("section", "connectors")))
+        self.press("esc")
         self.press("esc")
         self.view.set({**lumen(), "agents": MACHINE, "empty": MACHINE[2]["empty"]})      # no setup: nothing to add to
         self.press("a")
         self.assertIsNone(self.view.form)
 
     def test_the_form_lies_under_connectors_head_and_the_keys_walk_it(self):
-        self.view.menu_pick("Add by URL…")
+        add_by_url(self.view)
         self.type("dropbox")
         self.press("tab")
         self.type("https://mcp.dropbox.com/mcp")
@@ -1704,7 +1741,7 @@ class Connectors(unittest.TestCase):
         self.assertEqual((self.view.form, self.view.editing), (None, False))
 
     def test_enter_in_a_field_adds_esc_leaves_and_a_refused_field_says_why_with_the_keys_back_in_it(self):
-        self.view.menu_pick("Add by URL…")
+        add_by_url(self.view)
         self.type("my box")
         self.assertEqual(self.press("enter"), Action("add_connector", ("my box", "", "local")))
         self.press("tab")
@@ -1720,13 +1757,13 @@ class Connectors(unittest.TestCase):
 
     def test_codex_adds_by_its_address_alone_for_every_folder(self):
         self.view.set({**lumen(), "agent": "codex", "connect": A.connecting("codex", "/work/lumen-api")})
-        self.view.menu_pick("Add by URL…")
+        add_by_url(self.view)
         self.type("figma")
         self.assertNotIn("For", "\n".join(self.under(self.draw(), "Connectors", 5)))
         self.assertEqual(self.press("enter"), Action("add_connector", ("figma", "", None)))
 
     def test_a_click_in_the_form_puts_the_keys_there_and_presses_its_buttons(self):
-        self.view.menu_pick("Add by URL…")
+        add_by_url(self.view)
         canvas = self.draw()
         y, x = self.at(canvas, "All projects")
         self.view.handle(Mouse("press", x, y, 0))
@@ -1868,7 +1905,7 @@ class Commands(unittest.TestCase):
     def test_a_refused_form_runs_nothing_and_says_which_field(self):
         app, ran = self.started(), []
         view = app.views["agent"]
-        view.menu_pick("Add by URL…")
+        add_by_url(view)
         with mock.patch.object(agent_setup, "run", lambda *args, **more: ran.append(args) or (0, "", "")):
             app.act(Action("add_connector", ("my box", "https://mcp.box.com", "local")), "agent")
             self.settle(app)
@@ -1878,7 +1915,7 @@ class Commands(unittest.TestCase):
     def test_add_runs_the_agents_own_command_chooses_the_new_row_and_connects_where_it_must(self):
         app, ran = self.started(), []
         view = app.views["agent"]
-        view.menu_pick("Add by URL…")
+        add_by_url(view)
         with mock.patch.object(agent_setup, "run", lambda argv, cwd=None, timeout=None, read=True: (
                 ran.append((argv, cwd)), (0, "Added HTTP MCP server dropbox", ""))[1]), \
                 mock.patch.object(agent_state, "check", lambda folder, name: {"state": agent_setup.SIGN_IN,
@@ -1893,7 +1930,7 @@ class Commands(unittest.TestCase):
     def test_what_the_agent_says_of_a_failed_add_stays_in_the_form(self):
         app = self.started()
         view = app.views["agent"]
-        view.menu_pick("Add by URL…")
+        add_by_url(view)
         with mock.patch.object(agent_setup, "run", lambda *args, **more: (
                 1, "MCP server sentry already exists in local config\n", "")):
             app.act(Action("add_connector", ("sentry", "https://mcp.sentry.dev/mcp", "local")), "agent")
@@ -1912,12 +1949,13 @@ class Commands(unittest.TestCase):
     def test_more_lists_the_agent_views_own_lines_first_while_it_shows(self):
         app = self.started()
         app.open_menu(0, 0)
-        self.assertEqual(app.menu[0].choices[:12], ["Open Usage", "Open Runs", "Show graph", "Add from claude.ai…",
-                                                    "Add by URL…", "Add fal…", "Add ElevenLabs…", "Add FLUX…",
-                                                    "Add Runway…", "Add Figma…", "Refresh", None])
-        for _ in range(4):
+        self.assertEqual(app.menu[0].choices[:6], ["Open Usage", "Open Runs", "Show graph", "Add a connector…",
+                                                   "Refresh", None])
+        for _ in range(3):
             app.handle(Key("down"))
         app.handle(Key("enter"))
+        app.handle(Key("down"))
+        app.handle(Key("enter"))                        # the ways under Connectors' +: By URL…
         self.assertTrue(app.views["agent"].form)
         app.show("files")
         app.open_menu(0, 0)

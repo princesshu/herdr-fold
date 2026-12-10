@@ -6,6 +6,12 @@ herdr-fold is made and maintained by [princesshu](https://github.com/princesshu)
 
 A security issue goes in a private report, not in an issue: see [Security](SECURITY.md).
 
+If an issue or comment holds private data (a key or token, an e-mail address, an IP or MAC address, a home folder
+path with your name), a robot (`.github/workflows/issue-guard.yml`) answers within a minute: it names the kinds and
+where, never the data, labels the issue `private-data` and closes it, or hides the comment. Edit the data out (or open
+a new issue without it) and the issue opens again by itself; revoke a key or token, as it was public for a moment. The
+old text stays in the edit history until the maintainer removes it.
+
 ## Running the tests
 
 ```bash

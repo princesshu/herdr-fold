@@ -205,11 +205,11 @@ app: − level + at the status row's start, `+` `-` `0` `1`, Ctrl + wheel, a dra
 ([its keys](keybindings.md#panes-and-tabs)).
 
 More at the row's end (or a right click on the row) lists the shown view's own lines first (the Agent view's Open Usage,
-Open Runs, Show graph, its ways to add a connector and Refresh; the open Chats list's Show archived), then the views and
-Chats, each with a ✓ while on the row, as Adobe's Window menu: one unchecked leaves the row and the rail in every tab
-(Chats its list too), and a check or its key brings it back (Cmd + Shift + R Chats, with its list open); one view always
-stays, Chats never counting as it. Below them it closes or shows back the tab's terminal and offers Restore panels while
-a pane is closed. Last, herdr-fold's own windows: Waiting for you… (on every machine) opens [Waiting for
+Open Runs, Show graph, Add a connector (Connectors' +) and Refresh; the open Chats list's Show archived), then the views
+and Chats, each with a ✓ while on the row, as Adobe's Window menu: one unchecked leaves the row and the rail in every
+tab (Chats its list too), and a check or its key brings it back (Cmd + Shift + R Chats, with its list open); one view
+always stays, Chats never counting as it. Below them it closes or shows back the tab's terminal and offers Restore
+panels while a pane is closed. Last, herdr-fold's own windows: Waiting for you… (on every machine) opens [Waiting for
 you](#waiting-for-you); on this Mac, Machines… opens [the Machines view](#the-machines-view), Machines graph its tree in
 the preview tab; and Settings… herdr-fold's own Settings in herdr's popup, as the Herdr app's: its sections in a list at
 the left, General, Notifications and About (↑ ↓ or a click), the chosen one beside it, in a window of one size; it opens

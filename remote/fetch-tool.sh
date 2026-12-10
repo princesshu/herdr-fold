@@ -3,14 +3,14 @@
 # only if its SHA-256 matches the release's own published checksum (copied here). Exit status 1: nothing was installed.
 #   bash fetch-tool.sh starship <platform> <folder>     e.g. starship x86_64-unknown-linux-musl ~/.local/bin
 set -u
-STARSHIP_VERSION=v1.27.0
+STARSHIP_VERSION=v1.28.0
 
 sha_for() {  # sha_for <release asset>: its SHA-256, from the release's checksum files
   case "$1" in
-    starship-x86_64-unknown-linux-musl.tar.gz)  echo 10c8eb4cb3b761d9bf59ea828444c2dab36c900b7d69a69e08814b286969df89 ;;
-    starship-aarch64-unknown-linux-musl.tar.gz) echo 341f5cbf24699fa0b27ec88965ad25f862ea09e15d35a543fd6ffdff1d2aa00d ;;
-    starship-aarch64-apple-darwin.tar.gz)       echo 5362da8cb2928f98f3ce0ffda697cf0f8de70081db000dae316d6d3a404f6cf0 ;;
-    starship-x86_64-apple-darwin.tar.gz)        echo 344e4d38787e0aa86dd522ae5462e6fb6da1227691f81a79ffed480a4563ccb3 ;;
+    starship-x86_64-unknown-linux-musl.tar.gz)  echo fbb1a6b10f148b0cc7a174601430d0f29b80df2a115f2ab2cfc3b1c744df0e04 ;;
+    starship-aarch64-unknown-linux-musl.tar.gz) echo d29296faadd11db877086492dca0a3e8bb042ddaf9c3501323102a35ea20a499 ;;
+    starship-aarch64-apple-darwin.tar.gz)       echo 216b41285a4e07ba8029ecc3e084f7c695186c274f4ae157d8787de25d93498e ;;
+    starship-x86_64-apple-darwin.tar.gz)        echo bd4eca9c15938f848002e8c87b33d5a6eb15d4126e20049482bbd1186623a55c ;;
   esac
 }
 sha256_of() {

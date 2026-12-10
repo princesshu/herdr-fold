@@ -250,11 +250,12 @@ in its own words, and nothing is written.
 
 ### Adding a connector
 
-A connector is added from Connectors' + (the TUI: also More's `Add from claude.ai…` and `Add by URL…`, or `a`). `From
+A connector is added from Connectors' + (the TUI: also `a` or More's `Add a connector…`, one line for the same list of
+ways, ↑ ↓ Enter, Esc; Codex's one way opens its form at once). `From
 claude.ai…` opens claude.ai's connectors page. `By URL…` is a form: Name (letters, digits, `-`, `_`), URL (https, or
 http to this machine) and, for Claude, For: this folder (Claude's `local` scope) or `All projects` (`user`). `Add and
-connect` runs the agent's own `mcp add`. Codex adds for every folder. Under them, by name and logo (the TUI: `Add
-fal…`), the media services and Figma not added yet: each fills the form with its maker's hosted MCP, signed in to in the
+connect` runs the agent's own `mcp add`. Codex adds for every folder. Under them, by name and logo (the TUI: by
+name), the media services and Figma not added yet: each fills the form with its maker's hosted MCP, signed in to in the
 browser by Connect, never a key (fal `https://mcp.fal.ai/mcp-relay`, ElevenLabs `https://api.elevenlabs.io/v1/mcp`, FLUX
 `https://mcp.bfl.ai`, Runway `https://mcp.runwayml.com/mcp`, Figma `https://mcp.figma.com/mcp`).
 

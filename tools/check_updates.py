@@ -47,7 +47,7 @@ def lines(fetch):
     pin = pinned_starship()
     if version(starship) > version(pin):
         yield (f"{'starship':<12}{pin} pinned, {starship} out: put {starship} and its checksums (the release's .sha256 "
-               "files) in remote/fetch-tool.sh, then update a machine"), True
+               "files) in remote/fetch-tool.sh and remote/prepare-windows.ps1, then update a machine"), True
     else:
         yield f"{'starship':<12}{pin}: up to date", False
     if version(herdr) > version(HERDR):

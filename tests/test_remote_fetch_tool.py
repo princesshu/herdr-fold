@@ -3,6 +3,7 @@ checksum; a tampered or broken download never does. curl is a fake that writes t
 """
 import io
 import os
+import re
 import shutil
 import subprocess
 import tarfile
@@ -42,8 +43,9 @@ class FetchTool(unittest.TestCase):
             tar.addfile(program, io.BytesIO(b"#!/bin/sh\n"))
         self.env["CURL_ASSET"] = asset
         mv_log = os.path.join(self.tmp, "mv-calls")
-        stubs(self.fakes, {"sha256sum": "#!/bin/sh\n"
-                                        "echo 10c8eb4cb3b761d9bf59ea828444c2dab36c900b7d69a69e08814b286969df89\n",
+        with open(SCRIPT, encoding="utf-8") as f:                         # the pinned sum, read from the script
+            pinned = re.search(r"starship-x86_64-unknown-linux-musl\.tar\.gz\)\s+echo (\w+)", f.read()).group(1)
+        stubs(self.fakes, {"sha256sum": f"#!/bin/sh\necho {pinned}\n",
                            "mv": '#!/bin/sh\nfor a; do from=$to; to=$a; done\n'
                                  'printf "%s|%s\\n" "$from" "$to" >> "$MV_LOG"\n'
                                  'exec /bin/mv "$@"\n'})                    # the last two: from, to
@@ -65,8 +67,15 @@ class FetchTool(unittest.TestCase):
         self.fetch("starship", "x86_64-unknown-linux-musl")
         with open(self.log) as f:
             call = f.read()
-        self.assertIn("/releases/download/v1.27.0/starship-x86_64-unknown-linux-musl.tar.gz", call)
+        self.assertIn("/releases/download/v1.28.0/starship-x86_64-unknown-linux-musl.tar.gz", call)
         self.assertNotIn("latest", call)
+
+    def test_a_windows_machine_gets_the_same_starship_release(self):
+        # prepare-windows.ps1 downloads its own build: the one release fetch-tool.sh pins, so both move together
+        with open(SCRIPT, encoding="utf-8") as f:
+            pin = re.search(r"^STARSHIP_VERSION=(\S+)$", f.read(), re.M).group(1)
+        with open(os.path.join(os.path.dirname(SCRIPT), "prepare-windows.ps1"), encoding="utf-8") as f:
+            self.assertEqual(re.findall(r"starship/releases/download/([^/]+)/", f.read()), [pin])
 
     def test_an_unknown_platform_downloads_nothing(self):
         done = self.fetch("starship", "plan9-mips")

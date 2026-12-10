@@ -1,0 +1,30 @@
+# Bounces an issue or comment that holds private data (keys, e-mail, IP or MAC addresses, home paths) back to its
+# author with the workflow's own token (tools/issue_guard.py). The text is read from the event file only, never put
+# into a command; nothing is deleted.
+name: Issue guard
+
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: issue-guard-${{ github.event.issue.number }}
+
+jobs:
+  guard:
+    if: ${{ !endsWith(github.actor, '[bot]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/issue_guard.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

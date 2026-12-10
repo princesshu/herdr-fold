@@ -307,7 +307,7 @@ class Rules(Home):
         self.assertEqual(self.kept(self.project)["permissions"]["ask"], ["Bash(curl:*)", "Bash(npm run test:*)"])
         self.assertIsNone(self.view.edit)
 
-    def test_the_heads_plus_opens_the_same_form_and_a_elsewhere_still_adds_a_connector(self):
+    def test_the_heads_plus_opens_the_same_form_and_a_elsewhere_opens_the_ways_to_add_a_connector(self):
         canvas = self.draw()
         y = self.at(canvas, "Permissions")[0]
         self.assertTrue(text(canvas, y).rstrip().endswith("1 deny  +"))
@@ -316,7 +316,7 @@ class Rules(Home):
         self.press("esc")
         self.choose(("section", "connectors"))
         self.press("a")
-        self.assertTrue(self.view.form)
+        self.assertTrue(self.view.menu)
 
     def test_a_rule_is_changed_and_moved_between_layers_as_two_changes(self):
         self.choose(PYTEST)

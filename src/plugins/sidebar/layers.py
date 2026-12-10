@@ -38,13 +38,7 @@ PLUS = "+"
 PLUGIN = "Plugin"             # where a plugin's subagent is from (core's origin()): it turns off with its plugin
 # More's lines while this view shows (connectors.html's ⋯ menu), a key at the right of those it has
 OPEN_USAGE, SHOW_GRAPH, REFRESH = Keyed("Open Usage", USAGE_KEY), Keyed("Show graph", GRAPH_KEY), "Refresh"
-OPEN_RUNS = Keyed("Open Runs", RUNS_KEY)
-WAYS = {"claude-ai": "Add from claude.ai…", "url": Keyed("Add by URL…", ADD_KEY)}
-
-
-def way_line(way):
-    """A way to add a connector as More's line says it: claude.ai's, by URL, an offered service by its name."""
-    return WAYS.get(way["id"]) or f"Add {way['label']}…"
+OPEN_RUNS, ADD_CONNECTOR = Keyed("Open Runs", RUNS_KEY), Keyed("Add a connector…", ADD_KEY)
 USAGE_BUTTON = {"id": "usage", "label": "Open Usage"}   # a Usage row's one action
 CONNECTORS = "connectors"     # the section a connector is added in
 MARKS = {"bad": ("✕", "deleted"), "warn": ("●", "modified"), "ok": ("●", "added")}     # the one mark column
@@ -391,8 +385,9 @@ def ran_rows(graph, twelve, cells):
         if not shown:
             continue
         said = clock_said(node["run"]["started"], twelve)
-        lines = [["Cost", shown["state"]["text"], None]] * bool(shown.get("state")) + [
-            line for line in shown["lines"] if line[0] != "Model"]
+        state = shown.get("state")                      # none while the chat has no cost yet (a subagent it ran)
+        lines = [["Cost", state["text"], None]] if state else []
+        lines += [line for line in shown["lines"] if line[0] != "Model"]
         label = max([width(one[0]) for one in lines] or [0])
         rows += [[], [(node["title"], "bold")] + [(f"  {node['run']['sub']}", "dim")] * (node is not agent
                                                                                     and bool(node["run"]["sub"]))]
@@ -486,6 +481,7 @@ class Layers:
         self.cut = {}                         # a row cut short in the last draw: its words whole, for its tip
         self.looking = None                   # a not-installed agent picked in the list: how it is installed, shown
         self.head_y = 0                       # the head's row as last drawn: its list opens under it
+        self.plus = None                      # the cell under Connectors' + as last drawn: its ways open there
         self.signing = set()                  # the servers their agent signs in to now (the family's)
         self.form = None                      # "Add by URL": {"name", "url": fields, "scope", "at": the keys', "error"}
         self.wanted = None                    # a row to choose once it is read: a server added a moment ago
@@ -834,7 +830,7 @@ class Layers:
     def draw(self, canvas, top, height, roomy):
         """The head from row TOP (its rows head()'s), then the lines from self.top in the rows left, the chosen item's
         lines in view while it follows the keys; its menu over them."""
-        self.canvas, self.cut, cells = canvas, {}, canvas.width
+        self.canvas, self.cut, self.plus, cells = canvas, {}, None, canvas.width
         if self.answer is None:
             canvas.put(top, INSET, truncate(LOADING, cells - 2 * INSET), Style(fg="muted"))
             return
@@ -852,7 +848,8 @@ class Layers:
                 self.foot_line(canvas, top + height - 1)
         if self.menu:
             popup = self.menu
-            popup.menu.draw(canvas, *popup.menu.at(popup.y, popup.x, cells, top, top + height, INSET))
+            y, x = (popup.y, popup.x) if popup.y is not None else self.plus or (top, INSET)   # None: under the +
+            popup.menu.draw(canvas, *popup.menu.at(y, x, cells, top, top + height, INSET))
 
     def foot_line(self, canvas, y):
         """The last save in core's words, dim, and its Undo after its key at the right."""
@@ -1014,6 +1011,7 @@ class Layers:
             end -= width(PLUS) + AIR                    # a rule or a connector added from its head
             canvas.put(y, end + AIR, PLUS, Style(fg="text" if self.hover == ("add", what["id"]) else faint, bg=bg))
             canvas.region(y, end + AIR - 1, cells, ("add", what["id"]))
+            self.plus = (y + 1, end + AIR) if what["id"] == CONNECTORS else self.plus      # where its ways open
         elif what["id"] == USAGE:                       # the way to the Usage view
             end -= width(OPENS) + AIR
             canvas.put(y, end + AIR, OPENS, Style(fg=faint, bg=bg))
@@ -1153,16 +1151,15 @@ class Layers:
     # --- More's lines, the form a connector is added with under Connectors' head
 
     def menu_lines(self):
-        """What More lists first while this view shows (connectors.html's ⋯ menu): the Usage and Runs views and the
-        graph, the ways to add a connector, a read of the setup; none where no setup shows."""
+        """What More lists first while this view shows (connectors.html's ⋯ menu): the Usage and Runs views, the graph,
+        Add a connector (Connectors' +), a read of the setup; none where no setup shows."""
         if not self.shows():
             return []
-        ways = [way_line(way) for way in (self.adds() or {}).get("menu", ())]
-        return [OPEN_USAGE] * bool(self.usage()[0]) + [OPEN_RUNS] + [SHOW_GRAPH] * self.graphs() + ways + [REFRESH]
+        return [OPEN_USAGE] * bool(self.usage()[0]) + [OPEN_RUNS] + [SHOW_GRAPH] * self.graphs() + [
+            ADD_CONNECTOR] * bool(self.adds()) + [REFRESH]
 
     def menu_pick(self, choice):
-        """More's line CHOICE done: the Usage view, the graph, claude.ai's page in the browser, the form opened, the
-        setup read again."""
+        """More's line CHOICE done: the Usage view, the graph, the ways to add a connector, the setup read again."""
         if choice == OPEN_USAGE:
             return Action("open_usage", ())
         if choice == OPEN_RUNS:
@@ -1171,11 +1168,27 @@ class Layers:
             return Action("show_graph", ())
         if choice == REFRESH:
             return Action("refresh_agent", ())
-        way = next((way for way in (self.adds() or {}).get("menu", ()) if way_line(way) == choice), None)
-        if way and way["url"]:
-            return Action("open_url", (way["url"],))
-        if way:
-            self.open_form(way.get("name", ""), way.get("address", ""))
+        if choice == ADD_CONNECTOR:
+            return self.open_ways()
+        return None
+
+    def open_ways(self):
+        """Connectors' +, from its head, `a` or More: the ways core offers in a list under the head, ↑ ↓ Enter, Esc;
+        Codex's one way at once."""
+        ways = self.adds()["menu"]
+        if len(ways) == 1:
+            return self.way(ways[0])
+        self.folded.discard(CONNECTORS)
+        self.choose(("section", CONNECTORS))
+        self.menu = Popup(Menu([way["label"] for way in ways]), CONNECTORS, None, None)
+        return None
+
+    def way(self, one):
+        """The way ONE to add a connector taken: claude.ai's page in the browser, else the form (an offered service's
+        name and address in it)."""
+        if one["url"]:
+            return Action("open_url", (one["url"],))
+        self.open_form(one.get("name", ""), one.get("address", ""))
         return None
 
     def open_form(self, name="", url=""):
@@ -1328,7 +1341,7 @@ class Layers:
                 "id") == RULES:
             self.open_rule()
         elif typed == ADD_KEY and self.adds():
-            self.open_form()
+            return self.open_ways()
         elif typed == REMOVE_KEY and self.edit and (self.edit.plan or {}).get("remove"):
             self.edit.entered = True
             self.edit.remove()
@@ -1409,7 +1422,7 @@ class Layers:
         if isinstance(popup.menu, AgentMenu):
             return self.picked(words)
         if popup.on == CONNECTORS:
-            return self.menu_pick(words)
+            return self.way(next(one for one in self.adds()["menu"] if one["label"] == words))
         return next((self.act(one) for one in self.actions() if one["label"] == words), None)
 
     def open_list(self):
@@ -1479,10 +1492,8 @@ class Layers:
             return Action("open_usage", key)
         if kind == "edit":
             return self.edited(self.edit.press(key)) if self.edit else None
-        if kind == "add" and key == CONNECTORS:        # the ways to add one under the head, More's lines (the app's +)
-            ways = [way_line(way) for way in self.adds()["menu"]]
-            self.menu = Popup(Menu(ways), CONNECTORS, event.y + 1, event.x) if ways else None
-            return None
+        if kind == "add" and key == CONNECTORS:        # the ways to add one under the head (the app's +)
+            return self.open_ways()
         if kind == "add":
             return self.open_rule()
         if kind == "undo":

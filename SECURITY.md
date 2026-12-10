@@ -221,7 +221,9 @@ and from Codex's newest chat; neither tool's files are written.
 
 ## What not to post in an issue
 
-Remove these from logs and output before you paste them anywhere:
+A workflow (`tools/issue_guard.py`) closes an issue and hides a comment that holds such data, and asks the author to
+edit it out; a key or token posted anyway is public until revoked, so revoke it. Remove these from logs and output
+before you paste them anywhere:
 
 - SSH keys, tokens and passwords;
 - your name and e-mail address (the installer shows git's commit author), folder paths and project names;

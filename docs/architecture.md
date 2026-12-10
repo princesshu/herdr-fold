@@ -111,9 +111,10 @@ place, links three herdr plugins of its own, and puts its mod, layout, themes an
 | `tools/preview_colors.py` | writes `src/themes/preview-colors.js` from the theme setter, the sidebar's icons, the loading sheep and the logo, which it first draws anew on a Mac with Swift (`src/themes/logo.svg`) |
 | `tools/logo.swift` | draws herdr-fold's logo, its app icon, as SVG: the sheep with Liquid Glass in the shape of the Mac's own app icons |
 | `tools/prices.py` | writes `core/price_table.py` and `core/model_windows.py`, the prices and the context windows that come with herdr-fold, from LiteLLM's model cost map: Anthropic's and OpenAI's own rows for Claude's models and the GPT-5 line and later, the map's price names checked first; run it for a newer table, then `tools/build.py` (`core/prices.py` alone asks for the map as herdr-fold runs) |
+| `tools/issue_guard.py`, `tools/private_data.py` | the issue guard (`.github/workflows/issue-guard.yml`) and the patterns it shares with `tests/test_repo_privacy.py`: e-mail, IP and MAC addresses, home paths, keys and tokens |
 | `tools/check_updates.py` | for the maintainer: whether what herdr-fold builds on moved on ([Keeping up](../CONTRIBUTING.md#keeping-up)) |
 | `.githooks/` | `pre-commit` runs the privacy test before a commit, `commit-msg` reads its message the same way (on with `git config core.hooksPath .githooks`) |
-| `.github/` | the issue forms, the pull request template, the weekly run of `tools/check_updates.py` (`workflows/check-updates.yml`), and the lab on GitHub's runners, run by hand (`workflows/lab.yml`) |
+| `.github/` | the issue forms, the pull request template, the weekly run of `tools/check_updates.py` (`workflows/check-updates.yml`), the issue guard that bounces private data in an issue or comment (`workflows/issue-guard.yml`, `tools/issue_guard.py`), and the lab on GitHub's runners, run by hand (`workflows/lab.yml`) |
 
 ## Where things go
 

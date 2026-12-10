@@ -6,6 +6,31 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-10
+
+The whole environment `herdr-fold 0.7.1` and its plugins `herdr-fold.sidebar 0.7.1`, `herdr-fold.sessions-view 0.7.1`
+and `herdr-fold.spaces 0.7.1`, with herdr-fold's mod for herdr's desktop app.
+
+### Added
+
+- An issue guard: a GitHub workflow (`tools/issue_guard.py`) answers an issue or comment that holds private data (a key
+  or token, an e-mail address, an IP or MAC address, a home folder path with a name) by naming the kinds and places,
+  never the data, labelling it `private-data` and closing the issue or hiding the comment; a clean edit undoes it. The
+  patterns now live in `tools/private_data.py`, shared with the privacy test.
+
+### Changed
+
+- A remote machine's prompt is starship 1.28.0, on Linux, macOS and Windows alike, checked against the release's
+  SHA-256 as before.
+- The TUI's More lists one `Add a connector…` line (`a`) in place of one `Add …` line per way: it opens the same list
+  as Connectors' +, which now also takes ↑ ↓ Enter Esc, as in the Herdr app; Codex's one way opens its form at once.
+  `a` on Connectors opens that list instead of the URL form.
+
+### Fixed
+
+- Show graph (`g`, More) in the TUI opens the graph again for a chat whose subagents ran before their cost was read;
+  it crashed on them before. A failure while reading the graph now shows on the error line.
+
 ## [0.7.0] - 2026-12-08
 
 The whole environment `herdr-fold 0.7.0` and its plugins `herdr-fold.sidebar 0.7.0`, `herdr-fold.sessions-view 0.7.0`
@@ -814,7 +839,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.7.1
 [0.7.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.7.0
 [0.6.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.6.2
 [0.6.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.6.1
