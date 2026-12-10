@@ -16,6 +16,9 @@ API = "https://api.github.com"
 BOT = "github-actions[bot]"
 LABEL = {"name": "private-data", "color": "d4c5f9", "description": "Held private data, to be edited out"}
 CLEAN = "<!-- issue-guard:clean -->"
+# what the guard itself did, kept in its own comment: only that is undone, so a maintainer's close or hide stays
+CLOSED, HIDDEN = "<!-- issue-guard:closed -->", "<!-- issue-guard:hidden -->"
+STATE = "query($id:ID!){node(id:$id){... on IssueComment{isMinimized minimizedReason}}}"
 KINDS = {"e-mail address": "an e-mail address", "IP address": "an IP address", "MAC address": "a MAC address",
          "home folder path": "a home folder path with a person's name", "secret": "a key, token or private key"}
 ACTIONS = {"opened", "edited", "created"}
@@ -47,6 +50,7 @@ class Api:
         answer = self.call("POST", API + "/graphql", {"query": query, "variables": variables})
         if answer.get("errors"):
             raise ApiError("POST /graphql: refused")
+        return answer.get("data") or {}
 
 
 def section(text, offset):
@@ -72,6 +76,15 @@ def scan(parts):
 def describe(where):
     """The comment's list: one line per place, its kinds named."""
     return "\n".join("- " + " and ".join(KINDS[k] for k in kinds) + f" in {place}" for place, kinds in where.items())
+
+
+def minimized(api, comment):
+    """The comment's (hidden, the reason in lowercase); (None, None) where it cannot be read."""
+    try:
+        node = api.graphql(STATE, id=comment["node_id"]).get("node") or {}
+    except ApiError:
+        return None, None
+    return bool(node.get("isMinimized")), (node.get("minimizedReason") or "").lower()
 
 
 def hit_text(login, subject, where, closed, hidden):
@@ -107,17 +120,23 @@ def run(event, api):
     earlier = next((c for c in mine if mark in c["body"]), None)
     others = [c for c in mine if c is not earlier and CLEAN not in c["body"]]
     labeled = LABEL["name"] in [label["name"] for label in issue.get("labels", [])]
+    did = earlier["body"] if earlier else ""
     if where:
         hidden = False
         if comment:
-            try:
-                api.graphql("mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:OUTDATED})"
-                            "{clientMutationId}}", id=comment["node_id"])
-                hidden = True
-            except ApiError:
-                pass
+            shut, _ = minimized(api, comment)
+            if shut:                                    # hidden already: by the guard before, else left as it is
+                hidden = HIDDEN in did
+            elif shut is False:
+                try:
+                    api.graphql("mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:OUTDATED})"
+                                "{clientMutationId}}", id=comment["node_id"])
+                    hidden = True
+                except ApiError:
+                    pass
         closing = not comment and issue["state"] == "open"
-        body = mark + "\n" + hit_text(login, subject, where, not comment, hidden)
+        closed = closing or (CLOSED in did and issue["state"] == "closed")
+        body = mark + CLOSED * closed + HIDDEN * hidden + "\n" + hit_text(login, subject, where, closed, hidden)
         if earlier:
             api.call("PATCH", f"/issues/comments/{earlier['id']}", {"body": body})
         else:
@@ -131,14 +150,20 @@ def run(event, api):
         if closing:
             api.call("PATCH", f"/issues/{number}", {"state": "closed", "state_reason": "not_planned"})
         return "found " + ", ".join(f"{kind} x{n}" for kind, n in sorted(counts.items()))
-    if earlier and CLEAN not in earlier["body"]:
-        if comment:
+    if earlier and CLEAN not in did:
+        undone = None
+        if comment and HIDDEN in did and minimized(api, comment) == (True, "outdated"):
             try:
                 api.graphql("mutation($id:ID!){unminimizeComment(input:{subjectId:$id}){clientMutationId}}",
                             id=comment["node_id"])
+                undone = "your comment is visible again"
             except ApiError:
                 pass
-        thanks = (f"@{login}, thanks: {'your comment is visible again' if comment else 'the issue is open again'}. "
+        if not comment and CLOSED in did and issue["state"] == "closed" and labeled \
+                and ((api.call("GET", f"/issues/{number}") or {}).get("closed_by") or {}).get("login") == BOT:
+            api.call("PATCH", f"/issues/{number}", {"state": "open", "state_reason": "reopened"})
+            undone = "the issue is open again"
+        thanks = (f"@{login}, thanks{': ' + undone if undone else ''}. "
                   "The earlier text stays in the edit history until the maintainer removes it.")
         api.call("PATCH", f"/issues/comments/{earlier['id']}", {"body": f"{mark}\n{CLEAN}\n{thanks}"})
         if labeled and not others:
@@ -146,8 +171,6 @@ def run(event, api):
                 api.call("DELETE", f"/issues/{number}/labels/{LABEL['name']}")
             except ApiError:
                 pass
-        if not comment and issue["state"] == "closed" and labeled:
-            api.call("PATCH", f"/issues/{number}", {"state": "open", "state_reason": "reopened"})
         return "clean again"
     return "clean"
 

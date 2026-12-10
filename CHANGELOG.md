@@ -15,8 +15,9 @@ and `herdr-fold.spaces 0.7.1`, with herdr-fold's mod for herdr's desktop app.
 
 - An issue guard: a GitHub workflow (`tools/issue_guard.py`) answers an issue or comment that holds private data (a key
   or token, an e-mail address, an IP or MAC address, a home folder path with a name) by naming the kinds and places,
-  never the data, labelling it `private-data` and closing the issue or hiding the comment; a clean edit undoes it. The
-  patterns now live in `tools/private_data.py`, shared with the privacy test.
+  never the data, labelling it `private-data` and closing the issue or hiding the comment; a clean edit undoes what the
+  guard did, never a maintainer's close or hide. The patterns now live in `tools/private_data.py`, shared with the
+  privacy test.
 
 ### Changed
 

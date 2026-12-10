@@ -26,24 +26,36 @@ PRIVATE_KEY = "-----BEGIN " + "RSA PRIVATE KEY-----"
 
 
 class FakeApi:
-    """Records every call; keeps the issue's comments so a later run finds the bot's."""
+    """Records every call; keeps the issue's comments so a later run finds the bot's, who closed the issue last and
+    whether the comment is hidden, and why."""
 
-    def __init__(self, comments=(), hide_fails=False):
+    def __init__(self, comments=(), hide_fails=False, closed_by=None, hidden=(False, "")):
         self.calls, self.comments, self.hide_fails = [], list(comments), hide_fails
+        self.closed_by, self.hidden = closed_by, hidden
 
     def call(self, method, path, body=None):
         self.calls.append((method, path, body))
         if method == "GET":
-            return list(self.comments)
+            return {"closed_by": {"login": self.closed_by}} if path == "/issues/7" else list(self.comments)
         if method == "POST" and path.endswith("/comments"):
             self.comments.append({"id": 900 + len(self.comments), "user": {"login": BOT}, "body": body["body"]})
         if method == "PATCH" and "/comments/" in path:
             next(c for c in self.comments if path.endswith("/" + str(c["id"])))["body"] = body["body"]
+        if method == "PATCH" and path == "/issues/7" and body["state"] == "closed":
+            self.closed_by = BOT
 
     def graphql(self, query, **variables):
         self.calls.append(("GRAPHQL", query, variables))
-        if self.hide_fails:
+        if "minimizeComment(" in query and self.hide_fails:
             raise issue_guard.ApiError("POST /graphql: 403")
+        if query.startswith("mutation") and "unminimizeComment" in query:
+            self.hidden = (False, "")
+        elif query.startswith("mutation"):
+            self.hidden = (True, "OUTDATED")
+        return {"node": {"isMinimized": self.hidden[0], "minimizedReason": self.hidden[1]}}
+
+    def mutations(self, name):
+        return [c for c in self.calls if c[0] == "GRAPHQL" and name + "(" in c[1]]
 
     def writes(self):
         return [c for c in self.calls if c[0] != "GET"]
@@ -173,9 +185,8 @@ class IssueGuard(unittest.TestCase):
     def test_a_comment_hit_hides_and_comments_but_closes_nothing(self):
         api = FakeApi()
         guard(comment_event("my key " + DATA["secret"]), api)
-        hide = next(c for c in api.calls if c[0] == "GRAPHQL")
-        self.assertIn("minimizeComment", hide[1])
-        self.assertEqual(hide[2], {"id": "IC_node"})
+        hide = api.mutations("minimizeComment")
+        self.assertEqual([c[2] for c in hide], [{"id": "IC_node"}])
         self.assertIn("in your comment", api.comments[0]["body"])
         self.assertIn("hidden", api.comments[0]["body"])
         self.assertNotIn(DATA["secret"], api.sent())
@@ -192,9 +203,41 @@ class IssueGuard(unittest.TestCase):
         guard(comment_event(DATA["e-mail address"]), api)
         api.calls.clear()
         guard(comment_event("fixed", action="edited", labels=["private-data"]), api)
-        self.assertIn("unminimizeComment", next(c for c in api.calls if c[0] == "GRAPHQL")[1])
+        self.assertEqual(len(api.mutations("unminimizeComment")), 1)
         self.assertIn("visible again", api.comments[0]["body"])
         self.assertIn(("DELETE", "/issues/7/labels/private-data", None), api.writes())
+
+    def test_an_issue_a_maintainer_closed_after_the_guard_stays_closed(self):
+        api = FakeApi()
+        guard(issue_event(body=DATA["IP address"]), api)
+        api.closed_by = "maintainer"                        # reopened and closed again by hand
+        api.calls.clear()
+        guard(issue_event(body="fixed", action="edited", state="closed", labels=["private-data"]), api)
+        self.assertEqual([c for c in api.writes() if c[1] == "/issues/7"], [])
+        self.assertNotIn("open again", api.comments[0]["body"])
+
+    def test_an_issue_closed_before_the_hit_is_not_reopened(self):
+        api = FakeApi(closed_by="maintainer")
+        guard(issue_event(body=DATA["IP address"], state="closed"), api)
+        api.closed_by = BOT                                 # even were the last close the guard's, it closed nothing
+        api.calls.clear()
+        guard(issue_event(body="fixed", action="edited", state="closed", labels=["private-data"]), api)
+        self.assertEqual([c for c in api.writes() if c[1] == "/issues/7"], [])
+
+    def test_a_comment_a_maintainer_hid_stays_hidden(self):
+        api = FakeApi(hidden=(True, "SPAM"))
+        guard(comment_event(DATA["e-mail address"]), api)
+        self.assertEqual(api.mutations("minimizeComment"), [])
+        guard(comment_event("fixed", action="edited", labels=["private-data"]), api)
+        self.assertEqual(api.mutations("unminimizeComment"), [])
+        self.assertNotIn("visible again", api.comments[0]["body"])
+
+    def test_a_comment_hidden_again_as_spam_after_the_guard_stays_hidden(self):
+        api = FakeApi()
+        guard(comment_event(DATA["e-mail address"]), api)
+        api.hidden = (True, "SPAM")
+        guard(comment_event("fixed", action="edited", labels=["private-data"]), api)
+        self.assertEqual(api.mutations("unminimizeComment"), [])
 
     def test_the_label_stays_while_another_comment_is_still_flagged(self):
         other = {"id": 3, "user": {"login": BOT}, "body": "<!-- issue-guard:comment:99 -->\n@x"}
