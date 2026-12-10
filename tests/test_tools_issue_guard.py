@@ -239,6 +239,20 @@ class IssueGuard(unittest.TestCase):
         guard(comment_event("fixed", action="edited", labels=["private-data"]), api)
         self.assertEqual(api.mutations("unminimizeComment"), [])
 
+    def test_a_heading_puts_no_marker_or_mention_into_the_guards_comment(self):
+        api = FakeApi(closed_by="maintainer")
+        heading = "### Logs <!-- issue-guard:closed --> @someone [x](https://example.com)"
+        guard(issue_event(body=heading + "\n" + DATA["IP address"], state="closed"), api)
+        first, rest = api.comments[0]["body"].split("\n", 1)
+        self.assertNotIn("closed", first)                   # the issue was closed before: the guard closed nothing
+        self.assertNotIn("<!--", rest)
+        self.assertNotIn("@someone", rest)
+        self.assertNotIn("](", rest)
+        self.assertIn('in the "Logs ', rest)                 # the heading's words stay, its markup goes
+        api.closed_by = BOT
+        guard(issue_event(body="fixed", action="edited", state="closed", labels=["private-data"]), api)
+        self.assertEqual([c for c in api.writes() if c[1] == "/issues/7"], [])
+
     def test_the_label_stays_while_another_comment_is_still_flagged(self):
         other = {"id": 3, "user": {"login": BOT}, "body": "<!-- issue-guard:comment:99 -->\n@x"}
         api = FakeApi([other])

@@ -54,9 +54,16 @@ class Api:
 
 
 def section(text, offset):
-    """The form heading (### …) above OFFSET in TEXT, else None."""
+    """The form heading (### …) above OFFSET in TEXT, else None: its words only (the author wrote it), so it can put
+    no marker, mention, link or markup into the guard's comment."""
     headings = re.findall(r"^### +(.+?) *$", text[:offset], re.M)
-    return headings[-1] if headings else None
+    words = " ".join(re.sub(r"[^A-Za-z0-9 ,.'()/-]", " ", headings[-1]).split())[:60] if headings else ""
+    return words or None
+
+
+def header(body):
+    """A comment's first line: the only place the guard's own markers are read from."""
+    return (body or "").split("\n", 1)[0]
 
 
 def scan(parts):
@@ -116,11 +123,11 @@ def run(event, api):
     mine = []
     if where or action == "edited":
         mine = [c for c in api.call("GET", f"/issues/{number}/comments?per_page=100")
-                if c["user"]["login"] == BOT and "<!-- issue-guard:" in c["body"]]
-    earlier = next((c for c in mine if mark in c["body"]), None)
-    others = [c for c in mine if c is not earlier and CLEAN not in c["body"]]
+                if c["user"]["login"] == BOT and header(c["body"]).startswith("<!-- issue-guard:")]
+    earlier = next((c for c in mine if header(c["body"]).startswith(mark)), None)
+    others = [c for c in mine if c is not earlier and CLEAN not in header(c["body"])]
     labeled = LABEL["name"] in [label["name"] for label in issue.get("labels", [])]
-    did = earlier["body"] if earlier else ""
+    did = header(earlier["body"]) if earlier else ""
     if where:
         hidden = False
         if comment:
@@ -165,7 +172,7 @@ def run(event, api):
             undone = "the issue is open again"
         thanks = (f"@{login}, thanks{': ' + undone if undone else ''}. "
                   "The earlier text stays in the edit history until the maintainer removes it.")
-        api.call("PATCH", f"/issues/comments/{earlier['id']}", {"body": f"{mark}\n{CLEAN}\n{thanks}"})
+        api.call("PATCH", f"/issues/comments/{earlier['id']}", {"body": f"{mark}{CLEAN}\n{thanks}"})
         if labeled and not others:
             try:
                 api.call("DELETE", f"/issues/{number}/labels/{LABEL['name']}")
