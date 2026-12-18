@@ -56,6 +56,12 @@ def private_words():
 
 # a machine's name that says nothing about anyone (macOS calls an unnamed Mac so)
 GENERIC_NAMES = {"", "localhost", "mac", "macbook", "macbook pro", "macbook air", "imac", "mac mini", "mac studio"}
+
+
+def generic(name):
+    """Whether NAME is one of GENERIC_NAMES as macOS writes it anywhere: MacBook Pro, MacBook-Pro (its network name),
+    MacBook-Pro-2 (the second one on a network)."""
+    return re.sub(r" \d+$", "", " ".join(re.split(r"[\s_-]+", fold(name)))).strip() in GENERIC_NAMES
 # public services an SSH setting names: no one's own
 SSH_PUBLIC = {"github.com", "ssh.github.com", "gitlab.com", "bitbucket.org", "ssh.dev.azure.com"}
 
@@ -101,7 +107,7 @@ def machine_names():
     full = ask("id", "-F")
     if full.lower() != ask("id", "-un").lower():
         names.append(full)
-    return [name for name in names if fold(name) not in GENERIC_NAMES]
+    return [name for name in names if not generic(name)]
 
 
 def identity_ok(name, email):
@@ -112,12 +118,13 @@ def identity_ok(name, email):
 
 def tailnet_from(status):
     """(names, addresses) of a `tailscale status --json` answer, names in lowercase. A device name that is only its
-    OS ("windows") or "localhost" says nothing about anyone and is left out."""
+    OS ("windows"), "localhost" or a Mac's default (generic) says nothing about anyone and is left out."""
     names, addresses = set(), set()
     for device in [status.get("Self") or {}] + list((status.get("Peer") or {}).values()):
-        generic = {"", "localhost", str(device.get("OS", "")).lower()}
+        only_os = {"", "localhost", str(device.get("OS", "")).lower()}
         names.update(n for n in (str(device.get("HostName", "")).lower(),
-                                 str(device.get("DNSName", "")).split(".")[0].lower()) if n not in generic)
+                                 str(device.get("DNSName", "")).split(".")[0].lower())
+                     if n not in only_os and not generic(n))
         addresses.update(device.get("TailscaleIPs") or [])
     tailnet = status.get("CurrentTailnet") or {}
     suffix = tailnet.get("MagicDNSSuffix") or status.get("MagicDNSSuffix") or ""
@@ -682,6 +689,13 @@ class Tailnet(unittest.TestCase):
         names, _ = tailnet_from(self.STATUS)
         self.assertNotIn("windows", names)
         self.assertNotIn("localhost", names)
+
+    def test_a_macs_default_name_says_nothing_a_named_one_is_caught(self):
+        peers = {str(n): {"HostName": name, "DNSName": f"{dns}.tail0000.ts.net.", "OS": "macOS"} for n, (name, dns) in
+                 enumerate([("MacBook-Pro", "macbook-pro"), ("MacBook Air", "macbook-air-2"),
+                            ("Dev's MacBook Pro", "devs-macbook-pro")])}
+        names, _ = tailnet_from({"Peer": peers})
+        self.assertEqual(names, ["dev's macbook pro", "devs-macbook-pro"])
 
     def test_without_tailscale_there_is_nothing_to_add(self):
         self.assertEqual(tailnet_from({}), ([], set()))

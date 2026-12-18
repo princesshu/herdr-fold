@@ -6,6 +6,17 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-18
+
+The whole environment `herdr-fold 0.7.2` and its plugins `herdr-fold.sidebar 0.7.2`, `herdr-fold.sessions-view 0.7.2`
+and `herdr-fold.spaces 0.7.2`, with herdr-fold's mod for herdr's desktop app.
+
+### Fixed
+
+- Add machine reads `~/.ssh/config` as ssh does (each Host resolved by `ssh -G`: quotes, `#`, `%h`, `Host *`, Match,
+  Includes) and names every Host it does not offer, with why: on Tailscale or NetBird, already listed, a pattern, a git
+  host, herdr-fold's own, a Host line ssh skips (an Include below another Host), a file with a BOM, or one ssh refuses.
+
 ## [0.7.1] - 2026-12-10
 
 The whole environment `herdr-fold 0.7.1` and its plugins `herdr-fold.sidebar 0.7.1`, `herdr-fold.sessions-view 0.7.1`
@@ -840,7 +851,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.7.2
 [0.7.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.7.1
 [0.7.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.7.0
 [0.6.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.6.2

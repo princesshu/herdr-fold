@@ -54,11 +54,11 @@ it again. In the Herdr app, Add machine… (the sidebar's foot, the palette, Ctr
 machine added there works once git and Python 3 are on it ([On another machine](app.md#on-another-machine)).
 
 A machine on the list (`~/.config/herdr-fold/machines.txt`) at the very address a `~/.ssh/config` Host names, its `User`
-and `HostName`, goes through that Host from the next run of `machines.sh` on (the installer's step 8, Ctrl + B then
-Shift + M, or `./machines.sh status`), unasked: its address on the list becomes the Host's name, so herdr-fold's own ssh
-takes that file's key and options. The machine's name stays, and so does the address herdr connects it with: the same
-machine. A Host with its own `Port`, `ProxyJump`, `ProxyCommand` or `HostKeyAlias` is left alone: that is another
-endpoint, whose key ssh would take unasked.
+and `HostName` as `ssh -G` resolves them, goes through that Host from the next run of `machines.sh` on (the installer's
+step 8, Ctrl + B then Shift + M, or `./machines.sh status`), unasked: its address on the list becomes the Host's name,
+so herdr-fold's own ssh takes that file's key and options. The machine's name stays, and so does the address herdr
+connects it with: the same machine. A Host with its own `Port`, `ProxyJump`, `ProxyCommand` or `HostKeyAlias` is left
+alone: that is another endpoint, whose key ssh would take unasked.
 
 ## One machine, several routes
 
@@ -136,6 +136,16 @@ NetBird's and this local network's machines are also offered by name." Add one b
 (`./machines.sh new`), or give it a Host in `~/.ssh/config` and import it from there (`./machines.sh sshconfig`);
 `./machines.sh tailscale` offers a Tailscale network's, `./machines.sh netbird` a NetBird network's and
 `./machines.sh local` those announcing SSH on this local network.
+
+Of `~/.ssh/config`, the names of its Host lines are read as ssh reads the file: the files it includes, quoted values,
+`Key=Value`, a `#` a comment only where a word starts. Each name is offered where `ssh -G` says ssh takes it, its
+`HostName` and `User` as `Host *`, `Match` blocks and `%h` make them. After the questions, each Host not asked about is
+named with why: on the Tailscale or NetBird network (offered at that network's question), already on the list at
+another of a machine's routes, a pattern (`*`, `?`, `!`), a git host (or `User git`), herdr-fold's own. A Host ssh
+itself cannot use is a warning, with ssh's own words where it has them: a file that starts with a byte order mark
+(BOM), which ssh refuses, and every connection with it; a Host line ssh skips, most often in a file included below
+another Host or Match line (ssh reads such an Include for that block's hosts alone: put it above the first Host line);
+a name ssh refuses. A file with nothing to offer says how many Host lines it has.
 
 Of a Tailscale network, its Linux, macOS and Windows machines are offered, tagged servers and machines shared in from
 another tailnet among them. Left out, and counted in a line after the questions: Mullvad's exit nodes, the node of

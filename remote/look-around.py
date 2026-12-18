@@ -1,6 +1,7 @@
 """What this machine sees, for herdr-fold on the Mac (./machines.sh through): its Tailscale and NetBird peers, the
 machines announcing SSH next to it and its ~/.ssh/config Hosts, as one JSON document. Sent over SSH as python3's input;
 it only reads and scans nothing, each command within its own time limit and killed with all it started after it."""
+import codecs
 import glob
 import json
 import os
@@ -168,53 +169,110 @@ def dns_sd(browse, dns, own):
     return list(found.values())
 
 
-def entries(path, depth=0, budget=None):
-    """(key, value) pairs of an ssh config at PATH, the files it includes too (relative to ~/.ssh, patterns too), at
-    most CONFIG_BYTES of them all."""
+def arguments(text):
+    """TEXT, the rest of an ssh config line, split as OpenSSH splits it (misc.c's argv_split): at spaces and tabs
+    outside "double" or 'single' quotes, \\ escaping a quote, a \\ or a space, and a word starting with # ending the
+    line (# within a word is part of it); None for an unclosed quote, a line ssh refuses."""
+    found, i = [], 0
+    while i < len(text):
+        if text[i] in " \t":
+            i += 1
+            continue
+        if text[i] == "#":
+            break
+        word, quote = [], None
+        while i < len(text):
+            char, after = text[i], text[i + 1:i + 2]
+            if char == "\\" and (after in ("'", '"', "\\") or after == " " and quote is None):
+                word.append(after)
+                i += 2
+                continue
+            if quote is None and char in " \t":
+                break
+            if quote is None and char in "'\"":
+                quote = char
+            elif char == quote:
+                quote = None
+            else:
+                word.append(char)
+            i += 1
+        if quote:
+            return None
+        found.append("".join(word))
+    return found
+
+
+def words(line):
+    """(keyword in lower case, its arguments) of an ssh config LINE as OpenSSH reads it (readconf.c): the keyword up to
+    a space, a tab or one = (Key=Value, Key = Value), the rest split by arguments(); None for a blank line, a comment
+    (a keyword starting with #) or a line ssh refuses."""
+    found = re.match(r'[ \t]*(?:"([^"]*)"|([^ \t"=]*))[ \t]*(?:=[ \t]*)?(.*)', line.rstrip(" \t\r\n\f"))
+    keyword = found.group(1) if found.group(1) is not None else found.group(2)
+    rest = arguments(found.group(3))
+    return None if not keyword or keyword.startswith("#") or rest is None else (keyword.lower(), rest)
+
+
+def entries(path, depth=0, budget=None, boms=None):
+    """(keyword, arguments, PATH, line number) of each line of the ssh config at PATH (words()), a file it includes
+    read in its place (relative to ~/.ssh, ~ and patterns too), at most CONFIG_BYTES of them all; BOMS (a list) gets
+    each file that starts with a byte order mark, which ssh refuses (passed over here)."""
     budget = [CONFIG_BYTES] if budget is None else budget
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            text = f.read(max(0, budget[0]))
+        with open(path, "rb") as f:
+            data = f.read(max(0, budget[0]))
     except OSError:
         return
-    budget[0] -= len(text)
-    for raw in text.splitlines():
-        found = re.match(r"\s*([^\s=]+)\s*=?\s*(.*)", raw.split("#", 1)[0])
-        if not found or not found.group(1):
-            continue
-        key, value = found.group(1).lower(), found.group(2).strip()
-        if key == "include" and depth < 8:
-            for pattern in value.split():
+    budget[0] -= len(data)
+    if data.startswith(codecs.BOM_UTF8) and boms is not None:
+        boms.append(path)
+    for number, line in enumerate(data.decode("utf-8-sig", "replace").split("\n"), 1):
+        found = words(line)
+        if found and found[0] == "include" and depth < 8:
+            for pattern in found[1]:
                 pattern = os.path.expanduser(pattern)
                 pattern = pattern if os.path.isabs(pattern) else os.path.join(os.path.expanduser("~/.ssh"), pattern)
                 for included in sorted(glob.glob(pattern))[:64]:
-                    yield from entries(included, depth + 1, budget)
-        else:
-            yield key, value
+                    yield from entries(included, depth + 1, budget, boms)
+        elif found:
+            yield (*found, path, number)
+
+
+def config_hosts(path, boms=None):
+    """The Host lines of the ssh config at PATH with the files it includes, read as one file (an Include within a Host
+    block too), in their order: ([(a line's names, its file, its number)], {name: the first value of each keyword under
+    a Host line naming it}), a Match block's lines apart; BOMS as entries()'."""
+    lines, found, current = [], {}, []
+    for key, args, file, number in entries(path, boms=boms):
+        if key == "host":
+            lines.append((args, file, number))
+            current = args
+            for name in current:
+                found.setdefault(name, {})
+        elif key == "match":
+            current = []
+        elif args:
+            for name in current:
+                found[name].setdefault(key, args[0])
+    return lines, found
+
+
+def not_one(name, host=None, user=None):
+    """Why Host NAME names no machine to add, else None: "pattern" (*, ? or !), "own" (herdr-fold's, a listed machine's
+    route), "git" (a git host by its NAME or HOST, or its USER git)."""
+    if any(char in name for char in "*?!"):
+        return "pattern"
+    if name.startswith("herdr-fold."):
+        return "own"
+    return "git" if user == "git" or GIT.search(name) or host and GIT.search(host) else None
 
 
 def ssh_config(path):
-    """The Hosts of the ssh config at PATH that name one machine: never a pattern, a git host, one with a jump or a
-    proxy of its own or herdr-fold's own; with its address, user, port and whether it logs in with a certificate or a
-    security key."""
-    order, conf, current = [], {}, []
-    for key, value in entries(path):
-        if key in ("host", "match"):
-            current = value.split() if key == "host" else []
-            for alias in current:
-                if alias not in conf:
-                    order.append(alias)
-                    conf[alias] = {}
-        elif key in ("hostname", "user", "port", "proxyjump", "proxycommand", "certificatefile",
-                     "securitykeyprovider", "pkcs11provider", "identityfile"):
-            for alias in current:
-                conf[alias].setdefault(key, value)
+    """The Hosts of the ssh config at PATH that name one machine (not_one()), never one with a jump or a proxy of its
+    own; with its address, user, port and whether it logs in with a certificate or a security key."""
     found = []
-    for alias in order[:MOST]:
-        one = conf[alias]
+    for alias, one in list(config_hosts(path)[1].items())[:MOST]:
         host = one.get("hostname", alias)
-        if (any(ch in alias for ch in "*?!") or one.get("user") == "git" or GIT.search(host) or GIT.search(alias)
-                or alias.startswith("herdr-fold.") or one.get("proxyjump", "none") != "none"
+        if (not_one(alias, host, one.get("user")) or one.get("proxyjump", "none") != "none"
                 or one.get("proxycommand", "none") != "none"):
             continue
         key_file = one.get("identityfile", "")       # a security key's (id_ed25519_sk), or one with its certificate

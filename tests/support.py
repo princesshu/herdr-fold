@@ -94,6 +94,10 @@ case "$*" in
   *) exec bash -c "$*" ;;
 esac
 """
+# a fake ssh's line after #!: ssh -G (-v too) as OpenSSH answers it from the test's own ~/.ssh/config alone (-F); none
+# where that has a relative or ~ Include, which OpenSSH reads from the account's real home (never $HOME)
+SSH_G = ('case " $* " in *" -G "*) grep -qiE \'^[[:space:]]*include[[:space:]=]+"?[^/"]\' "$HOME/.ssh/config" '
+         '|| exec /usr/bin/ssh -F "$HOME/.ssh/config" "$@"; exit 0 ;; esac\n')
 # scp as a Windows SSH server with PowerShell as its shell answers it: the package never needs it
 FAILING_SCP = "#!/bin/sh\necho 'scp: Connection closed' >&2\nexit 1\n"
 # Windows' python, called with a backslashed script path

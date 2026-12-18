@@ -340,13 +340,19 @@ def unique_name(machines, name, network=None):
     return f"{base}-{n}"
 
 
+def ssh_g_options(text):
+    """ssh -G's answer TEXT, what ssh's own config makes of a target (it connects nowhere): {option: first value}."""
+    conf = {}
+    for line in (text or "").splitlines():
+        key, _, value = line.partition(" ")
+        conf.setdefault(key.lower(), value.strip())
+    return conf
+
+
 def resolve(target):
     """Where ssh reaches TARGET, its Hosts applied (ssh -G connects nowhere): (user, host, port, the name its key is
     kept under); None for one through a jump host or a proxy."""
-    conf = {}
-    for line in (run(["ssh", "-G", "--", target]) or "").splitlines():
-        key, _, value = line.partition(" ")
-        conf.setdefault(key.lower(), value.strip())
+    conf = ssh_g_options(run(["ssh", "-G", "--", target]))
     if not conf.get("hostname"):
         user, host, port = parse_address(target)
         return user, host, port, host

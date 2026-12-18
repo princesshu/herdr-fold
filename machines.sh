@@ -522,59 +522,14 @@ cmd_local() {
   added_summary "$added" ${kept[@]+"${kept[@]}"}        # (bash 3.2 + set -u: an empty array is unset)
 }
 
-# The machines of ~/.ssh/config (Include-d files too, but herdr-fold's own Hosts), one "alias|user@host" line each —
-# no patterns or git hosts
+# ssh_config_said — ~/.ssh/config's Hosts, as core/networks.py config reads them (the files it includes too, each Host
+# resolved by ssh -G): host|name|user@address|plain a line for each that names one machine ssh can use, hosts|the
+# number of Host lines, then why the others are not offered (why_line's lines)
+ssh_config_said() { [ ! -f "$HOME/.ssh/config" ] || python3 "$DOT/core/networks.py" config "$HOME/.ssh/config"; }
+
+# The machines of ~/.ssh/config, one "alias|user@host" line each: no patterns, git hosts or herdr-fold's own Hosts
 ssh_config_hosts() {   # [plain]: only the Hosts that change nothing but the name (see use_config_hosts)
-  [ -f "$HOME/.ssh/config" ] || return 0
-  python3 - "$HOME/.ssh/config" "${1:-}" "$SSH_HOSTS" <<'PY'
-import glob, os, re, sys
-GIT = re.compile(r"(^|\.)(github\.com|gitlab\.com|bitbucket\.org|ssh\.dev\.azure\.com|vs-ssh\.visualstudio\.com)$",
-                 re.I)
-OWN = os.path.realpath(sys.argv[3])     # herdr-fold's ssh file: its Hosts are routes of the list's machines
-
-def entries(path, depth=0):
-    """(key, value) pairs from the file, including Include-d files (relative to ~/.ssh, glob patterns too)."""
-    try:
-        f = open(path, encoding="utf-8", errors="replace")
-    except OSError:
-        return
-    with f:
-        for raw in f:
-            m = re.match(r"\s*([^\s=]+)\s*=?\s*(.*)", raw.split("#", 1)[0])
-            if not m or not m.group(1):
-                continue
-            key, value = m.group(1).lower(), m.group(2).strip()
-            if key == "include" and depth < 8:
-                for pattern in value.split():
-                    pattern = os.path.expanduser(pattern)
-                    pattern = pattern if os.path.isabs(pattern) else os.path.join(os.path.expanduser("~/.ssh"), pattern)
-                    for inc in sorted(glob.glob(pattern)):
-                        if os.path.realpath(inc) != OWN:
-                            yield from entries(inc, depth + 1)
-            else:
-                yield key, value
-
-order, conf, current = [], {}, []
-for key, value in entries(sys.argv[1]):
-    if key in ("host", "match"):
-        current = value.split() if key == "host" else []
-        for alias in current:
-            if alias not in conf:
-                order.append(alias); conf[alias] = {}
-    elif key in ("hostname", "user", "port", "proxyjump", "proxycommand", "hostkeyalias"):
-        for alias in current:
-            conf[alias].setdefault(key, value)
-for alias in order:
-    c = conf[alias]
-    host = c.get("hostname", alias)
-    if any(ch in alias for ch in "*?!") or c.get("user") == "git" or GIT.search(host) or GIT.search(alias) \
-            or alias.startswith("herdr-fold."):
-        continue
-    if sys.argv[2] == "plain" and (c.get("port", "22") != "22" or
-                                   any(c.get(key) for key in ("proxyjump", "proxycommand", "hostkeyalias"))):
-        continue
-    print(f"{alias}|{c['user'] + '@' if c.get('user') else ''}{host}")
-PY
+  ssh_config_said | awk -F'|' -v plain="${1:-}" '$1 == "host" && (plain == "" || $4 == 1) { print $2 "|" $3 }'
 }
 
 # added_summary COUNT NAME… — "COUNT new machine(s) on the list, N already there: NAME, NAME…"
@@ -589,15 +544,24 @@ added_summary() {
 # (cmd_tailscale, cmd_netbird), asked after it. One imported earlier is asked too: no takes it off the list.
 cmd_sshconfig() {
   [ -f "$HOME/.ssh/config" ] || { skip "$(t machines.no_ssh_config)"; return 0; }
-  local hosts peers; hosts=$(ssh_config_hosts)
-  [ -n "$hosts" ] || { skip "$(t machines.ssh_config_empty)"; return 0; }
-  peers=$(tailnet_peers 2>/dev/null \
-    | awk -F'|' '{ print $1; print $2; n = split($5, ip, ","); for (i = 1; i <= n; i++) print ip[i] }'
-    netbird_peers 2>/dev/null | awk -F'|' 'NR > 1 { print $1; print $2; if ($3 != "") print $3 }')
-  local added=0 kept=() alias where os known key reach found listed_as
+  local said hosts count
+  said=$(ssh_config_said)
+  hosts=$(awk -F'|' '$1 == "host" { print $2 "|" $3 }' <<< "$said")
+  count=$(awk -F'|' '$1 == "hosts" { print $2 }' <<< "$said")
+  if [ -z "$hosts" ]; then
+    if [ "${count:-0}" = 0 ]; then skip "$(t machines.ssh_config_no_host)"
+    else skip "$(t machines.ssh_config_none "$count")"; fi
+    config_why "$said"; return 0
+  fi
+  local tailnet netbird
+  tailnet=$(tailnet_peers 2>/dev/null \
+    | awk -F'|' '{ print $1; print $2; n = split($5, ip, ","); for (i = 1; i <= n; i++) print ip[i] }')
+  netbird=$(netbird_peers 2>/dev/null | awk -F'|' 'NR > 1 { print $1; print $2; if ($3 != "") print $3 }')
+  local added=0 kept=() on_tailnet=() on_netbird=() elsewhere=() alias where os known key reach found listed_as line
   known=$(machine_keys)
   while IFS='|' read -r alias where <&3; do
-    printf '%s\n' "$alias" "${where#*@}" | grep -qxF -f <(printf '%s\n' "$peers" | grep .) && continue
+    if among "$tailnet" "$alias" "${where#*@}"; then on_tailnet+=("$alias"); continue; fi
+    if among "$netbird" "$alias" "${where#*@}"; then on_netbird+=("$alias"); continue; fi
     # its host key, when a listed machine's could be it: what answers where the Host leads (none past a jump or proxy)
     key= reach=
     [ -z "$known" ] || reach=$(core_list resolve "$alias")
@@ -609,7 +573,7 @@ cmd_sshconfig() {
       listed\|*)
         ask "$(t machines.sshconfig_ask_listed "$alias" "$where")" y && { kept+=("$listed_as"); continue; }
         remove_from_list "$listed_as"; note "$(t machines.removed_from_list "$listed_as")"; continue ;;
-      known\|*) kept+=("$listed_as"); continue ;;
+      known\|*) kept+=("$listed_as"); elsewhere+=("$(t machines.sshconfig_known "$listed_as" "$alias")"); continue ;;
       route\|*) also_route "$listed_as" "$(cut -d'|' -f3 <<< "$found")" "$(cut -d'|' -f3 <<< "$reach")" "$key"
         kept+=("$listed_as"); continue ;;
     esac
@@ -621,6 +585,24 @@ cmd_sshconfig() {
     added=$((added + 1)); known=$(machine_keys)
   done 3<<< "$hosts"
   added_summary "$added" ${kept[@]+"${kept[@]}"}        # (bash 3.2 + set -u: an empty array is unset)
+  [ ${#on_tailnet[@]} = 0 ] \
+    || note "$(t machines.sshconfig_on_network "$(network_name tailscale)" "$(joined "${on_tailnet[@]}")")"
+  [ ${#on_netbird[@]} = 0 ] \
+    || note "$(t machines.sshconfig_on_network "$(network_name netbird)" "$(joined "${on_netbird[@]}")")"
+  for line in ${elsewhere[@]+"${elsewhere[@]}"}; do note "$line"; done
+  config_why "$said"
+}
+
+# among LINES NAME… — whether one of the NAMEs is one of LINES (a network's names and addresses, a line each)
+among() { local lines=$1; shift; printf '%s\n' "$@" | grep -qxF -f <(printf '%s\n' "$lines" | grep .); }
+
+# config_why SAID — the why_line lines of core/networks.py config's answer SAID: why its other Hosts are not offered
+config_why() {
+  local line=()
+  while IFS='|' read -r -a line; do
+    case ${line[0]:-} in away|note|more) why_line "${line[@]}" ;; esac
+  done <<< "$1"
+  why_line flush
 }
 
 # confirm_host_key HOST [KEYS] — a machine typed in by hand that ssh does not know yet: its ED25519 fingerprint (the

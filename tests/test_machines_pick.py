@@ -8,7 +8,7 @@ import tempfile
 import time
 import unittest
 
-from support import (DNS_SD_FOUND, FAKE_NETBIRD, FAKE_SCUTIL, FAKE_TAILSCALE, TAILNET_HOST_KEY_FINGERPRINT,
+from support import (DNS_SD_FOUND, FAKE_NETBIRD, FAKE_SCUTIL, FAKE_TAILSCALE, SSH_G, TAILNET_HOST_KEY_FINGERPRINT,
                      catalog_text, copy_package, fake_dns_sd, fake_netbird, fake_route, host_key, run_in_terminal,
                      stubs, tailscale_json)
 
@@ -24,7 +24,7 @@ Host srv
   HostName server.tail0000.ts.net
 """
 FAKE_SSH = """#!/bin/sh
-while [ $# -gt 0 ]; do case "$1" in -o) shift 2 ;; -*) shift ;; *) break ;; esac; done
+""" + SSH_G + """while [ $# -gt 0 ]; do case "$1" in -o) shift 2 ;; -*) shift ;; *) break ;; esac; done
 case "$*" in
   *dev-phone*) echo "ssh: connect to host dev-phone.netbird.cloud port 22: Connection refused" >&2; exit 255 ;;
   *"uname -s"*) case "$*" in *mac-mini*) echo Darwin ;; *) echo Linux ;; esac ;;

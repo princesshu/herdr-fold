@@ -1,6 +1,6 @@
 """What the networks say of their machines and of this Mac, and what a machine on the list sees, each read within a
 time limit of its own and killed with all it started after it, everything checked; each machine's network, why one is
-away. Run as networks.py netbird|local|said|status|machines|heading|through|here … (machines.sh's; here the app's)."""
+away. Commands: netbird|local|said|config|status|machines|heading|through (machines.sh's), here (the app's)."""
 import base64
 import binascii
 import calendar
@@ -11,7 +11,9 @@ import ipaddress
 import itertools
 import json
 import os
+import pwd
 import re
+import runpy
 import selectors
 import shutil
 import signal
@@ -23,7 +25,8 @@ import time
 
 import machine_updates
 from machines import (NAME, PREFIX, address_ok, address_text, alias_line, clean, fingerprint, guess_network, host_ok,
-                      parse_address, port_ok, reachable_at, read, target_route, trusted_alias, trusted_key, user_ok)
+                      parse_address, port_ok, reachable_at, read, ssh_g_options, target_route, trusted_alias,
+                      trusted_key, user_ok)
 
 NETBIRD_SECONDS = 5             # netbird status's own limit: with its daemon down, a dial alone can take 10 s
 TAILSCALE_SECONDS = 5           # tailscale status's, and zerotier-cli's
@@ -498,11 +501,18 @@ def network_of(address, clients, run=bounded):
 def ssh_options(target, run=bounded):
     """What ssh's own config makes of TARGET (ssh -G connects nowhere): {option: its first value}."""
     done = run(["ssh", "-G", "--", target], SCAN_SECONDS)
-    found = {}
-    for line in (done[1] if done and done[0] == 0 else "").splitlines():
-        key, _, value = line.partition(" ")
-        found.setdefault(key.lower(), value.strip())
-    return found
+    return ssh_g_options(done[1] if done and done[0] == 0 else "")
+
+
+def ssh_options_said(name, lines):
+    """(ssh -G's options for Host NAME, whether ssh applies one of its Host LINES [(file, number)] there, None), or
+    (None, False, ssh's own words) when it refuses NAME or its config; applied too when ssh -v tells no file it read."""
+    code, out, err = looked(["ssh", "-v", "-G", "--", name], SCAN_SECONDS, os.devnull)
+    if code != 0:
+        return None, False, next((line.strip() for line in own_words(err).splitlines() if line.strip()), "")
+    applied = "Reading configuration data" not in (err or "") or any(
+        f"{file} line {number}: Applying options for " in err for file, number in lines)
+    return ssh_g_options(out), applied, None
 
 
 def route_network(machine, route, clients, run=bounded):
@@ -1049,6 +1059,52 @@ def through(argv):
     return 0
 
 
+def ssh_config_lines(config):
+    """CONFIG's Hosts (remote/look-around.py reads them as ssh does): host|name|user@address|plain as ssh -G resolves
+    one ssh can use (this Mac's user only where its Host says it; plain 1: only its name changes), hosts|the count of
+    Host lines, then why_line's lines of why the others are not offered: muted ones, then what ssh skips or refuses."""
+    look, boms = runpy.run_path(look_script()), []
+    lines, found = look["config_hosts"](config, boms)
+    skipped, asked, unapplied, refused = {"pattern": [], "own": [], "git": []}, [], [], {}
+    for name in found:
+        reason = look["not_one"](name)
+        (skipped[reason] if reason else asked).append(name)
+    at = {name: [(file, number) for names, file, number in lines if name in names] for name in asked}
+    with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
+        resolved = list(pool.map(lambda name: ssh_options_said(name, at[name]), asked))
+    me = pwd.getpwuid(os.getuid()).pw_name
+    for name, (options, applied, words) in zip(asked, resolved):
+        host, user = (options or {}).get("hostname") or name, (options or {}).get("user", "")
+        if options is None:
+            refused.setdefault(words, []).append(name)
+        elif not applied:
+            unapplied.append(name)
+        elif look["not_one"](name, host, user):            # a git host by where it leads (its name was asked first)
+            skipped["git"].append(name)
+        else:
+            plain = options.get("port", "22") == "22" and all(options.get(key, "none") == "none"
+                                                             for key in ("proxyjump", "proxycommand", "hostkeyalias"))
+            user = user if user != me or found[name].get("user") else ""      # ssh's default, unless its Host says it
+            emit("host", name, f"{user}@{host}" if user else host, "1" if plain else "")
+    emit("hosts", len(lines))
+    for names, muted in ((skipped["pattern"], why("machines.sshconfig_pattern")),
+                         (skipped["git"], why("machines.sshconfig_git")),
+                         (skipped["own"], why("machines.sshconfig_own"))):
+        if names:
+            emit("note", muted["key"], ", ".join(names))
+    home = os.path.expanduser("~")
+    said = [why("machines.sshconfig_bom", "~" + path[len(home):] if path.startswith(home + os.sep) else path,
+                action=todo("machines.sshconfig_bom_do")) for path in boms]
+    if unapplied:
+        said.append(why("machines.sshconfig_unapplied", ", ".join(unapplied),
+                        action=todo("machines.sshconfig_unapplied_do")))
+    said += [why("machines.sshconfig_refused", ", ".join(names),
+                 then=why("machines.sshconfig_ssh_says", words) if words else None) for words, names in refused.items()]
+    for line in itertools.chain.from_iterable(map(lines_of, said)):
+        emit(*line)
+    return 0
+
+
 def lines_of(result):
     """The lines machines.sh says RESULT by: its sentence (away), under it what caused it or what to do (note), and
     each one's own after it on that line (more); a line a tuple of a kind, a catalog key and its arguments."""
@@ -1168,6 +1224,8 @@ def main(argv):
         return 0
     if len(argv) >= 3 and argv[1] == "here":
         return here_json(argv[2:])
+    if len(argv) == 3 and argv[1] == "config":
+        return ssh_config_lines(argv[2])
     commands = {"status": status, "machines": machines_json, "heading": heading, "through": through}
     if len(argv) >= 7 and argv[1] in commands:
         return commands[argv[1]](argv[2:])

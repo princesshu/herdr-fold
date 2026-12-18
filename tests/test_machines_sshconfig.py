@@ -1,13 +1,15 @@
-"""Tests for machines.sh's list (~/.config/herdr-fold/machines.txt): ~/.ssh/config hosts only when said yes to, one by
-one, never herdr-fold's own nor Tailscale's or NetBird's again; herdr's machines taken over with no list yet; status
-names each machine's other routes; `prepare` restores right columns."""
+"""Tests for machines.sh's list (~/.config/herdr-fold/machines.txt): ~/.ssh/config read as ssh reads it, its hosts
+only when said yes to, one by one, each one not asked about named with why; herdr's machines taken over with no list
+yet; status names each machine's other routes; `prepare` restores right columns."""
+import importlib.util
 import os
 import shutil
 import subprocess
 import tempfile
 import unittest
 
-from support import FAKE_NETBIRD, FAKE_TAILSCALE, PACKAGE, catalog_text, copy_package, run_in_terminal, stubs
+from support import (FAKE_NETBIRD, FAKE_TAILSCALE, PACKAGE, SSH_G, catalog_text, copy_package, run_in_terminal,
+                     set_env, stubs)
 SSH_CONFIG = """Host *
   AddKeysToAgent yes
 
@@ -25,7 +27,7 @@ Host gamma
 Include conf.d/*
 """
 FAKE_SSH = """#!/bin/sh
-case "$*" in
+""" + SSH_G + """case "$*" in
   *gamma*) exit 255 ;;
   *"uname -s"*) case "$*" in *delta*) echo Darwin ;; *) echo Linux ;; esac ;;
 esac
@@ -98,7 +100,9 @@ class SshConfigMachines(unittest.TestCase):
         shown, _ = run_in_terminal(["/bin/bash", os.path.join(self.pkg, "machines.sh"), "sshconfig"], env,
                                    lambda line: "y" if ask in line else "", timeout=60)
         self.assertIn("Import alpha", shown)
-        self.assertNotIn("herdr-fold.", shown)
+        self.assertNotIn("Import herdr-fold.", shown)              # named after the summary, with why
+        self.assertIn("      " + catalog_text("machines.sshconfig_own", "herdr-fold.studio, herdr-fold.lab-pi") + "\n",
+                      shown)
         self.assertEqual([row[0] for row in listed(self.home)], ["alpha", "beta", "delta"])
 
     def test_a_host_is_imported_only_when_said_yes_to(self):
@@ -182,6 +186,195 @@ class SshConfigLeavesTailnetMachinesToTheTailscaleStep(unittest.TestCase):
         self.assertNotIn("Import pool", shown)
         self.assertNotIn("Import kelp", shown)
         self.assertEqual(listed(self.home), [("office", "office", "linux")])
+
+
+LOOK_SPEC = importlib.util.spec_from_file_location("look_around", os.path.join(PACKAGE, "remote", "look-around.py"))
+LOOK = importlib.util.module_from_spec(LOOK_SPEC)              # the reader of an ssh config, the Mac's and a machine's
+LOOK_SPEC.loader.exec_module(LOOK)
+REAL_SSH = "/usr/bin/ssh"                                      # OpenSSH itself (SSH_G's)
+
+
+class ConfigReading(unittest.TestCase):
+    """The Host lines of an ssh config as OpenSSH reads them: a byte order mark passed over and told, quotes, Key=Value,
+    tabs, CRLF, keywords in any case, # a comment only where a word starts, Includes (relative, ~, patterns, quoted,
+    within a Host block), a Host line of several names, a Match block."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.home = os.path.join(self.tmp, "home")
+        set_env(self, HOME=self.home)                              # ~ and a relative Include: this home's
+
+    def write(self, rel, data):
+        path = os.path.join(self.home, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(data if isinstance(data, bytes) else data.encode())
+        return path
+
+    def read(self, data):
+        """(each Host line's names, {name: its first values}, the files with a BOM) of DATA as ~/.ssh/config."""
+        boms = []
+        lines, found = LOOK.config_hosts(self.write(".ssh/config", data), boms)
+        return [names for names, _, _ in lines], found, boms
+
+    def test_a_bom_is_passed_over_and_told(self):
+        names, found, boms = self.read(b"\xef\xbb\xbfHost first\n  HostName 192.0.2.1\nHost second\n")
+        self.assertEqual((names, found["first"]), ([["first"], ["second"]], {"hostname": "192.0.2.1"}))
+        self.assertEqual(boms, [os.path.join(self.home, ".ssh", "config")])
+
+    def test_quotes_equals_tabs_crlf_and_any_case(self):
+        names, found, _ = self.read('Host "quoted" other\r\n  HostName "203.0.113.5"\r\nhost=eq1\r\n'
+                                    'HOST = eq2\tsecond\r\n\tUser\t"deploy"\r\nHost \'single one\' "a b"\r\n')
+        self.assertEqual(names, [["quoted", "other"], ["eq1"], ["eq2", "second"], ["single one", "a b"]])
+        self.assertEqual((found["quoted"], found["second"]), ({"hostname": "203.0.113.5"}, {"user": "deploy"}))
+
+    def test_a_hash_is_a_comment_only_where_a_word_starts(self):
+        names, found, _ = self.read("Host hash#tag # a note\n  HostName 192.0.2.9#x\n# Host gone\n  #Host gone-too\n"
+                                    "Host after\n")
+        self.assertEqual((names, found["hash#tag"]), ([["hash#tag"], ["after"]], {"hostname": "192.0.2.9#x"}))
+
+    def test_a_line_with_an_open_quote_is_passed_over(self):
+        self.assertEqual(self.read('Host broken "open\nHost fine\n')[0], [["fine"]])      # as ssh refuses it
+
+    def test_includes_relative_tilde_patterns_quoted_and_within_a_host(self):
+        for rel, text in ((".ssh/conf.d/b", "Host bee\n"), (".ssh/conf.d/a", "Host ay\n"),
+                          ("elsewhere/one", "Host tilde\n"), (".ssh/my hosts/two", "Host spaced\n"),
+                          (".ssh/late", "Host late-one\n")):
+            self.write(rel, text)
+        names, _, _ = self.read('Include conf.d/*\nInclude ~/elsewhere/one "my hosts/two"\nHost office\n'
+                                "  Include late\nHost after\n")
+        self.assertEqual(names, [["ay"], ["bee"], ["tilde"], ["spaced"], ["office"], ["late-one"], ["after"]])
+
+    def test_a_match_block_ends_the_host_block_before_it(self):
+        names, found, _ = self.read("Host alpha beta\n  User first\nMatch originalhost alpha\n  User matched\n"
+                                    "  HostName 192.0.2.99\nHost gamma\n")
+        self.assertEqual(names, [["alpha", "beta"], ["gamma"]])
+        self.assertEqual((found["alpha"], found["beta"], found["gamma"]), ({"user": "first"}, {"user": "first"}, {}))
+
+    @unittest.skipUnless(os.path.isfile(REAL_SSH), "no OpenSSH here")
+    def test_openssh_applies_the_host_line_of_each_name_read(self):
+        # OpenSSH itself, the file alone (-F; the Include absolute): -G connects nowhere, -v names each Host line it
+        # applies; the earlier reader cut "hash#tag" at its # (a Host ssh applies to no "hash")
+        extra = self.write("extra/hosts", "Host spaced\n  HostName 192.0.2.8\n")
+        config = self.write(".ssh/config", f'Include "{os.path.dirname(extra)}/h*"\r\n'
+                                           'Host "quoted" hash#tag # a note\r\n  HostName 192.0.2.9\r\n'
+                                           "Host=eq1\r\n  HostName = 198.51.100.7\r\n")
+        lines, found = LOOK.config_hosts(config)
+        self.assertEqual(sorted(found), ["eq1", "hash#tag", "quoted", "spaced"])
+
+        def ssh_g(name):
+            return subprocess.run([REAL_SSH, "-F", config, "-v", "-G", "--", name], capture_output=True, text=True,
+                                  stdin=subprocess.DEVNULL, timeout=20)
+        for names, file, number in lines:
+            for name in names:
+                done = ssh_g(name)
+                self.assertIn(f"{file} line {number}: Applying options for ", done.stderr, name)
+                self.assertIn(f"\nhostname {found[name]['hostname']}\n", "\n" + done.stdout, name)
+        self.assertNotIn("Applying options for ", ssh_g("hash").stderr)
+
+
+QUIET_KEYSCAN = "#!/bin/sh\nexit 0\n"           # no machine answers a key scan
+
+
+@unittest.skipUnless(os.path.isfile(REAL_SSH), "no OpenSSH here")
+class SshConfigAsSshReadsIt(unittest.TestCase):
+    """./machines.sh sshconfig: each Host where ssh -G (OpenSSH itself, SSH_G) says ssh takes it; every Host not asked
+    about named after the summary, with why; a file or Host ssh refuses said so, in its own words."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.home = os.path.join(self.tmp, "home")
+        os.makedirs(os.path.join(self.home, ".ssh"))
+        self.pkg = copy_package(os.path.join(self.tmp, "pkg"))
+        self.stubs = stubs(os.path.join(self.tmp, "stubs"), {"ssh": FAKE_SSH, "tailscale": NO_TAILNET, "netbird": None,
+                                                              "ssh-keyscan": QUIET_KEYSCAN})
+
+    def config(self, data):
+        with open(os.path.join(self.home, ".ssh", "config"), "wb") as f:
+            f.write(data if isinstance(data, bytes) else data.encode())
+
+    def ask(self):
+        """./machines.sh sshconfig, no to each question: (its questions, what it showed)."""
+        prompts = []
+
+        def answer(line):
+            prompts.append(line.strip())
+            return ""
+        shown, _ = run_in_terminal(["/bin/bash", os.path.join(self.pkg, "machines.sh"), "sshconfig"],
+                                   {"HOME": self.home, "PATH": f"{self.stubs}:/usr/bin:/bin", "TERM": "dumb"}, answer,
+                                   timeout=60)
+        return prompts, shown
+
+    def test_each_host_is_offered_where_ssh_takes_it(self):
+        # quoted values, Key=Value, a %h token, a Match block, a Host * for the rest, in a CRLF file: as OpenSSH
+        # resolves each (the earlier reader showed the quotes and %h, and no user from Match or Host *)
+        self.config("\r\n".join(['Host q1', '  HostName "203.0.113.5"', '  User "deploy"',
+                                 'Host=eq1', '  HostName = 198.51.100.7', '  User=deploy',
+                                 'Host web', '  HostName %h.example.com',
+                                 'Match originalhost m1', '  User matched', 'Host m1 m2', '  HostName 198.51.100.9',
+                                 'Host hash#tag # a comment', '  HostName 192.0.2.9',
+                                 'Host *', '  User fallback', '']))
+        prompts, shown = self.ask()
+        self.assertEqual(prompts, [f"Import {name} ({user}{AT}{host})? [y/N]" for name, user, host in (
+            ("q1", "deploy", "203.0.113.5"), ("eq1", "deploy", "198.51.100.7"), ("web", "fallback", "web.example.com"),
+            ("m1", "matched", "198.51.100.9"), ("m2", "fallback", "198.51.100.9"),
+            ("hash#tag", "fallback", "192.0.2.9"))])
+        self.assertIn("      " + catalog_text("machines.sshconfig_pattern", "*") + "\n", shown)
+
+    def test_a_bom_is_said_and_its_hosts_not_offered(self):
+        # ssh refuses a file that starts with one, and every connection with it (the earlier reader lost the first
+        # Host silently and offered the others)
+        self.config(b"\xef\xbb\xbfHost first\n  HostName 192.0.2.1\nHost second\n  HostName 192.0.2.2\n")
+        prompts, shown = self.ask()
+        self.assertEqual(prompts, [])
+        self.assertIn("[-] " + catalog_text("machines.ssh_config_none", "2") + "\n"
+                      "  [!] " + catalog_text("machines.sshconfig_bom", "~/.ssh/config") + "\n"
+                      "      " + catalog_text("machines.sshconfig_bom_do") + "\n"
+                      "  [!] " + catalog_text("machines.sshconfig_refused", "first, second") + "\n"
+                      "      " + catalog_text("machines.sshconfig_ssh_says", ""), shown)
+        self.assertIn("line 1: Bad configuration option", shown)
+
+    def test_each_host_not_asked_about_says_why(self):
+        # on a network (asked at its question), at a listed machine's other route, a pattern, a git host (by name or
+        # by where it leads), herdr-fold's own, one whose Host line ssh skips (an Include within another Host block);
+        # the Includes absolute, as SSH_G's OpenSSH reads them
+        own = os.path.join(self.home, ".config", "herdr-fold", "ssh_config")
+        late = os.path.join(self.home, "late")
+        add_to_list(self.home, f"studio | herdr-fold.studio | macos | SHA256:FakeFingerprintForTests | "
+                               f"local dev{AT}studio.local, 192.0.2.20\n")
+        with open(own, "w") as f:
+            f.write("Host herdr-fold.studio\n  HostName studio.local\n")
+        with open(late, "w") as f:
+            f.write("Host late-one\n  HostName 192.0.2.50\n")
+        self.config(f"Include {own}\n\nHost github.com\n  User git\nHost work-git\n  HostName gitlab.com\n"
+                    "Host srv\n  HostName server.tail0000.ts.net\nHost pool\n  HostName tidepool.netbird.cloud\n"
+                    "Host st\n  HostName 192.0.2.20\n"
+                    f"Host office\n  HostName office.example\n  Include {late}\n\nHost *\n  ServerAliveInterval 30\n")
+        stubs(self.stubs, {"tailscale": FAKE_TAILSCALE, "netbird": FAKE_NETBIRD})
+        prompts, shown = self.ask()
+        self.assertEqual(prompts, ["Import office (office.example)? [y/N]"])
+        under = "".join("      " + line + "\n" for line in (
+            catalog_text("machines.sshconfig_on_network", "Tailscale", "srv"),
+            catalog_text("machines.sshconfig_on_network", "NetBird", "pool"),
+            catalog_text("machines.sshconfig_known", "studio", "st"),
+            catalog_text("machines.sshconfig_pattern", "*"),
+            catalog_text("machines.sshconfig_git", "github.com, work-git"),
+            catalog_text("machines.sshconfig_own", "herdr-fold.studio")))
+        self.assertIn(catalog_text("machines.added_count", "0", "1", ": studio") + "\n" + under
+                      + "  [!] " + catalog_text("machines.sshconfig_unapplied", "late-one") + "\n"
+                      + "      " + catalog_text("machines.sshconfig_unapplied_do") + "\n", shown)
+
+    def test_a_file_without_a_machine_says_how_many_host_lines_and_why(self):
+        self.config("Host *\n  ServerAliveInterval 30\n\nHost github.com\n  User git\n")
+        prompts, shown = self.ask()
+        self.assertEqual(prompts, [])
+        self.assertIn("[-] " + catalog_text("machines.ssh_config_none", "2") + "\n"
+                      "      " + catalog_text("machines.sshconfig_pattern", "*") + "\n"
+                      "      " + catalog_text("machines.sshconfig_git", "github.com") + "\n", shown)
+        self.config("# nothing yet\n")
+        self.assertIn("[-] " + catalog_text("machines.ssh_config_no_host") + "\n", self.ask()[1])
 
 
 # herdr with two connected machines; ssh: `uname -s` answers Linux on lin and fails on win (as on Windows)
