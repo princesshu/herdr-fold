@@ -232,10 +232,10 @@ class PackageSettings(unittest.TestCase):
         self.assertRegex(self.herdr, r"\[ui\.sidebar\.agents\]\nrow_gap = 1\nrows = \[\n" + name + state + r"\]\n")
         self.assertNotIn("$nav", self.herdr)
 
-    def test_a_spaces_wait_is_beside_its_name_and_a_branch_always_under_the_name_it_belongs_to(self):
-        # herdr's own Space rows, AI Sessions' $waiting beside the name in the theme's yellow; a folder holding a
-        # repository: Spaces' $repo (its name) in the text color where herdr's branch would be, $repo_branch faint
-        # under it; Spaces' $folder in red (it reports "deleted"). herdr drops a row with nothing in it
+    def test_a_spaces_wait_is_beside_its_name_and_under_it_its_repository_then_its_branch(self):
+        # AI Sessions' $waiting beside the name in the theme's yellow; under the name Spaces' $repo (the repository's
+        # name, where it differs) in the text color and $folder in red (it reports "deleted"); under that Spaces'
+        # $repo_branch faint, both clients' one rule. herdr drops a row with nothing in it
         for theme in apply.load_themes():
             h = theme["colors"]["herdr"]
             body = "\n".join(apply.herdr_block(theme))
@@ -244,8 +244,8 @@ class PackageSettings(unittest.TestCase):
             self.assertIsNotNone(branch, theme["id"])
             self.assertEqual(rows.split("\n"), [
                 "rows = [", f'  ["state_icon", "workspace", {{ token = "$waiting", fg = "{h["yellow"]}" }}],',
-                f'  ["branch", "git_status", {{ token = "$repo", fg = "{h["text"]}" }}, {{ token = "$folder", fg = '
-                f'"{h["red"]}" }}],', f'  [{{ token = "$repo_branch", fg = "{branch.group(1)}" }}],'], theme["id"])
+                f'  [{{ token = "$repo", fg = "{h["text"]}" }}, {{ token = "$folder", fg = "{h["red"]}" }}],',
+                f'  [{{ token = "$repo_branch", fg = "{branch.group(1)}" }}],'], theme["id"])
             self.assertGreaterEqual(apply.contrast(h["yellow"], h["sidebar_bg"]), 4.5, theme["id"])
             # the branch grey, legible on the active row, still fainter than the name on the others
             grey = branch.group(1)

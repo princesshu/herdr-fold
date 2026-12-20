@@ -7,10 +7,10 @@ import { agents, focused, hc, home, machines, openOverlay, panes, pickFolder, se
   window, run as command } from "herdr";
 import { chatWaits, newSpace } from "./chat.js";
 import { GIT, MACHINE_RESTART, THIS_COMPUTER, TREE } from "./helper.js";
-import { atHome, avatarFill, CENTRED, folderKey, HOME_NAME, homeFirst, homeId, homesEmpty, homesSeen, homeSpace,
-  importCommand, LIST, listHeight, nested, NETWORKS_FOLDED, NETWORKS_SEEN, nextWaits, placeKey, placeLabel, spaceColor,
-  spaceColors, spaceLabel, spacesItems, spaceWaits, toAddWords, toggleUnread, hovering, waited, withHomes }
-  from "./logic.js";
+import { atHome, avatarFill, CENTRED, folderKey, folderName, HOME_NAME, homeFirst, homeId, homesEmpty, homesSeen,
+  homeSpace, importCommand, LIST, listHeight, nested, NETWORKS_FOLDED, NETWORKS_SEEN, nextWaits, placeKey, placeLabel,
+  rowHeight, spaceColor, spaceColors, spaceLabel, spacesItems, spaceWaits, toAddWords, toggleUnread, hovering, waited,
+  withHomes } from "./logic.js";
 import { icon, iconButton, listHead, networkMark, stateMark } from "./parts.js";
 
 const WAITS = "herdr-fold.waits";                  // each agent waiting on you: since when, and Cmd + Shift + U's mark
@@ -24,6 +24,8 @@ const OPENING = 3000;              // ms: a home's stand-in takes no second clic
 let homes = {};
 /** @type {Record<string, number>} homeId() → when its stand-in was last clicked */
 const opening = {};
+/** @type {Record<string, string>} each space's line under its name as last drawn (placeLabel), for floatFit */
+const labels = {};
 
 /** Whether a space is at its machine's home, by the homes LIST shows (PS: panes()). @param {any[]} list
  * @param {any[]} ps @returns {(s: any) => boolean} */
@@ -51,11 +53,13 @@ export function floatSpaces() {
 }
 
 /** The floating list's height in px under its own head, as listHeight() reckons the open list from the spaces open now
- * (each machine's head once another is there; seen alone, a worktree's row as a space's): the float's fit. */
+ * (each machine's head once another is there; seen alone, a worktree's row as a space's, its line under its name as
+ * last drawn): the float's fit. */
 export function floatFit() {
   const list = floatSpaces(), machines = [...new Set(list.map((s) => s.machine ?? null))];
   return listHeight(machines.map((machine) => ({ machine, folded: false, rebuilt: false, loading: false,
-    rows: list.filter((s) => (s.machine ?? null) === machine).map(() => ({ tree: false })) }))) - LIST.head;
+    rows: list.filter((s) => (s.machine ?? null) === machine).map((s) => ({ tree: false, label: labels[s.id] })) })))
+    - LIST.head;
 }
 
 /** MACHINE's home folder as it tells it (core's tree.py home; PYTHON: main.js's), kept with the homes known; null
@@ -374,9 +378,12 @@ export class SpacesView {
     const rows = this.ordered(), colors = spaceColorsKept(), since = waitsBySpace(), now = Date.now();
     const mending = /** @type {Record<string, any>} */ (shared(MENDING) ?? {});
     const folded = new Set(/** @type {any[]} */ (shared(FOLDED) ?? []));
-    const row = ({ w, g, tree, home }) => ({ id: w.id, name: w.name, active: w.active, color: spaceColor(w, colors),
-      tree, label: g ? placeLabel(g, tree, w.name) : "", ahead: g?.ahead ?? 0, behind: g?.behind ?? 0,
-      wait: since[w.id] ? waited(now - since[w.id]) : null, status: w.status ?? null, home });
+    const row = ({ w, g, tree, home }) => {                // rows.map's: its index never a name
+      const name = folderName(w, home);
+      return { id: w.id, name, active: w.active, color: spaceColor(w, colors), tree,
+        label: (labels[w.id] = g ? placeLabel(g, tree, name) : ""), ahead: g?.ahead ?? 0, behind: g?.behind ?? 0,
+        wait: since[w.id] ? waited(now - since[w.id]) : null, status: w.status ?? null, home };
+    };
     const empty = new Set(emptyHomes(spaces(), homeTest(spaces(), panes())));
     const standIn = (m) => ({ id: homeId(m), name: HOME_NAME, active: false, color: "ansi6", tree: false, label: "",
       ahead: 0, behind: 0, wait: null, status: null, home: true, empty: true, machine: m });
@@ -521,14 +528,14 @@ export class SpacesView {
       .child(icon(g.folded ? "chevron-right" : "chevron-down", CENTRED.headChevron[1]));
   }
 
-  /** A space's row: avatar (a worktree its branch under its checkout), name, branch, how far from upstream, its wait,
-   * INDENT in; its highlight 2 in, a drag's line between rows; a right click, the app's menu. A home stays first; with
-   * nothing open, outlined and dim, a click opens a terminal. @param {Row} r @param {Row[]} rows */
+  /** A space's row: avatar (a worktree its branch under its checkout), name, wait, state; under the name placeLabel's
+   * line and ↑↓; INDENT in; its highlight 2 in, a drag's line between rows; a right click, the app's menu. A home stays
+   * first; with nothing open, outlined and dim, a click opens a terminal. @param {Row} r @param {Row[]} rows */
   row(t, r, rows, indent = 0) {
     const from = rows.findIndex((x) => x.id === this.pressed), at = rows.findIndex((x) => x.id === r.id);
     // a drag stays within its machine's spaces, and off its home
     const mine = () => !r.home && rows.some((x) => x.id === this.pressed && !x.home);
-    return v_flex().relative().id(`space-${r.id}`).py(2).h(r.tree ? LIST.tree : LIST.row).flex_none()
+    return v_flex().relative().id(`space-${r.id}`).py(2).h(rowHeight(r)).flex_none()
       .when(Boolean(r.empty), (e) => e.tooltip("Nothing open in the home folder. Click to open a terminal there."))
       .when(this.pressed === r.id && this.over !== r.id && !r.home, (e) => e.opacity(0.5))
       .when(this.pressed !== null && this.over === r.id && this.pressed !== r.id, (e) => e.child(div().absolute()
@@ -566,14 +573,16 @@ export class SpacesView {
           .when(Boolean(r.empty), (e) => e.child(h_flex().size(18).flex_none().rounded(4).border(1)
             .border_color(t.border).items_center().justify_center().text_size(11).font_bold().text_color(t.dim)
             .child(HOME_NAME)))
-          .child(div().flex_shrink(0).max_w(150).truncate().text_color(r.empty ? t.dim : t.foreground)
-            .child(spaceLabel(r.name)))
-          .child(h_flex().flex_1().min_w(0).gap(6).justify_end().items_center().text_size(11).text_color(t.dim)
-            .when(Boolean(r.label), (e) => e.child(div().min_w(0).truncate().child(r.label)))
-            .when(r.ahead > 0, (e) => e.child(div().flex_none().text_color(t.ansi2).child(`↑${r.ahead}`)))
-            .when(r.behind > 0, (e) => e.child(div().flex_none().text_color(t.ansi1).child(`↓${r.behind}`)))
-            .when(Boolean(r.wait), (e) => e.child(div().flex_none().text_color(t.ansi3).child(r.wait))))
-          .child(stateMark(t, r.status))));          // its most urgent agent's state, as the TUI's Spaces marks it
+          .child(v_flex().flex_1().min_w(0).gap(2)
+            .child(h_flex().gap(6).items_center()
+              .child(div().min_w(0).truncate().text_color(r.empty ? t.dim : t.foreground).child(spaceLabel(r.name)))
+              .child(h_flex().flex_1().min_w(0).gap(6).justify_end().items_center().text_size(11)
+                .when(Boolean(r.wait), (e) => e.child(div().flex_none().text_color(t.ansi3).child(r.wait))))
+              .child(stateMark(t, r.status)))      // its most urgent agent's state, as the TUI's Spaces marks it
+            .when(Boolean(r.label), (e) => e.child(h_flex().min_w(0).gap(6).items_center().text_size(11)
+              .text_color(t.dim).child(div().min_w(0).truncate().child(r.label))
+              .when(r.ahead > 0, (l) => l.child(div().flex_none().text_color(t.ansi2).child(`↑${r.ahead}`)))
+              .when(r.behind > 0, (l) => l.child(div().flex_none().text_color(t.ansi1).child(`↓${r.behind}`))))))));
   }
 
   /** @param {Group} g */

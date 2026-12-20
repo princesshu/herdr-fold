@@ -12,7 +12,7 @@ import time
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from herdr_layout import LayoutError, build  # noqa: E402
-from herdrlib import AGENTS, PLUGIN_STATE, first_folders, free_label, herdr  # noqa: E402
+from herdrlib import AGENTS, PLUGIN_STATE, free_label, herdr, project_folders  # noqa: E402
 from panes import last_agent, remember_agent  # noqa: E402  the sidebar's, on the path herdrlib gives
 from i18n import line, t  # noqa: E402
 from projects import repositories, start  # noqa: E402
@@ -217,9 +217,9 @@ class Picker:
 
 
 def open_workspaces(placeholder):
-    """folder → workspace: every workspace's folder (herdr's, first_folders()), an agent in it or not; the "new"
-    button's PLACEHOLDER is none."""
-    folders = first_folders(herdr("pane", "list")["panes"])
+    """folder → workspace: every workspace's own folder (project_folders()), an agent in it or not; the "new" button's
+    PLACEHOLDER is none."""
+    folders = project_folders(herdr("pane", "list")["panes"])
     return {folder: ws for ws, folder in folders.items() if folder and ws != placeholder}
 
 

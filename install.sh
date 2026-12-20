@@ -570,6 +570,13 @@ if of_parts tui $parts; then
   else
     herdr plugin unlink herdr-fold.spaces >/dev/null 2>&1; skip "$(t install.plugin_declined herdr-fold.spaces)"
   fi
+  # the running herdr takes config.toml as this run left it (the Spaces rows, the keys), then every space's rows as
+  # this version draws them, as a pane's focus would (herdr's own Python for it): an update shows without a click
+  herdr server reload-config >/dev/null 2>&1
+  if grep -qxF herdr-fold.spaces "$plugins.new" 2>/dev/null; then
+    HERDR_PLUGIN_EVENT=pane.focused /usr/bin/python3 "$HOME/.config/herdr-fold/plugins/spaces/spaces.py" \
+      </dev/null >/dev/null 2>&1
+  fi
   # an earlier release's plugin herdr still has off it, linked or from its marketplace, and the empty folders herdr
   # keeps of it: its own folder is gone with this update (a linked one would point at nothing)
   for id in $RETIRED_PLUGIN_IDS; do

@@ -52,6 +52,23 @@ class Listing(unittest.TestCase):
         self.assertEqual(calls, [("machine", "list", "--json")])
 
 
+class ProjectFolders(unittest.TestCase):
+    """A workspace's own folder is its first sidebar's: the right column starts in it and stays there, whatever pane
+    moves in; else herdr's, its first pane's."""
+
+    def test_the_sidebars_folder_wins_over_an_agent_moved_in_from_home(self):
+        panes = [{"workspace_id": "w1", "cwd": "/Users/dev", "label": "codex"},
+                 {"workspace_id": "w1", "cwd": "/Users/dev/code/app", "label": "sidebar"},
+                 {"workspace_id": "w1", "cwd": "/Users/dev/code/app/src", "label": "terminal"},
+                 {"workspace_id": "w2", "cwd": "/Users/dev/code/site", "label": None},
+                 {"workspace_id": "w2", "cwd": "/Users/dev/code/site/docs", "label": None}]
+        self.assertEqual(herdrlib.project_folders(panes), {"w1": "/Users/dev/code/app", "w2": "/Users/dev/code/site"})
+
+    def test_a_sidebar_herdr_names_no_folder_of_leaves_the_first_panes(self):
+        panes = [{"workspace_id": "w1", "cwd": "/Users/dev/code/app"}, {"workspace_id": "w1", "label": "sidebar"}]
+        self.assertEqual(herdrlib.project_folders(panes), {"w1": "/Users/dev/code/app"})
+
+
 class SidebarCommand(unittest.TestCase):
     def test_windows_folder_gets_the_powershell_launcher(self):
         self.assertIn("sidebar.ps1", herdrlib.sidebar_command("C:\\Users\\dev\\project"))

@@ -31,7 +31,7 @@ class NewTab(unittest.TestCase):
     from Spaces."""
 
     def setUp(self):
-        self.calls = []
+        self.calls, self.new_workspace = [], spaces.new_workspace
 
         def herdr(*args, **kwargs):
             self.calls.append(args)
@@ -71,6 +71,20 @@ class NewTab(unittest.TestCase):
         set_attrs(self, spaces, new_workspace=lambda ws: False)
         spaces.main()
         self.assertEqual(self.calls, [])
+
+    def test_an_agents_pane_moved_into_a_new_workspace_is_not_the_new_buttons(self):
+        # herdr's "new" makes one shell in front, unnamed; an agent's pane moved there with focus looks the same else
+        pane = {"pane_id": "w2:p1", "cwd": "/Users/dev"}
+        workspaces = [{"workspace_id": "w1", "focused": False, "tab_count": 1, "pane_count": 3},
+                      {"workspace_id": "w2", "focused": True, "tab_count": 1, "pane_count": 1}]
+
+        def herdr(*args, **kwargs):
+            return {"workspaces": workspaces} if args[:2] == ("workspace", "list") else {"panes": [pane]}
+        set_attrs(self, spaces, herdr=herdr)
+        self.assertTrue(self.new_workspace("w2"))
+        for moved in ({"agent": "codex", "label": "Plan the tide table CLI"}, {"label": "Plan the tide table CLI"}):
+            pane = {"pane_id": "w2:p1", "cwd": "/Users/dev", **moved}
+            self.assertFalse(self.new_workspace("w2"))
 
     def test_a_new_tab_on_windows_gets_nothing_from_it(self):
         # no folder picker there: its key handling is Unix-only
@@ -370,6 +384,14 @@ class HomeStays(unittest.TestCase):
         spaces.main()
         self.assertEqual(len(self.made()), 2)
 
+    def test_an_agent_moved_in_from_home_does_not_make_its_workspace_homes(self):
+        # its first pane keeps home, but the workspace's own folder is its sidebar's
+        self.space("w1", "work", self.home)
+        self.panes.append({"pane_id": "w1:p2", "workspace_id": "w1", "tab_id": "w1:t1", "label": "sidebar",
+                           "cwd": os.path.join(self.home, "work")})
+        spaces.main()
+        self.assertEqual(len(self.made()), 2)
+
     def test_herdr_not_answering_makes_nothing(self):
         self.spaces = None
         spaces.main()
@@ -614,9 +636,9 @@ class LastTabClosed(unittest.TestCase):
 
 
 class RepositoryInside(unittest.TestCase):
-    """A workspace whose folder is not a repository but holds one shows that one's name ($repo, after herdr's own
-    branch and git status) and under it its branch and how far it is from its upstream ($repo_branch): herdr shows a
-    branch only for a folder in a repository, and one thing never gets two signals."""
+    """A workspace, named as its own folder, shows its repository's name under its own where they differ ($repo: a
+    folder holding repositories, one below a repository's top), and under that the branch with ↑↓ ($repo_branch), the
+    app's rule. One thing never gets two signals."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -626,7 +648,7 @@ class RepositoryInside(unittest.TestCase):
         set_env(self, GIT_CONFIG_GLOBAL=os.devnull, GIT_AUTHOR_NAME="dev", GIT_AUTHOR_EMAIL="dev@example.com",
                 GIT_COMMITTER_NAME="dev", GIT_COMMITTER_EMAIL="dev@example.com", HOME=os.path.join(self.tmp, "home"),
                 HERDR_PLUGIN_STATE_DIR=os.path.join(self.tmp, "state"), HERDR_PLUGIN_EVENT="pane.focused")
-        self.tokens, self.reports, self.panes, self.commits = {}, [], [], 0
+        self.tokens, self.reports, self.panes, self.commits, self.renamed = {}, [], [], 0, []
 
         def herdr(*args, **kwargs):
             if args[:2] == ("workspace", "list"):
@@ -634,6 +656,8 @@ class RepositoryInside(unittest.TestCase):
                                         "active_tab_id": "w1:t1", "tokens": dict(self.tokens)}]}
             if args[:2] == ("pane", "list"):
                 return {"panes": [dict(pane, workspace_id="w1", tab_id="w1:t1") for pane in self.panes]}
+            if args[:2] == ("workspace", "rename"):
+                self.renamed.append(args[3])
             if args[:2] == ("workspace", "report-metadata"):                # as herdr: a patch of the tokens
                 self.reports.append(args[2:])
                 if "--token" in args:
@@ -665,10 +689,12 @@ class RepositoryInside(unittest.TestCase):
             self.git(path, "push", "-q", "-u", "origin", branch)
         return path
 
-    def focus(self, *cwds, active=None):
-        """The repo tokens' reports of a pane's focus, the workspace's panes in CWDS (the first one's folder is the
-        workspace's, as herdr takes it), the one at ACTIVE focused."""
-        self.panes = [{"pane_id": f"w1:p{n}", "cwd": cwd, "focused": n == active} for n, cwd in enumerate(cwds)]
+    def focus(self, *cwds, active=None, sidebar=None):
+        """The repo tokens' reports of a pane's focus, the workspace's panes in CWDS (the first one's folder is herdr's
+        for the workspace), the one at ACTIVE focused, and at SIDEBAR the right column's sidebar (its folder the
+        workspace's own)."""
+        self.panes = [{"pane_id": f"w1:p{n}", "cwd": cwd, "focused": n == active, "label": "sidebar" if n == sidebar
+                       else None} for n, cwd in enumerate(cwds)]
         self.reports.clear()
         spaces.main()
         return [report[3:] for report in self.reports if report[-1].split("=")[0] in spaces.REPO_TOKENS]
@@ -720,21 +746,38 @@ class RepositoryInside(unittest.TestCase):
         self.assertEqual(self.focus(self.folder, self.folder, active=1), [])          # the one it was last in
         self.assertEqual(self.tokens, {"repo": "two", "repo_branch": "dev"})
 
-    def test_a_folder_that_is_itself_a_repository_gets_no_token(self):
-        # herdr's own branch shows there, for a folder below a repository's top too
+    def test_a_space_takes_its_folders_name_and_its_branch_stands_under_it(self):
+        # named by hand (archive) in the folder app: the space is app, its repository said once, by the name, its
+        # branch under it; a space in a folder below a repository's top: that folder's name, the repository's under it
         app = self.repo("app")
         vendor = self.repo(os.path.join("app", "vendor"))
         os.makedirs(os.path.join(app, "docs"))
-        self.assertEqual(self.focus(app, vendor, active=1), [])
-        self.assertEqual(self.focus(os.path.join(app, "docs"), vendor, active=1), [])
-        self.assertEqual(self.tokens, {})
+        self.assertEqual(self.focus(app, vendor, active=1), [("--token", "repo_branch=main")])
+        self.assertEqual(self.renamed, ["app"])
+        self.assertEqual(self.focus(os.path.join(app, "docs"), vendor, active=1), [("--token", "repo=app")])
+        self.assertEqual(self.renamed, ["app", "docs"])
+
+    def test_an_agent_moved_in_from_home_leaves_the_spaces_repository_and_branch_as_they_were(self):
+        # herdr's folder is its first pane's: an agent's moved in from home keeps home; the space's own folder is its
+        # sidebar's, so its name and its branch stay the project's
+        app = self.repo("app")
+        home = os.environ["HOME"]
+        self.assertEqual(self.focus(home, app, app, sidebar=1), [("--token", "repo_branch=main")])
+        self.assertEqual(self.renamed, ["app"])                             # its own folder's name, not home's
+
+    def test_a_repository_named_as_its_space_shows_only_its_branch_under_the_name(self):
+        # harbor-web in harbor-web, an agent moved in from home first: the branch alone under the name
+        self.git(self.folder, "init", "-q", "-b", "main")
+        self.commit(self.folder)
+        home = os.environ["HOME"]
+        self.assertEqual(self.focus(home, self.folder, sidebar=1), [("--token", "repo_branch=main")])
 
     def test_the_tokens_are_cleared_when_they_no_longer_apply(self):
         app = self.repo("app", upstream=False)
         clear = [("--clear-token", "repo"), ("--clear-token", "repo_branch")]
         self.assertEqual(self.focus(self.folder), [("--token", "repo=app"), ("--token", "repo_branch=main")])
-        self.assertEqual(self.focus(app), clear)                # the workspace's folder in it: herdr's own shows it
-        self.assertEqual(self.focus(self.folder), [("--token", "repo=app"), ("--token", "repo_branch=main")])
+        self.assertEqual(self.focus(app), clear[:1])            # the space named app, its branch under it
+        self.assertEqual(self.focus(self.folder), [("--token", "repo=app")])
         shutil.rmtree(app)
         self.assertEqual(self.focus(self.folder), clear)
         self.assertEqual(self.tokens, {})

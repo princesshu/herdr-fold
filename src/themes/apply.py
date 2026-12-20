@@ -162,13 +162,12 @@ def herdr_block(theme):
              f'  ["state_icon", {{ token = "pane", fg = "{h["text"]}", bold = true }}],',
              f'  ["state_text", {{ token = "agent", fg = "{faint_row(theme)}" }}],', "]"]
     body += ["",
-             "# The Spaces rows: herdr's own, how long an agent there waits on you beside the name in the theme's",
-             "# yellow; a repository inside a folder that is not one, its name in the text color, its branch faint",
-             "# below it; deleted in red when the folder is gone (Spaces says these, AI Sessions the wait)",
+             "# The Spaces rows: the name (its folder's, Spaces'), an agent's wait beside it in yellow (AI",
+             "# Sessions'); under it the repository where named apart, in the text color, deleted in red",
+             "# when the folder is gone; under that its branch, faint (Spaces', both clients' one rule)",
              "[ui.sidebar.spaces]", "rows = [",
              f'  ["state_icon", "workspace", {{ token = "$waiting", fg = "{h["yellow"]}" }}],',
-             f'  ["branch", "git_status", {{ token = "$repo", fg = "{h["text"]}" }}, '
-             f'{{ token = "$folder", fg = "{h["red"]}" }}],',
+             f'  [{{ token = "$repo", fg = "{h["text"]}" }}, {{ token = "$folder", fg = "{h["red"]}" }}],',
              f'  [{{ token = "$repo_branch", fg = "{faint_row(theme)}" }}],', "]"]
     return body + [END]
 

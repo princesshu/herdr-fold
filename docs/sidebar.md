@@ -21,7 +21,8 @@ sidebar's Files with the page chosen](../assets/screenshots/tui-split.webp)
 ## How it gets there
 
 - The installer copies it to `~/.config/herdr-fold/plugins/sidebar` and links it (`herdr plugin link`): it lays out
-  every new empty tab, comes back in every tab when herdr starts, and brings its actions (the views, the dock folded
+  every new empty tab, goes with an agent's pane moved into a new tab or space, comes back in every tab when herdr
+  starts, and brings its actions (the views, the dock folded
   or opened, Chats: find, Restore panels) and the one-time tip when a pane is closed by hand; the link is recorded in
   `~/.local/state/herdr-fold/plugins.txt`.
 - `machines.sh` copies it to each remote machine and links it there too.

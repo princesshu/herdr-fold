@@ -7,21 +7,21 @@ workspaces). It draws no list of its own: herdr draws Spaces, and this plugin lo
   the active space's folder. A space of a git worktree keeps its own folder. The sidebar's New space on a folder
   opens the same picker there.
 - It shows the confirmation window when you close a tab that holds a chat.
-- A space named after its folder takes the folder's new name, and so does its main tab, when the folder is renamed
-  or moved (seen at the next pane you focus). A folder renamed before is known by the Claude chats kept under
-  its old name. A name you gave the space yourself stays.
+- Each space is named after its own folder, the one its sidebar opened in, and so is its main tab: a name given by
+  hand gives way to the folder's, and an agent's pane moved in from your home folder changes nothing (seen at the
+  next pane you focus, and after each update). A renamed or moved folder gives the space its new name; a folder
+  renamed before is known by the Claude chats kept under its old name. Two spaces on folders of one name are told
+  apart by the parent folder's (`code-app`).
 - A space herdr named after the home folder or a root, by its path (`~`, `/`, `C:\`), takes herdr-fold's name:
   `home`, `root`, or the drive, `C:`, and so does its main tab (seen at the next pane you focus, and when herdr
-  starts). A name you gave the space yourself stays.
-- A space whose folder is not a git repository but holds one shows that repository in the Spaces list, where
-  herdr shows a repository's own branch: its name under the space's (left out where it is the same), and its branch
-  under that with how far it is from its upstream on any git host, as herdr does: `main ↑2 ↓1` for two commits to
-  push and one to pull. A branch always stands under the name it belongs to. It is the repository the space's active
-  pane is in, else the one a pane of it was last in, else the only one up to two folders down (your home folder
-  itself is never searched). A space whose folder is in a repository shows herdr's own branch alone. These are its
-  `repo` and `repo_branch` tokens, which herdr-fold's theme shows after herdr's branch and git status and on the
-  row under it (`$repo`, `$repo_branch`).
-- A space whose folder is gone says deleted beside its branch: its `folder` token, which herdr-fold's theme shows
+  starts). A space at home keeps the name it has.
+- Under each space's name its active branch with how far it is from its upstream on any git host: `main ↑2 ↓1` for
+  two commits to push and one to pull, nothing on a detached HEAD. The repository's own name stands between them only
+  where it is not the space's folder's: a folder that is no repository shows the one inside it the space's active pane
+  is in, else the one a pane of it was last in, else the only one up to two folders down (your home folder itself is
+  never searched). The same rule as the Herdr app's Spaces list (`core/git.py`). These are its `repo` and
+  `repo_branch` tokens, which herdr-fold's theme shows under the name (`$repo`, `$repo_branch`).
+- A space whose folder is gone says deleted under its name: its `folder` token, which herdr-fold's theme shows
   in the Spaces list (`$folder`).
 - A space herdr ended with its last tab stays a row in Spaces: it is made again at once in its place, with its
   name as its main tab's, its folder and a shell, and in front again when it was. herdr says so with two events, the

@@ -21,8 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..")))
 # PLACEHOLDER: the "new" button's workspace while its folder is chosen (herdr names it after the folder it inherits:
 # ~, or the active workspace's own name a second time); the picker builds the chosen folder's and closes this one
-from herdrlib import (HOME_SPACE, PLACEHOLDER, first_folders, free_label, herdr, own_name, request,  # noqa: E402
-                      space_labels)
+from herdrlib import (HOME_SPACE, PLACEHOLDER, free_label, herdr, own_name, project_folders, request,  # noqa: E402
+                      same_folder, space_labels)
 
 # its own copy of core/git.py (tools/build.py's), by its path: herdrlib's sidebar modules bring the sidebar's as git
 SPEC = importlib.util.spec_from_file_location("spaces_git", os.path.join(HERE, "git.py"))
@@ -45,7 +45,7 @@ LAST_TAB = "tab.closed"
 # the two events come together: what one left is the other's for RECENT seconds
 RECENT = 60
 # git gets GIT_WAIT seconds for a repository's branch (on each pane's focus); herdr keeps a token's first VALUE
-# characters. A repository inside a space's folder: its name, and its branch with how far it is from its upstream
+# characters. A space's repository: its name where it is not the space's, its branch with how far from its upstream
 GIT_WAIT, VALUE, REPO_TOKENS = 2, 80, ("repo", "repo_branch")
 
 
@@ -57,15 +57,16 @@ def linked_worktree(path):
 
 
 def new_workspace(ws):
-    """The "new" button's workspace: in front, with a single tab and pane, and not a git worktree's. The button always
-    opens next to the existing ones: if this is the only workspace (e.g. on the very first start), it is not from the
-    button."""
+    """The "new" button's workspace: in front, with a single tab and pane, a plain shell's (unnamed, no agent: not an
+    agent's pane moved into a new workspace), and not a git worktree's. The button always opens next to the existing
+    ones: if this is the only workspace (e.g. on the very first start), it is not from the button."""
     workspaces = herdr("workspace", "list")["workspaces"]
     info = next((w for w in workspaces if w["workspace_id"] == ws), None)
     if len(workspaces) < 2 or not info or not info["focused"] or info["tab_count"] != 1 or info["pane_count"] != 1:
         return False
-    cwd = herdr("pane", "list", "--workspace", ws)["panes"][0].get("cwd")
-    return not (cwd and linked_worktree(cwd))
+    pane = herdr("pane", "list", "--workspace", ws)["panes"][0]
+    cwd = pane.get("cwd")
+    return not (pane.get("label") or pane.get("agent") or cwd and linked_worktree(cwd))
 
 
 def identity(path):
@@ -137,6 +138,21 @@ def follow_folders(workspaces, panes, known, home=None, held=lambda path: False)
     return renames, now
 
 
+def folder_renames(labels, panes, home):
+    """(workspace, name, new name) for each one in LABELS (workspace → its name, changed here) named apart from its own
+    folder (project_folders): a space is its folder's, a name given by hand gives way. The "new" button's, herdr's for
+    home or a root (own_name's), one at home and one whose folder is gone keep theirs."""
+    own, renames = project_folders(panes), []
+    for ws, label in list(labels.items()):
+        folder = own.get(ws)
+        if not folder or label == PLACEHOLDER or own_name(label) or same_folder(folder, home) \
+                or not os.path.isdir(folder) or label in space_labels(folder, home):
+            continue
+        labels[ws] = free_label(folder, {other for key, other in labels.items() if key != ws}, home)
+        renames.append((ws, label, labels[ws]))
+    return renames
+
+
 def gone(panes):
     """The workspaces whose panes' folders are all gone: herdr keeps naming a deleted folder as a pane's, while a
     renamed one's panes follow it."""
@@ -150,15 +166,14 @@ def held_chats(path, home):
 
 
 def repo_tokens(place, label):
-    """The repo and repo_branch tokens of a space named LABEL for the repository inside its folder (PLACE): its name,
-    and its branch with herdr's arrows ("main ↑2 ↓1", none level or without an upstream); each None where it is LABEL
-    or there is none (no branch on a detached HEAD, as herdr's own row)."""
+    """The repo and repo_branch tokens of a space named LABEL for its repository (PLACE): its name, and its branch with
+    herdr's arrows ("main ↑2 ↓1", none level or without an upstream); each None where it is LABEL or there is none (no
+    branch on a detached HEAD)."""
     def said(text):
         return text if text and text.lower() != label.lower() else ""
     status = " ".join(f"{mark}{n}" for mark, n in (("↑", place["ahead"]), ("↓", place["behind"])) if n)
-    branch = said(place["branch"])[:VALUE - len(status) - 1 if status else VALUE]
-    return {"repo": said(place["name"])[:VALUE] or None,
-            "repo_branch": " ".join(filter(None, (branch, status))) or None}
+    named = said(place["branch"])[:VALUE - len(status) - 1 if status else VALUE]
+    return {"repo": said(place["name"])[:VALUE] or None, "repo_branch": " ".join(filter(None, (named, status))) or None}
 
 
 def read_place(repo):
@@ -171,10 +186,11 @@ def read_place(repo):
 
 
 def repo_rows(workspaces, panes, kept, home):
-    """Each workspace's repo tokens where its folder is in no repository (else herdr's row shows its own): the
-    repo_tokens of the one inside core/git.py's repo_inside picks by its active pane and the one a pane was last in; and
-    what is kept after it: {"repos": workspace → repository, "places": repository → its stamp and place}."""
+    """Each workspace's repo_tokens for the repository its own folder (project_folders) is in, else the one inside it
+    git.repo_inside picks (its active pane's, the last one's), the app's rule (core/git.py); and what is kept after:
+    {"repos": workspace → repository, "places": repository → stamp and place}."""
     last, read = kept.get("repos") or {}, kept.get("places") or {}
+    own = project_folders(panes)
     rows, repos, places = {}, {}, {}
     for space in workspaces:
         ws = space["workspace_id"]
@@ -183,8 +199,8 @@ def repo_rows(workspaces, panes, kept, home):
             continue
         active = next((pane["cwd"] for pane in mine if pane.get("focused")
                        and pane.get("tab_id") == space.get("active_tab_id", pane.get("tab_id"))), None)
-        # herdr's folder for it: its first pane's (first tab's root)
-        repo = git.repo_inside(mine[0]["cwd"], active, last.get(ws), home)
+        folder = own.get(ws) or mine[0]["cwd"]
+        repo = git.repo_top(folder) or git.repo_inside(folder, active, last.get(ws), home)
         if repo is None:
             continue
         if repo in (active and git.repo_top(active), last.get(ws)):
@@ -200,14 +216,10 @@ def repo_rows(workspaces, panes, kept, home):
     return rows, {"repos": repos, "places": places}
 
 
-def same_folder(one, other):
-    return bool(one and other) and os.path.realpath(one) == os.path.realpath(other)
-
-
 def home_space(workspaces, panes, home):
-    """The home folder's workspace: the one named HOME_SPACE (or ~, herdr's own name for it), else the first whose
-    first pane (herdr's folder for a workspace) is in HOME; None when there is none."""
-    first = first_folders(panes)
+    """The home folder's workspace: the one named HOME_SPACE (or ~, herdr's own name for it), else the first whose own
+    folder (project_folders) is HOME; None when there is none."""
+    first = project_folders(panes)
     named = [w for w in workspaces if w.get("label") in (HOME_SPACE, "~")]
     there = [w for w in workspaces if same_folder(first.get(w["workspace_id"]), home)]
     return next(iter(named + there), None)
@@ -259,7 +271,7 @@ def note_spaces(kept, workspaces, panes, name=None, data=None):
     "tab" once its tab's close came; notes and made ones older than RECENT seconds dropped."""
     folders, closed, made = (kept.setdefault(key, {}) for key in ("folders", "closed", "made"))
     now, listed = time.time(), {space["workspace_id"] for space in workspaces}
-    for ws, folder in first_folders(panes).items():
+    for ws, folder in project_folders(panes).items():
         if ws in listed and folder:
             folders[ws] = folder
     for ws in [ws for ws in folders if ws not in listed]:
@@ -374,8 +386,8 @@ def leftovers(workspaces, panes):
 
 def on_focus():
     """The "new" button's empty workspaces left behind closed (leftovers()); the one in front kept, with the one before;
-    one whose folder is gone said deleted, one holding a repository given its repo_tokens; a followed or herdr-named
-    one (~, a root) renamed (own_name's), and its main tab so too."""
+    each named as its folder (a followed one's new name, herdr's ~ or root own_name's, folder_renames), its main tab so
+    too; then one whose folder is gone said deleted, each given its repo_tokens by its name."""
     workspaces = herdr("workspace", "list", check=False).get("workspaces")
     if not workspaces:                                  # herdr not answering: what is known stays
         return
@@ -391,6 +403,7 @@ def on_focus():
     panes = panes_listed()
     home = os.path.expanduser("~")
     spaces_changed(home=home)                           # home kept, each workspace's folder noted for its close
+    workspaces = renamed(workspaces, panes, home)
     rows, repos = repo_rows(workspaces, panes, focus, home)
     kept.update({key: value for key, value in repos.items() if value})
     if kept != focus:
@@ -407,17 +420,29 @@ def on_focus():
             if row.get(name) != tokens.get(name):
                 herdr("workspace", "report-metadata", space["workspace_id"], "--source", "herdr-fold.spaces",
                       *(["--token", f"{name}={row[name]}"] if row.get(name) else ["--clear-token", name]), check=False)
+
+
+def renamed(workspaces, panes, home):
+    """WORKSPACES as named now: a followed one's folder's new name (follow_folders), herdr's ~ or root own_name's, each
+    other its own folder's (folder_renames), its main tab named so too; what is followed kept for the next look."""
     state, known = load(SPACES)
     renames, now = follow_folders(workspaces, panes, known, home, lambda path: held_chats(path, home))
-    named = ((space["workspace_id"], space.get("label"), own_name(space.get("label"))) for space in workspaces)
-    renames += [rename for rename in named if rename[2]]
-    for ws, old, new in renames:
+    labels = {space["workspace_id"]: space.get("label") or "" for space in workspaces}
+    labels.update({ws: new for ws, _, new in renames})
+    for ws, label in list(labels.items()):
+        if own_name(label):
+            renames.append((ws, label, own_name(label)))
+            labels[ws] = own_name(label)
+    own, given = project_folders(panes), folder_renames(labels, panes, home)
+    now.update({ws: {"label": new, "folder": own[ws], "id": identity(own[ws])} for ws, _, new in given})
+    for ws, old, new in renames + given:
         herdr("workspace", "rename", ws, new, check=False)
         for tab in herdr("tab", "list", "--workspace", ws, check=False).get("tabs") or []:
             if tab.get("label") == old:
                 herdr("tab", "rename", tab["tab_id"], new, check=False)
     if now != known:
         save(state, SPACES, now)
+    return [dict(space, label=labels[space["workspace_id"]]) for space in workspaces]
 
 
 def main():

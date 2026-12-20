@@ -39,17 +39,21 @@ sidebar again on that view, as « there does.
 
 In a new folder the agent first asks whether you trust it: answer in the pane. A pane you close stays closed in its
 tab, after a restart too, until Cmd + Shift + O (Restore panels) or the sidebar's More menu brings it back; a new
-tab always comes with every pane.
+tab always comes with every pane. Move an agent's pane into a new tab or a new space and its sidebar and terminal go
+with it, the program in the terminal running on; moved into another project's space, it gets a column of its own
+there, in that space's folder.
 
 A folder in the sidebar's Files view opens a space too: right-click it → **New space**, and the folder picker
 opens on it, with the agent toggle.
 
 Rename or move the folder, and the space and its main tab take the folder's new name at the next pane you focus
 (a folder renamed earlier too, known by the Claude chats kept under its old name), and the sidebar opens on it
-again, where it was. A name you gave the space yourself stays. A space herdr named itself after the home folder or
-a root, by its path (`~`, `/`, `C:\`), takes herdr-fold's name at the next pane you focus (on a Windows machine, when
-herdr starts): `home`, `root`, or the drive, `C:`. A space whose folder is deleted says **deleted** beside its branch,
-in the theme's red.
+again, where it was. A space is always its folder's: a name given by hand gives way to the folder's at the next pane
+you focus. A space herdr named itself after the home folder or a root, by its path (`~`, `/`, `C:\`), takes
+herdr-fold's name at the next pane you focus (on a Windows machine, when herdr starts): `home`, `root`, or the drive,
+`C:`. A space whose folder is deleted says **deleted** under its name, in the theme's red. Under a space's name
+stands its active branch, in the app too; a folder holding repositories shows the active one's name between them.
+On a remote machine the machine's name heads its spaces.
 
 Cmd + ↓ / Cmd + ↑ step through the spaces, Cmd + → / Cmd + ← through the panes, Cmd + Shift + ] / Cmd + Shift + [
 through the tabs; Cmd + T opens a new tab with a shell.

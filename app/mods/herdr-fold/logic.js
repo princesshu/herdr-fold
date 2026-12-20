@@ -1405,11 +1405,12 @@ export function nested(rows) {
   return out;
 }
 
-/** Where space S is (PS: the app's panes()): its first terminal's live folder, else where it was made, on its machine.
- * @param {any} s @param {any[]} ps */
+/** Where space S is (PS: the app's panes()): its own folder, where it was made (a new tab of its starts there; a tab
+ * moved in from home keeps home), else its first terminal's live folder, on its machine. @param {any} s
+ * @param {any[]} ps */
 export function folderKey(s, ps) {
   const tabs = new Set((s.tabs ?? []).map((/** @type {any} */ tab) => tab.id));
-  return JSON.stringify([s.machine ?? null, ps.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder]);
+  return JSON.stringify([s.machine ?? null, s.folder || ps.find((p) => tabs.has(p.tab) && p.cwd)?.cwd]);
 }
 
 /** Space S's place's key: its folderKey, and where PLACES says that folder is no repository, its active pane's folder
@@ -1436,6 +1437,13 @@ export function spaceLabel(name) {
 }
 /** Whether NAME is the app's for a machine's own place, its home or a root, not a project. @param {string} name */
 const ownPlace = (name) => name === HOME_NAME || ROOT_PATH.test(name);
+/** Space S's name as shown, as the TUI names its space: its own folder's last part (a name given by hand gives way),
+ * its own name at a machine's home (HOME), a root or with no folder known (spaceLabel words it). @param {any} s
+ * @param {boolean} [home] */
+export function folderName(s, home = false) {
+  const parts = typeof s.folder === "string" ? s.folder.split(/[\\/]+/).filter(Boolean) : [];
+  return home || ownPlace(s.name) || !parts.length ? s.name : parts[parts.length - 1];
+}
 /** Space S's avatar color, COLORS the kept ones: OWN for a machine's own place, else its own, never OWN.
  * @param {{ id: string, name: string }} s @param {Record<string, string>} colors */
 export const spaceColor = (s, colors) => (ownPlace(s.name) ? OWN : colors[s.id] ?? PROJECTS[0]);
@@ -1556,10 +1564,15 @@ export const avatarFill = (color, t) => (color.startsWith("#") ? color : MARK[co
 
 // the Spaces list's, on the grid: its head, its foot, a head's (a machine's, a network's), a row's, a worktree's; over
 // a group's head but the first (a network's, else a machine's), a network's machines in, one behind another further
-export const LIST = { head: 32, foot: 16, machine: 28, row: 32, tree: 28, gap: 8, grouped: 8, behind: 12 };
+// sub: what a row's line under its name (its repository where named apart, its branch: placeLabel) adds to it
+export const LIST = { head: 32, foot: 16, machine: 28, row: 32, tree: 28, sub: 12, gap: 8, grouped: 8, behind: 12 };
 
 /** @typedef {{ machine: string | null, folded: boolean, rebuilt: boolean, loading: boolean,
- *   rows: { tree: boolean }[] }} SpaceGroup */
+ *   rows: { tree: boolean, label?: string }[] }} SpaceGroup */
+
+/** A Spaces row's height: a worktree's or a space's, with the line under its name where it has a LABEL.
+ * @param {{ tree: boolean, label?: string }} row */
+export const rowHeight = (row) => (row.tree ? LIST.tree : LIST.row) + (row.label ? LIST.sub : 0);
 
 /** What a Spaces list's group G shows under its head (HEADED: once another machine is there): its rows, Loading…,
  * New space there, or nothing (folded, or rebuilt: only its head). @param {SpaceGroup} g @param {boolean} headed */
@@ -1575,7 +1588,7 @@ export const headed = (groups) => groups.length > 1 || Boolean(groups[0]?.machin
 export function listHeight(groups, seen = null, folded = []) {
   const high = { machine: LIST.machine, network: LIST.machine, loading: LIST.tree, empty: LIST.tree, add: LIST.tree };
   return LIST.head + LIST.foot + spacesItems(groups, seen, folded).reduce((h, item) => h + (item.gap ? LIST.gap : 0)
-    + (item.kind === "row" ? (item.row.tree ? LIST.tree : LIST.row) : high[item.kind]), 0);
+    + (item.kind === "row" ? rowHeight(item.row) : high[item.kind]), 0);
 }
 
 // --- Spaces by network (remote-machines-mockups/machines.html): what core/networks.py's here said, checked, then the

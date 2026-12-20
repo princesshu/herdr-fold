@@ -27,6 +27,19 @@ on = "tab.created"
 platforms = ["windows"]
 command = ["python", "panes.py", "--new-tab"]
 
+# An agent's pane moved into a new tab or space: the right column of the tab it left comes along when nothing else
+# is left there and the space is new or of the same folder (its terminal's program runs on), else the new tab gets
+# its own in its space's folder (see panes.py)
+[[events]]
+on = "pane.moved"
+platforms = ["macos", "linux"]
+command = ["/usr/bin/python3", "panes.py", "--moved"]
+
+[[events]]
+on = "pane.moved"
+platforms = ["windows"]
+command = ["python", "panes.py", "--moved"]
+
 # herdr's start (after the session is restored): each tab's right column back but for a pane closed by hand, herdr's
 # first shell's, an empty sidebar shell running the sidebar again (herdr-fold's Spaces starts the agents)
 [[startup]]

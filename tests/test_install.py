@@ -682,6 +682,31 @@ class InstallCleanup(PackageHome, unittest.TestCase):
         for plugin in ("herdr-fold.sessions-view", "herdr-fold.spaces", "herdr-fold.sidebar"):
             self.assertIn(plugin, plugins)
 
+    def test_every_spaces_rows_are_drawn_at_once_as_this_version_draws_them(self):
+        # Spaces runs once after its link, as a pane's focus would run it: an update's rows show without a click (a
+        # space named web in its folder app takes app's name; an agent moved in from home first, its sidebar in app)
+        app = os.path.join(self.tmp, "code", "app")
+        os.makedirs(app)
+        git = ["git", "-C", app, "-c", "user.name=dev", "-c", "user.email=dev@example.com"]
+        subprocess.run(git + ["init", "-q", "-b", "main"], check=True, capture_output=True)
+        subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "start"], check=True, capture_output=True)
+        listed = [{"pane_id": "w1:p1", "workspace_id": "w1", "tab_id": "w1:t1", "label": "codex", "cwd": self.home},
+                  {"pane_id": "w1:p2", "workspace_id": "w1", "tab_id": "w1:t1", "label": "sidebar", "cwd": app}]
+        for name, data in (("workspaces.json", {"result": {"workspaces": [{"workspace_id": "w1", "label": "web",
+                                                                         "active_tab_id": "w1:t1"}]}}),
+                           ("panes.json", {"result": {"panes": listed}})):
+            with open(os.path.join(self.tmp, name), "w") as f:
+                json.dump(data, f)
+        self.env.update(STUB_WORKSPACES=os.path.join(self.tmp, "workspaces.json"),
+                        STUB_PANES=os.path.join(self.tmp, "panes.json"), GIT_CONFIG_GLOBAL=os.devnull)
+        self.install()
+        reported = [call for call in self.herdr_calls() if call.startswith("herdr workspace report-metadata w1")]
+        said = "herdr workspace report-metadata w1 --source herdr-fold.spaces --token "
+        self.assertEqual([call for call in reported if call.startswith(said)], [said + "repo_branch=main"])
+        self.assertIn("herdr workspace rename w1 app", self.herdr_calls())              # the space is its folder's
+        calls = self.herdr_calls()                       # the config this run wrote taken first, then the rows drawn
+        self.assertLess(calls.index("herdr server reload-config"), calls.index("herdr workspace rename w1 app"))
+
     def test_an_earlier_versions_chat_column_closes_in_every_tab(self):
         """0.3.0's chat column, a pane named conversations before the right column: its sidebar restarted into this
         version, or the shell it left. The install closes it in every tab, an update and a step-by-step run alike."""

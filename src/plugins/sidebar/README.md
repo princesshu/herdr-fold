@@ -199,8 +199,9 @@ Alt + Enter commits from the message there too.
   typed in, not sent; `herdr agent focus`; with none there, `herdr tab create` and `herdr agent start` first, as a
   reopened chat), to lay out a new tab and bring each tab's panes back when herdr
   starts (`herdr workspace list`, `herdr pane list`, `herdr agent list`, `herdr pane split`, `herdr pane rename`,
-  `herdr pane run`), and on the rail to move each tab's terminal under its agent and back (`herdr pane move`, through
-  a tab of its own that goes by itself; its program runs on).
+  `herdr pane run`), on the rail to move each tab's terminal under its agent and back (`herdr pane move`, through
+  a tab of its own that goes by itself; its program runs on), and to take a moved agent's sidebar and terminal along
+  into its new tab or space (`herdr pane move` on herdr's `pane.moved`).
 - herdr's socket, for the right column's width: when it is dragged wider or narrower, the sidebar reads that tab's
   layout once it stays put, keeps each tab's right column at least as wide as its sidebar's row of icons (43 cells
   inside herdr's frame without Issues, 49 with them; under it, let go, the dock folds to its rail) and at most as wide

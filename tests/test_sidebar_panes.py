@@ -377,6 +377,146 @@ class TerminalOnTheRail(unittest.TestCase):
         self.assertEqual([method for method, _ in fake.calls if method == "layout.set_split_ratio"], [])
 
 
+class Moved(unittest.TestCase):
+    """herdr's pane.moved: an agent's pane moved into a new tab takes the right column of the tab it left along (the
+    sidebar and the terminal, its program running on) into a new space or one of the same folder; into another
+    project's space, or out of a tab still holding another agent, the new tab gets a column of its own there."""
+
+    def setUp(self):
+        self.state = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.state)
+        self.calls, self.built = [], []
+        # w1 "app": t1 an agent and its column; t2 the column the agent (now w9:p1, alone in w9:t1) left
+        self.panes = [self.pane("w1:p1", "claude", "/work/app"), self.pane("w1:p2", "sidebar", "/work/app"),
+                      self.pane("w1:p3", "terminal", "/work/app"), self.pane("w1:p5", "sidebar", "/work/app"),
+                      self.pane("w1:p7", "terminal", "/work/app"), self.pane("w9:p1", "codex", "/home/dev")]
+        self.panes[3]["tab_id"] = self.panes[4]["tab_id"] = "w1:t2"
+        self.panes[5]["tab_id"] = "w9:t1"
+        set_attrs(self, panes, build=lambda call, pane, cwd, state_dir: self.built.append((pane, cwd)))
+
+    @staticmethod
+    def pane(pane_id, label, cwd):
+        return {"pane_id": pane_id, "workspace_id": pane_id.split(":")[0], "tab_id": pane_id.split(":")[0] + ":t1",
+                "label": label, "cwd": cwd}
+
+    def herdr(self, *args):
+        self.calls.append(" ".join(args))
+        if args[:2] == ("pane", "list"):
+            return {"panes": self.panes}
+        if args[:2] == ("pane", "move") and args[args.index("--tab") + 1].split(":")[0] != args[2].split(":")[0]:
+            return {"move_result": {"pane": {"pane_id": args[2].replace("w1:", "w9:n")}}}    # a new id there
+        return {}
+
+    def moved(self, pane="w9:p1", tab="w9:t1", source="w1:t2", label="codex", new_space=True, new_tab=True,
+              closed=None):
+        event = {"event": "pane.moved", "data": {
+            "type": "pane_moved", "pane": {"pane_id": pane, "tab_id": tab, "label": label, "cwd": "/home/dev"},
+            "previous_pane_id": "w1:p4", "previous_workspace_id": source.split(":")[0], "previous_tab_id": source,
+            "created_workspace": {"workspace_id": tab.split(":")[0]} if new_space else None,
+            "created_tab": {"tab_id": tab} if new_tab else None, "closed_workspace_id": None, "closed_tab_id": closed}}
+        return panes.moved(self.herdr, event, self.state)
+
+    def moves(self):
+        return [call for call in self.calls if call.startswith("pane move")]
+
+    def test_its_column_follows_it_into_a_new_space(self):
+        self.assertEqual(self.moved(), "followed")
+        self.assertEqual(self.moves(), [
+            "pane move w1:p5 --tab w9:t1 --target-pane w9:p1 --split right --ratio 0.75 --no-focus",
+            "pane move w1:p7 --tab w9:t1 --target-pane w9:np5 --split down --ratio 0.5 --no-focus"])
+        self.assertEqual((panels.had(self.state, "w9:t1"), self.built), (set(panels.KINDS), []))
+
+    def test_its_column_follows_it_into_a_new_tab_of_a_space_of_the_same_folder(self):
+        # its own space (Move to new tab), or another space opened on the same folder
+        self.panes[5].update(pane_id="w1:p9", tab_id="w1:t3", workspace_id="w1")
+        self.assertEqual(self.moved("w1:p9", "w1:t3", new_space=False), "followed")
+        self.assertEqual(self.moves()[0],
+                         "pane move w1:p5 --tab w1:t3 --target-pane w1:p9 --split right --ratio 0.75 --no-focus")
+        self.calls.clear()
+        self.panes[5].update(pane_id="w3:p4", tab_id="w3:t2", workspace_id="w3")
+        self.panes.append(self.pane("w3:p1", "sidebar", "/work/app"))
+        self.assertEqual(self.moved("w3:p4", "w3:t2", new_space=False), "followed")
+        self.assertEqual(len(self.moves()), 2)
+
+    def test_another_projects_space_gives_it_a_column_in_its_own_folder(self):
+        # an agent started at home moved into tidepool's space: tidepool's folder, home's column stays home
+        for listed in self.panes[1:5]:
+            listed["cwd"] = "/home/dev"
+        self.panes[5].update(pane_id="w3:p4", tab_id="w3:t2", workspace_id="w3")
+        self.panes += [self.pane("w3:p1", "claude", "/home/dev"), self.pane("w3:p2", "sidebar", "/work/tidepool")]
+        self.assertEqual(self.moved("w3:p4", "w3:t2", new_space=False), "built")
+        self.assertEqual((self.moves(), self.built), ([], [("w3:p4", "/work/tidepool")]))
+
+    def test_a_tab_still_holding_another_agent_keeps_its_column_and_the_new_one_gets_its_own(self):
+        self.panes.append({**self.pane("w1:p8", "opencode", "/work/app"), "tab_id": "w1:t2"})
+        self.assertEqual(self.moved(), "built")
+        self.assertEqual((self.moves(), self.built), ([], [("w9:p1", "/work/app")]))    # its space's folder
+
+    def test_on_the_rail_its_terminal_lies_under_it_as_in_every_tab(self):
+        with open(os.path.join(self.state, "column.json"), "w") as f:
+            json.dump({"rail": True}, f)
+        self.moved()
+        self.assertEqual(self.moves(), [
+            "pane move w1:p5 --tab w9:t1 --target-pane w9:p1 --split right --ratio 0.9 --no-focus",
+            "pane move w1:p7 --tab w9:t1 --target-pane w9:p1 --split down --ratio 0.9 --no-focus"])
+
+    def test_a_terminal_left_alone_follows_as_the_column(self):
+        # its sidebar closed by hand: the terminal alone right of the agent, the sidebar stays closed
+        del self.panes[3]
+        self.moved()
+        self.assertEqual(self.moves(),
+                         ["pane move w1:p7 --tab w9:t1 --target-pane w9:p1 --split right --ratio 0.75 --no-focus"])
+        self.assertEqual(panels.had(self.state, "w9:t1"), {"terminal"})
+
+    def test_its_own_moves_a_move_into_a_tab_already_there_and_a_tab_the_move_closed_are_left_alone(self):
+        cases = {"the terminal through a new tab (place_terminal)": dict(label="terminal"),
+                 "within its tab": dict(tab="w1:t2"),
+                 "into a tab that was there": dict(new_space=False, new_tab=False),
+                 "the last pane of its tab": dict(closed="w1:t2")}
+        for name, how in cases.items():
+            with self.subTest(name):
+                self.calls.clear()
+                self.assertIsNone(self.moved(**how))
+                self.assertEqual((self.moves(), self.built), ([], []))
+        self.panes.append(self.pane("w9:p2", "sidebar", "/work/app"))              # a column there already
+        self.assertIsNone(self.moved())
+        self.assertEqual((self.moves(), self.built), ([], []))
+
+    def test_through_herdrs_socket_the_column_stands_beside_it_with_its_terminals_rows(self):
+        tmp = tempfile.mkdtemp(dir="/tmp")                      # a socket's name has room for 104 bytes
+        self.addCleanup(shutil.rmtree, tmp)
+        set_env(self, HERDR_SOCKET_PATH=os.path.join(tmp, "h.sock"))
+        left = OnTheRail.split("down", 0.7, OnTheRail.pane("w1:p5", "sidebar"), OnTheRail.pane("w1:p7", "terminal"))
+        fake = FakeHerdrSocket(os.path.join(tmp, "h.sock"),
+                               {"w1:t2": (left, False), "w9:t1": (OnTheRail.pane("w9:p1", "codex"), False)})
+        self.addCleanup(fake.server.close)
+        event = {"data": {"pane": {"pane_id": "w9:p1", "tab_id": "w9:t1", "label": "codex"},
+                          "previous_tab_id": "w1:t2", "created_workspace": {"workspace_id": "w9"}}}
+        wide = column.split_share(self.state, "w9:p1")         # as wide as a new tab's column
+        self.assertEqual(panes.moved(fake.cli, event, self.state), "followed")
+        self.assertEqual(labels(fake.tabs["w9:t1"][0]), ("right", wide, "codex", ("down", 0.7, "sidebar", "terminal")))
+        self.assertNotIn("w1:t2", fake.tabs)                    # emptied, the tab goes
+
+    def test_from_the_command_line_herdrs_event_moves_the_column(self):
+        # herdr's pane.moved runs panes.py --moved, the event in HERDR_PLUGIN_EVENT_JSON
+        bin_dir, log = os.path.join(self.state, "bin"), os.path.join(self.state, "herdr.log")
+        listed = json.dumps({"result": {"panes": self.panes}})
+        stubs(bin_dir, {"herdr": "#!/bin/sh\n"
+                                 f"printf '%s\\n' \"$*\" >> '{log}'\n"
+                                 f"case \"$1 $2\" in\n  'pane list') echo '{listed}' ;;\n"
+                                 "  *) echo '{\"result\": {}}' ;;\nesac\n"})
+        event = {"event": "pane.moved", "data": {"pane": {"pane_id": "w9:p1", "tab_id": "w9:t1", "label": "codex"},
+                                                 "previous_tab_id": "w1:t2", "created_tab": {"tab_id": "w9:t1"}}}
+        done = subprocess.run([sys.executable, panes.__file__, "--moved"], timeout=30, capture_output=True,
+                              env={"PATH": "/usr/bin:/bin", "HERDR_BIN_PATH": os.path.join(bin_dir, "herdr"),
+                                   "HERDR_PLUGIN_STATE_DIR": self.state, "HOME": self.state,
+                                   "HERDR_PLUGIN_EVENT_JSON": json.dumps(event)})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        with open(log) as f:
+            calls = f.read().splitlines()
+        self.assertIn("pane move w1:p5 --tab w9:t1 --target-pane w9:p1 --split right --ratio 0.75 --no-focus", calls)
+
+
 class Shells(unittest.TestCase):
     def test_a_shell_alone_is_only_a_shell(self):
         for names in (["-zsh"], ["C:\\Program Files\\PowerShell\\7\\pwsh.exe"], ["powershell.exe"], ["bash", "sh"]):

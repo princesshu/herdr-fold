@@ -8,11 +8,12 @@ import { closeOverlay, commands, keys, layout, layouts, openOverlay, settings, s
 import { ADAPTERS, panelStep, slashMenu } from "./agents.js";
 import { newSpace, nextAgent } from "./chat.js";
 import { THEME_NAMES } from "./helper.js";
-import { entryKey, fieldWidth, hovering, keyNames, paletteEntries, paletteKey, palettePlace, titleSide, spaceLabel,
-  themeChoices } from "./logic.js";
+import { entryKey, fieldWidth, folderName, hovering, keyNames, paletteEntries, paletteKey, palettePlace, titleSide,
+  spaceLabel, themeChoices } from "./logic.js";
 import { groupHead, keepInView, LINE, LISTED, listNote, listWords, panelList, panelRow, panelSurface }
   from "./menus.js";
 import { tabsState } from "./panel.js";
+import { isHome } from "./spaces.js";
 import { BUTTON, GAP, icon, iconButton, keyCap, scopeTag } from "./parts.js";
 import { RHYTHM as R } from "./timeline.js";
 
@@ -60,7 +61,8 @@ export class TitleView {
     const w = appWindow(), mac = w?.platform === "macos", buttons = w?.buttons ? w : null;
     const side = titleSide(layout(), w, Number(settings().zoom ?? 1), WINDOW_BUTTONS);
     room = window.viewport_size();                // where the palette opens, from a key's command too
-    return titleRow(t, { mac, name: spaceLabel(spaces().find((s) => s.active)?.name) || null,
+    const shown = spaces().find((s) => s.active);               // named as its Spaces row names it
+    return titleRow(t, { mac, name: (shown && spaceLabel(folderName(shown, isHome(shown)))) || null,
       key: paletteKey(keys(), mac, shared("layout")), field: fieldWidth(this.wide, side), buttons,
       open: typeof shared(OPEN) === "string" }, this);
   }

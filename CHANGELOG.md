@@ -6,6 +6,22 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Spaces names each space after its own folder, in the TUI and the app alike: a name given by hand no longer stays,
+  so a space and its repository never show as two names. Its active branch stands under the name (the app's row
+  takes a second line for it), the repository's name between them only for a folder holding repositories; Spaces
+  gives the branch in both clients by one rule.
+
+### Fixed
+
+- A space's repository and branch come from its own folder (the TUI: its sidebar's; the app: where it was made), so an
+  agent's pane moved in from home no longer hides the branch or shows the project as a repository of its own; the home
+  space, a closed space made again and the folder picker go by that folder too. An update reloads herdr's settings and
+  draws every space's rows at once, without waiting for a click.
+- An agent's pane moved into a new tab or space takes its sidebar and terminal along (the terminal's program runs on);
+  moved into another project's space, it gets a column of its own there, and the folder picker never opens over it.
+
 ## [0.7.2] - 2026-12-18
 
 The whole environment `herdr-fold 0.7.2` and its plugins `herdr-fold.sidebar 0.7.2`, `herdr-fold.sessions-view 0.7.2`

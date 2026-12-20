@@ -13,9 +13,9 @@ import { accountEnv, afterCommit, background, branchLabel, changeColor, changeNa
   previewTab, priorityBar, priorityColor, pushOffer, pythonCommand, railed, resumeArgv, rowActions, safeMarkdown, said,
   searchRows, searchSummary, secretQuestion, shownView, strays, syncLabel, tabLabel, TALL, terminalId, TERMINALS,
   urgent, withoutTabs, withTerminal, written, waited, nextWaits, toggleUnread, spaceWaits, placeLabel, nested,
-  folderKey, atHome, homeAsked, homeFirst, homeId, homesEmpty, homesSeen, homeSpace, withHomes, HOME_NAME,
-  spaceLabel, spaceColor, placeKey, spaceColors, avatarFill, MARK, listBody, listHeight, panelRailed, railFollow,
-  railToggle, RAIL, RAIL_BLOCK,
+  folderKey, folderName, atHome, homeAsked, homeFirst, homeId, homesEmpty, homesSeen, homeSpace, withHomes, HOME_NAME,
+  spaceLabel, spaceColor, placeKey, spaceColors, avatarFill, MARK, listBody, listHeight, rowHeight, panelRailed,
+  railFollow, railToggle, RAIL, RAIL_BLOCK,
   PANEL_PX, activeTerminal, hovering, tabRows, titleSide, fieldWidth, FIELD, FIELD_LEAST, paletteKey, toggleRoom,
   keyNames, keyWord, paletteEntries, entryKey, palettePlace, PALETTE_NAMED, PALETTE_GROUPS, PALETTE_OWNED,
   mediaKind, clipTime, aboutState, stacks, swapDraft,
@@ -1984,6 +1984,14 @@ test("the Spaces list's height, on the grid: a machine's head once another is th
   assert.equal(listBody(group(null, []), false), "none");
 });
 
+test("a Spaces row with a line under its name, its repository or branch, is 12 taller", () => {
+  // lumen-api's main, a worktree's branch, root with none
+  assert.deepEqual([{ tree: false, label: "main" }, { tree: true, label: "fix-42" }, { tree: false, label: "" }]
+    .map(rowHeight), [44, 40, 32]);
+  assert.equal(listHeight([{ machine: null, folded: false, rebuilt: false, loading: false,
+    rows: [{ tree: false, label: "harbor-web · main" }, { tree: false }] }]), 32 + 44 + 32 + 16);
+});
+
 test("the title row across the whole window: 36 with its hairline, dragging the window, the lights on its line", () => {
   const root = JSON.parse(readFileSync(new URL("../layouts/herdr-fold.json", import.meta.url), "utf8"));
   assert.deepEqual([root.type, root.resizable, root.titlebar], ["column", false, "none"]);   // it never drags
@@ -2288,15 +2296,33 @@ test("a space showing the repository inside its folder is no checkout, nor a wor
     [["archive", false], ["box", false], ["main", false], ["wt", true]]);
 });
 
+test("a space is named as its folder, as the TUI names its space", () => {
+  // a name given by hand gives way (harbor in harbor-web); home and a root keep the app's own, words spaceLabel's
+  assert.equal(folderName({ name: "harbor", folder: "/w/harbor-web/" }), "harbor-web");
+  assert.equal(folderName({ name: "deploy", folder: "C:\\srv\\harbor-web" }), "harbor-web");
+  assert.equal(folderName({ name: "~", folder: "/home/dev" }, true), "~");
+  assert.equal(folderName({ name: "scratch", folder: "/home/dev" }, true), "scratch");
+  assert.equal(folderName({ name: "/", folder: "/" }), "/");
+  assert.equal(folderName({ name: "lumen-api" }), "lumen-api");
+});
+
+test("a space is where it was made, whatever tab moves in", () => {
+  // a new tab of its starts there; a tab moved in from home keeps home, the space stays its own folder's
+  const s = { machine: null, folder: "/w/lumen-api", tabs: [{ id: "t1", active: true }, { id: "t2", active: false }] };
+  const ps = [{ tab: "t1", cwd: "/home/dev", focused: true }, { tab: "t2", cwd: "/w/lumen-api" }];
+  assert.equal(folderKey(s, ps), JSON.stringify([null, "/w/lumen-api"]));
+  assert.equal(folderKey({ ...s, machine: "lab" }, []), JSON.stringify(["lab", "/w/lumen-api"]));
+  assert.equal(folderKey({ ...s, folder: undefined }, ps), JSON.stringify([null, "/home/dev"]));   // else its first
+});
+
 test("a space whose folder is no repository is looked up with its active pane's folder too", () => {
   // the repository inside it shown is the one its active pane (the focused one of its shown tab) is in
-  const s = { machine: null, folder: "/w/made-in", tabs: [{ id: "t1", active: false }, { id: "t2", active: true }] };
+  const s = { machine: null, folder: "/w/archive", tabs: [{ id: "t1", active: false }, { id: "t2", active: true }] };
   const ps = [{ tab: "t1", cwd: "/w/archive" }, { tab: "t2", cwd: "/w/archive/one/src", focused: true },
     { tab: "t1", cwd: "/w/archive/two", focused: true }];
   const plain = JSON.stringify([null, "/w/archive"]);
   const active = JSON.stringify([null, "/w/archive", "/w/archive/one/src"]);
-  assert.equal(folderKey(s, ps), plain);                                   // its first terminal's live folder
-  assert.equal(folderKey({ ...s, machine: "lab" }, []), JSON.stringify(["lab", "/w/made-in"]));
+  assert.equal(folderKey(s, ps), plain);
   assert.equal(placeKey(s, ps, {}), plain);                                // not looked at yet
   assert.equal(placeKey(s, ps, { [plain]: { repo: "r", inside: false } }), plain);     // a repository: its own
   assert.equal(placeKey(s, ps, { [plain]: null }), active);

@@ -1,6 +1,6 @@
-"""The plugin's panes in every tab with a right column (the sidebar above a terminal, which the dock's rail puts under
-the agent): --restore brings back the tab's panes closed by hand, --closed shows the closed-pane tip once, --new-tab
-lays out a new tab, --startup brings them back. Usage: python3 panes.py --restore | --closed | --new-tab | --startup"""
+"""The plugin's panes in every tab with a right column (the sidebar above a terminal; on the dock's rail the terminal
+under the agent): --restore brings back panes closed by hand, --closed tips once, --new-tab lays out a new tab, --moved
+takes a moved agent's column along. Usage: python3 panes.py --restore | --closed | --new-tab | --moved | --startup"""
 import glob
 import json
 import os
@@ -58,6 +58,18 @@ def sidebar_command(windows=os.name == "nt"):
     if windows:
         return f"& {typed(sys.executable, True)} -B {typed(SIDEBAR, True)}"
     return f"{typed(sys.executable, False)} -B {typed(SIDEBAR, False)}"
+
+
+def project_folders(found):
+    """Each workspace's own folder in herdr's panes FOUND: its first sidebar's, as the right column starts in it and
+    stays there whatever pane moves in (an agent's moved from home keeps home), else its first pane's (herdr's)."""
+    folders = {}
+    for pane in found:
+        if pane.get("label") == panels.KINDS[0] and pane.get("cwd"):
+            folders.setdefault(pane.get("workspace_id"), pane["cwd"])
+    for pane in found:
+        folders.setdefault(pane.get("workspace_id"), pane.get("cwd"))
+    return folders
 
 
 def program_names(processes):
@@ -188,16 +200,68 @@ def place_terminal(call, pane, rail, share=None):
     path = column.find(root, "terminal")
     if tab is None or not path or path[:len(tab.outer) + 1] == tab.outer + [not rail]:
         return False                                # none, or where it goes already: the agent's side, or the column
-    parent = column.at(root, path[:-1])
-    ratio = float(parent.get("ratio", 0.5)) if parent.get("direction") == "down" else 0.5
-    tall = share if share is not None else 1 - ratio if path[-1] else ratio      # its share of the rows
+    tall = share if share is not None else rows(root, path)
     beside = column.at(root, tab.outer + [False]) if rail else column.at(root, column.find(root, column.SIDEBAR))
     terminal = column.at(root, path).get("pane_id")
-    moved = call("pane", "move", terminal, "--new-tab", "--no-focus")
-    terminal = ((moved.get("move_result") or {}).get("pane") or {}).get("pane_id") or terminal
+    terminal = moved_id(call("pane", "move", terminal, "--new-tab", "--no-focus"), terminal)
     call("pane", "move", terminal, "--tab", tab.tab, "--target-pane", column.panes(beside)[0], "--split", "down",
          "--ratio", f"{1 - tall:.4g}", "--no-focus")
     return True
+
+
+def moved_id(answer, pane):
+    """PANE's id after herdr's `pane move` ANSWER: a pane moved into another workspace gets a new one."""
+    return ((answer.get("move_result") or {}).get("pane") or {}).get("pane_id") or pane
+
+
+def same_folder(one, other):
+    return bool(one and other) and os.path.realpath(one) == os.path.realpath(other)
+
+
+def moved(call, event, state_dir):
+    """herdr's pane.moved (EVENT): an agent's pane gone into a new tab takes along the column of the tab it left with
+    nothing else there, into a new workspace or one of the same folder (project_folders); else a column of its own in
+    its workspace's folder. Not the plugin's own moves, nor into a tab already there. "followed", "built" or None."""
+    data = event.get("data") or {}
+    pane, source = data.get("pane") or {}, data.get("previous_tab_id")
+    agent, tab = pane.get("pane_id"), pane.get("tab_id")
+    if not (agent and tab and source) or tab == source or pane.get("label") in panels.KINDS \
+            or not (data.get("created_tab") or data.get("created_workspace")) or data.get("closed_tab_id") == source:
+        return None
+    found = call("pane", "list").get("panes") or []
+    if any(p.get("tab_id") == tab and p.get("label") in panels.KINDS for p in found):
+        return None                                     # it has its own already
+    left = [p for p in found if p.get("tab_id") == source]
+    side, term = ({p.get("label"): p for p in left}.get(kind) for kind in panels.KINDS)
+    # the workspace it went to: its own folder (None for a new one), its tabs but the new one and the one left
+    there = project_folders([p for p in found if p.get("tab_id") not in (tab, source)]).get(tab.split(":")[0])
+    came = (side or {}).get("cwd") or project_folders(found).get(source.split(":")[0])
+    if left and all(p.get("label") in panels.KINDS for p in left) and (there is None or same_folder(there, came)):
+        panels.note(state_dir, {tab: follow(call, agent, tab, side, term, state_dir)})
+        return "followed"
+    build(call, agent, there or came or pane.get("cwd") or os.path.expanduser("~"), state_dir)
+    return "built"
+
+
+def follow(call, agent, tab, side, term, state_dir):
+    """SIDE and TERM (herdr's panes left in the tab AGENT came from, either None) beside AGENT in TAB, as build() lays
+    a column out: the sidebar right of it, the terminal under the sidebar at its rows there (on the dock's rail under
+    AGENT, as in every tab; alone, in the column itself). The kinds moved."""
+    rail = column.railed(state_dir)
+    left = ((column.layout(side["pane_id"]) or {}).get("root") or {}) if side and term and not rail else {}
+    path = column.find(left, "terminal") if left else None          # its rows there, read before anything moves
+    tall = rows(left, path) if path else 0.5
+    share = column.SPLIT[1] if rail else column.split_share(state_dir, agent)
+    beside = agent
+    if side:
+        beside = moved_id(call("pane", "move", side["pane_id"], "--tab", tab, "--target-pane", agent, "--split",
+                               "right", "--ratio", f"{share:.4g}", "--no-focus"), side["pane_id"])
+    if term:
+        target, split, ratio = ((agent, "down", 1 - low(state_dir)) if rail else (beside, "down", 1 - tall) if side
+                                else (agent, "right", share))
+        call("pane", "move", term["pane_id"], "--tab", tab, "--target-pane", target, "--split", split,
+             "--ratio", f"{ratio:.4g}", "--no-focus")
+    return {kind for kind, pane in zip(panels.KINDS, (side, term)) if pane}
 
 
 def terminal(pane):
@@ -208,9 +272,15 @@ def terminal(pane):
     path = column.find(root, "terminal")
     if tab is None or not path:
         return None
+    return round(rows(root, path), 4), path[:len(tab.outer) + 1] == tab.outer + [False]
+
+
+def rows(root, path):
+    """The share of the rows the pane at PATH (not the top) has in its split, in a tab's layout ROOT: half where that
+    split is not one above the other."""
     parent = column.at(root, path[:-1])
     ratio = float(parent.get("ratio", 0.5)) if parent.get("direction") == "down" else 0.5
-    return round(1 - ratio if path[-1] else ratio, 4), path[:len(tab.outer) + 1] == tab.outer + [False]
+    return 1 - ratio if path[-1] else ratio
 
 
 def size_terminal(pane, share):
@@ -474,7 +544,7 @@ def restore_all(call, state_dir, sidebar_run=None, scope="", starting=False, say
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] not in (["--restore"], ["--closed"], ["--new-tab"], ["--startup"]):
+    if sys.argv[1:] not in (["--restore"], ["--closed"], ["--new-tab"], ["--moved"], ["--startup"]):
         print(__doc__.strip(), file=sys.stderr)
         sys.exit(2)
     try:
@@ -482,6 +552,8 @@ if __name__ == "__main__":
             tell(Herdr().call, state_folder(), os.environ.get("HERDR_WORKSPACE_ID"))
         elif sys.argv[1] == "--new-tab":                    # herdr's tab.created, the event in the environment
             new_tab(Herdr().call, json.loads(os.environ.get("HERDR_PLUGIN_EVENT_JSON") or "{}"), state_folder())
+        elif sys.argv[1] == "--moved":                      # herdr's pane.moved, the event in the environment
+            moved(Herdr().call, json.loads(os.environ.get("HERDR_PLUGIN_EVENT_JSON") or "{}"), state_folder())
         elif sys.argv[1] == "--startup":                    # herdr's [[startup]], the session restored
             restore_all(Herdr().call, state_folder(), starting=True)
         else:

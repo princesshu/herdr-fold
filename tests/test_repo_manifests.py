@@ -174,13 +174,18 @@ class SidebarAlone(unittest.TestCase):
 
 
 class Hooks(unittest.TestCase):
-    """What herdr runs by itself: the dock lays out a new tab and comes back when herdr starts, Spaces brings back
-    herdr-fold's agents, each on every system."""
+    """What herdr runs by itself: the dock lays out a new tab, follows a moved agent and comes back when herdr starts,
+    Spaces brings back herdr-fold's agents, each on every system."""
 
     def test_the_dock_lays_out_a_new_tab(self):
         self.assertEqual(hooks("sidebar", "events", "tab.created"),
                          [(["/usr/bin/python3", "panes.py", "--new-tab"], ["macos", "linux"]),
                           (["python", "panes.py", "--new-tab"], ["windows"])])
+
+    def test_the_dock_follows_a_moved_agent(self):
+        self.assertEqual(hooks("sidebar", "events", "pane.moved"),
+                         [(["/usr/bin/python3", "panes.py", "--moved"], ["macos", "linux"]),
+                          (["python", "panes.py", "--moved"], ["windows"])])
 
     def test_the_dock_comes_back_when_herdr_starts(self):
         self.assertEqual(hooks("sidebar", "startup"),

@@ -328,12 +328,12 @@ class Screen(unittest.TestCase):
 
 
 class Existing(unittest.TestCase):
-    """A folder that has a space is switched to, never made a second time: every space's folder (herdr's, its first
-    pane's), an agent in it or not; the "new" button's own placeholder is none."""
+    """A folder that has a space is switched to, never made a second time: every space's own folder (its sidebar's,
+    else herdr's, its first pane's), an agent in it or not; the "new" button's own placeholder is none."""
 
-    PANES = [{"pane_id": "p1", "workspace_id": "w1", "cwd": "/work/lumen-api", "label": "claude"},
-             {"pane_id": "p2", "workspace_id": "w1", "cwd": "/work/lumen-api/docs", "label": "sidebar"},
-             {"pane_id": "p3", "workspace_id": "w2", "cwd": "/work/tidepool", "label": "sidebar"},
+    PANES = [{"pane_id": "p1", "workspace_id": "w1", "cwd": "/work", "label": "claude"},          # moved in from /work
+             {"pane_id": "p2", "workspace_id": "w1", "cwd": "/work/lumen-api", "label": "sidebar"},
+             {"pane_id": "p3", "workspace_id": "w2", "cwd": "/work/tidepool", "label": "claude"},
              {"pane_id": "p4", "workspace_id": "w2", "cwd": "/tmp", "label": "terminal"},
              {"pane_id": "p9", "workspace_id": "w9", "cwd": "/work/harbor-web"}]
 
