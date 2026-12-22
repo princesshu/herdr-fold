@@ -1,16 +1,21 @@
-# For the maintainer, run by hand: herdr-fold's lab on GitHub's own runners (lab/README.md). A Mac installs it as a
-# person does and reaches itself as a second user over SSH, another runs the unit tests; Linux and Windows run a
+# For the maintainer, run by hand, only the parts a change touches (lab/README.md): a Mac installs herdr-fold as a
+# person does and reaches itself as a second user over SSH, others run the unit tests; Linux and Windows run a
 # machine's side as machines.sh does over SSH. No secrets: the token only reads.
 name: Lab
 
 on:
   workflow_dispatch:
+    inputs:
+      parts:
+        description: The parts to run, by name
+        default: mac unit installer linux windows
 
 permissions:
   contents: read
 
 jobs:
   mac:
+    if: contains(inputs.parts, 'mac')
     runs-on: macos-latest
     timeout-minutes: 60
     env:
@@ -43,6 +48,7 @@ jobs:
           if-no-files-found: ignore
 
   unit:
+    if: contains(inputs.parts, 'unit')
     runs-on: macos-latest
     timeout-minutes: 60
     env:
@@ -63,6 +69,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}                     # the privacy test reads the repository's About with it
 
   installer:
+    if: contains(inputs.parts, 'installer')
     strategy:
       fail-fast: false
       matrix:
@@ -87,6 +94,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}                     # the privacy test reads the repository's About with it
 
   linux:
+    if: contains(inputs.parts, 'linux')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -103,6 +111,7 @@ jobs:
         run: python3 lab/ci/machine_side.py -v
 
   windows:
+    if: contains(inputs.parts, 'windows')
     runs-on: windows-latest
     timeout-minutes: 30
     env:

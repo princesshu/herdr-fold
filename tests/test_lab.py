@@ -1,6 +1,7 @@
 """Tests for lab/lab.py, herdr-fold's test lab, with a stand-in container program: a start that fails still takes its
 machine down, SSH reads only the lab's own settings (never ~/.ssh), and drop removes only a folder the lab made."""
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -22,6 +23,17 @@ case "$1 $2" in
 esac
 exit 0
 """
+
+
+class Workflow(unittest.TestCase):
+    def test_every_job_runs_only_when_its_part_is_named_and_all_of_them_by_default(self):
+        # a change's lab is the parts it touches (gh workflow run lab.yml -f parts="linux windows")
+        with open(os.path.join(PACKAGE, ".github", "workflows", "lab.yml"), encoding="utf-8") as f:
+            text = f.read()
+        jobs = re.findall(r"(?m)^  ([a-z]+):\n(    if: .*)?$", text.split("\njobs:\n", 1)[1])
+        self.assertEqual([wanted for _, wanted in jobs],
+                         [f"    if: contains(inputs.parts, '{name}')" for name, _ in jobs])
+        self.assertEqual(re.search(r"default: (.*)", text).group(1).split(), [name for name, _ in jobs])
 
 
 class Harness(unittest.TestCase):

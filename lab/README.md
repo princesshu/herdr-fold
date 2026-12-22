@@ -39,16 +39,20 @@ path. `tests/test_lab.py` checks the lab itself without a machine, in the usual 
 ## On GitHub's runners
 
 `.github/workflows/lab.yml` runs the lab where this Mac cannot: a clean Mac, Linux on x86_64 and Windows, and the unit
-tests on a clean Mac, at the end of a larger piece of work. It runs only when started by hand (`gh workflow run lab`, or
-Run workflow under Actions), on GitHub's own runners, with a token that only reads and no secrets:
+tests on a clean Mac. It runs only when started by hand, on GitHub's own runners, with a token that only reads and no
+secrets, and only the parts a change touches, by their names (Run workflow under Actions takes them too; all of them by
+default):
+
+```bash
+gh workflow run lab.yml --ref main -f parts="linux windows"
+```
 
 | Job | What it does |
 |---|---|
-| `mac` | the Herdr app from its installer, `./install.sh` as a person runs it (Homebrew installs what is missing), then `ci/mac_machine.py` and `python3 lab/lab.py test`: the whole way to the runner itself as `dev`, the app's window included; when it fails, a picture of the window, kept a day |
-| `installer` | the installer's own unit tests (`test_install*`, `test_uninstall*`, `test_machines_prepare*`), the slow
-half, on three runners at once, a third each (`ci/units.py installer 1/3`, `2/3`, `3/3`), beside `unit` |
-| `unit` | every other unit test in `tests/` (`ci/units.py rest`), as on the maintainer's Mac: with the Herdr app from its installer for its check of the mod, PowerShell (the runner's) for the Windows scripts, the whole history for the privacy test |
-| `linux`, `windows` | `ci/machine_side.py`: the payload `machines.sh` sends, its prepare script, the mod's core through a commit and a push, and the prepare script taking it off |
+| `mac` | (`install.sh`'s or `uninstall.sh`'s steps, the whole way to a machine) the Herdr app from its installer, `./install.sh` as a person runs it (Homebrew installs what is missing), then `ci/mac_machine.py` and `python3 lab/lab.py test`: the whole way to the runner itself as `dev`, the app's window included; when it fails, a picture of the window, kept a day |
+| `installer` | (`install.sh`, `uninstall.sh`, `lib/`, a prepare script) the installer's own unit tests (`test_install*`, `test_uninstall*`, `test_machines_prepare*`), the slow half, on three runners at once, a third each (`ci/units.py installer 1/3`, `2/3`, `3/3`), beside `unit` |
+| `unit` | (any other code, where it did not run on the maintainer's Mac) every other unit test in `tests/` (`ci/units.py rest`), as on the maintainer's Mac: with the Herdr app from its installer for its check of the mod, PowerShell (the runner's) for the Windows scripts, the whole history for the privacy test |
+| `linux`, `windows` | (`remote/`, `machines.sh`, the mod's core on a machine) `ci/machine_side.py`: the payload `machines.sh` sends, its prepare script, the mod's core through a commit and a push, and the prepare script taking it off |
 
 `ci/mac_machine.py` and `ci/machine_side.py` stop at once anywhere else: they add a user, start a server as root or
 change the home they run in.
