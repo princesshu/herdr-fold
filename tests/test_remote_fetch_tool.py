@@ -67,7 +67,7 @@ class FetchTool(unittest.TestCase):
         self.fetch("starship", "x86_64-unknown-linux-musl")
         with open(self.log) as f:
             call = f.read()
-        self.assertIn("/releases/download/v1.28.0/starship-x86_64-unknown-linux-musl.tar.gz", call)
+        self.assertIn("/releases/download/v1.28.1/starship-x86_64-unknown-linux-musl.tar.gz", call)
         self.assertNotIn("latest", call)
 
     def test_a_windows_machine_gets_the_same_starship_release(self):
