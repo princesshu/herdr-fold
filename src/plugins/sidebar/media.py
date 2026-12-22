@@ -501,14 +501,9 @@ def open_argv(path, platform=sys.platform):
     return ["xdg-open", path] if shutil.which("xdg-open") else None
 
 
-def over_ssh():
-    """Whether this runs on a remote machine, its person's screen elsewhere."""
-    return bool(os.environ.get("SSH_CONNECTION") or os.environ.get("SSH_CLIENT"))
-
-
 def browsable():
-    """Whether a browser opened here is in front of its person: not over SSH, and one there."""
-    return not over_ssh() and open_argv("") is not None
+    """Whether a browser opened here is in front of its person: not over SSH (a remote machine's), and one there."""
+    return not (os.environ.get("SSH_CONNECTION") or os.environ.get("SSH_CLIENT")) and open_argv("") is not None
 
 
 def app_pictures():

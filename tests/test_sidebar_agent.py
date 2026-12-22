@@ -461,7 +461,7 @@ class View(unittest.TestCase):
         built_in = text(canvas, self.at(canvas, "Explore")[0])
         self.assertTrue(built_in.startswith("       Explore, general-purpose, Plan 2 more"), built_in)
         self.assertEqual(self.look(canvas, "2 more").fg, "muted")
-        narrow = text(self.draw(sidebar.column.FEWEST - 1), self.at(canvas, "code-reviewer")[0]).rstrip()
+        narrow = text(self.draw(sidebar.column.FEWEST), self.at(canvas, "code-reviewer")[0]).rstrip()
         self.assertTrue(narrow.startswith("     ● code-reviewer  Opus"), narrow)    # the name whole, its words cut
         self.assertTrue(narrow.endswith("…"), narrow)                           # the tags gone first
 

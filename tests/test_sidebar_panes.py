@@ -492,7 +492,7 @@ class Moved(unittest.TestCase):
         self.addCleanup(fake.server.close)
         event = {"data": {"pane": {"pane_id": "w9:p1", "tab_id": "w9:t1", "label": "codex"},
                           "previous_tab_id": "w1:t2", "created_workspace": {"workspace_id": "w9"}}}
-        wide = round(column.split_share(self.state, "w9:p1"), 4)         # as wide as a new tab's column
+        wide = column.split_share(self.state, "w9:p1")         # as wide as a new tab's column
         self.assertEqual(panes.moved(fake.cli, event, self.state), "followed")
         self.assertEqual(labels(fake.tabs["w9:t1"][0]), ("right", wide, "codex", ("down", 0.7, "sidebar", "terminal")))
         self.assertNotIn("w1:t2", fake.tabs)                    # emptied, the tab goes

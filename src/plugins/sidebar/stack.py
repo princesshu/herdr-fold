@@ -15,7 +15,6 @@ BUTTON = max(width(name) for name in [MORE, *(panel["name"] for panel in PANELS.
 ICON_BUTTON = 5               # its icon alone, as the first version's tabs: the icon in the very middle, a dot last
 GAP = 1                       # the cells between two buttons
 EDGE = 1                      # the row's air at the pane's sides, as the views' content keeps: no block on the frame
-CORNER = 3                    # each of the two at the row's end, that fold Spaces and the dock: as a view's own ×
 HOVER = "hover"               # the background of a button under the mouse: a list's row's under it
 FILE = "dock.json"
 
@@ -32,9 +31,9 @@ def size(panel, names=True):
 
 def cells(groups, names=True):
     """The cells the row takes with GROUPS, More's too, its NAMES or its icons alone: an EDGE of air, the buttons a GAP
-    apart, a GAP more, the two CORNER ones (corner()) and an EDGE at the other side."""
+    apart, a GAP more, »'s block of an icon alone (corner()) and an EDGE at the other side."""
     panels = [panel for _group, panels in groups for panel in panels] + ["panels"]
-    return 2 * EDGE + sum(size(panel, names) for panel in panels) + GAP * len(panels) + 2 * CORNER
+    return 2 * EDGE + sum(size(panel, names) for panel in panels) + GAP * len(panels) + ICON_BUTTON
 
 
 def named(groups, room):
@@ -56,9 +55,9 @@ def laid(groups, room):
 
 
 def corner(cells):
-    """The first cell of the two CORNER buttons in a pane CELLS wide, Spaces' and then »: at the right end of the row's
-    icons' line, an EDGE of air after them."""
-    return cells - EDGE - 2 * CORNER
+    """The first cell of »'s block in a pane CELLS wide, an icon alone's: at the right end of the row's icons' line, an
+    EDGE of air after it."""
+    return cells - EDGE - ICON_BUTTON
 
 
 def rail_column(cells):
@@ -110,13 +109,11 @@ def floor(y, top):
     return y - (y - top) % 3 + 2
 
 
-def rail(canvas, top, rows, groups, marks=None, icons=True, pointed=None, terminal=None, spaces=False):
-    """The dock folded to its rail in ROWS rows from TOP: the button that folds SPACES where there is one, GROUPS' icons
-    alone as the row's, then the tab's TERMINAL's (True: raised, in the accent), each a block with its own half rows;
-    those without room left out from the end."""
+def rail(canvas, top, rows, groups, marks=None, icons=True, pointed=None, terminal=None):
+    """The dock folded to its rail in ROWS rows from TOP: GROUPS' icons alone as the row's, then the tab's TERMINAL's
+    (True: raised, in the accent), each a block with its own half rows; those without room left out from the end."""
     marks_ = glyphs(icons)
-    items = [("spaces", marks_["spaces"], None)] if spaces else []
-    items += [(f"icon:{panel}", marks_[PANELS[panel]["glyph"]], panel) for _group, panels in groups for panel in panels]
+    items = [(f"icon:{panel}", marks_[PANELS[panel]["glyph"]], panel) for _group, panels in groups for panel in panels]
     items += [("terminal", marks_["terminal"], None)] if terminal is not None else []
     x = rail_column(canvas.width)
     first, end = block(x, canvas.width)

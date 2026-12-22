@@ -74,7 +74,7 @@ SLOW_AI = "#!/bin/sh\nsleep 1.5\nprintf 'feat: from the ai\\n'\n"
 
 
 ROW, NAMES = sidebar.stack.ROW, sidebar.stack.NAMES       # the buttons' icons, and their names under them
-COLS = 70                     # the row's names without Issues: its views' texts fit in whole
+COLS = 69                     # the row's names without Issues: its views' texts fit in whole
 MARGIN, INSET, CONTENT = screen.MARGIN, screen.INSET, screen.CONTENT   # the view's side, a highlight's, a row's
 LIT = ("selection", "hover")                    # a chosen or a hovered row's highlight
 RAILED = 0.895                # the agent's share by the rail alone in a 200-cell tab: herdr's tenth and a cell
@@ -212,7 +212,7 @@ class Running(Harness):
         self.keeps_the_inset("files", whole=[self.at("project")], listed=((), [self.at("src")], [self.at("a.txt")]))
         canvas = self.app.canvas                    # » on the icons' line, at the content's right edge
         self.assertEqual((text(canvas, ROW).rstrip()[-1], text(canvas, ROW).rindex("»"), text(canvas, 0).strip()),
-                         ("»", COLS - 3, ""))                     # its block's middle, a cell in from the edge
+                         ("»", COLS - 4, ""))                     # its block's middle, a cell in from the edge
         more = max(x for x in range(COLS) if canvas.hit(x, NAMES) == "panels")
         self.assertEqual([canvas.hit(x, NAMES) for x in (0, 1, more + 1, COLS - 2, COLS - 1)],
                          ["row", "button:files", "row", "to_rail", "row"])    # a cell in from each side
@@ -253,10 +253,10 @@ class Running(Harness):
         self.keeps_the_inset("a tip", last=[self.at("Collapse to icons", 0)])
 
     def test_the_row_starts_at_the_panes_side_a_cell_between_two_names_or_icons_alone(self):
-        # names from 70 cells (no Issues here), icons alone down to the column's least, the first version's tabs;
+        # names from 69 cells (no Issues here), icons alone down to the column's least, the first version's tabs;
         # » in its corner, the view under the row
         self.stop()
-        for cols, names in ((80, True), (70, True), (69, False), (column.FEWEST, False)):
+        for cols, names in ((80, True), (69, True), (68, False), (column.FEWEST, False)):
             with self.subTest(cols=cols):
                 self.start(cols=cols)
                 self.until(lambda s: "project" in s and " 2 " in s.split("\n")[ROW])       # Changes' count
@@ -269,8 +269,8 @@ class Running(Harness):
                 self.assertEqual(("Files" in text(canvas, NAMES), self.app.body[0]),
                                  (names, sidebar.stack.TOP - (not names)))
                 self.assertEqual((text(canvas, ROW).rindex("»"), text(canvas, 0).strip(), strays(canvas)),
-                                 (cols - 3, "", []))
-                self.assertLess(blocks[-1][-1], sidebar.stack.corner(cols) - 1)        # air before the two that fold
+                                 (cols - 4, "", []))
+                self.assertLessEqual(blocks[-1][-1], cols - sidebar.stack.ICON_BUTTON - 3)    # air before »'s
                 self.stop()
 
     def test_the_row_names_each_view_under_its_icon_the_chosen_one_in_the_accent(self):
@@ -282,7 +282,7 @@ class Running(Harness):
                                          marks["ai"], "⋯", "»"])     # its count beside its icon, as the app's
         self.assertEqual((names.index("More"), icons.index("⋯")), (55, 56))     # More, the last
         self.assertEqual((text(canvas, 0).strip(), icons.index("»"), canvas.hit(COLS - 3, ROW)),
-                         ("", COLS - 3, "to_rail"))                        # on the icons' line, at the right
+                         ("", COLS - 4, "to_rail"))                        # on the icons' line, at the right
         look = [canvas.rows[NAMES][names.index(part)][1] for part in ("Chats", "Files", "Search")]
         self.assertEqual([(style.fg, style.bold) for style in look],
                          [("muted", False), ("accent", True), ("muted", False)])
@@ -722,7 +722,7 @@ class IssuesTab(Harness):
         stubs(self.bin, {"gh": FAKE_GH, "claude": "#!/bin/sh\nprintf 'feat: fix the login on Safari\\n'\n"})
         set_env(self, GH_LOG=self.gh_log, HERDR_PANE_ID="w1:p2")
 
-    NAMED = 81                # the row with every name, Issues' too: the width the column first opens to
+    NAMED = 80                # the row with every name, Issues' too: the width the column first opens to
 
     def start(self, cols=NAMED, rows=45):
         super().start(cols, rows)
@@ -854,8 +854,8 @@ class IssuesTab(Harness):
         icons, canvas = text(self.app.canvas, ROW), self.app.canvas
         self.assertEqual((self.tabs(), icons.split()[-4:], icons.index("»")),
                          (["Files", "Search", "Changes", "Issues", "Agent", "Chats", "More"],
-                          [marks["robot"], marks["ai"], "⋯", "»"], self.NAMED - 3))
-        self.assertEqual([canvas.hit(x, NAMES) for x in (1, self.NAMED - 9, self.NAMED - 4)],
+                          [marks["robot"], marks["ai"], "⋯", "»"], self.NAMED - 4))
+        self.assertEqual([canvas.hit(x, NAMES) for x in (1, self.NAMED - 8, self.NAMED - 6)],
                          ["button:files", "panels", "to_rail"])
 
     def test_its_field_filters_and_rows_keep_the_inset_of_a_chosen_rows_content(self):
@@ -1038,7 +1038,7 @@ class ColumnWidth(Harness):
         self.addCleanup(fake.server.close)
         set_env(self, HERDR_SOCKET_PATH=os.path.join(sock, "h.sock"), HERDR_PANE_ID="w1:p2")
         self.start()
-        self.until(lambda s: "project" in s and fake.tabs["w1:t1"][0]["ratio"] == 0.58)   # first: every name
+        self.until(lambda s: "project" in s and fake.tabs["w1:t1"][0]["ratio"] == 0.585)   # first: every name
         fake.tabs["w1:t1"][0]["ratio"] = 0.55                               # dragged to 90 cells
         self.term.type(Resize(40, 30))
         self.until(lambda s: ("layout.set_split_ratio", {"tab_id": "w2:t1", "path": [], "ratio": 0.55}) in fake.calls)
@@ -1061,12 +1061,12 @@ class ColumnWidth(Harness):
         def right():
             return fake.width - int(fake.width * fake.tabs["w1:t1"][0]["ratio"] + 0.5)
 
-        self.until(lambda s: "project" in s and right() == 84)             # every name: 81 cells, the frame, a cell
+        self.until(lambda s: "project" in s and right() == 83)             # every name: 80 cells, the frame, a cell
         settled, waited = column.settled, []
         set_attrs(self, column, settled=lambda pane: waited.append(pane) or settled(pane))
         fake.width = 220                                                    # herdr's sidebar folded to its rail
         self.term.type(Resize(40, 30))
-        self.until(lambda s: right() == 84)
+        self.until(lambda s: right() == 83)
         self.assertEqual(waited, [])
 
 
@@ -1583,11 +1583,9 @@ class Dock(unittest.TestCase):
                 end_jobs()
                 self.app.collect()
         self.assertEqual(sidebar.column.kept(self.state)["least"]["w1:t1"], sidebar.narrowest(self.app.on_row()))
-        # its icons alone: Changes', Agent's, Chats' and More's a cell apart, a cell of air, the two CORNER ones,
-        # a cell in
+        # its icons alone: Changes', Agent's, Chats' and More's a cell apart, a cell of air, »'s block, a cell in
         self.assertEqual(sidebar.narrowest(self.app.on_row()),
-                         2 * sidebar.stack.EDGE + 4 * (sidebar.stack.ICON_BUTTON + sidebar.stack.GAP)
-                         + 2 * sidebar.stack.CORNER)
+                         2 * sidebar.stack.EDGE + 5 * sidebar.stack.ICON_BUTTON + 4 * sidebar.stack.GAP)
         self.assertEqual(sidebar.narrowest(list(sidebar.PANELS)), column.NARROWEST)
 
     def test_the_chats_are_read_less_often_while_off_screen(self):
@@ -1924,13 +1922,13 @@ class Rail(unittest.TestCase):
                 self.assertEqual((lit[0], cells - 1 - lit[-1]), (cells // 2 - 2, cells // 2 - 2))
 
     def test_the_collapse_buttons_are_blocks_of_an_icon_alone_as_the_rows(self):
-        # » at the row's right end on three cells, « over the rail's icons in their column on an icon alone's five: lit
-        # under the mouse as a button of the row's (▄, its line, ▀), its tip under it
+        # » at the row's right end, « over the rail's icons in their column: an icon alone's five cells, lit under the
+        # mouse as a button of the row's (▄, its line, ▀), its tip under it
         self.app.draw()
-        self.app.handle(Mouse("move", 41, ROW, 3))
+        self.app.handle(Mouse("move", 40, ROW, 3))
         self.rows()
-        self.assertEqual((text(self.app.canvas, ROW)[42], painted(self.app.canvas), self.app.canvas.hit(40, ROW),
-                          self.app.canvas.hit(44, ROW)), ("»", {(y, x) for y in (0, 1, 2) for x in range(41, 44)},
+        self.assertEqual((text(self.app.canvas, ROW)[41], painted(self.app.canvas), self.app.canvas.hit(38, ROW),
+                          self.app.canvas.hit(44, ROW)), ("»", {(y, x) for y in (0, 1, 2) for x in range(39, 44)},
                                                           "row", "row"))     # a cell of air after it
         self.folded()
         for cells in (sidebar.column.RAIL, 13):
@@ -1945,39 +1943,6 @@ class Rail(unittest.TestCase):
                 self.assertEqual(text(self.app.canvas, 3).strip(), "")         # the first icon's own half row
         self.app.point("to_dock", 2, ROW)
         self.assertEqual(self.app.tip[3], ROW + 1)                              # under its block
-
-    def test_the_button_beside_it_folds_herdrs_own_bar_with_cmd_bs_script(self):
-        # left of » in the row, under « on the rail; a press runs the script the key runs, one at a time, and folds
-        # nothing of the dock; not there without the script, nor over SSH (that bar is another machine's)
-        script, ran = os.path.join(self.tmp, ".config", "herdr-fold", "fold_spaces.py"), os.path.join(self.tmp, "ran")
-        os.makedirs(os.path.dirname(script))
-        with open(script, "w", encoding="utf-8") as f:
-            f.write(f"open({ran!r}, 'a').write('x')\n")
-        set_env(self, SSH_CONNECTION="the client and this machine", SSH_CLIENT=None)
-        self.assertIsNone(self.sidebar().spaces)
-        set_env(self, SSH_CONNECTION=None)
-        self.app, mark = self.sidebar(), glyphs(True)["spaces"]
-        self.assertEqual((self.rows()[ROW][-4:], self.app.canvas.hit(38, ROW), self.app.canvas.hit(41, ROW)),
-                         (f"{mark}  »", "spaces", "to_rail"))
-        self.app.handle(Mouse("move", 38, ROW, 3))
-        self.rows()
-        self.assertEqual((painted(self.app.canvas), self.app.tip[1], self.app.tip[3]),
-                         ({(y, x) for y in (0, 1, 2) for x in range(38, 41)}, "Toggle Spaces", ROW + 1))
-        self.press("button:chats")
-        self.press("spaces")                                                 # the open list closing on the way
-        self.assertEqual((self.app.railed, self.app.chats, self.app.error), (False, False, None))
-        self.folded()
-        self.assertEqual([row.strip() for row in self.rows()[ROW:ROW + 7:3]], ["«", mark, glyphs(True)["files"]])
-        self.app.point("spaces", 2, 4)
-        self.assertEqual(self.app.tip[1:4:2], ("Toggle Spaces", 5))            # under its block
-        self.press("spaces")
-        self.assertTrue(self.app.railed)
-        with open(ran, encoding="utf-8") as f:
-            self.assertEqual(f.read(), "xx")
-        with open(script, "w", encoding="utf-8") as f:
-            f.write("raise OSError('read-only')\n")
-        self.press("spaces")
-        self.assertIn("Spaces not folded", self.app.error)
 
     def test_the_rail_keeps_the_inset_in_its_own_width(self):
         # the rail's icons and « over them as a view's content; a dot on its icon's fifth cell, as in the row's icons
@@ -2086,10 +2051,10 @@ class Rail(unittest.TestCase):
         self.app.resized()                                                  # herdr's next report of the same drag
         self.settle()
         self.assertEqual((self.app.railed, sidebar.column.railed(self.state), root["ratio"], self.ratio("w2:t1")),
-                         (False, False, 0.58, 0.58))
+                         (False, False, 0.585, 0.585))
         self.assertEqual([params["ratio"] for method, params in self.fake.calls
-                          if method == "layout.set_split_ratio" and params["tab_id"] == "w1:t1"][-1:], [0.58])
-        self.assertEqual(sum(params == {"tab_id": "w1:t1", "path": [], "ratio": 0.58} for method, params in
+                          if method == "layout.set_split_ratio" and params["tab_id"] == "w1:t1"][-1:], [0.585])
+        self.assertEqual(sum(params == {"tab_id": "w1:t1", "path": [], "ratio": 0.585} for method, params in
                              self.fake.calls if method == "layout.set_split_ratio"), 1)
 
     def test_opened_from_the_rail_it_stays_the_rail_until_its_pane_widens(self):
@@ -2126,10 +2091,9 @@ class Rail(unittest.TestCase):
         self.assertEqual(root["ratio"], 0.7)                                    # 60 cells of 200
         set_attrs(self, sidebar.column, rested=lambda *args: False)            # the drag goes on
         root["ratio"] = 1 - (sidebar.column.FEWEST + sidebar.column.FRAME - 1) / 200     # a cell under its least
-        self.app.term.cols = sidebar.column.FEWEST - 1
         self.app.resized()
         self.settle()
-        self.assertEqual((self.app.railed, root["ratio"]), (False, 0.775))
+        self.assertEqual((self.app.railed, root["ratio"]), (False, 0.78))
         set_attrs(self, sidebar.column, rested=rested)                          # let go there
         self.app.resized()
         self.settle()
@@ -2152,7 +2116,7 @@ class Rail(unittest.TestCase):
         self.assertEqual((self.app.railed, self.ratio(), self.ratio("w2:t1")), (True, RAILED, RAILED))
         self.app.handle(Key(sidebar.DOCK_KEY))
         self.settle()
-        self.assertEqual((self.app.railed, self.ratio(), self.ratio("w2:t1")), (False, 0.58, 0.58))
+        self.assertEqual((self.app.railed, self.ratio(), self.ratio("w2:t1")), (False, 0.585, 0.585))
         self.press("button:chats")
         self.app.handle(Key(sidebar.DOCK_KEY))                              # the list closing on the way
         self.settle()
@@ -2169,13 +2133,13 @@ class Rail(unittest.TestCase):
                 self.assertEqual((self.app.railed, sidebar.column.railed(self.state), self.app.keyed()),
                                  (False, False, keyed))
                 # each column as wide as it first opens, each terminal back under its sidebar
-                self.assertEqual(self.fake.tabs, {"w1:t1": [column_tab(1, 0.58), False],
-                                                  "w2:t1": [column_tab(2, 0.58), False]})
+                self.assertEqual(self.fake.tabs, {"w1:t1": [column_tab(1, 0.585), False],
+                                                  "w2:t1": [column_tab(2, 0.585), False]})
         self.assertEqual(self.app.shown(), "changes")                       # under the list
 
     def test_the_rows_double_chevron_folds_every_tabs_dock_and_the_rails_opens_it(self):
         self.app.draw()
-        self.assertEqual((text(self.app.canvas, ROW)[45 - 3], self.app.canvas.hit(45 - 3, ROW)), ("»", "to_rail"))
+        self.assertEqual((text(self.app.canvas, ROW)[45 - 4], self.app.canvas.hit(45 - 4, ROW)), ("»", "to_rail"))
         self.app.point("to_rail", 41, 0)
         self.assertEqual(self.app.tip[1], "Collapse to icons")
         self.folded()
@@ -2188,8 +2152,8 @@ class Rail(unittest.TestCase):
         self.assertEqual(self.app.tip[1], "Expand panels")
         self.press("to_dock")
         self.assertFalse(sidebar.column.railed(self.state))
-        # each column as wide as it first opens: the names, 81 cells, the frame and a cell: 84 of 200
-        self.assertEqual(self.fake.tabs, {"w1:t1": [column_tab(1, 0.58), False], "w2:t1": [column_tab(2, 0.58),
+        # each column as wide as it first opens: the names, 80 cells, and the frame: 82 of 200
+        self.assertEqual(self.fake.tabs, {"w1:t1": [column_tab(1, 0.585), False], "w2:t1": [column_tab(2, 0.585),
                                                                                           False]})
 
     def test_another_tabs_sidebar_follows_at_its_next_look(self):
@@ -2206,14 +2170,14 @@ class Rail(unittest.TestCase):
         self.app.handle(Key("f10"))
         self.settle()
         self.assertEqual((self.app.railed, sidebar.column.railed(self.state), self.ratio(), self.ratio("w2:t1")),
-                         (False, False, 0.58, 0.58))
+                         (False, False, 0.585, 0.585))
         self.assertEqual([panel for panel in self.app.panels() if self.app.showing(panel)], ["search"])
         self.app.term.cols = 45
         self.folded()
         self.app.handle(Key(sidebar.FIND))
         self.settle()
         self.assertEqual((self.app.railed, self.app.chats, self.app.keyed(), self.ratio()),
-                         (False, True, "chats", 0.58))
+                         (False, True, "chats", 0.585))
 
     def test_a_sidebar_started_on_the_rail_sets_its_tab(self):
         # a new tab's, a preview tab's: its column the rail, its terminal under its agent; another tab's left as is
@@ -2227,8 +2191,8 @@ class Rail(unittest.TestCase):
     def test_a_sidebar_started_open_sets_its_tab_as_wide_as_chosen_or_first_at_every_name(self):
         # herdr started again, a tab opened or reopened: its column the cells last dragged, whatever the window; an
         # older version's share or cells forgotten, the row's ideal width once
-        for kept, ratio in (({}, 0.58), ({"open": 90}, 0.55), ({"width": 80}, 0.58),
-                            ({"cells": 80, "ratio": 0.6}, 0.58)):
+        for kept, ratio in (({}, 0.585), ({"open": 90}, 0.55), ({"width": 80}, 0.585),
+                            ({"cells": 80, "ratio": 0.6}, 0.585)):
             with self.subTest(kept=kept):
                 os.makedirs(self.state, exist_ok=True)
                 with open(os.path.join(self.state, sidebar.column.FILE), "w") as f:

@@ -31,7 +31,6 @@ from loop import CODE, Loop  # noqa: E402
 from machines_view import LOADING as MACHINES_LOADING, MACHINES, MACHINES_GRAPH, machines_tree  # noqa: E402
 from machines_view import package as machines_package  # noqa: E402
 from dock import GROUPS, PANELS  # noqa: E402
-from icons import glyphs  # noqa: E402
 from layers import FOLDED, STATE_ROLE as LAYER_ROLE  # noqa: E402
 from screen import (CHOSEN_ROW, DONE, INSET, MARGIN, ROOMY, Canvas, Style, short_count,  # noqa: E402
                     truncate, width)
@@ -61,8 +60,6 @@ SETTINGS = "Settings…"        # More's last line: herdr's popup (settings.py),
 WHATS_NEW = "What's new: More › Settings › About"     # an update's notification says where its changes are
 FAMILIES = (Chats, Files, Changes, Agent)         # the panel families the dock hosts
 FOLD_DOCK, OPEN_DOCK = "»", "«"   # at the row's end: » folds the dock to its rail, « on the rail opens it again
-FOLDS = ("to_rail", "to_dock", "spaces")          # their buttons, and beside them the one that folds herdr's own bar:
-SPACES = os.path.join("~", ".config", "herdr-fold", "fold_spaces.py")     # Cmd+B's script, the installer's
 LOOK = 1.0                    # seconds between two looks at FOLLOWED's stamps: an idle tab's too, whatever its poll
 # the state folder's files another tab's sidebar, Settings or the theme setter writes, and what takes each here
 FOLLOWED = (("settings.json", "follow_settings"), ("colors.json", "follow_theme"), (column.FILE, "follow_dock"))
@@ -73,7 +70,7 @@ FOLD_REST = 0.8               # seconds the open column stays under its row's le
 TIP_DELAY = 0.5               # seconds the mouse rests on a control shown by an icon before it says what it does
 # what each such control does, by its target (a row's buttons by their kind)
 TIPS = {"suggest": "Write message", "mode": "Commit mode", "sync": "Sync",
-        "to_rail": "Collapse to icons", "to_dock": "Expand panels", "spaces": "Toggle Spaces", "unlink": "Unlink issue",
+        "to_rail": "Collapse to icons", "to_dock": "Expand panels", "unlink": "Unlink issue",
         "new_file": "New File", "new_folder": "New Folder", "refresh": "Refresh",
         "collapse": "Collapse Folders", "case": "Match case", "word": "Whole word", "regex": "Regular expression",
         "clear": "Clear", "stage": "Stage", "unstage": "Unstage", "discard": "Discard changes", "diff": "Show diff",
@@ -99,12 +96,6 @@ def load_settings(path):
 def settings_of(data):
     """DEFAULTS' keys in DATA (settings.json's), each of its own type, else its default."""
     return {key: data[key] if isinstance(data.get(key), type(value)) else value for key, value in DEFAULTS.items()}
-
-
-def spaces_script():
-    """SPACES, where the bar it folds is before this pane's person: not over SSH, whose bar is another machine's."""
-    path = os.path.expanduser(SPACES)
-    return path if os.path.exists(path) and not media.over_ssh() else None
 
 
 def identity(path):
@@ -172,7 +163,6 @@ class App(Loop):
         self.chats = False                                # the Chats list open, with the keys
         self.box = None                                   # the list's place, as last drawn: (top, left, bottom, right)
         self.named = True                                 # the row's names under its icons, as last drawn
-        self.spaces = spaces_script()                     # what folds herdr's own bar, or None: no button for it
         self.owed = False                                 # this tab left as it was by a fold (its agent zoomed)
         self.body = None                                  # the panel's rows, as last drawn: (top, rows)
         self.reach = 0                                    # the cells the panel takes, as last drawn: none on the rail
@@ -491,7 +481,7 @@ class App(Loop):
             tip = "No terminal in this tab"
         elif target == "terminal" and self.terminal_up():             # lit: the tab's terminal shown, the app's word
             tip = f"{tip} · shown"
-        if tip and (kind == "button" or target == "panels" or target in FOLDS and not self.railed):      # the row's
+        if tip and (kind == "button" or target in ("to_rail", "panels")):                  # the row's
             y = (stack.NAMES if self.named else stack.ROW) + 1
         elif tip and self.on_rail(target):              # under its block's ▀ row, on its icon's column
             y = stack.ROW + 1 if target == "to_dock" else stack.floor(y, stack.ROW + 2)
@@ -505,8 +495,8 @@ class App(Loop):
             self.tip = (target, tip, x, y, self.clock() + TIP_DELAY, False)
 
     def on_rail(self, target):
-        """Whether TARGET is the rail's: an icon, «, Spaces', the terminal's."""
-        return self.railed and (str(target).startswith("icon:") or target in FOLDS or target == "terminal")
+        """Whether TARGET is the rail's: an icon, «, the terminal's."""
+        return self.railed and (str(target).startswith("icon:") or target in ("to_dock", "terminal"))
 
     def draw_tip(self, canvas):
         """The tip under the mouse (above it where the rows below are too few), whole inside the content's inset (the
@@ -600,7 +590,7 @@ class App(Loop):
             return
         target = self.canvas.hit(event.x, event.y) if self.canvas else None
         if event.kind == "move":                    # the row, the rail and More's menu light what is under it
-            lit = target in ("panels", "terminal", *FOLDS) or str(target).startswith(("icon:", "button:"))
+            lit = target in ("panels", "to_rail", "to_dock", "terminal") or str(target).startswith(("icon:", "button:"))
             self.pointed = target if lit else None
             if self.menu:
                 self.menu[0].point(target)
@@ -614,15 +604,15 @@ class App(Loop):
             self.error = self.note = None
             if self.railed and event.button == 2:
                 return                                # the rail: no room for a menu
-            own = target in ("row", "sync", "panels", *FOLDS) or str(target).startswith("button:")
+            own = target in ("row", "sync", "panels", "to_rail", "to_dock") or str(target).startswith("button:")
             if own:                                   # outside the views: their menus close, as a click in one does
                 for view in self.views.values():
                     view.close_menu()
             if target == "panels" and event.button != 2:                  # the ⋯: its menu right under it
                 self.open_menu(*self.dots)
                 return
-            if target in FOLDS and event.button != 2:
-                self.fold_spaces() if target == "spaces" else self.fold_dock(target == "to_rail")
+            if target in ("to_rail", "to_dock") and event.button != 2:
+                self.fold_dock(target == "to_rail")
                 return
             if target == "terminal":
                 self.raise_terminal()
@@ -651,7 +641,7 @@ class App(Loop):
         if event.kind == "press" and not (top <= event.y <= bottom and left <= event.x <= right):
             self.error = self.note = None
             own = event.button != 2 and target != "button:" + CHATS and (
-                target in FOLDS or str(target).startswith("button:"))
+                target == "to_rail" or str(target).startswith("button:"))
             self.close_chats()
             return own
         if top <= event.y <= bottom and left <= event.x <= right:
@@ -877,15 +867,6 @@ class App(Loop):
         if not column.keep(self.state_dir, {"rail": rail}):
             self.error = "settings not saved"
         self.reshape(every=True)
-
-    def fold_spaces(self):
-        """herdr's own bar at the left folded to its letters, or opened again, as Cmd+B does; one press at a time."""
-        def run():
-            if subprocess.run([sys.executable, "-B", self.spaces], capture_output=True, timeout=15).returncode:
-                raise RuntimeError("Spaces not folded: herdr's config.toml cannot be changed")
-
-        if "spaces" not in self.running:
-            self.job("spaces", run)
 
     def close_preview(self):
         """Esc in a preview tab's sidebar with nothing of its own to close: the tab closed, as its pager's Esc does
@@ -1126,7 +1107,7 @@ class App(Loop):
             self.dock_head(canvas, stack.ROW, True)
             # across the whole pane: herdr keeps a tenth of the tab at least
             stack.rail(canvas, stack.ROW + 2, rows - stack.ROW - 2, self.groups(), self.marks(rail=True),
-                       self.settings["icons"], self.pointed, terminal=self.terminal_up(), spaces=bool(self.spaces))
+                       self.settings["icons"], self.pointed, terminal=self.terminal_up())
         if self.menu:
             menu, y, x = self.menu[:3]
             menu.draw(canvas, *menu.at(y, x, cells, 0, rows, INSET))
@@ -1157,7 +1138,7 @@ class App(Loop):
 
     def draw_row(self, canvas):
         """The row (stack.button_row()): the ✦, the views' buttons and More, each icon over its name, a blank row above
-        and below; Spaces' button and » at the right end of the icons' line. A right click on it opens More's menu."""
+        and below; » at the right end of the icons' line. A right click on it opens More's menu there."""
         for y in (stack.ROW, stack.NAMES):
             canvas.backdrop(y, 0, canvas.width, "row")
         more = stack.button_row(canvas, stack.ROW, self.groups(), None if self.chats else self.shown(),
@@ -1166,20 +1147,17 @@ class App(Loop):
         self.dock_head(canvas, stack.ROW, False)
 
     def dock_head(self, canvas, y, rail):
-        """The buttons that fold a side on row Y, icons alone: Spaces' (where its script is) and », that folds the dock
-        to its rail, at the row's right end, or (RAIL) « that opens it again over the rail's icons (Spaces' the first of
-        them: stack.rail()); lit under the mouse as the others are, their half rows their own."""
-        cells, corner = canvas.width, stack.corner(canvas.width) + stack.CORNER
-        heads = [("to_dock", OPEN_DOCK, *stack.block(stack.rail_column(cells), cells))] if rail else \
-            [("to_rail", FOLD_DOCK, corner, corner + stack.CORNER)]
-        if self.spaces and not rail:
-            heads.append(("spaces", glyphs(self.settings["icons"])["spaces"], corner - stack.CORNER, corner))
-        for target, glyph, first, end in heads:
-            canvas.put(y, (first + end) // 2, glyph, Style(fg="text" if self.pointed == target else "subtext"))
-            if self.pointed == target:
-                stack.hover(canvas, (y,), first, end)
-            for row in (y - 1, y + 1, y):
-                canvas.region(row, 0 if rail else first, cells if rail else end, target)
+        """The dock's own button on row Y, a block of an icon alone as the row's: » that folds the dock to its rail at
+        the row's right end, or (RAIL) « that opens it again over the rail's icons; lit under the mouse as they are,
+        its half rows its own."""
+        target, cells = "to_dock" if rail else "to_rail", canvas.width
+        x = stack.rail_column(cells) if rail else stack.corner(cells) + stack.ICON_BUTTON // 2
+        first, end = stack.block(x, cells)
+        canvas.put(y, x, OPEN_DOCK if rail else FOLD_DOCK, Style(fg="text" if self.pointed == target else "subtext"))
+        if self.pointed == target:
+            stack.hover(canvas, (y,), first, end)
+        for row in (y - 1, y + 1, y):
+            canvas.region(row, 0 if rail else first, cells if rail else end, target)
 
     def draw_chats(self, canvas, top):
         """The Chats list in the view's place, from row TOP to the view's last, edge to edge on the views' own

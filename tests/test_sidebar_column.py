@@ -99,30 +99,30 @@ class Column(unittest.TestCase):
         # of the split never hides them; further off, or in a window with no room for them, it stays as it is
         wide, narrow = Columns("w1:t1", [], 0.6, 0.4, 200), Columns("w1:t1", [], 0.6, 0.4, 110)
         named = column.IDEAL + column.FRAME + column.SLACK
-        self.assertEqual((column.SLACK, column.SNAP, named), (1, 3, 84))
-        for saved, shown in ((79, 79), (80, 84), (83, 84), (84, 84), (85, 85)):
+        self.assertEqual((column.SLACK, column.SNAP, named), (1, 3, 83))
+        for saved, shown in ((78, 78), (79, 83), (82, 83), (83, 83), (84, 84)):
             self.write_saved(saved)
             self.assertEqual(column.width(self.state, wide), shown / 200, saved)
         self.write_saved(80)
         self.assertEqual(column.width(self.state, narrow), column.most(110) / 110)     # 77: no room for the names
-        self.herdr(tab(1, 0.595))                                               # let go at 81 cells: up to 84
-        column.drag(self.state, "w1:p2", 79)
-        self.assertEqual((self.sets()[0], column.chosen(self.state)), (("w1:t1", [], 0.58), 84))
+        self.herdr(tab(1, 0.6))                                                 # let go at 80 cells: up to 83
+        column.drag(self.state, "w1:p2", 78)
+        self.assertEqual((self.sets()[0], column.chosen(self.state)), (("w1:t1", [], 0.585), 83))
 
     def test_the_right_column_keeps_room_for_the_row(self):
-        # the row's seven buttons (Agent among them) a cell apart, its two CORNER ones, a cell in from each side: names
+        # the row's seven buttons (Agent among them) a cell apart, »'s block, a cell in from each side: their names
         # where the column first opens, their icons alone at its least; each the row's own cells, never a number apart
-        self.assertEqual(column.NARROWEST, sidebar.narrowest(sidebar.PANELS))  # every view's, the ⋯, the two
+        self.assertEqual(column.NARROWEST, sidebar.narrowest(sidebar.PANELS))  # every view's button, the ⋯ and »
         self.assertEqual(column.FEWEST, sidebar.narrowest(["files", "search", "changes", "agent", "chats"]))
         self.assertEqual(column.IDEAL, sidebar.stack.cells(sidebar.grouped(sidebar.PANELS)))
         without = sidebar.grouped(["files", "search", "changes", "agent", "chats"])
-        self.assertEqual((column.IDEAL, sidebar.stack.cells(without)), (81, 70))   # every name; without Issues
-        self.assertEqual((column.NARROWEST, column.FEWEST), (50, 44))           # its icons alone
+        self.assertEqual((column.IDEAL, sidebar.stack.cells(without)), (80, 69))   # every name; without Issues
+        self.assertEqual((column.NARROWEST, column.FEWEST), (49, 43))           # its icons alone
         column.need(self.state, "w1:t1", column.NARROWEST, {"w1:t1"})
         self.herdr(tab(1, 0.9))                                             # dragged to 20 cells, 18 inside
         column.drag(self.state, "w1:p2", 18)
-        self.assertEqual(self.sets(), [("w1:t1", [], 0.74)])                # 52: 50 inside, the frame 2
-        self.assertEqual(column.chosen(self.state), 52)
+        self.assertEqual(self.sets(), [("w1:t1", [], 0.745)])               # 51: 49 inside, the frame 2
+        self.assertEqual(column.chosen(self.state), 51)
 
     def test_each_tab_keeps_room_for_its_own_sidebars_row(self):
         column.need(self.state, "w9:t1", 23, {"w9:t1"})                     # a tab closed since: forgotten below
