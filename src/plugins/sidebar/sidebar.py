@@ -108,8 +108,9 @@ def identity(path):
 
 def moved_to(root, known):
     """Where folder ROOT went, renamed or moved (KNOWN: its identity, which goes with it): the working folder went with
-    it, or it is beside where it was. None while it is there, and once it is gone."""
-    if known is None or os.path.isdir(root):
+    it, or it is beside where it was, also with a link left at its old name. None while it is there, and once it is
+    gone."""
+    if known is None or os.path.isdir(root) and os.path.realpath(root) == root:
         return None
     places = []
     try:
@@ -336,10 +337,10 @@ class App(Loop):
             self.next_look = now + LOOK
             shown = self.look() or shown
         if now >= self.next_poll:
+            self.moved = self.moved or moved_to(self.root, self.identity)     # a new version opens there too
             shown = self.follow(now) or shown             # a new version first, before this poll starts a job
             if self.quit:
                 return shown
-            self.moved = self.moved or moved_to(self.root, self.identity)
             if self.moved:                                # on again where the folder went, once nothing is cut short
                 if not self.busy():
                     self.hand_over()
@@ -1186,7 +1187,7 @@ def main(argv):
         folder = os.path.join(home, "Documents")   # under home every repository would show at once
     app = App(folder, Terminal(), preview.Herdr(), state)
     if app.run():
-        restart([argv[0], app.moved] if app.moved else argv)
+        restart([argv[0], app.moved or app.root])   # not ARGV's name for it: a link there may be gone since
 
 
 def restart(argv, windows=os.name == "nt"):

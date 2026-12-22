@@ -5,7 +5,7 @@ import os
 import time
 from dataclasses import dataclass
 
-from icons import glyphs, icon
+from icons import file_role, glyphs, icon
 from screen import AIR, CHOSEN_CHIP, CONTENT, Style, after, char_width, truncate, width
 from search import Hit, Query, Result, pattern
 from vt import Key, Mouse
@@ -192,7 +192,7 @@ class Find:
         x = canvas.put(y, CONTENT, mark + after(self.icons), Style(fg="muted", bg=bg))
         folder, name = os.path.split(item.path)
         if self.icons:
-            x = canvas.put(y, x, icon(name) + after(True), Style(fg="muted", bg=bg))
+            x = canvas.put(y, x, icon(name) + after(True), Style(fg=file_role(name), bg=bg))
         count = str(item.count)
         end = cells - CONTENT - 2 - width(count)          # the count on a chip, its end the content's
         x = canvas.put(y, x, truncate(name, end - x - 1), Style(fg="text", bg=bg))
@@ -287,8 +287,8 @@ class Find:
         if event.kind == "move":
             self.hover = target[1] if isinstance(target, tuple) else None
             self.pointed = target if target in self.switches or target == "clear" else None
-        elif event.kind in ("wheel_up", "wheel_down"):
-            self.list.scroll(3 if event.kind == "wheel_down" else -3)
+        elif event.rows:
+            self.list.scroll(event.rows)
         elif event.kind == "press" and event.button == 0:
             if target == "input":
                 self.focus = "field"

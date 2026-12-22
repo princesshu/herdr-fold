@@ -13,9 +13,9 @@ sys.path.insert(0, os.path.join(SRC, "plugins", "sidebar"))
 import explorer  # noqa: E402
 import sidebar  # noqa: E402
 from explorer import Explorer  # noqa: E402
-from git import Change, Status  # noqa: E402
+from git import NO_FOLDER, Change, Status  # noqa: E402
 from tree import git_marks  # noqa: E402
-from icons import glyphs  # noqa: E402
+from icons import glyphs, icon  # noqa: E402
 from screen import Canvas  # noqa: E402
 from tree import Tree  # noqa: E402
 from vt import Key, Mouse  # noqa: E402
@@ -71,6 +71,15 @@ class View(unittest.TestCase):
         self.assertIsNone(self.view.tip(("row", rows["README.md"])))
         self.draw(width=80)                                                 # the pane made wider: it fits now
         self.assertIsNone(self.view.tip(("row", rows[LONG])))
+
+    def test_a_folder_gone_is_said_so_and_an_empty_one_is_just_empty(self):
+        shutil.rmtree(self.root)
+        self.view.tree.reload()
+        self.draw()
+        self.assertEqual(text(self.canvas, 1).strip(), NO_FOLDER)
+        os.mkdir(self.root)
+        self.draw()
+        self.assertEqual(text(self.canvas, 1).strip(), "")
 
     def test_an_agents_settings_file_chosen_says_its_checked_way_at_the_foot(self):
         os.makedirs(self.path(".claude"))
@@ -162,6 +171,14 @@ class View(unittest.TestCase):
         self.assertEqual(text(canvas, self.row_of("util.py"))[42], "A")       # added, then edited: still new
         self.assertEqual(text(canvas, self.row_of("app.py"))[42], "!")
         self.assertEqual(canvas.rows[self.row_of("src")][42][1].fg, "conflict")
+
+    def test_a_files_icon_wears_its_types_color_and_a_folders_the_accent(self):
+        self.view.icons = True
+        canvas = self.draw()
+        for name, role in (("README.md", "done"), ("src", "accent")):
+            y = self.row_of(name)
+            x = text(canvas, y).index(icon(name, is_dir=name == "src"))
+            self.assertEqual(canvas.rows[y][x][1].fg, role)
 
     def test_an_ignored_row_is_faint(self):
         canvas = self.draw()
@@ -353,10 +370,10 @@ class View(unittest.TestCase):
                 pass
         self.view.tree.reload()
         self.draw(height=6)
-        first = text(self.canvas, 1)                                        # the first entry, under the header
+        second = text(self.canvas, 2)                                       # the first entry is under the header
         self.view.handle(Mouse("wheel_down", 5, 3))
         self.draw(height=6)
-        self.assertNotEqual(text(self.canvas, 1), first)
+        self.assertEqual(text(self.canvas, 1), second)                      # a row a step
         self.assertEqual(self.view.list.index, 0)
 
     def test_dot_shows_hidden_files_and_the_header_buttons_work(self):

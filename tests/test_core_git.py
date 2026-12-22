@@ -142,6 +142,9 @@ class ForeignConfig(Repo):
         self.assertFalse(git.committed(self.root, "--output=" + out, out))
         self.assertFalse(os.path.exists(out))
 
+    def test_a_folder_gone_is_said_so_not_blamed_on_a_filter(self):
+        self.assertEqual(git.status(os.path.join(self.folder(), "gone")).error, git.NO_FOLDER)
+
     def test_a_filter_whose_name_hides_from_the_command_line_stops_the_status(self):
         """git splits -c at the first =: a driver named with one could not be turned off there, so no status is asked
         for at all."""

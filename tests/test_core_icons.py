@@ -1,6 +1,8 @@
 """Tests for core/icons.py: a file's icon, the TUI's Nerd Font glyph and the Herdr app's Catppuccin Icons name, from one
 table; each network's mark in both clients, from one table too."""
+import collections
 import os
+import re
 import sys
 import unittest
 
@@ -10,8 +12,10 @@ sys.path.insert(0, os.path.join(PACKAGE, "core"))
 import icons  # noqa: E402
 import machines  # noqa: E402
 
-# the Nerd Font glyphs that are WireGuard's and Cloudflare's logos (linux-wireguard, dev-cloudflare): their terms keep
-# a logo out of an app without written permission, so neither client draws them
+# Catppuccin Icons' colors, each as the theme's role nearest it; its text's and its grays are no hue
+HUES = {"8aadf4": "account", "eed49f": "modified", "a6da95": "added", "ed8796": "deleted", "ee99a0": "deleted",
+        "f5a97f": "conflict", "8bd5ca": "done", "91d7e3": "done", "7dc4e4": "done", "c6a0f6": "accent",
+        "f5bde6": "accent", "f0c6c6": "accent", "cad3f5": None, "8087a2": None}
 
 
 class Glyphs(unittest.TestCase):
@@ -40,6 +44,18 @@ class FileType(unittest.TestCase):
             for ext in exts.split():
                 with self.subTest(ext):
                     self.assertEqual((icons.icon(f"x.{ext}"), icons.file_type(f"x.{ext}")), (glyph, name))
+
+    def test_the_tui_colors_a_files_icon_as_the_app_does_from_the_theme(self):
+        """Each type's role is the main hue of its icon in the app; one with none (a text, a lock) is muted."""
+        folder = os.path.join(PACKAGE, "app", "mods", "herdr-fold", "icons", "catppuccin")
+        for name in {name for _glyph, name, _ in icons.FILE_TYPES + icons.BY_NAME} | {icons.FILE}:
+            with self.subTest(name), open(os.path.join(folder, f"{name}.svg"), encoding="utf-8") as f:
+                used = collections.Counter(re.findall(r"#([0-9a-f]{6})\b", f.read().lower()))
+                hues = [HUES[color] for color, _ in used.most_common() if HUES[color]]
+                self.assertEqual(icons.TYPE_ROLE.get(name, "muted"), hues[0] if hues else "muted")
+        self.assertEqual([icons.file_role(name) for name in ("app.py", "View.tsx", "data.json", "README.md", "notes",
+                                                             "poetry.lock")],
+                         ["account", "account", "modified", "done", "muted", "muted"])
 
 
 class Networks(unittest.TestCase):

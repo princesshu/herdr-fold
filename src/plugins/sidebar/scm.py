@@ -8,7 +8,7 @@ import widgets
 from commit_message import secret_looking
 from git import Change, Commit, taken
 from github import checks_said, pending
-from icons import GIT_LETTER, glyphs, icon
+from icons import GIT_LETTER, file_role, glyphs, icon
 from screen import AIR, BAND, CONTENT, GIT_ROLE, MAIN_BUTTON, PAD, PLAIN, Canvas, Style, after, centered, short_count, \
     truncate, width
 from pulls import mark, review_word
@@ -377,7 +377,7 @@ class Scm:
         x = CONTENT + 1 + len(after(self.icons))          # under the section's name
         folder, name = os.path.split(change.path.rstrip("/"))          # a nested repository is "inner/"
         if self.icons:
-            x = canvas.put(y, x, icon(name) + after(True), Style(fg="muted", bg=bg))
+            x = canvas.put(y, x, icon(name) + after(True), Style(fg=file_role(name), bg=bg))
         letter = cells - CONTENT - 2                      # under the last digit of its section's count
         canvas.put(y, letter, GIT_LETTER.get(change.code, change.code), Style(fg=GIT_ROLE[change.code], bg=bg))
         end = letter - 1                                  # the column after the words' last
@@ -510,12 +510,10 @@ class Scm:
             self.hover = (target if target[0] == "graph" else target[1]) if isinstance(target, tuple) else None
             if self.menu:
                 self.menu.point(target)
-        elif event.kind in ("wheel_up", "wheel_down"):     # the message under the mouse or being selected, else a list
-            step = 3 if event.kind == "wheel_down" else -3
-            if target == "input" or self.selecting:
-                self.field.scroll(step)
-            else:
-                (self.graph_list if isinstance(target, tuple) and target[0] == "graph" else self.list).scroll(step)
+        elif event.rows:                                   # the message under the mouse or being selected, else a list
+            graph = isinstance(target, tuple) and target[0] == "graph"
+            under = self.field if target == "input" or self.selecting else self.graph_list if graph else self.list
+            under.scroll(event.rows)
         elif event.kind == "press" and event.button == 0:
             return self.press(target, event)
         elif event.kind == "release":

@@ -573,8 +573,8 @@ class ChatList:
             self.hover = index if index is not None else target
             if self.menu:
                 self.menu.menu.point(target)
-        elif event.kind in ("wheel_up", "wheel_down"):
-            self.list.scroll(3 if event.kind == "wheel_down" else -3)
+        elif event.rows:
+            self.list.scroll(event.rows)
         elif event.kind == "press":
             if self.confirm:
                 return self.answer(target == "confirm:yes") if target in ("confirm:yes", "confirm:no") else None

@@ -47,7 +47,8 @@ changes, commit and sync, its branch's pull request (the row under it, a new one
 marks and the Issues view, with its Pull requests, follow it.
 Quitting it (`q`) leaves a shell; `python3 ~/.config/herdr-fold/restore_panes.py` starts it there again. After an update
 it starts its new version by itself, where it was, and so it does on its folder's new place when the folder is renamed
-or moved.
+or moved, also when a link is left at the old name. Where it cannot find the folder, Files and Changes say `This folder
+was renamed or deleted`.
 
 Its views are buttons in one row at the top, a cell in from each side as the views' fields, a cell between two, as the
 first version's tabs: each its name in the very middle, as much air left of it as right (9 cells for a name of an odd
@@ -229,5 +230,7 @@ has a dot, in the accent, and Settings opens at About. The keys inside the sideb
 
 The theme setter (`src/themes/apply.py`) writes the theme's colors to
 `~/.local/state/herdr/plugins/herdr-fold.sidebar/colors.json`, and a running sidebar takes them at once. Without that
-file it uses the terminal's 16 colors. Its icons are made for herdr-fold Mono, whose Nerd Font icons are full size;
-with a Nerd Font's `… Mono` variant they look small or off-center: set Ghostty's font back, then press Cmd + Shift + ,.
+file it uses the terminal's 16 colors. A file's icon in Files, Changes and Search wears its type's color, the theme's
+nearest the one its icon has in the app (Python blue, JSON yellow, a shell script green); a plain one (a text, a lock)
+is faint. The icons are made for herdr-fold Mono, whose Nerd Font icons are full size; with a Nerd Font's `… Mono`
+variant they look small or off-center: set Ghostty's font back, then press Cmd + Shift + ,.

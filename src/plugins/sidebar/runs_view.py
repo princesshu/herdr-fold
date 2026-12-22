@@ -130,8 +130,8 @@ class RunsView(Loop):
             target = self.canvas.hit(event.x, event.y) if self.canvas else None
             if event.kind == "move":
                 self.pointed = target
-            elif event.kind in ("wheel_up", "wheel_down"):
-                self.scroll(3 if event.kind == "wheel_down" else -3)
+            elif event.rows:
+                self.scroll(event.rows)
             elif event.kind == "press" and event.button == 0 and target:
                 self.press(target)
 

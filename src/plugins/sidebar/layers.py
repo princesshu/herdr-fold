@@ -1460,8 +1460,8 @@ class Layers:
                 else None
             if self.menu:
                 self.menu.menu.point(target)
-        elif event.kind in ("wheel_up", "wheel_down"):
-            self.top = max(0, self.top + (3 if event.kind == "wheel_down" else -3))
+        elif event.rows:
+            self.top = max(0, self.top + event.rows)
             self.follow = False
         elif event.kind == "press":
             return self.press(target, event)

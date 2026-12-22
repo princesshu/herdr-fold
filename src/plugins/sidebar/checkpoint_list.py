@@ -275,8 +275,8 @@ class CheckpointList:
 
     def mouse(self, event):
         target = self.canvas.hit(event.x, event.y) if self.canvas else None
-        if event.kind in ("wheel_up", "wheel_down"):
-            self.list.scroll(3 if event.kind == "wheel_down" else -3)
+        if event.rows:
+            self.list.scroll(event.rows)
         elif event.kind == "press" and event.button == 0 and not self.busy:
             if target == "points:back":
                 return "back"

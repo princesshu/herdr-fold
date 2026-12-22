@@ -409,9 +409,10 @@ class View(Pane):
         self.press(app, "end")
         self.assertEqual(self.rows(app)[11], " chat")
         self.press(app, "pagedown", "home")
-        app.handle(Mouse("wheel_down", 5, 5))
+        for _ in range(3):                                                                      # a line a step
+            app.handle(Mouse("wheel_down", 5, 5))
         self.settle(app)
-        self.assertEqual(self.rows(app)[4], " Tokens             38.2M")                        # three lines on
+        self.assertEqual(self.rows(app)[4], " Tokens             38.2M")
         self.press(app, "pageup")
         self.assertEqual(app.top, 0)
 

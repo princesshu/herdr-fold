@@ -17,6 +17,7 @@ TIMEOUT = 60
 DEPTH, LOOKS = 2, 1000
 NO_STATUS = "No status: a filter in its git config cannot be turned off"
 NO_DIFF = "No diff: a filter in its git config cannot be turned off"
+NO_FOLDER = "This folder was renamed or deleted"
 GIT = shutil.which("git") or next(
     (p for p in ("/usr/bin/git", "/opt/homebrew/bin/git", "/usr/local/bin/git") if os.path.exists(p)), "git")
 
@@ -216,7 +217,7 @@ def place(path, active=None, timeout=TIMEOUT):
 def status(root):
     off = no_filters(root)
     if off is None:
-        return Status(error=NO_STATUS)
+        return Status(error=NO_STATUS if os.path.isdir(root) else NO_FOLDER)
     out = run(root, *off, "status", "--porcelain=v2", "-z", "--branch", "--ignored=matching",
               "--untracked-files=all", "--ignore-submodules=dirty")
     if out.returncode != 0:

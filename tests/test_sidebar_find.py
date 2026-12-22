@@ -8,6 +8,7 @@ from support import SRC, inset_band, text
 
 sys.path.insert(0, os.path.join(SRC, "plugins", "sidebar"))
 from find import DELAY, Find  # noqa: E402
+from icons import icon  # noqa: E402
 from screen import Canvas  # noqa: E402
 from search import Hit, Query, Result  # noqa: E402
 from vt import Key, Mouse  # noqa: E402
@@ -146,6 +147,7 @@ class View(unittest.TestCase):
         self.assertEqual(text(canvas, 2).strip(), "3 results in 2 files")      # a row below the field
         app = self.row_of("app.py")
         self.assertIn("src", text(canvas, app))
+        self.assertEqual(canvas.rows[app][text(canvas, app).index(icon("app.py"))][1].fg, "account")  # its type's color
         self.assertTrue(content(canvas, app).endswith("2"))
         self.assertEqual(self.row_of("def foo(self):"), app + 1)
         y = self.row_of("def foo(self):")

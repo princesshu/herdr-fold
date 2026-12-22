@@ -61,6 +61,14 @@ BY_NAME = (("\ue702", "git", (".gitignore", ".gitattributes", ".gitmodules")),
            ("\uf487", "package-json", ("package.json",)), ("\uf487", "python-config", ("pyproject.toml",)),
            ("\uf487", "cargo", ("cargo.toml",)), ("\uf487", "go-mod", ("go.mod",)),
            ("\uf0ad", "makefile", ("makefile",)))
+# each type's color in the TUI: its icon's in the app as the theme's role nearest it, so it follows the theme; a type
+# with none there either (a text, a lock) is not here and muted
+TYPE_ROLE = {name: role for role, names in (
+    ("account", "python typescript typescript-react less powershell batch c cpp lua docker python-config"),
+    ("modified", "javascript json database env"), ("added", "bash csv image package-json"),
+    ("deleted", "toml yaml java ruby pdf audio"), ("conflict", "html rust swift svg git license cargo makefile"),
+    ("done", "javascript-react markdown readme go go-mod video"), ("accent", "css sass c-header font"))
+    for name in names.split()}
 FILE = "file"                   # Catppuccin Icons' name for any other file
 FOLDER = {"closed": "folder", "open": "folder-open"}      # and for a folder, closed and open
 
@@ -101,3 +109,8 @@ def file_type(name):
     """The Herdr app's icon for a file, Catppuccin Icons' name, as icon() picks the TUI's."""
     found = kind(name)
     return found[1] if found else FILE
+
+
+def file_role(name):
+    """The theme's role the TUI draws a file's icon in."""
+    return TYPE_ROLE.get(file_type(name), "muted")

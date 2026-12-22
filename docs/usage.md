@@ -138,8 +138,9 @@ way. In the Herdr app's herdr-fold layout a space's last tab leaves a fresh one:
 ## Claude in herdr panes
 
 In herdr panes Claude runs full screen: the input box stays at the bottom with the status line under it, Claude
-scrolls the chat, and a "Jump to bottom" button appears when you scroll up. Claude elsewhere is unchanged. A
-Claude that was already running switches on its next start.
+scrolls the chat, 3 lines a wheel step as a terminal does (your own `CLAUDE_CODE_SCROLL_SPEED` wins), and a "Jump to
+bottom" button appears when you scroll up. Claude elsewhere is unchanged. A Claude that was already running switches
+on its next start.
 
 ## The status line
 

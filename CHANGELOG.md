@@ -6,6 +6,24 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The TUI: a file's icon has its type's color in Files, Changes and Search, as in the app and VS Code (Python blue,
+  JSON yellow, a shell script green), each the theme's own; the plain ones (a text, a lock) stay faint.
+
+### Changed
+
+- The TUI: the wheel moves full-screen Claude 3 lines a step, as it does a terminal (it was 1). A
+  `CLAUDE_CODE_SCROLL_SPEED` of your own stays.
+- The TUI: the wheel moves the sidebar's lists (Files, Search, Changes, Issues, Agent, Chats) and the popups' a row a
+  step, where they ran three: a trackpad's list follows the fingers, a mouse's notch moves it three rows, not nine.
+
+### Fixed
+
+- The TUI: the sidebar follows its renamed folder also when a link was left at the old name, and an update no longer
+  sends it back to the name it was first opened with. A folder it cannot find is said to be renamed or deleted, no
+  longer blamed on a filter in the git config.
+
 ## [0.8.2] - 2026-12-22
 
 The whole environment `herdr-fold 0.8.2` and its plugins `herdr-fold.sidebar 0.8.2`, `herdr-fold.sessions-view 0.8.2`

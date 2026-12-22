@@ -27,6 +27,12 @@ class Mouse:
     alt: bool = False
     ctrl: bool = False
 
+    @property
+    def rows(self):
+        """The rows a wheel moves every list here, up below 0 (0: no such wheel): one a step, as the terminal sends one
+        for each row a trackpad's fingers move and three for a mouse's notch."""
+        return {"wheel_up": -1, "wheel_down": 1}.get(self.kind, 0)
+
 
 @dataclass(frozen=True)
 class Resize:

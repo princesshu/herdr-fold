@@ -7,9 +7,9 @@ from dataclasses import dataclass
 import filekinds
 import media
 import widgets
-from icons import GIT_LETTER, glyphs, icon
+from icons import GIT_LETTER, file_role, glyphs, icon
 from screen import AIR, BAND, CONTENT, GIT_ROLE, PAD, PLAIN, Canvas, Style, after, truncate
-from git import Status
+from git import NO_FOLDER, Status
 from tree import Node
 from vt import Key, Mouse
 from widgets import Action, Confirm, ListView, Menu, Popup, TextInput
@@ -104,6 +104,8 @@ class Explorer:
             if index is None:
                 break
             self.row(canvas, top + LIST + row, index)
+        if not self.list.items and not os.path.isdir(self.tree.root):
+            canvas.put(top + LIST, CONTENT, truncate(NO_FOLDER, canvas.width - 2 * CONTENT), Style(fg="muted"))
         if settings:
             self.foot(canvas, top + height - 1)
         if self.menu:
@@ -156,7 +158,8 @@ class Explorer:
         x = canvas.put(y, x, chevron + after(self.icons), Style(fg="muted", bg=bg))
         if self.icons:
             glyph = icon(node.name, node.is_dir, node.expanded)
-            x = canvas.put(y, x, glyph + after(True), Style(fg="accent" if node.is_dir else "muted", bg=bg))
+            role = "accent" if node.is_dir else file_role(node.name)
+            x = canvas.put(y, x, glyph + after(True), Style(fg=role, bg=bg))
         if named:
             naming.field.draw(canvas, y, x, max(1, end - x), 1, Style(bg="input"), focused=True)
             return
@@ -262,8 +265,8 @@ class Explorer:
             self.pointed = target if isinstance(target, str) else None
             if self.menu:
                 self.menu.menu.point(target)
-        elif event.kind in ("wheel_up", "wheel_down"):
-            self.list.scroll(3 if event.kind == "wheel_down" else -3)
+        elif event.rows:
+            self.list.scroll(event.rows)
         elif event.kind == "press":
             return self.press(event, target)
         return None

@@ -65,6 +65,11 @@ class Mice(unittest.TestCase):
                          [Mouse("press", 4, 2, 0), Mouse("release", 4, 2, 0), Mouse("move", 6, 3, 3),
                           Mouse("wheel_up", 0, 0, 0), Mouse("wheel_down", 0, 0, 0), Mouse("press", 1, 1, 2)])
 
+    def test_a_wheel_step_is_a_row_as_the_terminal_sends_one_for_each_the_fingers_move(self):
+        # Ghostty: a trackpad's step a row of the fingers' way, a mouse's notch three; a list three rows a step ran off
+        self.assertEqual([Mouse(kind, 0, 0).rows for kind in ("wheel_up", "wheel_down", "wheel_left", "move", "press")],
+                         [-1, 1, 0, 0, 0])
+
     def test_a_sideways_swipe_is_its_own_never_up_or_down(self):
         # a trackpad's sideways wheel (SGR 66, 67): a PDF never scrolls up or down for it
         self.assertEqual(decode(b"\x1b[<66;1;1M\x1b[<67;1;1M"),

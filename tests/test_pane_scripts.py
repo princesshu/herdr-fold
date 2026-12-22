@@ -14,21 +14,25 @@ HERDR_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"
 
 
 class PaneEnv(unittest.TestCase):
-    def source(self, times):
+    def source(self, times, **env):
         home = tempfile.mkdtemp()
         script = os.path.join(HERDR_DIR, "pane-env.sh")
         body = "; ".join([f". {script}"] * times) + '; echo "$CLAUDE_CODE_NO_FLICKER"; echo "$PATH"'
-        out = subprocess.run(["/bin/sh", "-c", body], env={"HOME": home, "PATH": "/usr/bin:/bin"},
+        body += '; echo "$CLAUDE_CODE_SCROLL_SPEED"'
+        out = subprocess.run(["/bin/sh", "-c", body], env={"HOME": home, "PATH": "/usr/bin:/bin", **env},
                              capture_output=True, text=True).stdout.split("\n")
         shutil.rmtree(home)
-        return home, out[0], out[1]
+        return home, *out[:3]
 
     def test_claude_starts_fullscreen(self):
-        _, flicker, _ = self.source(1)
-        self.assertEqual(flicker, "1")
+        self.assertEqual(self.source(1)[1], "1")
+
+    def test_claudes_wheel_moves_as_many_lines_as_a_terminals_unless_the_user_set_it(self):
+        self.assertEqual(self.source(1)[3], "3")                 # herdr's own mouse_scroll_lines
+        self.assertEqual(self.source(1, CLAUDE_CODE_SCROLL_SPEED="5")[3], "5")
 
     def test_herdr_pbcopy_comes_first_once(self):
-        home, _, path = self.source(2)
+        home, _, path, _ = self.source(2)
         self.assertEqual(path, f"{home}/.config/herdr-fold/bin:/usr/bin:/bin")
 
 

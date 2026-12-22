@@ -302,8 +302,8 @@ class Pulls(Filtered):
                 and target[0] in ("state", "chip") else None
             if self.menu:
                 self.menu.menu.point(target)
-        elif event.kind in ("wheel_up", "wheel_down"):
-            self.list.scroll(3 if event.kind == "wheel_down" else -3)
+        elif event.rows:
+            self.list.scroll(event.rows)
         elif event.kind == "press" and self.menu:
             if str(target).startswith("menu:"):
                 return self.pick(self.menu.menu.choices[int(target[5:])])

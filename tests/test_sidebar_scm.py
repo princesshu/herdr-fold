@@ -15,7 +15,7 @@ from git import Change, Commit, Status  # noqa: E402
 from github import Pull  # noqa: E402
 from pulls import PullForm  # noqa: E402
 from scm import MESSAGE_ROWS, Entry, Gap, Scm, Section  # noqa: E402
-from icons import glyphs  # noqa: E402
+from icons import glyphs, icon  # noqa: E402
 from screen import Canvas  # noqa: E402
 from vt import Key, Mouse  # noqa: E402
 import widgets  # noqa: E402
@@ -95,7 +95,7 @@ class View(unittest.TestCase):
         top = self.view.list.top
         self.view.handle(Mouse("wheel_down", *self.target("input"), 0))
         self.draw()
-        self.assertIn("line 3", self.shown())
+        self.assertIn("line 1", self.shown())
         self.assertNotIn("line 0", self.shown())
         self.assertEqual(self.view.list.top, top)
 
@@ -107,7 +107,7 @@ class View(unittest.TestCase):
         self.view.handle(Mouse("press", *self.at("line 0"), 0))
         self.view.handle(Mouse("wheel_down", *self.at("Graph"), 0))
         self.draw()
-        self.assertIn("line 3", self.shown())
+        self.assertIn("line 1", self.shown())
         self.assertNotIn("line 0", self.shown())
 
     def test_the_repository_row_stands_above_the_message_as_vs_codes(self):
@@ -328,6 +328,12 @@ class View(unittest.TestCase):
         self.assertIn("f29.txt", text(self.canvas, self.row_of(f"{OPEN} Changes") + 1))   # moved into view
         self.click(f"{OPEN} Changes")
         self.assertIn("changes", self.view.folded)                          # the head works where it sticks
+
+    def test_a_changed_files_icon_wears_its_types_color(self):
+        self.view.icons = True
+        canvas = self.draw()
+        _x, y = self.at("app.py")
+        self.assertEqual(canvas.rows[y][text(canvas, y).index(icon("app.py"))][1].fg, "account")
 
     def test_the_name_is_plain_and_the_letter_colored(self):
         canvas = self.draw()

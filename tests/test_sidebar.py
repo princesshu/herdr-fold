@@ -2536,6 +2536,21 @@ class FollowsItsFolder(Ticks, unittest.TestCase):
         self.later()
         self.assertEqual(self.app.moved, new)
 
+    def test_a_link_left_at_the_old_name_does_not_hold_it_there(self):
+        new = os.path.join(os.path.realpath(self.tmp), "new-name")
+        os.rename(self.root, new)
+        os.symlink(new, self.root)
+        self.later()
+        self.assertEqual(self.app.moved, new)
+
+    def test_a_new_version_due_at_the_same_poll_opens_on_the_new_place(self):
+        self.app.updated = self.now - 2 * loop.SETTLE       # all of the new version in place
+        new = os.path.join(os.path.realpath(self.tmp), "new-name")
+        os.rename(self.root, new)
+        self.later()
+        self.assertTrue(self.app.quit and self.app.restart)
+        self.assertEqual(self.app.moved, new)
+
     def test_a_deleted_folder_leaves_it_as_it_is(self):
         os.makedirs(os.path.join(self.tmp, "new-name"))     # made first: it cannot take the deleted one's identity
         shutil.rmtree(self.root)
@@ -2545,6 +2560,14 @@ class FollowsItsFolder(Ticks, unittest.TestCase):
 
     def test_it_starts_again_on_the_new_folder(self):
         app = mock.Mock(moved="/work/new-name")
+        app.run.return_value = True
+        with mock.patch.object(sidebar, "App", return_value=app), mock.patch("keys_unix.UnixTerminal"), \
+                mock.patch.object(sidebar, "restart") as restart:
+            sidebar.main(["sidebar.py", "/work/old-name"])
+        restart.assert_called_once_with(["sidebar.py", "/work/new-name"])
+
+    def test_a_new_version_starts_on_the_folder_shown_not_on_the_name_first_given(self):
+        app = mock.Mock(moved=None, root="/work/new-name")  # given a link to it, gone since
         app.run.return_value = True
         with mock.patch.object(sidebar, "App", return_value=app), mock.patch("keys_unix.UnixTerminal"), \
                 mock.patch.object(sidebar, "restart") as restart:

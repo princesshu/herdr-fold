@@ -326,8 +326,8 @@ class MachinesView(Loop):
                 self.pointed = target
                 if self.menu:
                     self.menu[0].point(target)
-            elif event.kind in ("wheel_up", "wheel_down"):
-                self.scroll(3 if event.kind == "wheel_down" else -3)
+            elif event.rows:
+                self.scroll(event.rows)
             elif event.kind == "press" and event.button == 0:
                 self.press(target)
 

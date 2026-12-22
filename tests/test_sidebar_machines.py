@@ -703,14 +703,14 @@ class View(unittest.TestCase):
         # each look (one a minute while it is open) brought the chosen row back to the list's top
         app = self.open(rows=14)
         start = app.top
-        self.assertGreater(app.count - app.height, start + 6)
+        self.assertGreater(app.count - app.height, start + 2)
         for _ in range(2):
             app.handle(Mouse("wheel_down", 10, 5))
         app.draw()
-        self.assertEqual(app.top, start + 6)
+        self.assertEqual(app.top, start + 2)
         app.ask()                                                     # the minute's look, the same machines
         self.settle(app)
-        self.assertEqual(app.top, start + 6)
+        self.assertEqual(app.top, start + 2)
         self.keys(app, "end")
         self.assertEqual(app.top, app.count - app.height)
         self.keys(app, "home")

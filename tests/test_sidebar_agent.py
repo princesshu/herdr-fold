@@ -732,7 +732,7 @@ class View(unittest.TestCase):
 
     def test_the_wheel_scrolls_the_list_under_the_head(self):
         self.view.folded.clear()
-        for _ in range(3):
+        for _ in range(9):
             self.view.handle(Mouse("wheel_down", 5, 10, 0))
         canvas = self.draw(rows=12)
         self.assertEqual(text(canvas, 0).split()[0], "Claude")                  # the head stays
