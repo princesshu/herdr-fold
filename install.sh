@@ -370,7 +370,7 @@ if of_parts tui $parts && [ -f "$herdr_config" ] && ! grep -qxF .config/herdr/co
     esac
   fi
 fi
-# herdr's own bar folded: opened for this run, as the package's own rows are compared and put in
+# herdr's own bar put away or folded: opened for this run, as the package's own rows are compared and put in
 bar=; ! of_parts tui $parts || [ ! -f "$herdr_config" ] \
   || bar=$(python3 "$DOT/src/fold_spaces.py" open "$herdr_config" 2>/dev/null)
 # herdr's toast as Settings left it (the sidebar's Notifications) outlives the package's config.toml, as the theme does
@@ -468,9 +468,9 @@ fi
     else was=$(recorded_sum "$state" "$rel"); [ -z "$was" ] || printf '%s  %s\n' "$was" "$rel"; fi
   done < "$record" ) > "$state/installed.sha256.new" && mv "$state/installed.sha256.new" "$state/installed.sha256"
 rm -f "$put"
-# then folded again, as the machines saved now have it
-[ -z "$bar" ] || { python3 "$DOT/src/fold_spaces.py" "$bar" "$herdr_config" >/dev/null \
-  && python3 "$DOT/src/fold_spaces.py" settle "$herdr_config"; } 2>/dev/null
+# then put away for the left bar, or with a machine saved, whose spaces only herdr's shows, as it was
+! of_parts tui $parts || [ ! -f "$herdr_config" ] \
+  || python3 "$DOT/src/fold_spaces.py" settle "$herdr_config" $bar 2>/dev/null
 [ -z "$this_version" ] || printf '%s\n' "$this_version" > "$state/version"   # the next install names it
 
 step "$(t install.step_prompt)"

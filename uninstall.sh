@@ -124,7 +124,7 @@ if [ -n "$tui" ]; then
   # the app icon the theme drew for Ghostty: the file its config includes, and the icons (Ghostty's own comes back)
   rm -f "$HOME/.config/ghostty/herdr-fold-icon" "$HOME/.config/ghostty"/.herdr-fold-icon.*.tmp  # .*.tmp: cut short
   rm -rf "$state/ghostty-icon"
-  # herdr's own bar open, the left rails closed: config.toml is as it was installed, or theirs again
+  # herdr's own bar back, open, in place of the left bar: config.toml is as it was installed, or theirs again
   python3 "$DOT/src/fold_spaces.py" off 2>/dev/null
 fi
 # The record's files: all of them with the last part; with the TUI alone, those the app does not share (a line

@@ -71,6 +71,9 @@ def tools(*present):
 
 
 class Commands(unittest.TestCase):
+    def setUp(self):
+        set_attrs(self, preview, no_filters=lambda root: [])         # /repo is no repository to ask
+
     def test_a_file_with_bat_or_plain(self):
         spec = preview.file_spec("/repo", "/repo/a.py", 40, which=tools("bat"))
         self.assertEqual(spec["pipeline"][0][:2], ["/opt/bin/bat", "--color=always"])
@@ -172,6 +175,12 @@ class Commands(unittest.TestCase):
                 self.assertIn("line 47", pager.plain(view.rows(60, 10)[0]))
                 view.handle(Key("char", "n"))                                           # round to the first
                 self.assertIn("line 27", pager.plain(view.rows(60, 10)[0]))
+
+    def test_a_line_of_blanks_is_read_as_fast_as_any(self):
+        started = time.monotonic()
+        lines = [" " * 200000, "  12 ⋮    │gone", "     ⋮ 12 │here", "  13 ⋮ 13 │as it was"]
+        self.assertEqual(pager.changes(lines), [1])
+        self.assertLess(time.monotonic() - started, 5)                  # minutes, were its blanks tried in pairs
 
     def test_a_diff_reads_the_name_as_a_name(self):
         argv = preview.diff_spec("/repo", "pages/[id].tsx", staged=False, which=tools("git"))["pipeline"][0]
@@ -381,25 +390,32 @@ class Commands(unittest.TestCase):
 class ForeignConfig(unittest.TestCase):
     def test_a_diff_or_a_commit_starts_no_program_the_repository_names(self):
         """A click on a change or a commit runs git diff or git show: a downloaded folder's .git/config must not start
-        a program then (fsmonitor, an external diff, a text conversion)."""
+        a program then (a filter, fsmonitor, an external diff, a text conversion)."""
         root, programs = tempfile.mkdtemp(), tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root)
         self.addCleanup(shutil.rmtree, programs)
         set_env(self, GIT_CONFIG_GLOBAL=os.devnull, GIT_AUTHOR_NAME="dev", GIT_AUTHOR_EMAIL="dev@example.com",
                 GIT_COMMITTER_NAME="dev", GIT_COMMITTER_EMAIL="dev@example.com")
-        for name, text in (("a.txt", "a\n"), (".gitattributes", "* diff=conv\n")):
+        for name, text in (("a.txt", "a\n"), (".gitattributes", "* diff=conv filter=conv\n")):
             with open(os.path.join(root, name), "w") as f:
                 f.write(text)
         for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "init"]):
             subprocess.run(["git", "-C", root, *args], check=True)
         with open(os.path.join(root, "a.txt"), "a") as f:
             f.write("b\n")
-        marks = [trap(root, key, programs) for key in ("core.fsmonitor", "diff.external", "diff.conv.textconv")]
+        marks = [trap(root, key, programs) for key in ("core.fsmonitor", "diff.external", "diff.conv.textconv",
+                                                       "filter.conv.clean", "filter.conv.smudge")]
         git_only = lambda name: shutil.which(name) if name == "git" else None  # noqa: E731
         for spec in (preview.diff_spec(root, "a.txt", False, which=git_only),
                      preview.commit_spec(root, "HEAD", which=git_only)):
             self.assertIn("a", pager.read(spec).decode())
         self.assertEqual([os.path.basename(m) for m in marks if os.path.exists(m)], [])
+
+    def test_no_diff_where_a_filter_cannot_be_turned_off(self):
+        set_attrs(self, preview, no_filters=lambda root: None)
+        for spec in (preview.diff_spec("/repo", "a.txt", False), preview.commit_spec("/repo", "HEAD")):
+            self.assertNotIn("pipeline", spec)
+            self.assertEqual(pager.load(spec), [preview.NO_DIFF])
 
     def test_a_signed_commit_shown_starts_no_signature_check(self):
         """git show of a signed commit: a downloaded folder's log.showSignature must not start its gpg.program."""

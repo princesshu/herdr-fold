@@ -32,7 +32,9 @@ from vt import WHEEL, Key, Mouse  # noqa: E402
 
 # any escape sequence: CSI, OSC (ended by BEL or ST, or by the line), DCS SOS PM APC (ended by ST), or ESC and one more
 ESCAPE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[PX^_][^\x1b]*(?:\x1b\\)?|.?)", re.S)
-NUMBERED = re.compile(r"\s*(\d*)\s*⋮\s*(\d*)\s*│")     # delta's numbers before a line: the old file's, the new one's
+# delta's numbers before a line: the old file's, the new one's; no two parts of it can take the same blanks, so a line
+# of a million of them is read as fast as any
+NUMBERED = re.compile(r" *(?:(\d+) *)?⋮ *(?:(\d+) *)?│")
 SGR = re.compile(r"\x1b\[[0-9;:]*m")
 CONTROL = {chr(c) for c in [*range(32), *range(0x7f, 0xa0)]}
 LIMIT = 8_000_000             # bytes read at most: a huge file or an endless command does not stall the pager
@@ -78,8 +80,10 @@ def stop(proc):
 
 def read(spec):
     """At most LIMIT + 1 bytes: the pipeline's output (its errors too), what it gave within WAIT, or the file's, a plain
-    file only (a pipe or a device may never end). A string is a failure. The pipeline's programs have no terminal to
-    open (a repository's config could name /dev/tty for git to read the keys from)."""
+    file only (a pipe or a device may never end). A string is a failure, SPEC's own too. The pipeline's programs have
+    no terminal to open (a repository's config could name /dev/tty for git to read the keys from)."""
+    if spec.get("failure"):
+        return spec["failure"]
     if not spec.get("pipeline"):
         try:
             fd = os.open(spec["file"], os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))

@@ -13,25 +13,29 @@ and `herdr-fold.spaces 0.9.0`, with herdr-fold's mod for herdr's desktop app.
 
 ### Added
 
-- The TUI: herdr's sidebar folds to a rail where each space is its first letter on a color of its own, as the app's,
-  stronger under the mouse, its name and its agent's wait in a tip. » at its top opens the sidebar again, a right click
-  moves a space, and Ctrl + B, then w gives the rail the keys (↑ ↓ or W / S, Enter, 1–9). It stays as you left it over a
-  restart and an update.
+- The TUI has a left bar of its own, a pane named `spaces` in every tab, in place of herdr's sidebar: the spaces with
+  their states, branches and waits, the space's chats in the lower half, herdr's menu at the foot. « at its top folds it
+  to a rail, each space its first letter on a color of its own, as the app's, the space in front in full, the others
+  faint; it is as wide and as folded in every tab, over a restart and an update too.
+- Ctrl + B, then w gives that bar the keys (↑ ↓ or W / S, Enter, 1–9), and a right click there moves or closes a space.
 - The TUI: `n` and `N` step through a changed file's changes in the preview.
 - The app: the sidebar folded to its dock shows each space's mark with its state's dot under Spaces. A click goes to
   the space, a right click opens its menu; with machines, each one's spaces stand under its name.
 
 ### Changed
 
-- **Breaking:** Cmd + B in the TUI folds herdr's sidebar to that rail in place of herdr's own fold, whose key is now
-  Ctrl + B, then Option + B (`toggle_sidebar = "prefix+alt+b"`); its « is where it was. With a remote machine connected
-  in herdr, whose spaces only herdr's sidebar can show, that one folds to a narrow bar of states and first letters.
+- **Breaking:** herdr's own sidebar shows in the TUI only while a remote machine is connected in herdr, as only it can
+  show a machine's spaces; the left bar takes its place otherwise.
+- **Breaking:** Cmd + B in the TUI folds the left bar, or herdr's sidebar to first letters where that shows, in place of
+  herdr's own fold, whose key is now Ctrl + B, then Option + B (`toggle_sidebar = "prefix+alt+b"`).
 - A changed file opened from Changes shows whole, in both clients, its changes in place, from the first one; it was cut
   to the changed parts, and the app stopped at 1500 lines.
 - The app: the most urgent state's dot on the folded sidebar's Spaces is gone, each space has its own.
 
 ### Fixed
 
+- The TUI: a change's or a commit's preview runs no filter the repository's own config names, as the other views do; a
+  downloaded folder's could start any program.
 - The TUI: a file opened in micro is in the theme's colors on the terminal's background, not on micro's own grey.
 - The TUI: a picture's preview closed the moment it opens no longer leaves an empty folder in the temporary files.
 - The TUI: in a narrow Agent view a long name with its brand's mark is no longer cut for its tag's sake.

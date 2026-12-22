@@ -1,8 +1,8 @@
-"""Cmd+B: herdr's own bar folded and opened again, in its config.toml, each changed line kept as a comment: put away,
-the left rail in its place (leftbar.py), or, with a machine saved (only herdr shows its spaces), narrow, first letters.
-Usage: fold_spaces.py | list (Ctrl+B, w) | settle | off (the uninstaller's) | open|fold|away|settle CONFIG"""
+"""herdr's own bar in its config.toml, each changed line kept as a comment: put away for herdr-fold's left bar, or, with
+a machine saved (only herdr shows its spaces), in place, open or folded to first letters. Usage: fold_spaces.py (Cmd+B)
+| list (Ctrl+B, w) | settle | off (the uninstaller's) | open|fold|away CONFIG | settle CONFIG [WAS]"""
 # open prints what the bar was (fold, away; exit 1: open already), so an installer or the theme setter, which compare
-# or change the package's own lines, puts it back: with that word, then settle by the machines saved now
+# or change the package's own lines, puts it back: with that word, or with settle by the machines saved now
 import glob
 import json
 import os
@@ -51,7 +51,7 @@ def picker(parsed):
 
 def lines_for(text, how, chord):
     """{table: {key: value}} of a bar that is HOW, in the theme's color as TEXT's Sessions rows have it: put away it
-    takes no cell (herdr 0.9.5: both widths 0) and its list's CHORD goes to the left rail, folded a mark and a letter
+    takes no cell (herdr 0.9.5: both widths 0) and its list's CHORD goes to the left bar, folded a mark and a letter
     each. A table of its own at the end is [[…]]."""
     cells = 0 if how == "away" else WIDTH
     wanted = {"ui": {"sidebar_min_width": cells, "sidebar_max_width": cells}}
@@ -126,8 +126,8 @@ def folded_by_herdr():
         return False
 
 
-def left_rail():
-    """The left rail's pane in the tab in front, or None; and that tab."""
+def left_bar():
+    """The left bar's pane in the tab in front, or None; and that tab."""
     tab = os.environ.get("HERDR_ACTIVE_TAB_ID") or os.environ.get("HERDR_TAB_ID")
     found = herdr("pane", "list", check=False).get("panes") or []
     return next((p["pane_id"] for p in found if p.get("tab_id") == tab and p.get("label") == leftbar.column.LEFT),
@@ -135,40 +135,35 @@ def left_rail():
 
 
 def pick():
-    """The keys to the left rail of the tab in front, back first where it was closed by hand."""
-    pane, tab = left_rail()
+    """The keys to the left bar of the tab in front, back first where it was closed by hand."""
+    pane, tab = left_bar()
     if not pane and tab:
         panes.bring(herdr, tab, {leftbar.column.LEFT}, PLUGIN_STATE)
-        pane, _ = left_rail()
+        pane, _ = left_bar()
     if pane:
         leftbar.column.call("pane.focus", {"pane_id": pane})
 
 
-def folded():
-    """How the bar folds here: put away for the left rail, or, with a machine saved, herdr's own narrow."""
-    return "fold" if machines() else "away"
-
-
-def follow():
-    """The running herdr and its tabs' left rails after a change."""
-    herdr("server", "reload-config", check=False)
-    panes.left_bars(herdr, PLUGIN_STATE)
-
-
 def toggle(path):
-    """The key's: the bar folded, or opened; where it cannot be, why, as herdr's own notification."""
+    """The key's: the left bar folded or opened in every tab, the one in front first; herdr's own where that is the bar,
+    and where it cannot show, why, as herdr's own notification."""
+    now = state_of(path)
+    if now == "away":
+        leftbar.fold(PLUGIN_STATE, not leftbar.kept(PLUGIN_STATE)["rail"], left_bar()[0])
+        return
     why = t("fold.by_herdr") if folded_by_herdr() else None
     if not why:
-        why = t("fold.unsure") if changed(path, None if state_of(path) else folded()) is None else None
+        why = t("fold.unsure") if changed(path, None if now else "fold") is None else None
     if why:
         herdr("notification", "show", t("fold.title"), "--body", why, "--sound", "none", check=False)
     else:
-        follow()
+        herdr("server", "reload-config", check=False)
 
 
-def settle(path):
-    """The bar at PATH, where it is folded, as folded() has it now. Whether that changed anything."""
-    return bool(state_of(path) and changed(path, folded()))
+def settle(path, was=None):
+    """herdr's own bar at PATH put away while no machine is saved; with one, in place (fold: as it WAS, where it was
+    folded). Whether that changed anything."""
+    return bool(changed(path, ("fold" if was == "fold" else None) if machines() else "away"))
 
 
 def main(args):
@@ -177,11 +172,12 @@ def main(args):
         toggle(path)
     elif args == ["list"]:
         pick()
-    elif args in (["settle"], ["off"]):         # a machine added or removed; herdr-fold off
-        if settle(path) if args == ["settle"] else changed(path, None):
-            follow()
-    elif args[0] == "settle" and len(args) == 2:
-        settle(args[1])
+    elif args in (["settle"], ["off"]):         # a machine added or removed, herdr-fold off: herdr and the tabs follow
+        if settle(path, state_of(path)) if args == ["settle"] else changed(path, None):
+            herdr("server", "reload-config", check=False)
+            panes.left_bars(herdr, PLUGIN_STATE)
+    elif args[0] == "settle" and len(args) in (2, 3):
+        settle(args[1], *args[2:])
     elif args[0] in ("open", *NOW) and len(args) == 2:
         was = state_of(args[1])
         if not changed(args[1], None if args[0] == "open" else args[0]):

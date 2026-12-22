@@ -16,7 +16,7 @@ import filekinds
 import media
 import panels
 import statefile
-from git import WHOLE
+from git import NO_DIFF, WHOLE, no_filters
 from herdr_cli import Herdr, quote_powershell  # noqa: F401  Herdr: the views' too, as every program's caller
 from screen import Style
 from theme import PALETTE_BG, PALETTE_FG, Theme, plugin_state
@@ -186,10 +186,12 @@ def file_spec(root, path, line, which=shutil.which):
 
 def git_argv(git, root, command):
     """git COMMAND without a program the repository's own config names (a downloaded folder's .git/config is not the
-    user's): no fsmonitor, no signature check, no external diff, no text conversion; a path is read as a name, not a
-    pattern."""
-    return [git, "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-C", root,
-            command, "--no-ext-diff", "--no-textconv"]
+    user's): no filter, no fsmonitor, no signature check, no external diff, no text conversion; a path is read as a
+    name, not a pattern. None where a filter cannot be turned off."""
+    off = no_filters(root)
+    return None if off is None else [
+        git, "--literal-pathspecs", *off, "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-C", root,
+        command, "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty"]
 
 
 # delta as the preview shows it: the lines numbered, a hunk headed by its function alone (delta's own header is a box
@@ -197,24 +199,28 @@ def git_argv(git, root, command):
 DELTA = ["--paging=never", "--line-numbers", "--hunk-header-decoration-style=none"]
 
 
+def git_spec(title, root, command, options, names, heads, which):
+    """What git COMMAND says of NAMES with OPTIONS, in delta's look with a hunk's header in its style HEADS, else in
+    git's own colors."""
+    spec, delta = {"title": title, "line": None, "file": None}, which("delta")
+    argv = git_argv(which("git") or "git", root, command)
+    if argv is None:
+        return {**spec, "failure": NO_DIFF}
+    return {**spec, "pipeline": [argv + options + names, [delta, *DELTA, f"--hunk-header-style={heads}"]] if delta
+            else [argv + options + ["--color=always"] + names]}
+
+
 def diff_spec(root, path, staged, which=shutil.which):
     """PATH (pages/[id].tsx is that one file) whole with its changes marked, opened at the first (the pager's CHANGES);
     a picture's before and after (pager.PictureChange)."""
     if filekinds.kind_of(path) == "image":
         return {"title": path, "change": {"root": root, "path": path, "staged": staged}}
-    git, delta = which("git") or "git", which("delta")
-    diff = git_argv(git, root, "diff") + [WHOLE] + (["--cached"] if staged else [])
-    pipeline = ([diff + ["--", path], [delta, *DELTA, "--hunk-header-style=omit"]] if delta
-                else [diff + ["--color=always", "--", path]])
-    return {"title": path, "line": None, "file": None, "pipeline": pipeline, "changes": True}
+    options = [WHOLE] + (["--cached"] if staged else [])
+    return {**git_spec(path, root, "diff", options, ["--", path], "omit", which), "changes": True}
 
 
 def commit_spec(root, commit, which=shutil.which):
-    git, delta = which("git") or "git", which("delta")
-    show = git_argv(git, root, "show")
-    pipeline = ([show + [commit], [delta, *DELTA, "--hunk-header-style=syntax"]] if delta
-                else [show + ["--color=always", commit]])
-    return {"title": commit, "line": None, "file": None, "pipeline": pipeline}
+    return git_spec(commit, root, "show", [], [commit], "syntax", which)
 
 
 # a tree row's role as the sidebar's look (theme.py's roles; pager.py lets colors alone through); a network's brand

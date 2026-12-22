@@ -1,6 +1,6 @@
-"""The plugin's panes in a tab: the sidebar above a terminal (the right column), the left rail while herdr's own bar is
-folded to it. What a tab has had is kept in panels.json, so a pane closed by hand stays closed until the user brings it
-back; one it never had may be put in. A connected machine's tabs are kept apart under its name (SCOPE)."""
+"""The plugin's panes in a tab: the sidebar above a terminal (the right column), the left bar where herdr's own is put
+away. What a tab has had is kept in panels.json, so a pane closed by hand stays closed until the user brings it back;
+one it never had may be put in. A connected machine's tabs are kept apart under its name (SCOPE)."""
 import os
 
 import column
@@ -15,7 +15,7 @@ RESTORE = "Restore panels"
 
 
 def here():
-    """The kinds a tab of this computer has: the left rail too while herdr's own bar is folded to it."""
+    """The kinds a tab of this computer has: the left bar too where herdr's own is put away."""
     return ALL if leftbar.on() else KINDS
 
 
@@ -148,7 +148,7 @@ def rows(root, path):
 
 
 def lacks_left(agent):
-    """The pane in front, where AGENT's tab is in front and lacks the left rail this computer has now; else None. Only
+    """The pane in front, where AGENT's tab is in front and lacks the left bar this computer has now; else None. Only
     there: herdr brings a swap's tab to the front, and a finished chat seen so is no longer done. The other tabs get
     theirs once they are shown (panes.py --shown)."""
     found = column.call("pane.list", {}).get("panes") or []
@@ -158,12 +158,12 @@ def lacks_left(agent):
 
 
 def show_left(call, agent, cwd, state_dir):
-    """The left rail left of AGENT where it lacks_left(), noted as its tab's, by one builder at a time; a terminal under
+    """The left bar left of AGENT where it lacks_left(), noted as its tab's, by one builder at a time; a terminal under
     AGENT (the dock's rail) goes aside for it and back, so it has all of the tab's rows. Whether it came: herdr may have
     no room for it."""
     def put():                      # on herdr's socket: split right of AGENT and swapped before a frame shows it so
         left = column.call("pane.split", {"target_pane_id": agent, "direction": "right", "cwd": cwd,
-                                          "ratio": round(leftbar.share(agent), 4)})["pane"]["pane_id"]
+                                          "ratio": round(leftbar.share(state_dir, agent), 4)})["pane"]["pane_id"]
         column.call("pane.swap", {"source_pane_id": agent, "target_pane_id": left})
         if front["pane_id"] != agent:                                   # the swap gave AGENT the keys
             column.call("pane.focus", {"pane_id": front["pane_id"]})
@@ -198,7 +198,7 @@ def show_terminal(call, above, cwd, tall=0.5):
 
 def show_rail(call, beside, cwd, run, share, tall=0.5, left=lambda: None):
     """The right column as the dock's rail, right of BESIDE (the agent), SHARE of the split BESIDE's, and a terminal
-    under BESIDE, TALL of its rows; the sidebar's pane id. RUN: the sidebar's command. LEFT puts the left rail beside
+    under BESIDE, TALL of its rows; the sidebar's pane id. RUN: the sidebar's command. LEFT puts the left bar beside
     BESIDE: before the terminal goes under it, so the rail has all of the tab's rows."""
     side = split(call, beside, "right", share, cwd)
     left()

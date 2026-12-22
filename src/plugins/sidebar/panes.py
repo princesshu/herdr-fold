@@ -1,6 +1,6 @@
 """The plugin's panes in a tab: the right column (the sidebar above a terminal; on the dock's rail that is under the
-agent) and the left rail. Usage: python3 panes.py --restore (panes closed by hand) | --closed (tips once) | --new-tab
-(laid out) | --shown (gets the rail) | --moved (an agent's column follows it) | --startup (herdr's)"""
+agent) and the left bar. Usage: python3 panes.py --restore (panes closed by hand) | --closed (tips once) | --new-tab
+(laid out) | --shown (gets the left bar) | --moved (an agent's column follows it) | --startup (herdr's)"""
 import glob
 import json
 import os
@@ -123,7 +123,7 @@ def resume(state_dir, pane, id):
 
 def build(call, pane, cwd, state_dir, sidebar_run=None, scope="", left=True):
     """The right column right of PANE, as wide as in the other tabs: the sidebar (SIDEBAR_RUN: its command) above a
-    terminal (on the dock's rail that is under PANE), and with LEFT the left rail where this computer has it, noted as
+    terminal (on the dock's rail that is under PANE), and with LEFT the left bar where this computer has it, noted as
     the tab's (panels.py: SCOPE, a machine's name, or this one); the sidebar's pane id."""
     run = sidebar_run or sidebar_command()
 
@@ -198,7 +198,7 @@ def place_terminal(call, pane, rail, share=None):
     tall = share if share is not None else panels.rows(root, path)
     beside = column.agent(column.at(root, tab.outer + [False])) if rail else column.at(
         root, column.find(root, column.SIDEBAR)).get("pane_id")
-    if not beside:                                  # the agent closed, the left rail alone beside the column
+    if not beside:                                  # the agent closed, the left bar alone beside the column
         return False
     panels.carry(call, column.at(root, path).get("pane_id"), tab.tab, beside, tall)
     return True
@@ -239,7 +239,7 @@ def moved(call, event, state_dir):
 def follow(call, agent, tab, side, term, state_dir, bar=False):
     """SIDE and TERM (herdr's panes left in the tab AGENT came from, either None) beside AGENT in TAB, as build() lays
     a column out: the terminal at its rows there (on the dock's rail under AGENT; alone, in the column itself), and a
-    left rail of its own where the tab it left had one (BAR). The kinds there now."""
+    left bar of its own where the tab it left had one (BAR). The kinds there now."""
     rail = column.railed(state_dir)
     left = ((column.layout(side["pane_id"]) or {}).get("root") or {}) if side and term and not rail else {}
     path = column.find(left, "terminal") if left else None          # its rows there, read before anything moves
@@ -379,7 +379,7 @@ def picking(call, workspace):
 def new_tab(call, event, state_dir, wait=time.sleep):
     """herdr's tab.created (EVENT): a new tab still one unnamed pane running only a shell after NEW_TAB s (no builder's
     or preview tab; its shell waited for while it has not started) gets the right column, but for the "new" button's
-    workspace while Spaces' picker is open in it; any other the left rail alone. The sidebar's pane id, or None."""
+    workspace while Spaces' picker is open in it; any other the left bar alone. The sidebar's pane id, or None."""
     tab = ((event.get("data") or {}).get("tab") or {}).get("tab_id")
     if not tab:
         return None
@@ -400,8 +400,8 @@ def new_tab(call, event, state_dir, wait=time.sleep):
 
 
 def shown(call, state_dir, focused=True):
-    """The left rail in the tab in front, where that never had one, while herdr's own bar is folded to it: at the fold,
-    and at herdr's tab.focused (FOCUSED): not then in a tab not noted yet, which new_tab() or moved() lays out."""
+    """The left bar in the tab in front, where that never had one and herdr's own is put away: once it is, and at
+    herdr's tab.focused (FOCUSED): not then in a tab not noted yet, which new_tab() or moved() lays out."""
     front = next((pane for pane in call("pane", "list").get("panes") or [] if pane.get("focused")), None) \
         if leftbar.on() else None
     known = panels.load(state_dir)
@@ -470,13 +470,13 @@ def retire(call, workspaces, state_dir, local, say):
 
 
 def left_bars(call, state_dir, wait=time.sleep):
-    """The left rails while herdr's own bar is folded to them: one's program run again in its pane's empty shell
-    (herdr's start; no chat ever resumes there, so at once), the tab in front given its own; else each closed."""
+    """The left bars where herdr's own is put away: one's program run again in its pane's empty shell (herdr's start;
+    no chat ever resumes there, so at once), the tab in front given its own; else each closed."""
     found = asked(call, "pane", "list").get("panes") or []
     mine = [pane for pane in found if pane.get("label") == column.LEFT]
     if not leftbar.on():
         if mine:
-            panels.forget(state_dir, column.LEFT)               # not closed by hand: it comes again with the next fold
+            panels.forget(state_dir, column.LEFT)               # not closed by hand: it comes again with the bar
         for pane in mine:
             asked(call, "pane", "close", pane["pane_id"])
         return

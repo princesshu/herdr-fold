@@ -87,7 +87,7 @@ cd herdr-fold
 Either way it is the same installer with the same questions, the first one the TUI, the Herdr app or both. From the
 folder, you can also double-click `install.command`. On macOS 15 and later, a downloaded copy may need System Settings →
 Privacy & Security → **Open Anyway**. Enter always gives the default answer. When it is done, open Ghostty (herdr starts
-in it; the **new** button under Spaces makes a space) or the Herdr app (herdr-fold's layout is there). The parts, the
+in it; the **+** beside Spaces makes a space) or the Herdr app (herdr-fold's layout is there). The parts, the
 questions, what each one changes, and the switches: [Installation](docs/installation.md).
 
 ## What it changes

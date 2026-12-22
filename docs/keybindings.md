@@ -11,12 +11,12 @@ all.
 | Cmd + ↓ / Cmd + ↑ | next / previous space, wrapping around |
 | Cmd + → / Cmd + ← | next / previous pane of the tab (the agent, the sidebar, the terminal), wrapping around; in typing, Ctrl + A / Ctrl + E (or Fn + ← / Fn + →) go to the start or end of the line |
 | Ctrl + B, then w | the keys to the Spaces list: W / S or ↑ / ↓ move the highlight, Enter switches, Esc goes back to the agent, 1–9 jumps |
-| Ctrl + B, then Shift + N | new space, with the folder picker (the same as the **new** button under Spaces) |
+| Ctrl + B, then Shift + N | new space, with the folder picker (the same as the **+** beside Spaces) |
 | Cmd + D / Cmd + E | next / previous session of the current space, even while typing; wraps around |
 | Cmd + Shift + U | mark the focused agent unread: its space says `waiting` again, from now, until you come back to it after leaving it; again on a marked one takes the mark off |
 | Cmd + Shift + A | Waiting for you: every agent waiting on you (blocked, done and not seen yet, marked unread), on this computer and on the machines, the blocked first; ↑ ↓ choose, Enter goes to one, Esc closes it ([Waiting for you](sidebar.md#waiting-for-you)) |
-| Cmd + B | fold herdr's sidebar (Spaces and Sessions) to a rail of first letters / open it again, as the rail's » does ([Spaces](usage.md#spaces)) |
-| Ctrl + B, then Option + B | herdr's own fold of its sidebar, the « at its foot: a narrow bar of numbers |
+| Cmd + B | fold the left bar (Spaces and Sessions) to a rail of first letters in every tab / open it again, as its « and » do ([Spaces](usage.md#spaces)) |
+| Ctrl + B, then Option + B | with a remote machine connected: herdr's own fold of its sidebar, the « at its foot, a narrower bar of numbers |
 | Ctrl + B, then Shift + M | Add a machine: the installer's machine questions, in a window, for one more remote machine ([Remote machines](remote-machines.md#adding-a-machine-later)) |
 
 ## Panes and tabs
@@ -177,9 +177,9 @@ the `herdr-fold` folder copies this Mac's settings back.
 - **A Cmd key:** in `~/.config/ghostty/config`, change the left side of its `keybind = <keys>=text:…` line (for example
   `super+d` → `super+alt+s`), keep the right side, then press Cmd + Shift + ,. Use a Cmd combination: Ghostty sends
   Ctrl combinations such as Ctrl + Tab on release, or macOS takes them.
-- **The W / S keys of the Spaces list:** `navigate_workspace_up` and `navigate_workspace_down` in the `[keys]` section
-  of `~/.config/herdr/config.toml` (each can hold several keys), then Ctrl + B, then Shift + R. On the folded rail they
-  stay W / S and ↑ / ↓.
+- **The W / S keys of herdr's own Spaces list** (with a remote machine connected): `navigate_workspace_up` and
+  `navigate_workspace_down` in the `[keys]` section of `~/.config/herdr/config.toml` (each can hold several keys), then
+  Ctrl + B, then Shift + R.
 
 Check that a key is free first:
 

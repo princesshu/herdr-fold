@@ -21,7 +21,7 @@ on = "tab.created"
 platforms = ["macos", "linux"]
 command = ["/usr/bin/python3", "panes.py", "--new-tab"]
 
-# A tab come to the front while herdr's own bar is folded to the left rail (Cmd+B): the rail in it, where it has none
+# A tab come to the front where herdr's own bar is put away: the left bar (Spaces and Sessions) in it, where it has none
 [[events]]
 on = "tab.focused"
 platforms = ["macos", "linux"]

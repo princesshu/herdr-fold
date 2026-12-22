@@ -1,7 +1,7 @@
 # Generated from core/theme.py by tools/build.py: change it there, then run /usr/bin/python3 tools/build.py
 """herdr-fold's one palette, every TUI surface's (sidebar, popups, preview, Claude's status line): the terminal's 16
 colors, following its theme, unless colors.json (the theme setter's, in STATE) gives a role its own (muted_row: faint
-on a lit row; panel: the menus'; bar: the left rail's; account: the start-up rule's blue); #rrggbb is that color."""
+on a lit row; panel: the menus'; bar: the left bar's; account: the start-up rule's blue); #rrggbb is that color."""
 import json
 import os
 import re
@@ -17,7 +17,7 @@ PALETTE_BG = {"selection": "100", "hover": "100", "badge": "49", "button": "45",
 # accent, waiting on you (blocked) yellow, never an error's red; done, idle, unknown faint
 STATE_ROLE = {"blocked": "modified", "done": "done", "working": "accent", "idle": "added", "unknown": "ignored"}
 STATE_MARK = {"blocked": "●", "done": "●", "working": "●", "idle": "○", "unknown": "·"}
-PALER = 0.4             # the share a color of its own gives up where it is not under the mouse (a space's mark)
+GRAY = "#808080"         # what a paler color goes toward on the terminal's own colors, dark or light
 HEX = re.compile(r"#([0-9a-fA-F]{6})")
 # the sidebar plugin's state folder, whoever asks (a popup of another plugin too): colors.json, the right column's
 # width as last dragged, what each tab has had
@@ -68,9 +68,9 @@ class Theme:
             return str(int(PALETTE_BG[role]) - 10)                              # its foreground code (45 → 35)
         return (PALETTE_FG if ground == "fg" else PALETTE_BG).get(role, "39" if ground == "fg" else "49")
 
-    def paler(self, color):
-        """COLOR (#rrggbb) moved PALER toward the menus' background; as it is on the terminal's own colors."""
-        return mix(color, self.colors["panel"], PALER) if "panel" in self.colors else color
+    def paler(self, color, share):
+        """COLOR (#rrggbb) moved SHARE of the way toward the left bar's background."""
+        return mix(color, self.colors.get("bar", GRAY), share)
 
     def sgr(self, style):
         codes = [code for flag, code in ((style.bold, "1"), (style.underline, "4"), (style.strike, "9")) if flag]

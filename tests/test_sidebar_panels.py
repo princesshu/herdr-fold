@@ -125,7 +125,7 @@ class LeftRail(unittest.TestCase):
                 self.asked.append((method, *params.values()))
             return answers.get(method, dict)()
         set_attrs(self, panels.column, call=call)
-        set_attrs(self, panels.leftbar, on=lambda: True, command=lambda: "rail.sh", share=lambda pane: 0.125)
+        set_attrs(self, panels.leftbar, on=lambda: True, command=lambda: "rail.sh", share=lambda state_dir, pane: 0.125)
 
     def show(self, agent="w1:p1"):
         self.herdr = Herdr()
