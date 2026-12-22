@@ -105,7 +105,7 @@ and on in the sidebar's Settings, Notifications). herdr's sounds stay off (`[ui.
 either way. In the Herdr app, Sound in [Settings](app.md#settings), off by default, turns its sounds on. The
 sidebar's Chats button has a dot while a chat there asks you something.
 
-![The Spaces list: lumen-api's Claude done and waiting 2 minutes, tidepool's blocked and waiting 34 minutes, beside
+![The Spaces list: lumen-api's Claude done and waiting 1 minute, tidepool's blocked and waiting 4 minutes, beside
 their names](../assets/screenshots/tui-waiting.webp)
 
 A chat goes by one name: in AI Sessions, on its pane's border, in the sidebar's Chats, and on its

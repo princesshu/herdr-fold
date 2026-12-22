@@ -112,7 +112,7 @@ services](harness.md#media-services)). What such a service made shows in the pre
 ([Pictures, audio and video an agent made](usage.md#pictures-audio-and-video-an-agent-made)).
 
 ![The Usage view over lumen-api's tab on the 5h limit, every agent: Claude on Max at 64% of its 5 hours, Fable's week
-at 24%, since 00:12 and resetting at 05:12, its three chats by their share of the window, the API docs chat chosen and
+at 24%, since 12:54 and resetting at 17:54, its three chats by their share of the window, the API docs chat chosen and
 unfolded to the files it read and wrote (docs/api.md first) and Other; Codex on an API key telling no limit
 windows](../assets/screenshots/tui-usage.webp)
 
