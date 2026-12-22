@@ -77,7 +77,7 @@ keybind = super+shift+bracket_left=text:\x02p
 # REMAPPABLE: change the left-hand side of the line, then press Cmd+Shift+,
 keybind = super+d=text:\x1b[1;8B
 keybind = super+e=text:\x1b[1;8A
-# Cmd+B → sidebar on/off (herdr: Ctrl+B, b)
+# Cmd+B → Spaces and Sessions folded to first letters, or opened again (herdr: Ctrl+B, b)
 keybind = super+b=text:\x02b
 # Cmd+Shift+E → the right-hand column (sidebar + terminal) on/off (herdr: Ctrl+B, f)
 keybind = super+shift+e=text:\x02f

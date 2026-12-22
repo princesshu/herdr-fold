@@ -16,6 +16,8 @@ import unittest
 from support import (DEFAULTS_STUB, GH_STUB, HERDR_STUB, PACKAGE, PackageHome, catalog_text,
                      copy_package, from_homebrew, painted_model, run_in_terminal, stubs)
 
+import fold_spaces
+
 with open(os.path.join(PACKAGE, "herdr-plugin.toml"), encoding="utf-8") as _f:
     VERSION = re.search(r'^version = "(.*)"$', _f.read(), re.M).group(1)      # the package's, its last line names it
 
@@ -608,6 +610,21 @@ class InstallCleanup(PackageHome, unittest.TestCase):
         self.install()
         self.assertEqual(self.read(".config/herdr/config.toml"),
                          package.replace('delivery = "herdr"', 'delivery = "off"'))
+
+    def test_spaces_folded_stays_folded_over_an_update(self):
+        for theirs in (None, THEIR_CONFIG):                         # the package's own config, and an added one
+            with self.subTest(theirs=bool(theirs)):
+                if theirs:
+                    shutil.rmtree(self.path(".local/state/herdr-fold"))
+                    self.write(".config/herdr/config.toml", theirs)
+                self.install()
+                opened = self.read(".config/herdr/config.toml")
+                self.write(".config/herdr/config.toml", fold_spaces.fold(opened))
+                self.install()
+                self.assertEqual(self.read(".config/herdr/config.toml"), fold_spaces.fold(opened))
+                state = os.listdir(self.path(".local/state/herdr-fold"))
+                self.assertEqual([d for d in state if d[:1].isdigit()], [])         # not taken for an edit of theirs
+                self.assertTrue(os.path.isfile(self.path(".config/herdr-fold/herdr_toml.py")))
 
     def test_an_added_config_is_not_asked_about_again(self):
         self.write(".config/herdr/config.toml", THEIR_CONFIG)

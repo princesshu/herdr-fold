@@ -47,6 +47,7 @@ RECENT = 60
 # git gets GIT_WAIT seconds for a repository's branch (on each pane's focus); herdr keeps a token's first VALUE
 # characters. A space's repository: its name where it is not the space's, its branch with how far from its upstream
 GIT_WAIT, VALUE, REPO_TOKENS = 2, 80, ("repo", "repo_branch", "repo_ahead", "repo_behind")
+INITIAL = "initial"           # the name's first letter, all a space's row says while Spaces is folded (fold_spaces.py)
 
 
 def linked_worktree(path):
@@ -419,8 +420,8 @@ def on_focus():
         if (space["workspace_id"] in deleted) != said:
             herdr("workspace", "report-metadata", space["workspace_id"], "--source", "herdr-fold.spaces",
                   *(["--clear-token", "folder"] if said else ["--token", "folder=deleted"]), check=False)
-        row = rows.get(space["workspace_id"]) or {}
-        for name in REPO_TOKENS:
+        row = {**(rows.get(space["workspace_id"]) or {}), INITIAL: (space.get("label") or "")[:1].upper()}
+        for name in (INITIAL, *REPO_TOKENS):
             if row.get(name) != tokens.get(name):
                 herdr("workspace", "report-metadata", space["workspace_id"], "--source", "herdr-fold.spaces",
                       *(["--token", f"{name}={row[name]}"] if row.get(name) else ["--clear-token", name]), check=False)

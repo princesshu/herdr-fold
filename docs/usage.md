@@ -23,6 +23,12 @@ A space is a row of the Spaces list in herdr's sidebar; herdr's own commands and
    (Ctrl + B, then Shift + M's): a space on another machine starts with the machine
    ([Remote machines](remote-machines.md)).
 
+Cmd + B folds herdr's sidebar to a narrow bar and opens it again: each space is its state and its name's first letter,
+each session its state and the start of its name. The choice stays, over a restart and an update too. herdr's own fold,
+the « at the foot of its sidebar (Ctrl + B, then Option + B), makes a still narrower bar, of numbers; while that one is
+on, Cmd + B says so and changes nothing. A key's command runs where the space in front is: on a machine's space herdr
+says that Cmd + B's is not there, and its own fold works.
+
 ![The New space folder picker over the new space: Documents as a tree with its three repositories, each open already,
 the agent toggle (claude, codex, opencode, copilot) at its top right, Add machine…, Cancel and Open at the
 bottom](../assets/screenshots/tui-new-space.webp)

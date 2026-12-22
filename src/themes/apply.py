@@ -18,6 +18,7 @@ from xml.parsers.expat import ExpatError
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))     # i18n.py (the texts) and parts.py are one folder up
+import i18n  # noqa: E402
 from i18n import line, t  # noqa: E402
 from parts import app_home, installed  # noqa: E402
 
@@ -498,6 +499,12 @@ def icon_line(icon):
     return line("skip", t("theme.ghostty_icon_kept")) if MAC else None
 
 
+def fold_spaces(how):
+    """herdr's bar folded or opened (HOW: fold, open) in its config by the TUI's own script: whether it changed."""
+    return subprocess.run([sys.executable, os.path.join(os.path.dirname(i18n.__file__), "fold_spaces.py"), how, HERDR],
+                          capture_output=True).returncode == 0
+
+
 def apply(theme, parts=None):
     """The theme in PARTS (the installed ones unless named): with the TUI, the Ghostty, herdr and starship configs and
     Ghostty's app icon; with the app, herdr-fold's layout: (herdr themed, the running herdr reloaded it, the icon's path
@@ -511,11 +518,14 @@ def apply(theme, parts=None):
         icon = write_ghostty_icon(theme)
     except OSError:
         icon = None                             # Ghostty keeps the icon it has; the theme still applies
+    narrow = fold_spaces("open")                # Spaces folded: its rows are the theme's, so opened for them
     try:
         replace_block(HERDR, herdr_block(theme))
         herdr_themed = True
     except ThemeError:
         herdr_themed = False
+    if narrow:
+        fold_spaces("fold")
     if os.path.exists(STARSHIP):
         set_starship(STARSHIP, theme["prompt"])
     try:

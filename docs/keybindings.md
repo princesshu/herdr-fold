@@ -15,7 +15,8 @@ all.
 | Cmd + D / Cmd + E | next / previous session of the current space, even while typing; wraps around |
 | Cmd + Shift + U | mark the focused agent unread: its space says `waiting` again, from now, until you come back to it after leaving it; again on a marked one takes the mark off |
 | Cmd + Shift + A | Waiting for you: every agent waiting on you (blocked, done and not seen yet, marked unread), on this computer and on the machines, the blocked first; ↑ ↓ choose, Enter goes to one, Esc closes it ([Waiting for you](sidebar.md#waiting-for-you)) |
-| Cmd + B | show / hide herdr's sidebar (Spaces and Sessions) |
+| Cmd + B | fold herdr's sidebar (Spaces and Sessions) to a narrow bar of states and first letters / open it again; in a space of this computer ([Spaces](usage.md#spaces)) |
+| Ctrl + B, then Option + B | herdr's own fold of its sidebar, the « at its foot: a narrower bar of numbers |
 | Ctrl + B, then Shift + M | Add a machine: the installer's machine questions, in a window, for one more remote machine ([Remote machines](remote-machines.md#adding-a-machine-later)) |
 
 ## Panes and tabs

@@ -21,6 +21,7 @@ from support import PACKAGE, PNG_SIGNATURE, SRC, png_alpha, png_rgba, set_attrs,
 sys.path.insert(0, os.path.join(SRC, "themes"))
 sys.path.append(os.path.join(SRC, "plugins", "sidebar"))
 import apply  # noqa: E402
+import fold_spaces  # noqa: E402
 import parts  # noqa: E402
 from theme import PALETTE_BG, PALETTE_FG  # noqa: E402
 
@@ -119,6 +120,19 @@ class Apply(Themed):
         with open(apply.HERDR, encoding="utf-8") as f:
             self.assertEqual(f.read(), theirs)
         self.assertEqual(apply.current_id(apply.GHOSTTY), "nord")
+
+    def test_a_theme_set_while_spaces_is_folded_keeps_it_folded_in_the_new_colors(self):
+        with open(os.path.join(PACKAGE, "config", "herdr", "config.toml"), encoding="utf-8") as f:
+            theirs = f.read()
+        nord, texts = apply.find(apply.load_themes(), "nord"), []
+        for text in (theirs, fold_spaces.fold(theirs)):
+            with open(apply.HERDR, "w", encoding="utf-8") as f:
+                f.write(text)
+            self.assertTrue(apply.apply(nord)[0])
+            with open(apply.HERDR, encoding="utf-8") as f:
+                texts.append(f.read())
+        self.assertNotEqual(texts[0], theirs)
+        self.assertEqual(texts[1], fold_spaces.fold(texts[0]))
 
     def test_every_file_it_writes_is_in_the_test_folder(self):
         home = [name for name, value in vars(apply).items() if isinstance(value, str) and not name.startswith("__")

@@ -6,6 +6,8 @@ config/herdr/config.toml        | .config/herdr/config.toml | tui
 src/restore_panes.py   | .config/herdr-fold/restore_panes.py | tui
 src/herdr_layout.py    | .config/herdr-fold/herdr_layout.py | tui
 src/toggle_column.py   | .config/herdr-fold/toggle_column.py | tui
+src/fold_spaces.py     | .config/herdr-fold/fold_spaces.py | tui
+src/herdr_toml.py      | .config/herdr-fold/herdr_toml.py | tui
 src/sidebar.sh         | .config/herdr-fold/sidebar.sh | tui
 src/close_tab.py       | .config/herdr-fold/close_tab.py | tui
 src/commit_push.py     | .config/herdr-fold/commit_push.py | tui

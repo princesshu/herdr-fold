@@ -370,6 +370,9 @@ if of_parts tui $parts && [ -f "$herdr_config" ] && ! grep -qxF .config/herdr/co
     esac
   fi
 fi
+# Spaces folded (Cmd+B): opened for this run, as the package's own rows are compared and put in, then folded again
+folded=; ! of_parts tui $parts || [ ! -f "$herdr_config" ] \
+  || ! python3 "$DOT/src/fold_spaces.py" open "$herdr_config" 2>/dev/null || folded=1
 # herdr's toast as Settings left it (the sidebar's Notifications) outlives the package's config.toml, as the theme does
 toast=; [ "$config_mode" != package ] || ! grep -qxF .config/herdr/config.toml "$record" 2>/dev/null \
   || toast=$(python3 "$DOT/src/herdr_config.py" value "$herdr_config" ui.toast delivery 2>/dev/null)
@@ -465,6 +468,7 @@ fi
     else was=$(recorded_sum "$state" "$rel"); [ -z "$was" ] || printf '%s  %s\n' "$was" "$rel"; fi
   done < "$record" ) > "$state/installed.sha256.new" && mv "$state/installed.sha256.new" "$state/installed.sha256"
 rm -f "$put"
+[ -z "$folded" ] || python3 "$DOT/src/fold_spaces.py" fold "$herdr_config" 2>/dev/null
 [ -z "$this_version" ] || printf '%s\n' "$this_version" > "$state/version"   # the next install names it
 
 step "$(t install.step_prompt)"

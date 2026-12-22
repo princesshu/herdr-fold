@@ -6,6 +6,26 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The TUI: herdr's sidebar folds to a narrow bar where each space is its state and its name's first letter, each
+  session its state and the start of its name. It stays as you left it over a restart and an update.
+- The app: the sidebar folded to its dock shows each space's mark with its state's dot under Spaces. A click goes to
+  the space, a right click opens its menu; with machines, each one's spaces stand under its name.
+
+### Changed
+
+- **Breaking:** Cmd + B in the TUI folds herdr's sidebar to that bar in place of herdr's own fold, whose key is now
+  Ctrl + B, then Option + B (`toggle_sidebar = "prefix+alt+b"`); its « is where it was.
+- The app: the most urgent state's dot on the folded sidebar's Spaces is gone, each space has its own.
+
+### Fixed
+
+- Usage names a chat started since Chats was last opened, where it said `Untitled`.
+- The app: Usage's tables show every column in a narrower tab too, a long title is cut instead.
+- The app: a space's state counts its chats' agents, whose space looked idle while they worked.
+- The app: the legend of a graph (Agents, Machines) scrolls with the names of its columns, so it no longer covers one.
+
 ## [0.8.5] - 2026-12-22
 
 The whole environment `herdr-fold 0.8.5` and its plugins `herdr-fold.sidebar 0.8.5`, `herdr-fold.sessions-view 0.8.5`

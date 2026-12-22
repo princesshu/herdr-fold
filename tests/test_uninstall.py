@@ -10,6 +10,8 @@ import unittest
 
 from support import FORGET_PLUGIN, PACKAGE, PackageHome, catalog_text, copy_package, from_homebrew, logged, stubs
 
+import fold_spaces
+
 HERDR = """#!/bin/sh
 printf '%s\\n' "herdr $*" >> "$STUB_HERDR_LOG"
 case "$*" in
@@ -92,6 +94,12 @@ class Uninstall(PackageHome, unittest.TestCase):
         # their settings as they were before the add stay, and where is said
         self.assertEqual(self.read(".local/state/herdr-fold/original/.config/herdr/config.toml"), THEIR_CONFIG)
         self.assertIn(catalog_text("uninstall.kept", "~/.local/state/herdr-fold"), out)
+
+    def test_their_herdr_config_is_theirs_again_with_spaces_folded_too(self):
+        self.write(".config/herdr/config.toml", THEIR_CONFIG)
+        self.install_and_uninstall(lambda: self.write(".config/herdr/config.toml", fold_spaces.fold(
+            self.read(".config/herdr/config.toml"))))
+        self.assertEqual(self.read(".config/herdr/config.toml"), THEIR_CONFIG)
 
     def test_a_file_changed_since_the_install_is_set_aside(self):
         changed = ".config/herdr-fold/tui.py"

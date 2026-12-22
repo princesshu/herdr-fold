@@ -236,14 +236,19 @@ class DeletedFolders(unittest.TestCase):
         spaces.main()
         return [call for call in calls if call[:2] == ("workspace", "report-metadata")]
 
+    def test_a_space_tells_its_first_letter_for_the_folded_list_once_and_again_when_renamed(self):
+        # the space app takes its folder's name, here
+        said = ("workspace", "report-metadata", "w1", "--source", "herdr-fold.spaces", "--token", "initial=H")
+        self.assertEqual(self.calls_for(self.here, {}), [said])
+        self.assertEqual(self.calls_for(self.here, {"initial": "A"}), [said])
+        self.assertEqual(self.calls_for(self.here, {"initial": "H"}), [])
+
     def test_it_is_said_once_and_taken_back_when_the_folder_is_there_again(self):
-        self.assertEqual(self.calls_for(self.gone, {}), [("workspace", "report-metadata", "w1", "--source",
-                                                          "herdr-fold.spaces", "--token", "folder=deleted")])
-        self.assertEqual(self.calls_for(self.gone, {"folder": "deleted"}), [])          # said already
-        self.assertEqual(self.calls_for(self.here, {"folder": "deleted"}), [("workspace", "report-metadata", "w1",
-                                                                             "--source", "herdr-fold.spaces",
-                                                                             "--clear-token", "folder")])
-        self.assertEqual(self.calls_for(self.here, {}), [])
+        self.assertEqual(self.calls_for(self.gone, {"initial": "A"}), [
+            ("workspace", "report-metadata", "w1", "--source", "herdr-fold.spaces", "--token", "folder=deleted")])
+        self.assertEqual(self.calls_for(self.gone, {"initial": "A", "folder": "deleted"}), [])     # said already
+        self.assertEqual(self.calls_for(self.here, {"initial": "H", "folder": "deleted"}), [
+            ("workspace", "report-metadata", "w1", "--source", "herdr-fold.spaces", "--clear-token", "folder")])
 
 
 class FollowOnFocus(unittest.TestCase):
@@ -759,7 +764,7 @@ class RepositoryInside(unittest.TestCase):
         self.assertEqual(self.focus(self.folder, os.path.join(two, "src"), active=1),
                          [("--token", "repo=two"), ("--token", "repo_branch=dev")])
         self.assertEqual(self.focus(self.folder, self.folder, active=1), [])          # the one it was last in
-        self.assertEqual(self.tokens, {"repo": "two", "repo_branch": "dev"})
+        self.assertEqual(self.tokens, {"initial": "A", "repo": "two", "repo_branch": "dev"})
 
     def test_a_space_takes_its_folders_name_and_its_branch_stands_under_it(self):
         # named by hand (archive) in the folder app: the space is app, its repository said once, by the name, its
@@ -795,7 +800,7 @@ class RepositoryInside(unittest.TestCase):
         self.assertEqual(self.focus(self.folder), [("--token", "repo=app")])
         shutil.rmtree(app)
         self.assertEqual(self.focus(self.folder), clear)
-        self.assertEqual(self.tokens, {})
+        self.assertEqual(self.tokens, {"initial": "A"})
 
     def test_the_home_folder_is_never_searched(self):
         # it holds every repository of the user's (and macOS asks before its private folders are looked into)
