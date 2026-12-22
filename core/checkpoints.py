@@ -10,8 +10,9 @@ import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import statefile  # noqa: E402
-from chats import (NOT_A_PROMPT, claude_accounts, claude_root, obj, open_regular, parse, session_files,  # noqa: E402
-                   text, texts_of)
+from chat_index import NOT_A_PROMPT, claude_accounts, texts_of  # noqa: E402
+from chats import claude_root, session_files  # noqa: E402
+from jsonl import obj, open_regular, parse, text  # noqa: E402
 from locate import find, tool_env  # noqa: E402
 from words import counted  # noqa: E402
 

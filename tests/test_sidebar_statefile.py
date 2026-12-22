@@ -14,6 +14,7 @@ from support import SRC, FakeTerminal, set_env
 
 sys.path.insert(0, os.path.join(SRC, "plugins", "sidebar"))
 import column  # noqa: E402
+import chat_index          # noqa: E402
 import chats          # noqa: E402
 import loop  # noqa: E402
 import panels  # noqa: E402
@@ -62,11 +63,11 @@ class OwnerOnly(unittest.TestCase):
         self.assertFalse(os.path.islink(os.path.join(self.state, "chats.json")))
 
     def test_every_state_file_is_its_owners_only(self):
-        chats.save_index(self.state, {"/x.jsonl": {"prompt": "the first line of a prompt"}})
+        chat_index.save_index(self.state, {"/x.jsonl": {"prompt": "the first line of a prompt"}})
         chats.keep(self.state, show_archived=True)
         panels.note(self.state, {"w1:t1": {"sidebar"}})
         column.keep(self.state, {"ratio": 0.7})
-        self.assert_owner_only(chats.INDEX, chats.SETTINGS, panels.FILE, column.FILE,
+        self.assert_owner_only(chat_index.INDEX, chats.SETTINGS, panels.FILE, column.FILE,
                                chats.SETTINGS + ".lock", panels.FILE + ".lock", column.FILE + ".lock")
 
     def test_a_link_planted_where_a_lock_goes_is_not_followed(self):

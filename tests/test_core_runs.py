@@ -10,6 +10,7 @@ import unittest
 from support import PACKAGE, set_attrs, set_env, stubs
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
+import chat_index  # noqa: E402
 import chats  # noqa: E402
 import runs  # noqa: E402
 from jsonl import claude_project_dir  # noqa: E402
@@ -144,10 +145,10 @@ class Runs(made.Home):
         self.agents(self.hero())
         self.session(made.asked("Fix the page past the last one"), session=made.OTHER)
         self.rollout(made.meta("exec") + asked_codex("Paginate /shelves like /books"))
-        listed = {one.id for one in chats.local(chats.state_folder())}
+        listed = {one.id for one in chats.local(chat_index.state_folder())}
         self.assertEqual(listed, {SESSION, made.OTHER})      # the session is a chat until runs are read once
         self.assertEqual(set(self.listed()), {"claude:7c5dcf5d", f"codex:{THREAD}"})
-        self.assertEqual({one.id for one in chats.local(chats.state_folder())}, {made.OTHER})
+        self.assertEqual({one.id for one in chats.local(chat_index.state_folder())}, {made.OTHER})
 
     def test_a_working_session_says_its_last_step_and_one_that_waits_on_you_runs_too(self):
         self.agents(self.hero("working"), {**self.hero("blocked"), "id": "9e8d7c6b", "status": "waiting",

@@ -6,6 +6,7 @@ import sys
 from dataclasses import asdict
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
+import chat_index  # noqa: E402
 import chats  # noqa: E402
 from words import since  # noqa: E402
 
@@ -25,7 +26,7 @@ def main(argv):
     how long ago each changed, each one's space by SPACES, none without), place (a chat of FOLDER's space), rename,
     archive|unarchive ("<agent>:<id>"), markdown (Copy chat's) and delete (a closed one's file to the Trash, or why)."""
     command, args = (argv[1], argv[2:]) if len(argv) > 1 else ("", [])
-    state = chats.state_folder()
+    state = chat_index.state_folder()
     try:
         if command in ("list", "delete") and len(args) in ((2, 3) if command == "list" else (4,)):
             at = 0 if command == "list" else 2

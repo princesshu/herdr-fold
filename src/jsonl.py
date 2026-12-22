@@ -27,6 +27,11 @@ def obj(value):
     return value if isinstance(value, dict) else {}
 
 
+def text(value):
+    """VALUE if it is a text, else None."""
+    return value if isinstance(value, str) else None
+
+
 def parse(line):
     """One JSON line (text or bytes) as a dict; a damaged line (cut off, stray bytes, nested too deep, not an object)
     is empty."""

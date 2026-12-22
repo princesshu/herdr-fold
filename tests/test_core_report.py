@@ -13,6 +13,7 @@ from unittest import mock
 from support import PACKAGE, jsonl, set_env
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
+import chat_index  # noqa: E402
 import chats  # noqa: E402
 import prices  # noqa: E402
 import report  # noqa: E402
@@ -82,12 +83,18 @@ class Used(made.Home):
                              + record("resp_03", at(10, 11), turn="turn-2", input_tokens=900_000,
                                       cached_input_tokens=100_000))
         tokens.index(self.state, self.home)
-        self.write(".local/state/herdr/plugins/herdr-fold.sidebar/chat-index.json", json.dumps({
-            "version": 2, "files": {first: {"prompt": "fix it", "ai": "Fix the page past the last one"},
-                                    rollout: {"id": THREAD, "prompt": "Spike the search API"}}}))
+        self.index({first: {"prompt": "fix it", "ai": "Fix the page past the last one"},
+                    rollout: {"id": THREAD, "prompt": "Spike the search API"}})
         self.write(".local/state/herdr-fold/limits/claude.json", json.dumps({
             "five_hour": {"used": 72, "resets": NOW + 3600}, "week": {"used": 16, "resets": NOW + 3 * DAY},
             "at": NOW - 60}))
+
+    def index(self, files):
+        """The chat list's index with FILES' entries ({path: what it read}), each up to date with its file."""
+        self.write(".local/state/herdr/plugins/herdr-fold.sidebar/chat-index.json", json.dumps({
+            "version": chat_index.INDEX_VERSION, "files": {path: {**entry, "size": os.stat(path).st_size,
+                                                       "mtime": os.stat(path).st_mtime}
+                                                for path, entry in files.items()}}))
 
     def report(self, period="7d", agent=None, folder=None, now=NOW, agents=AGENTS, **more):
         return report.report(self.state, self.home, period, agent, folder, now, agents=agents, table=TABLE, **more)
@@ -261,6 +268,15 @@ class Breakdown(Used):
         titles = {one["session"]: one["title"] for one in self.report("30d")["chats"]}
         self.assertEqual(titles[SESSION], "Fix[31m the page " + "x" * 63)
         self.assertEqual(titles[OTHER], "Untitled")
+
+    def test_a_chat_the_chat_list_has_not_seen_yet_has_its_title(self):
+        # started since Chats was last drawn: the index is brought up to date, not only read
+        title = json.dumps({"type": "ai-title", "aiTitle": "Tidy the harbor map", "sessionId": OTHER},
+                           separators=(",", ":"))
+        self.write(f".claude/projects/-Users-dev-harbor-web/{OTHER}.jsonl",
+                   said("msg_04", at(3), session=OTHER, folder=HARBOR, input=500_000) + title + "\n")
+        titles = {one["session"]: one["title"] for one in self.report("30d")["chats"]}
+        self.assertEqual((titles[SESSION], titles[OTHER]), ("Fix the page past the last one", "Tidy the harbor map"))
 
     def test_a_name_given_by_hand_is_the_title(self):
         self.write(".local/state/herdr/plugins/herdr-fold.sessions-view/names.json",
@@ -535,7 +551,12 @@ class Reads(Used):
         def tree():
             return {os.path.join(folder, name): os.stat(os.path.join(folder, name)).st_mtime_ns
                     for folder, _, names in os.walk(self.home) for name in names}
+        def outside(files):
+            return {path: at for path, at in files.items() if not path.startswith(self.chats)}
+        first = tree()
+        self.report("30d")                                      # the chat list's index, brought up to date
         before = tree()
+        self.assertEqual(outside(before), outside(first))
         self.report("30d")
         report.csv(self.state, self.home, "30d", now=NOW, agents=AGENTS, table=TABLE)
         self.assertEqual(tree(), before)

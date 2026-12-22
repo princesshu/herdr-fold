@@ -10,7 +10,7 @@ import column  # noqa: E402
 import panels  # noqa: E402
 import panes  # noqa: E402
 import statefile  # noqa: E402
-from chats import state_folder          # noqa: E402
+from chat_index import state_folder          # noqa: E402
 from preview import Herdr, seed_file  # noqa: E402
 
 KEYS = {"show-files": "f9", "show-search": "f10", "show-git": "f11", "show-issues": "f12",

@@ -1,13 +1,11 @@
 """This machine's Claude Code, Codex, OpenCode and Copilot chats for Chats and the formatted copy: nothing of the
-agents' or herdr's is written, and only a closed chat's own file leaves, for the Trash, on Delete… (delete). Each file
-is read once, then only where it grew (INDEX); OpenCode's database is asked as it is. One unreadable is left out."""
+agents' or herdr's is written, and only a closed chat's own file leaves, for the Trash, on Delete… (delete). What each
+file tells is chat_index.py's; OpenCode's database is asked as it is. One unreadable is left out."""
 import contextlib
 import errno
-import glob
 import json
 import os
 import sqlite3
-import stat
 import sys
 import unicodedata
 import urllib.parse
@@ -16,26 +14,15 @@ from dataclasses import dataclass, replace
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import fileops  # noqa: E402
 import statefile  # noqa: E402
-import usage  # noqa: E402
-from jsonl import chat_files, claude_project, codex_home, newest_first, obj, open_regular, parse  # noqa: E402
+from chat_index import (NOT_A_PROMPT, claude_accounts, claude_files, codex_session_files,  # noqa: E402
+                        copilot_home, indexed, parts, prompted, read_codex, texts_of)
+from jsonl import claude_project, codex_home, newest_first, obj, open_regular, parse, text  # noqa: E402
 from words import UNTITLED  # noqa: E402
 
-INDEX = "chat-index.json"             # what was read of each file, and where it stopped
 SETTINGS = "chats.json"               # the list's settings, the archived chats among them
-INDEX_VERSION = 5                     # another version's index (its shape, its types) is not read: the files are
-# how Claude names a chat a program ran through the Agent SDK (its "entrypoint"): a hook's review of every change, a
-# script's question, never the user's own chat. claude -p's (sdk-cli), the editors' and the desktop app's are listed
-PROGRAMS = ("sdk-py", "sdk-ts")
-PROMPT = 200                          # characters of a first prompt the index keeps: more than a row can ever show
 RUNS = "runs.json"                    # in herdr-fold's state: the background sessions runs.py last listed (Runs')
 FIRST_LINE = 1 << 20                  # bytes of a Codex file's first line read for its folder (some 23 KB in use)
 TAIL = 8 << 20                        # bytes from a chat's end the formatted copy looks for a reply in
-# a text that is not the user's own prompt: the agent's system text or a command (<…>), the project's notes, a note
-# that a reply was cut off
-NOT_A_PROMPT = ("<", "# AGENTS.md", "[Request interrupted")
-# a menu's answer typed as a prompt (1, y, ok: one word of this many characters at most) names no chat: the next
-# prompt does, else its agent's own title, else words.py's UNTITLED
-ANSWER = 3
 # the agents whose chats are listed, and the word before an id each one's CLI reopens
 NAMES = {"claude": "Claude", "codex": "Codex", "opencode": "OpenCode", "copilot": "Copilot"}
 RESUME = {"claude": "--resume", "codex": "resume", "opencode": "--session", "copilot": "--resume"}
@@ -73,10 +60,6 @@ class Chat:
 
 # --- the files
 
-def text(value):
-    return value if isinstance(value, str) else None
-
-
 def read_jsonl(path, tail=None):
     """The entries of a JSON-lines file (TAIL: of its last TAIL bytes only, from the first whole line there); damaged
     lines are skipped."""
@@ -92,49 +75,9 @@ def read_jsonl(path, tail=None):
                 yield entry
 
 
-def once(paths):
-    """PATHS without the files a linked folder lists again (a project's folder linked to another's, to share its
-    chats, holds each of them twice): each file by its real folder's path, as found before a link's."""
-    real = {}
-    for folder in {os.path.dirname(path) for path in paths}:
-        real[folder] = (os.path.islink(folder), os.path.realpath(folder))
-    kept = {}
-    for path in sorted(paths, key=lambda path: real[os.path.dirname(path)][0]):
-        kept.setdefault((real[os.path.dirname(path)][1], os.path.basename(path)), path)
-    return list(kept.values())
-
-
-def claude_accounts():
-    """Each Claude account's folder and name, {folder: name} (usage.accounts()'): HOME's .claude, the default one,
-    first and named "", then each other one its status line made known."""
-    home = os.path.expanduser("~")
-    return {os.path.join(home, ".claude"): "", **{one["folder"]: one["name"] for one in usage.accounts(home)
-                                                  if one["key"] != one["agent"]}}
-
-
 def claude_root(path):
     """The account's folder the Claude chat file PATH is in (<folder>/projects/<project>/<id>.jsonl)."""
     return os.path.dirname(os.path.dirname(os.path.dirname(path)))
-
-
-def claude_files(session="*", project="*"):
-    """Every Claude account's chat files (claude_accounts()'), SESSION's and PROJECT's alone where given."""
-    return once([path for folder in claude_accounts() for path in chat_files("claude", folder, session, project)])
-
-
-def codex_session_files(session="*"):
-    """Every Codex chat file in its CODEX_HOME, SESSION's alone where given."""
-    return chat_files("codex", codex_home(os.path.expanduser("~")), session)
-
-
-def copilot_home():
-    """Copilot's own folder: COPILOT_HOME, as Copilot takes it, else ~/.copilot."""
-    return os.environ.get("COPILOT_HOME") or os.path.join(os.path.expanduser("~"), ".copilot")
-
-
-def copilot_files():
-    """Every Copilot chat's event log (session-state/<id>/events.jsonl)."""
-    return glob.glob(os.path.join(glob.escape(copilot_home()), "session-state", "*", "events.jsonl"))
 
 
 def session_files(kind, session):
@@ -172,38 +115,6 @@ def folder_files(kind, folder):
 
 
 # --- what a file holds
-
-def first_prompt(texts, answers=False):
-    """The first line of the first text that is the user's own; a menu's answer (ANSWER) only with ANSWERS."""
-    return next((text.strip().splitlines()[0] for text in texts
-                 if text.strip() and not text.lstrip().startswith(NOT_A_PROMPT)
-                 and (answers or len(text.split()) > 1 or len(text.strip()) > ANSWER)), "")
-
-
-def prompted(entry, texts):
-    """ENTRY given TEXTS' first prompt (first_prompt's), else marked SAID where they hold a menu's answer (a chat,
-    its prompt still to come): whether it has its prompt now."""
-    prompt = first_prompt(texts)[:PROMPT]
-    if prompt:
-        entry["prompt"] = prompt
-    elif first_prompt(texts, True):
-        entry["said"] = True
-    return bool(prompt)
-
-
-def texts_of(content):
-    """The texts of a message's content: a text itself, or a list of parts with texts."""
-    if isinstance(content, str):
-        return [content]
-    return [block["text"] for block in content if isinstance(block, dict) and isinstance(block.get("text"), str)] \
-        if isinstance(content, list) else []
-
-
-def parts(content, kind):
-    """The texts of CONTENT's parts of KIND (text, output_text, input_text)."""
-    return [block["text"] for block in content if isinstance(block, dict) and block.get("type") == kind
-            and isinstance(block.get("text"), str)] if isinstance(content, list) else []
-
 
 def messages(kind, path, tail=None):
     """The chat in PATH (KIND claude, codex or copilot) as (role, text), in order: "user" for the user's own prompts,
@@ -262,51 +173,6 @@ def markdown(item):
     return "".join(ch for ch in text if ch in "\n\t" or unicodedata.category(ch) != "Cc")
 
 
-def read_claude(entry, raw):
-    """What a line of a Claude chat adds: the latest rename and AI title, the first prompt, the folder, and whether
-    a program ran it (PROGRAMS: the line of its first prompt says how it was started)."""
-    if b'"type":"custom-title"' in raw:
-        entry["custom"] = text(parse(raw).get("customTitle")) or entry.get("custom")
-    elif b'"type":"ai-title"' in raw:
-        entry["ai"] = text(parse(raw).get("aiTitle")) or entry.get("ai")
-    elif "prompt" not in entry and b'"type":"user"' in raw and b'"isSidechain":false' in raw:
-        message = parse(raw)
-        if message.get("isMeta") or message.get("isCompactSummary"):        # Claude's own text: messages()'s rule
-            return
-        entry["folder"] = entry.get("folder") or text(message.get("cwd"))
-        if prompted(entry, texts_of(obj(message.get("message")).get("content"))) \
-                and message.get("entrypoint") in PROGRAMS:
-            entry["helper"] = True
-
-
-def read_codex(entry, raw):
-    """What a line of a Codex chat adds: its id, folder, whether it is a helper or a run of `codex exec` (Runs', the
-    first line), then the first prompt, after which nothing more is needed (its name lives in session_index.jsonl)."""
-    if "id" not in entry:
-        meta = obj(parse(raw).get("payload"))
-        entry.update(id=text(meta.get("id")) or "", folder=text(meta.get("cwd")) or "",
-                     helper=isinstance(meta.get("source"), dict))
-        if meta.get("source") == "exec":
-            entry["run"] = True
-    elif b'"role":"user"' in raw:
-        payload = obj(parse(raw).get("payload"))
-        if payload.get("type") == "message" and payload.get("role") == "user" \
-                and prompted(entry, parts(payload.get("content"), "input_text")):
-            entry["done"] = True
-
-
-def read_copilot(entry, raw):
-    """What a line of a Copilot chat's event log adds: its folder (session.start's), then the first prompt of the user's
-    (a subagent's lines, with their agentId, left out), after which nothing more is needed (its name: workspace())."""
-    if "folder" not in entry and b'"type":"session.start"' in raw:
-        entry["folder"] = text(obj(obj(parse(raw).get("data")).get("context")).get("cwd")) or ""
-    elif b'"type":"user.message"' in raw:
-        event = parse(raw)
-        if event.get("type") == "user.message" and "agentId" not in event \
-                and prompted(entry, [text(obj(event.get("data")).get("content")) or ""]):
-            entry["done"] = True
-
-
 def workspace(path):
     """What a Copilot chat's workspace.yaml beside its event log PATH tells, its flat keys as Copilot writes them: its
     name (yours, else the one Copilot gave it) and its folder, where it resumes; {} where it cannot be read."""
@@ -332,38 +198,6 @@ def workspace(path):
         except ValueError:
             found[key] = ""
     return {key: value for key, value in found.items() if isinstance(value, str) and value}
-
-
-def update(path, kind, entry):
-    """ENTRY, what INDEX has of PATH, brought up to date: read from where it stopped, whole lines only (one still being
-    written waits for the next time); from the start again when the file got shorter. None if PATH is gone or cannot be
-    read."""
-    try:
-        info = os.stat(path)
-    except OSError:
-        return None
-    if not stat.S_ISREG(info.st_mode):
-        return None
-    if entry.get("size") == info.st_size and entry.get("mtime") == info.st_mtime:
-        return entry
-    entry = dict(entry) if entry.get("offset", 0) <= info.st_size else {}
-    offset = entry.get("offset", 0)
-    if not entry.get("done"):
-        read = {"claude": read_claude, "codex": read_codex, "copilot": read_copilot}[kind]
-        try:
-            with open_regular(path, "rb") as f:
-                f.seek(offset)
-                for raw in f:
-                    if not raw.endswith(b"\n"):
-                        break
-                    offset += len(raw)
-                    read(entry, raw)
-                    if entry.get("done"):
-                        break
-        except OSError:
-            return None
-    entry.update(offset=offset, size=info.st_size, mtime=info.st_mtime)
-    return entry
 
 
 # --- OpenCode's database
@@ -500,26 +334,6 @@ def codex_names():
 
 # --- the list
 
-def load_index(state_dir):
-    """What was read of each file, {path: entry}; nothing of another version's index."""
-    try:
-        with open(os.path.join(state_dir, INDEX), encoding="utf-8") as f:
-            index = obj(json.load(f))
-    except (OSError, ValueError, RecursionError):
-        return {}
-    if index.get("version") != INDEX_VERSION:
-        return {}
-    return {path: entry for path, entry in obj(index.get("files")).items() if isinstance(entry, dict)}
-
-
-def save_index(state_dir, index):
-    """Written whole, its owner's only (statefile.py): another pane reading it meanwhile sees the old one or the new."""
-    try:
-        statefile.write(os.path.join(state_dir, INDEX), {"version": INDEX_VERSION, "files": index})
-    except OSError:
-        pass                                    # read again next time
-
-
 def chat(kind, path, entry, names, threads, runs=frozenset(), accounts=None):
     """The chat ENTRY describes; None for a file without a prompt of the user's (a menu's answer: UNTITLED), for
     Codex's helpers and a program's run of Claude, and for what Runs lists instead: a run of `codex exec`, a
@@ -565,19 +379,6 @@ def running(found, agents, resumed=None):
         seen = told.get(item.id) or untold.pop((item.agent, item.folder), None)
         marked.append(replace(item, state=seen[0], pane=seen[1]) if seen else item)
     return marked
-
-
-def indexed(state_dir):
-    """Every chat file's entry, {path: (kind, entry)}, the index brought up to date and kept."""
-    index, fresh, found = load_index(state_dir), {}, {}
-    for kind, paths in (("claude", claude_files()), ("codex", codex_session_files()), ("copilot", copilot_files())):
-        for path in paths:
-            entry = update(path, kind, index.get(path, {}))
-            if entry is not None:
-                fresh[path], found[path] = entry, (kind, entry)
-    if fresh != index:
-        save_index(state_dir, fresh)
-    return found
 
 
 def background():
@@ -685,9 +486,4 @@ def said(err):
     """Why a chat was not deleted, as a line to show."""
     words = str(err) or type(err).__name__
     return words[:1].upper() + words[1:]
-
-
-def state_folder():
-    return os.environ.get("HERDR_PLUGIN_STATE_DIR") or os.path.join(os.path.expanduser("~"), ".local", "state",
-                                                                    "herdr", "plugins", "herdr-fold.sidebar")
 

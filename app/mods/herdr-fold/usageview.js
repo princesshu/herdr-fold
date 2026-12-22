@@ -36,13 +36,13 @@ const BUDGET = 300, FIELD = 28;    // px: the budget's popover, a field's line (
 const SET_BUDGET = "Set a budget…";          // the month card's button while its agent has no budget (core's: Budget…)
 const LIST = 240;                  // px: the scope's list
 // px: the tables' columns after the first, in core's order (report.py's COLUMNS); the first takes the rest
-const CHATS = [110, 56, 52, 60, 52, 104], MODELS = [150, 70, 90, 90, 70, 110];
+const CHATS = [96, 48, 40, 52, 44, 96], MODELS = [60, 48, 68, 64, 48, 92];
 const WINDOW = [110, 110, 52, 60, 52];   // px: a window's chats' columns after the first (core's COLUMNS.window)
 const FILES = [52, 60, 52];        // px: a file's reads, tokens and share, at a table's end
 const CHEVRON = 16, INDENT = 22;   // px: a chat's chevron, a file's row's indent from a row's start (16 and its gap)
 const LIMIT = 4;                   // px: a window's bar under its block's head
 const FIND = 200;                  // px: the chats' filter in the filters' row
-const FIRST = 160;                 // px a table's first column keeps at least
+const FIRST = 140;                 // px a table's first column keeps at least: every table whole from 592 on
 const RIGHT = { chats: [false, false, true, true, true, true], models: [false, true, true, true, true, true],
   window: [false, false, true, true, true], files: [true, true, true] };     // the columns of numbers, right-aligned
 
@@ -612,7 +612,8 @@ export class UsageView {
    * 8 apart, 12 in. @param {any[]} cells @param {number[]} widths @param {boolean[]} right */
   line(t, cells, widths, right) {
     return h_flex().flex_none().px(PAD).gap(8).items_center().text_size(12)
-      .children(cells.map((cell, n) => (n === 0 ? div().flex_1().min_w(0).child(cell)
+      // the first asks for no room of its own: a long title is cut, never the numbers pushed off the table
+      .children(cells.map((cell, n) => (n === 0 ? div().w(0).flex_grow(1).child(cell)
         : h_flex().w(widths[n - 1]).flex_none().min_w(0).gap(6).items_center().overflow_hidden()
           .when(right[n - 1], (e) => e.justify_end()).child(cell))));
   }

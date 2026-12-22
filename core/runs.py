@@ -12,12 +12,13 @@ import tempfile
 import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
+import chat_index  # noqa: E402
 import chats  # noqa: E402
 import costs  # noqa: E402
 import statefile  # noqa: E402
 import tokens  # noqa: E402
 from filekinds import MEDIA, kind_of  # noqa: E402
-from jsonl import PATCHED, claude_project, claude_project_dir, obj, open_regular, parse  # noqa: E402
+from jsonl import PATCHED, claude_project, claude_project_dir, obj, open_regular, parse, text  # noqa: E402
 from words import THIS_COMPUTER, model_name  # noqa: E402
 
 NAMES = {"claude": "Claude", "codex": "Codex"}
@@ -177,8 +178,8 @@ def claude_read(path, folder):
             if at is not None:
                 found["times"].append(at)
             content = obj(entry.get("message")).get("content")
-            texts = [one.strip() for one in chats.texts_of(content) if one.strip()
-                     and not one.lstrip().startswith(chats.NOT_A_PROMPT)] if entry.get("type") == "user" else []
+            texts = [one.strip() for one in chat_index.texts_of(content) if one.strip()
+                     and not one.lstrip().startswith(chat_index.NOT_A_PROMPT)] if entry.get("type") == "user" else []
             made.turn += bool(texts)
             found["prompt"] = found["prompt"] or (texts[0][:PROMPT] if texts else "")
             for block in content if isinstance(content, list) else ():
@@ -196,7 +197,7 @@ def claude_read(path, folder):
                         else made.skill
                     made.command(str(told.get("command", "")), files)
                 elif block.get("type") == "tool_result":
-                    said = " ".join(chats.texts_of(block.get("content")))
+                    said = " ".join(chat_index.texts_of(block.get("content")))
                     made.result(block.get("tool_use_id"), said, files)
                     if block.get("tool_use_id") in opening:
                         pr = PR.search(said)
@@ -222,7 +223,7 @@ def codex_read(path):
             if at is not None:
                 found["times"].append(at)
             if kind == "session_meta":
-                found.update(id=chats.text(told.get("id")) or "", folder=chats.text(told.get("cwd")) or "")
+                found.update(id=text(told.get("id")) or "", folder=text(told.get("cwd")) or "")
                 made.folder = found["folder"]
             elif kind == "turn_context" and isinstance(told.get("model"), str):
                 found["model"] = told["model"]
@@ -230,8 +231,8 @@ def codex_read(path):
                 ended = {"task_started": None, "task_complete": "done", "turn_aborted": "failed", "error": "failed"}
                 found["ended"] = ended.get(told.get("type"), found["ended"])
             elif told.get("type") == "message" and told.get("role") == "user":
-                texts = [one.strip() for one in chats.parts(told.get("content"), "input_text") if one.strip()
-                         and not one.lstrip().startswith(chats.NOT_A_PROMPT)]
+                texts = [one.strip() for one in chat_index.parts(told.get("content"), "input_text") if one.strip()
+                         and not one.lstrip().startswith(chat_index.NOT_A_PROMPT)]
                 made.turn += bool(texts)
                 found["prompt"] = found["prompt"] or (texts[0][:PROMPT] if texts else "")
             elif told.get("type") in ("function_call", "custom_tool_call") and isinstance(told.get("name"), str):
@@ -364,7 +365,7 @@ def claude_runs(state, cache, agents, fresh=False):
     listed, error = background(state, fresh)
     found = []
     for one in listed:
-        id, session, folder = chats.text(one.get("id")), chats.text(one.get("sessionId")), chats.text(one.get("cwd"))
+        id, session, folder = text(one.get("id")), text(one.get("sessionId")), text(one.get("cwd"))
         if not id or not folder:
             continue
         path = os.path.join(claude_project_dir(folder), f"{session}.jsonl") if session else ""
@@ -374,15 +375,16 @@ def claude_runs(state, cache, agents, fresh=False):
         found.append(row("claude", "background", id, read, folder, at,
                          CLAUDE_STATES.get(one.get("state"), "done"),
                          priced(state, "claude", path, agents) if read else ["–", "Nothing counted yet"],
-                         session=session, title=chats.text(one.get("name")) or "",
-                         waiting=chats.text(one.get("waitingFor"))))
+                         session=session, title=text(one.get("name")) or "",
+                         waiting=text(one.get("waitingFor"))))
     return found, error
 
 
 def codex_runs(state, cache, agents):
-    """Codex's `codex exec` runs, from the chats' index (chats.py marks them), the newest RECENT."""
+    """Codex's `codex exec` runs, from the chats' index (it marks them), the newest RECENT."""
     exec_files = sorted(((entry.get("mtime") or 0, path) for path, (kind, entry)
-                         in chats.indexed(chats.state_folder()).items() if kind == "codex" and entry.get("run")),
+                         in chat_index.indexed(chat_index.state_folder()).items()
+                         if kind == "codex" and entry.get("run")),
                         reverse=True)[:RECENT]
     found = []
     for mtime, path in exec_files:
@@ -409,8 +411,8 @@ def cloud_runs():
         return [], "its list could not be read"
     found = []
     for task in tasks if isinstance(tasks, list) else ():
-        task, id = obj(task), chats.text(obj(task).get("id"))
-        summary, stamp = obj(task.get("summary")), chats.text(task.get("updated_at")) or ""
+        task, id = obj(task), text(obj(task).get("id"))
+        summary, stamp = obj(task.get("summary")), text(task.get("updated_at")) or ""
         if not id:
             continue
         try:
@@ -419,10 +421,10 @@ def cloud_runs():
             at = time.time()
         files = summary.get("files_changed") if type(summary.get("files_changed")) is int else 0
         state = CLOUD_STATES.get(str(task.get("status", "")).lower(), "done")
-        env = chats.text(task.get("environment_label")) or chats.text(task.get("environment_id")) or ""
-        found.append(row("codex", "cloud", id, {"prompt": chats.text(task.get("title")) or ""}, "", at, state,
+        env = text(task.get("environment_label")) or text(task.get("environment_id")) or ""
+        found.append(row("codex", "cloud", id, {"prompt": text(task.get("title")) or ""}, "", at, state,
                          ["–", "Codex cloud does not tell its tokens"], place=env, env=env,
-                         env_id=chats.text(task.get("environment_id")), url=chats.text(task.get("url")),
+                         env_id=text(task.get("environment_id")), url=text(task.get("url")),
                          diff=f"{counted(files, 'file')} +{summary.get('lines_added', 0)} "
                               f"−{summary.get('lines_removed', 0)}" if files else None))
         if files and state != "failed":
@@ -465,7 +467,7 @@ def working():
 
 def title(kind, path):
     """The chat in PATH as Chats names it: its rename, its title, else its first prompt."""
-    entry = chats.update(path, kind, {}) or {}
+    entry = chat_index.update(path, kind, {}) or {}
     one = chats.chat(kind, path, {**entry, "run": None, "helper": None}, chats.manual_names(), chats.codex_names())
     return one.title if one else entry.get("prompt") or ""
 
@@ -482,9 +484,9 @@ def origin(path):
     places, folder, seen = {}, os.path.dirname(path), set()
     while folder not in seen:                                    # its folder's chats, then each folder's above it
         seen.add(folder)
-        places.update(dict.fromkeys(chats.claude_files(project=claude_project(folder)), ("claude", folder)))
+        places.update(dict.fromkeys(chat_index.claude_files(project=claude_project(folder)), ("claude", folder)))
         folder = os.path.dirname(folder)
-    places.update(dict.fromkeys(chats.codex_session_files(), ("codex", None)))
+    places.update(dict.fromkeys(chat_index.codex_session_files(), ("codex", None)))
     name, recent = os.path.basename(path).encode(), []
     for file in places:
         try:

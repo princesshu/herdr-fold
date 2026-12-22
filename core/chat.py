@@ -10,7 +10,9 @@ import sys
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import plan  # noqa: E402
 import statefile  # noqa: E402
-from chats import NOT_A_PROMPT, obj, open_regular, parse, session_files, text, texts_of          # noqa: E402
+from chat_index import NOT_A_PROMPT, texts_of          # noqa: E402
+from chats import session_files          # noqa: E402
+from jsonl import obj, open_regular, parse, text          # noqa: E402
 
 READ = 4 << 20                  # bytes read at a time: a longer line is read whole, and the next call goes on
 OUTPUT = 4000                   # characters of a result's output kept

@@ -5,7 +5,6 @@ JSON): graph.py claude|codex FOLDER [SESSION] [--costs=JSON]."""
 import calendar
 import collections
 import glob
-import json
 import os
 import re
 import sys

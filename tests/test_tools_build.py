@@ -206,8 +206,8 @@ class Runnable(unittest.TestCase):
                                                              "machine_updates"])
 
     def test_what_an_imported_module_imports_is_made_first_too(self):
-        # chat.py imports plan.py, which imports chats.py, which imports fileops.py, statefile.py, jsonl.py, usage.py
-        # and words.py (with its model_windows.py): each made once, before what imports it
+        # chat.py imports plan.py, which imports chat_index.py, and chats.py, which import statefile.py, jsonl.py,
+        # usage.py, fileops.py and words.py (with its model_windows.py): each made once, before what imports it
         with tempfile.TemporaryDirectory() as home:
             session = "5f0c6d9e-1b2a-4c3d-8e9f-0a1b2c3d4e5f"
             done = subprocess.run(["/usr/bin/python3", "-I", "-c", build.runnable("chat.py"), "steps", session, "0"],
@@ -216,11 +216,11 @@ class Runnable(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout)["steps"], [])
         made = re.findall(r"^_sys\.modules\['(\w+)'\] =", build.runnable("chat.py"), re.M)
-        self.assertEqual(sorted(made), ["chats", "fileops", "jsonl", "model_windows", "plan", "statefile", "usage",
-                                        "words"])
-        self.assertGreater(made.index("chats"), max(made.index(name) for name in ("fileops", "jsonl", "statefile",
-                                                                                  "usage", "words")))
-        self.assertGreater(made.index("plan"), made.index("chats"))
+        self.assertEqual(sorted(made), ["chat_index", "chats", "fileops", "jsonl", "model_windows", "plan", "statefile",
+                                        "usage", "words"])
+        self.assertGreater(made.index("chats"), max(made.index(name) for name in ("chat_index", "fileops", "jsonl",
+                                                                                  "statefile", "usage", "words")))
+        self.assertGreater(made.index("plan"), made.index("chat_index"))
 
     def test_a_made_module_keeps_its_lines(self):
         # each line of a module made first stays a line: helper.js reads as core/ does, and the privacy scan sees what

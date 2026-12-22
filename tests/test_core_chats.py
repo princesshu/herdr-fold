@@ -16,6 +16,7 @@ from unittest import mock
 from support import PACKAGE, at_once, finished, jsonl, set_env
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
+import chat_index          # noqa: E402
 import chats          # noqa: E402
 import chats_cli      # noqa: E402
 import fileops        # noqa: E402
@@ -74,9 +75,9 @@ class Chats(unittest.TestCase):
         # the index is the plugin's own copy of every chat's start: a whole pasted prompt does not belong there
         self.claude("s1", prompt("Fix the login " + "x" * 5000))
         self.listed()
-        with open(os.path.join(self.state, chats.INDEX)) as f:
+        with open(os.path.join(self.state, chat_index.INDEX)) as f:
             kept = [entry.get("prompt") or "" for entry in json.load(f)["files"].values()]
-        self.assertEqual([len(text) <= chats.PROMPT for text in kept], [True])
+        self.assertEqual([len(text) <= chat_index.PROMPT for text in kept], [True])
         self.assertTrue(kept[0].startswith("Fix the login"))
 
     def test_a_claude_file_without_a_prompt_is_no_chat(self):
@@ -104,8 +105,8 @@ class Chats(unittest.TestCase):
     def test_an_index_that_kept_a_menus_answer_as_a_prompt_is_read_again(self):
         path = self.claude("s1", prompt("1"), prompt("Fix the login"))
         os.makedirs(self.state)
-        with open(os.path.join(self.state, chats.INDEX), "w") as f:
-            json.dump({"version": chats.INDEX_VERSION - 1, "files": {path: {
+        with open(os.path.join(self.state, chat_index.INDEX), "w") as f:
+            json.dump({"version": chat_index.INDEX_VERSION - 1, "files": {path: {
                 "offset": os.path.getsize(path), "size": os.path.getsize(path), "mtime": os.path.getmtime(path),
                 "prompt": "1", "folder": "/repo/app"}}}, f)
         self.assertEqual(self.listed()["s1"].title, "Fix the login")
@@ -115,7 +116,7 @@ class Chats(unittest.TestCase):
         path = self.claude("s1", prompt("Fix the login"))
         os.symlink(os.path.dirname(path), os.path.join(self.home, ".claude", "projects", "-repo-app-web"))
         self.assertEqual([c.id for c in chats.local(self.state)], ["s1"])
-        with open(os.path.join(self.state, chats.INDEX)) as f:
+        with open(os.path.join(self.state, chat_index.INDEX)) as f:
             self.assertEqual(list(json.load(f)["files"]), [path])             # read once, kept once
 
     def test_a_programs_run_through_the_agent_sdk_is_no_chat(self):
@@ -135,7 +136,7 @@ class Chats(unittest.TestCase):
         path = self.claude("s2", jsonl({"type": "user", "isSidechain": False, "cwd": "/repo/app",
                                         "entrypoint": "sdk-py", "message": {"content": "Review this change"}}))
         os.makedirs(self.state)
-        with open(os.path.join(self.state, chats.INDEX), "w") as f:
+        with open(os.path.join(self.state, chat_index.INDEX), "w") as f:
             json.dump({"version": 2, "files": {path: {
                 "offset": os.path.getsize(path), "size": os.path.getsize(path), "mtime": os.path.getmtime(path),
                 "prompt": "Review this change", "folder": "/repo/app"}}}, f)
@@ -261,7 +262,7 @@ class Chats(unittest.TestCase):
     def test_a_growing_file_is_read_on_from_where_it_was_left(self):
         path = self.claude("s1", prompt("Fix the login"))
         self.assertEqual(self.listed()["s1"].title, "Fix the login")
-        with open(os.path.join(self.state, chats.INDEX)) as f:
+        with open(os.path.join(self.state, chat_index.INDEX)) as f:
             read = json.load(f)["files"][path]["offset"]
         self.assertEqual(read, os.path.getsize(path))
         self.claude("s1", jsonl({"type": "custom-title", "customTitle": "safari"}))
@@ -322,7 +323,7 @@ class Chats(unittest.TestCase):
         # what an earlier version kept, of other types or shape, is not taken for this one's: the files are read anew
         path = self.claude("s1", prompt("Fix the login"))
         os.makedirs(self.state)
-        with open(os.path.join(self.state, chats.INDEX), "w") as f:
+        with open(os.path.join(self.state, chat_index.INDEX), "w") as f:
             json.dump({path: {"offset": "x", "size": os.path.getsize(path), "mtime": os.path.getmtime(path),
                               "prompt": 5, "custom": ["a"]}}, f)
         self.assertEqual(self.listed()["s1"].title, "Fix the login")
@@ -507,13 +508,13 @@ class Accounts(Deleting):
         path = self.claude("s1", prompt("Fix the login"))
         os.makedirs(self.state)
         size, changed = os.path.getsize(path), os.path.getmtime(path)
-        with open(os.path.join(self.state, chats.INDEX), "w") as f:
-            json.dump({"version": chats.INDEX_VERSION, "files": {path: {
+        with open(os.path.join(self.state, chat_index.INDEX), "w") as f:
+            json.dump({"version": chat_index.INDEX_VERSION, "files": {path: {
                 "offset": size, "size": size, "mtime": changed, "prompt": "Kept before", "folder": "/repo/app"}}}, f)
         work = self.claude("s2", prompt("Price list"), account=".claude-work")
         self.assertEqual({k: (c.title, c.account) for k, c in self.listed().items()},
                          {"s1": ("Kept before", ""), "s2": ("Price list", "Claude work")})
-        with open(os.path.join(self.state, chats.INDEX)) as f:
+        with open(os.path.join(self.state, chat_index.INDEX)) as f:
             kept = json.load(f)["files"]
         self.assertEqual(sorted(kept), sorted([path, work]))
         self.assertEqual(sorted(kept[work]), ["folder", "mtime", "offset", "prompt", "size"])

@@ -216,8 +216,8 @@ export class MachinesView {
       .children(this.still ? [] : thumbBars(t, `machines-${viewId(this)}`, port.thumbs(THUMB_LEAST),
         (bar, e, cx) => this.thumbed(bar, e, cx)))
       .child(this.tools(t, graph))
-      .child(this.legend(t, graph.words.legend, /** @type {[string, string][]} */ (graph.words.marks ?? [])
-        .filter(([tone]) => nodes.some((one) => one.corner === tone))))
+      .child(this.legend(t, PAD - shift.y, graph.words.legend, /** @type {[string, string][]} */ (
+        graph.words.marks ?? []).filter(([tone]) => nodes.some((one) => one.corner === tone))))
       .when(Boolean(chosen), (e) => e.child(this.inspector(t, /** @type {Node} */ (chosen), graph)));
   }
 
@@ -292,17 +292,17 @@ export class MachinesView {
         .text_color(toneInk(t, "bad")).tooltip(String(this.error)).child(`${FAILED}: ${this.error}`)));
   }
 
-  /** The legend at the canvas's top right (.legend), the Agents tab's: each kind of edge's sample and its word, 11
-   * muted, on the nodes' level at 90%; a standby route's dotted and faint; then each corner mark a node shows (MARKS:
-   * core's, [tone, words]). @param {[string, string][]} legend @param {[string, string][]} [marks] */
-  legend(t, legend, marks = []) {
+  /** The legend, the Agents tab's (TOP down, scrolling with the columns' names), a standby route's dotted and faint;
+   * then each corner mark a node shows (MARKS: core's, [tone, words]). @param {number} top
+   * @param {[string, string][]} legend @param {[string, string][]} [marks] */
+  legend(t, top, legend, marks = []) {
     const sample = (/** @type {string} */ style) => {
       const drawn = wireLook(t, { from: "", to: "", style, gates: [], run: null }, "wiring");
       const [piece] = dashOf(drawn.key);                  // dashes 5 or dots 2, 4 apart: 22 wide
       return drawn.dashed ? h_flex().gap(4).children(Array.from({ length: piece < 5 ? 4 : 3 },
         () => div().w(piece).h(2).bg(drawn.color))) : div().w(22).h(2).bg(drawn.color);
     };
-    return h_flex().absolute().top(PAD).right(PAD).h(BUTTON).px(PAD).gap(PAD).items_center().rounded(8).border_1()
+    return h_flex().absolute().top(top).right(PAD).h(BUTTON).px(PAD).gap(PAD).items_center().rounded(8).border_1()
       .border_color(t.border).bg(`${t.chrome}e6`).text_size(11).text_color(t.muted)
       .children(legend.map(([style, word]) => h_flex().gap(6).items_center().child(sample(style)).child(word)))
       .children(marks.map(([tone, word]) => h_flex().gap(6).items_center().child(div().size(MARK - 2).flex_none()

@@ -11,7 +11,7 @@ sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import chat  # noqa: E402
 import statefile  # noqa: E402
 import usage  # noqa: E402
-from chats import obj, parse, text          # noqa: E402
+from jsonl import obj, parse, text          # noqa: E402
 
 TIMEOUT = 590                   # seconds the hook waits for the app: Claude gives it 600
 NO = "The user said no."

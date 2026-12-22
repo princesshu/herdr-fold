@@ -8,7 +8,8 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
-from chats import NOT_A_PROMPT, obj, open_regular, parse, parts, text, texts_of          # noqa: E402
+from chat_index import NOT_A_PROMPT, parts, texts_of          # noqa: E402
+from jsonl import obj, open_regular, parse, text          # noqa: E402
 
 TASKS = ("TaskCreate", "TaskUpdate", "TaskList", "TaskGet")     # Claude's task tools: the list's, no step of their own
 CREATED = re.compile(r"Task #(\S+) created successfully")       # a new task's number, in its call's answer

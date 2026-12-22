@@ -567,7 +567,7 @@ export class AgentsView {
         .when(size.width > 0, (e) => e.child(content)))
       .children(this.still ? [] : thumbBars(t, `agents-${viewId(this)}`, port.thumbs(THUMB_LEAST),
         (bar, e, cx) => this.thumbed(bar, e, cx)))
-      .child(this.legend(t, legendOf(graph.words.legend, view)))
+      .child(this.legend(t, legendOf(graph.words.legend, view), PAD - shift.y))
       .when(Boolean(chosen), (e) => e.child(this.inspector(t, /** @type {Node} */ (chosen), look, view)));
   }
 
@@ -642,13 +642,14 @@ export class AgentsView {
       head(words.uses).left(room.width - EDGE - wide).w(wide).text_right()];
   }
 
-  /** The legend at the canvas's top right (.legend): each kind of edge's sample and its word, 11 muted, on the nodes'
-   * level at 90%; "ran here", in the accent, in This chat alone. @param {[string, string][]} legend */
-  legend(t, legend) {
+  /** The legend at the canvas's top right (.legend), TOP down: over the columns' names, so it scrolls with them; each
+   * kind of edge's sample and its word, 11 muted, on the nodes' level at 90%; "ran here", in the accent, in This chat
+   * alone. @param {[string, string][]} legend @param {number} top */
+  legend(t, legend, top) {
     const sample = (/** @type {string} */ style) => (style === "ran" ? div().w(22).h(2).bg(t.accent)
       : style === "always" ? div().w(22).h(2).bg(wireColor(t, style))
         : h_flex().gap(4).children([0, 1, 2].map(() => div().w(5).h(2).bg(wireColor(t, style)))));
-    return h_flex().absolute().top(PAD).right(PAD).h(BUTTON).px(PAD).gap(PAD).items_center().rounded(8).border_1()
+    return h_flex().absolute().top(top).right(PAD).h(BUTTON).px(PAD).gap(PAD).items_center().rounded(8).border_1()
       .border_color(t.border).bg(`${t.chrome}e6`).text_size(11).text_color(t.muted)
       .children(legend.map(([style, word]) => h_flex().gap(6).items_center().child(sample(style)).child(word)));
   }

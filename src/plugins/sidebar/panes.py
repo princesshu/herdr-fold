@@ -14,7 +14,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import column  # noqa: E402
 import panels  # noqa: E402
 import statefile  # noqa: E402
-from chats import archive, archived_in, change, keep, setting, state_folder          # noqa: E402
+from chat_index import state_folder          # noqa: E402
+from chats import archive, archived_in, change, keep, setting          # noqa: E402
 from preview import Herdr, quote_powershell  # noqa: E402
 
 SETTLE = 2.0                  # seconds a pane the plugin closes itself on the way takes to be back

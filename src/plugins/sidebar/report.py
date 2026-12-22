@@ -17,6 +17,7 @@ import statefile  # noqa: E402
 import tokens  # noqa: E402
 import usage  # noqa: E402
 import words  # noqa: E402
+from chat_index import indexed, state_folder  # noqa: E402
 from prices import money  # noqa: E402
 
 PERIODS = {"today": (1, "Today"), "7d": (7, "7 days"), "30d": (30, "30 days"), "month": (0, None)}
@@ -35,8 +36,7 @@ MOST = 200                      # chats listed, the costliest first
 FIRST = 10                      # a list's rows (chats, a chat's files) before its fold: both clients'
 NOTICE = re.compile(rf"({usage.KEY.pattern}):\d{{4}}-(0[1-9]|1[0-2])")    # a notice's key: its account and month
 AMOUNT = re.compile(r"\$?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?")              # a budget as typed: 50, $50, 1,250.50
-CHATS = ("herdr", "plugins", "herdr-fold.sidebar", "chat-index.json")  # the chat list's index in the state home
-NAMES = ("herdr", "plugins", "herdr-fold.sessions-view", "names.json")  # the names given by hand
+NAMES = ("herdr", "plugins", "herdr-fold.sessions-view", "names.json")  # the names given by hand, in the state home
 HEAD = ("day", "agent", "model", "chat", "space", "input", "cache_write_5m", "cache_write_1h", "cache_read",
         "output", "reasoning", "searches", "cost", "kind")
 COLUMNS = {"chats": ["Chat", "Space", "Models", "Turns", "Tokens", "Cache", "Cost"],
@@ -188,19 +188,16 @@ def said_as(account, told):
     return f"{name} · {plan}" if plan else name
 
 
-def titles(home, chats=None):
-    """Each conversation's title by its session, as the chat list has it (its index: a rename, Claude's own title,
-    else the first prompt) and a name given by hand over it."""
-    state = os.path.join(home, ".local", "state")
-    index = statefile.read(chats or os.path.join(state, *CHATS))
+def titles(home):
+    """Each conversation's title by its session, as the chat list has it (its index, brought up to date: a rename,
+    Claude's own title, else the first prompt) and a name given by hand over it."""
     found = {}
-    for path, entry in usage.obj(index.get("files")).items():
-        entry = usage.obj(entry)
+    for path, (_, entry) in indexed(state_folder()).items():
         session = entry.get("id") if "id" in entry else os.path.basename(path)[:-len(".jsonl")]
         title = text(entry.get("custom")) or text(entry.get("ai")) or text(entry.get("prompt"))
         if isinstance(session, str) and title and not entry.get("helper"):
             found[session] = title
-    for session, entry in statefile.read(os.path.join(state, *NAMES)).items():
+    for session, entry in statefile.read(os.path.join(home, ".local", "state", *NAMES)).items():
         if isinstance(entry, dict) and not entry.get("given") and text(entry.get("name")):
             found[session] = text(entry["name"])
     return found
@@ -487,8 +484,7 @@ def windows(inside, span, told, read, account, named, now):
     return found
 
 
-def report(state, home, period, account=None, folder=None, now=None, agents=None, table=None, theme=None,
-           chats=None):
+def report(state, home, period, account=None, folder=None, now=None, agents=None, table=None, theme=None):
     """Usage's report for PERIOD at NOW, ACCOUNT's and FOLDER's alone: the summary, each day by model, the months and
     budgets, projects, chats, models, words; a window's blocks (windows()). AGENTS: their plans; THEME: (card, text),
     the colors. ValueError for another period or what is no account's key."""
@@ -497,7 +493,7 @@ def report(state, home, period, account=None, folder=None, now=None, agents=None
     budgets, window = budget(state), span["id"] in WINDOWS
     months = [] if window else months_of(rows, told, budgets, now)
     days, legend, top = daily(inside, span)
-    named, by_chat = titles(home, chats), grouped(inside, lambda row: (row["agent"], row["session"]))
+    named, by_chat = titles(home), grouped(inside, lambda row: (row["agent"], row["session"]))
     found = [chat(key, mine, sums, named) for key, mine, sums in most_first(by_chat)]
     as_of = time.strptime(table["as_of"], "%Y-%m-%d")
     as_of = f"{MONTHS[as_of.tm_mon - 1][:3]} {as_of.tm_mday}, {as_of.tm_year}"
@@ -549,12 +545,12 @@ def notices(state, home, now=None, agents=None, table=None):
     return [one for one in found if one]
 
 
-def csv(state, home, period, account=None, folder=None, now=None, agents=None, table=None, chats=None):
+def csv(state, home, period, account=None, folder=None, now=None, agents=None, table=None):
     """PERIOD's usage as CSV (HEAD's columns): a row for each day, account, model and conversation, its tokens by
     kind, its cost in dollars (empty with no price) and whether that is value or spent. A title that would start a
     formula in a spreadsheet is written after an apostrophe."""
     _, _, told, _, _, _, inside = gathered(state, home, period, account, folder, now, agents, table, None)
-    named, out = titles(home, chats), io.StringIO()
+    named, out = titles(home), io.StringIO()
     lines = writer(out)
     lines.writerow(HEAD)
     found = []
