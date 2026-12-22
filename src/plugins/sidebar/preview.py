@@ -29,6 +29,8 @@ AT_LINE = ("micro", "nano", "vim", "vi", "nvim")    # the editors that open at a
 # line the file, its line and column and those keys; nano's help lines, which name other keys, hidden (pico's too)
 OPTIONS = {"micro": ["-basename", "true", "-statusformatl", " $(filename) $(modified)Ln $(line), Col $(col)",
                      "-statusformatr", "  Cmd+S Save  Cmd+F Find  Cmd+Z Undo  Cmd+W Close "], "nano": ["-x"]}
+# micro's settings that break a long line, at a space: it has no way sideways but its cursor's
+WRAP = ("softwrap", "wordwrap")
 # Esc in micro, as a preview's: a selection off, else the tab closed (micro asks first where a change is unsaved)
 MICRO_ESC = "Deselect|Quit"
 READY = 1.5                   # seconds a new tab's sidebar may take to start before the tab is shown all the same
@@ -66,8 +68,8 @@ class Herdr:
 
 def editor(line=None, env=os.environ, which=shutil.which, mac=sys.platform == "darwin"):
     """The user's editor's argv, at LINE where it takes +N: $VISUAL, else $EDITOR (its words split as a shell would:
-    code -w), else the first of micro, nano and vim found (micro with micro_config()'s folder), on a MAC with its
-    OPTIONS before +N; None without one."""
+    code -w), else the first of micro, nano and vim found (micro with micro_config()'s folder and micro_wrap()'s
+    words), on a MAC with its OPTIONS before +N; None without one."""
     named = env.get("VISUAL") or env.get("EDITOR")
     try:
         argv = shlex.split(named, posix=os.name != "nt") if named else []
@@ -78,19 +80,43 @@ def editor(line=None, env=os.environ, which=shutil.which, mac=sys.platform == "d
     program = os.path.basename(argv[0] if argv else "").lower()
     at = [f"+{line}"] if line and program in AT_LINE else []
     folder = micro_config(env) if program == "micro" else None
-    return argv + (["-config-dir", folder] if folder else []) + (OPTIONS.get(program, []) if mac else []) + at \
+    wrap = micro_wrap(env) if program == "micro" else []
+    return argv + (["-config-dir", folder] if folder else []) + wrap + (OPTIONS.get(program, []) if mac else []) + at \
         if argv else None
+
+
+def micro_own(env):
+    """The user's own config folder of micro; None where ENV has no HOME."""
+    home = env.get("HOME")
+    return home and (env.get("MICRO_CONFIG_HOME")
+                     or os.path.join(env.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"), "micro"))
+
+
+def micro_wrap(env):
+    """micro's words for WRAP, on its command line alone, but for what the user's own settings say; none where those
+    cannot be read or ENV has no HOME."""
+    own = micro_own(env)
+    if not own:
+        return []
+    try:
+        with open(os.path.join(own, "settings.json"), encoding="utf-8") as f:
+            settings = json.load(f)
+    except FileNotFoundError:
+        settings = {}
+    except (OSError, ValueError):
+        return []
+    if not isinstance(settings, dict):
+        return []
+    return [word for name in WRAP if name not in settings for word in (f"-{name}", "true")]
 
 
 def micro_config(env=os.environ):
     """A config folder for micro that is the user's own, each of its entries linked in, but for its bindings: theirs
     with Esc as MICRO_ESC; None (micro as it is) where they bound Esc, their bindings cannot be read or ENV has no
     HOME."""
-    home = env.get("HOME")
-    if not home:
+    own = micro_own(env)
+    if not own:
         return None
-    own = env.get("MICRO_CONFIG_HOME") or os.path.join(env.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"),
-                                                      "micro")
     try:
         with open(os.path.join(own, "bindings.json"), encoding="utf-8") as f:
             bindings = json.load(f)
@@ -100,7 +126,8 @@ def micro_config(env=os.environ):
         return None
     if not isinstance(bindings, dict) or "Esc" in bindings:
         return None
-    folder = os.path.join(env.get("XDG_STATE_HOME") or os.path.join(home, ".local", "state"), "herdr-fold", "micro")
+    folder = os.path.join(env.get("XDG_STATE_HOME") or os.path.join(env["HOME"], ".local", "state"), "herdr-fold",
+                          "micro")
     try:
         for name in ("buffers", "backups"):            # its history and backups in their own folder, not this one
             os.makedirs(os.path.join(own, name), exist_ok=True)

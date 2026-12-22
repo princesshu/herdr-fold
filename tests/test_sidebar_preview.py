@@ -55,6 +55,7 @@ esac
 
 
 SPEC = {"title": "a.py", "line": 3, "file": "/repo/a.py", "pipeline": []}
+WRAPPED = ["-softwrap", "true", "-wordwrap", "true"]            # micro's words that break a long line
 
 
 def setUpModule():
@@ -212,7 +213,7 @@ class Commands(unittest.TestCase):
             f.write('{"Ctrl-q": "Quit"}')
         argv = preview.editor(None, {"HOME": home}, tools("micro"), mac=False)
         folder = os.path.join(home, ".local", "state", "herdr-fold", "micro")
-        self.assertEqual(argv, ["/opt/bin/micro", "-config-dir", folder])
+        self.assertEqual(argv, ["/opt/bin/micro", "-config-dir", folder, *WRAPPED])
         with open(os.path.join(folder, "bindings.json")) as f:
             self.assertEqual(json.load(f), {"Ctrl-q": "Quit", "Esc": "Deselect|Quit"})
         for name in ("settings.json", "plug", "buffers", "backups"):        # their history and backups stay theirs
@@ -221,12 +222,25 @@ class Commands(unittest.TestCase):
         preview.editor(None, {"HOME": home}, tools("micro"), mac=False)    # made again as their folder is now
         self.assertFalse(os.path.lexists(os.path.join(folder, "settings.json")))
         with open(os.path.join(own, "bindings.json"), "w") as f:
-            f.write('{"Esc": "Escape"}')                                    # their own Esc: micro as it is
-        self.assertEqual(preview.editor(None, {"HOME": home}, tools("micro"), mac=False), ["/opt/bin/micro"])
+            f.write('{"Esc": "Escape"}')                                    # their own Esc: their folder as it is
+        self.assertEqual(preview.editor(None, {"HOME": home}, tools("micro"), mac=False), ["/opt/bin/micro", *WRAPPED])
         with open(os.path.join(own, "bindings.json"), "w") as f:
-            f.write("{not json")                                            # unreadable: micro as it is
-        self.assertEqual(preview.editor(None, {"HOME": home}, tools("micro"), mac=False), ["/opt/bin/micro"])
+            f.write("{not json")                                            # unreadable: the same
+        self.assertEqual(preview.editor(None, {"HOME": home}, tools("micro"), mac=False), ["/opt/bin/micro", *WRAPPED])
         self.assertEqual(preview.editor(None, {"HOME": home, "EDITOR": "vim"}, tools("micro"), mac=False), ["vim"])
+
+    def test_micro_breaks_a_long_line_unless_the_users_settings_say(self):
+        # it has no way sideways but its cursor's, so a line past the tab's edge could not be read by the wheel
+        home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, home)
+        os.makedirs(os.path.join(home, ".config", "micro"))
+        for settings, words in ((None, WRAPPED), ('{"tabsize": 2}', WRAPPED), ('{"softwrap": false}', WRAPPED[2:]),
+                                ('{"softwrap": true, "wordwrap": false}', []), ("{not json", []), ("[]", [])):
+            if settings:
+                with open(os.path.join(home, ".config", "micro", "settings.json"), "w") as f:
+                    f.write(settings)
+            argv = preview.editor(7, {"HOME": home}, tools("micro"), mac=False)
+            self.assertEqual((argv[3:-1], argv[-1]), (words, "+7"), settings)
 
     def test_on_a_mac_micros_status_line_says_the_file_and_the_tabs_keys(self):
         # the Cmd keys cmd_keys.py gives micro, on its command line alone (never its settings), before +N: its flags

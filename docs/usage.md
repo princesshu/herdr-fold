@@ -364,7 +364,8 @@ the first of micro, nano and vim found, at the line asked where the editor takes
 (never a second editor on one file). There the Cmd keys are the editor's own, as in VS Code: Cmd + S saves, Cmd + F
 finds (never the chat search), Cmd + Z and Cmd + Shift + Z undo and redo, Cmd + A, C, X and V select all, copy, cut and
 paste, and Cmd + W quits the editor, never the tab under it ([each editor's keys](keybindings.md#the-editor-tab)); in
-vim only the paste works. micro's bottom line names the file, a + while it is unsaved, the line and column, and those
+vim only the paste works. A line longer than the tab is broken in micro, at a space (your own `softwrap` and `wordwrap`
+in its `settings.json` win). micro's bottom line names the file, a + while it is unsaved, the line and column, and those
 keys; nano's help lines, of other keys, are hidden. When the editor quits, the tab closes and Files, Changes and the
 preview show the file as saved. A desktop editor without `-w` opens its own window: the sidebar says so. A page or an
 SVG stays in the preview, drawn, and `e` (Edit in its status row) opens the same editor tab; once saved, the picture is

@@ -6,6 +6,11 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The TUI: a line longer than the editor's tab can be read. micro, which has no way sideways but its cursor's, breaks it
+  at a space; your own `softwrap` and `wordwrap` in its `settings.json` win.
+
 ## [0.8.1] - 2026-12-22
 
 The whole environment `herdr-fold 0.8.1` and its plugins `herdr-fold.sidebar 0.8.1`, `herdr-fold.sessions-view 0.8.1`
