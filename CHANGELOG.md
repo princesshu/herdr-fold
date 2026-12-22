@@ -15,7 +15,8 @@ and `herdr-fold.spaces 0.8.1`, with herdr-fold's mod for herdr's desktop app.
 
 - `./machines.sh login`, and Log in again… in a machine's properties in both clients: after a move to a new Mac the
   machines that do not take its key (`!auth` in herdr) take it again. A key's passphrase is asked for once and kept in
-  the keychain, a missing key made, the public half put on each machine by your password there; herdr then reconnects.
+  the keychain, a missing key made, the public half put on each machine by your password there, once the machine showed
+  the host key the list has; herdr then reconnects.
 
 ### Changed
 

@@ -289,8 +289,6 @@ machines.disconnect_failed = %s could not be disconnected in herdr — later: he
 machines.off_the_list = %s is off the machine list
 machines.update_on = %s's system updates, by its own command (sudo asks for its password here)
 machines.login_all = Every machine that answers takes this computer's key.
-machines.login_make_key = This computer has no SSH key. Make one?
-machines.login_made_key = SSH key made: ~/.ssh/id_ed25519
 machines.login_no_key = No key to put on them.
 machines.login_passphrase = The key %s has a passphrase this computer does not know. Type it once, the keychain \
   keeps it.

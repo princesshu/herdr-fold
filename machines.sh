@@ -664,18 +664,20 @@ cmd_manual() {
   done
 }
 
-# through_key NAME JUMP USER ADDRESS [PORT] — the ED25519 key the machine at ADDRESS shows through JUMP (a target),
-# "ssh-ed25519 AAAA…", read end to end into a known_hosts file of its own under herdr-fold.NAME, which then goes; no
-# login (the none method alone) and nothing trusted
-through_key() {
-  local tmp; tmp=$(mktemp -d)
-  ssh -o "ProxyJump=$2" -o "HostKeyAlias=herdr-fold.$1" -o "UserKnownHostsFile=$tmp/known_hosts" \
+# shown_key NAME SSH_ARG… — the ED25519 key the machine SSH_ARG… reaches shows, "ssh-ed25519 AAAA…", read into a
+# known_hosts file of its own under herdr-fold.NAME, which then goes; no login (the none method alone), nothing trusted
+shown_key() {
+  local name=$1 tmp; shift; tmp=$(mktemp -d)
+  ssh -o "HostKeyAlias=herdr-fold.$name" -o "UserKnownHostsFile=$tmp/known_hosts" \
     -o GlobalKnownHostsFile=/dev/null -o StrictHostKeyChecking=accept-new -o HashKnownHosts=no -o CheckHostIP=no \
     -o HostKeyAlgorithms=ssh-ed25519 -o PreferredAuthentications=none -o BatchMode=yes -o ConnectTimeout=10 \
-    -o ClearAllForwardings=yes -o ForwardAgent=no ${5:+-p "$5"} -l "$3" -- "$4" exit </dev/null >/dev/null 2>&1
-  awk -v h="herdr-fold.$1" '$1 == h && $2 == "ssh-ed25519" { print $2, $3; exit }' "$tmp/known_hosts" 2>/dev/null
+    -o ClearAllForwardings=yes -o ForwardAgent=no "$@" exit </dev/null >/dev/null 2>&1
+  awk -v h="herdr-fold.$name" '$1 == h && $2 == "ssh-ed25519" { print $2, $3; exit }' "$tmp/known_hosts" 2>/dev/null
   rm -rf "$tmp"
 }
+
+# through_key NAME JUMP USER ADDRESS [PORT] — shown_key's of the machine at ADDRESS through JUMP (a target), end to end
+through_key() { shown_key "$1" -o "ProxyJump=$2" ${5:+-p "$5"} -l "$3" -- "$4"; }
 
 # through_ssh JUMP NAME USER ADDRESS PORT COMMAND… — herdr-fold's own ssh (nothing forwarded) to the machine at
 # ADDRESS through JUMP, its key the one trusted under herdr-fold.NAME, before it is on the list
@@ -1207,8 +1209,7 @@ cmd_remove() {
   esac
 }
 
-# own_key — LOGIN_KEY: this Mac's private key, the half beside public_key_file's; without one, one made on a yes
-# (ssh-keygen asks for its passphrase itself), with no name of this Mac's in it
+# own_key — LOGIN_KEY: this Mac's private key, the half beside public_key_file's; without one, new_ssh_key's
 own_key() {
   local pub key=$HOME/.ssh/id_ed25519
   if pub=$(public_key_file); then LOGIN_KEY=${pub%.pub}; return 0; fi
@@ -1217,9 +1218,7 @@ own_key() {
     ssh-keygen -y -f "$key" > "$key.pub" && return 0
     rm -f "$key.pub"; return 1
   fi
-  interactive && ask "$(t machines.login_make_key)" y || return 1
-  mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
-  ssh-keygen -q -t ed25519 -C '' -f "$key" && ok "$(t machines.login_made_key)"
+  interactive && new_ssh_key
 }
 
 # key_open — whether ssh can use LOGIN_KEY unasked: it has no passphrase, or the agent holds it; else it is asked for
@@ -1235,18 +1234,54 @@ key_open() {
   grep -qi '^[[:space:]]*UseKeychain[[:space:]=]*yes' "$HOME/.ssh/config" 2>/dev/null || note "$(t machines.login_keep)"
 }
 
-# take_key NAME TARGET OS — machine NAME takes LOGIN_KEY: already, or its public half put there by the password it asks
-# for; where no password gets in, the line to add and where
+# known_as TARGET — the name ssh looks TARGET's host key up by: its Host's HostKeyAlias, else its address, its port too
+known_as() {
+  ssh -G -- "$1" 2>/dev/null | awk '$1 == "hostkeyalias" && $2 != "none" { alias = $2 } $1 == "hostname" { host = $2 }
+    $1 == "port" { port = $2 }
+    END { if (alias) print alias; else if (port == "" || port == 22) print host; else print "[" host "]:" port }'
+}
+
+BOUND=()         # ssh's options to the machine own_machine told: that key alone, nothing forwarded
+# own_machine NAME TARGET FILE — whether machine NAME itself answers at TARGET, told before a password goes there: the
+# key it shows is the list's; one the list has none for is the one ~/.ssh/known_hosts trusts, else asked about, Enter
+# alone a no. Its key then trusted there, as herdr wants it, and alone in FILE, which BOUND has ssh go by
+own_machine() {
+  local name=$1 target=$2 key print listed host trusted
+  listed=$(machines "$name" | cut -d'|' -f4); host=$(known_as "$target")
+  key=$(LOADING_PLAIN=1 loading "$(t machines.checking_key "$name")" shown_key "$name" -- "$target")
+  if [ -z "$key" ] || [ -z "$host" ]; then warn "$(t machines.hostkey_unreadable "$name")"; return 1; fi
+  print=$(fingerprint_of "$host $key")
+  trusted=$(ssh-keygen -F "$host" 2>/dev/null | awk '!/^#/ && $2 == "ssh-ed25519" { print $2, $3; exit }')
+  if [ "${listed:-$print}" != "$print" ] || [ "${trusted:-$key}" != "$key" ]; then
+    warn "$(t machines.why_host_key "$name")"; return 1
+  fi
+  if [ -z "$listed$trusted" ]; then
+    note "$print"                                          # the fingerprint (data)
+    ask "$(t machines.hostkey_ask "$name")" n || return 1
+  fi
+  if [ -z "$trusted" ]; then
+    mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+    printf '%s %s\n' "$host" "$key" >> "$HOME/.ssh/known_hosts" && record_outside "known-host $host"
+  fi
+  printf 'herdr-fold.%s %s\n' "$name" "$key" > "$3"
+  BOUND=(-o "HostKeyAlias=herdr-fold.$name" -o "UserKnownHostsFile=$3" -o GlobalKnownHostsFile=/dev/null
+    -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 -o CheckHostIP=no -o ForwardAgent=no
+    -o ClearAllForwardings=yes)
+}
+
+# take_key NAME TARGET OS — machine NAME (own_machine's BOUND) takes LOGIN_KEY: already, or its public half put there by
+# the password it asks for; where no password gets in, the line to add and where
 take_key() {
-  ssh_ok "$2" && return 0                                  # the key made or opened was all it needed
+  local words
+  words=$(ssh "${BOUND[@]}" "${SSH_OPTS[@]}" -- "$2" exit 2>&1 >/dev/null </dev/null) && return 0      # made or opened
   if [ "$3" = windows ]; then warn "$(t machines.login_windows "$1")"
   else
-    case $(ssh_says "$2") in
+    case $words in
       *"(publickey)"*) warn "$(t machines.login_keys_only "$1" "$1")" ;;
       *)
         interactive && ask "$(t machines.login_put "$1")" y || return 1
-        ssh-copy-id -i "$LOGIN_KEY.pub" -- "$2" >/dev/null 2>&1          # ssh asks for the password on the terminal
-        ssh_ok "$2" && return 0
+        ssh-copy-id -i "$LOGIN_KEY.pub" "${BOUND[@]}" -- "$2" >/dev/null 2>&1      # ssh asks for it on the terminal
+        ssh "${BOUND[@]}" "${SSH_OPTS[@]}" -- "$2" exit </dev/null >/dev/null 2>&1 && return 0
         warn "$(t machines.login_not_put "$1")"; return 1 ;;
     esac
   fi
@@ -1257,7 +1292,7 @@ take_key() {
 # login [machine…]: each machine that does not take this Mac's key (a new Mac in the old one's place, say) takes it
 # again, and herdr connects to it again; one away for another reason says why, as status does
 cmd_login() {
-  local line=() name= target= os= any= keyless= refused=() one id failed=0
+  local line=() name= target= os= any= keyless= refused=() one id tmp failed=0
   while IFS='|' read -r -a line <&3; do
     [ "${line[0]}" = more ] || why_line flush
     case ${line[0]} in
@@ -1276,14 +1311,18 @@ cmd_login() {
   [ ${#refused[@]} -gt 0 ] || { ok "$(t machines.login_all)"; return 0; }
   own_key || { warn "$(t machines.login_no_key)"; return 1; }
   key_open || { warn "$(t machines.login_locked)"; return 1; }
+  tmp=$(mktemp -d)
   for one in "${refused[@]}"; do
     IFS='|' read -r name target os <<< "$one"
-    if ! take_key "$name" "$target" "$os"; then failed=1; continue; fi
+    if ! own_machine "$name" "$target" "$tmp/known_hosts" || ! take_key "$name" "$target" "$os"; then
+      failed=1; continue
+    fi
     ok "$(t machines.login_in "$name")"
     of_parts tui $(installed_parts) && id=$(machine_field "$name" id) && [ -n "$id" ] || continue
     herdr machine reconnect "$id" </dev/null >/dev/null 2>&1 && ok "$(t machines.connected)" \
       || warn "$(t machines.connect_failed)"
   done
+  rm -rf "$tmp"
   return $failed
 }
 

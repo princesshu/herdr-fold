@@ -7,26 +7,46 @@ import subprocess
 import tempfile
 import unittest
 
-from support import catalog_text, copy_package, run_in_terminal, stubs
+from support import catalog_text, copy_package, host_key, run_in_terminal, stubs
 
 AT = "@"
-LISTED = f"studio | root{AT}192.0.2.10 | linux\nharbor-web | root{AT}192.0.2.11 | linux\n"
-# a machine in ~/refusing (its address, then what it lets in) refuses until its address is in ~/taken, where the fake
+STUDIO, HARBOR, OTHER = map(host_key, ("FakeHostKeyOfStudio", "FakeHostKeyOfHarbor", "FakeHostKeyOfSomeone"))
+LISTED = (f"studio | root{AT}192.0.2.10 | linux | {STUDIO[1]}\n"
+          f"harbor-web | root{AT}192.0.2.11 | linux | {HARBOR[1]}\n")
+# a machine shows its key of ~/keys (no login asked, ~/shown's where that has one), refused where ssh knows another;
+# one in ~/refusing (its address, then what it lets in) refuses until its address is in ~/taken, where the fake
 # ssh-copy-id puts it (not a machine in ~/stubborn), or while the key is locked and ~/agent does not hold it
 SSH = r"""#!/bin/bash
+alias= known= none= strict= given=
 while [ $# -gt 0 ]; do
-  case "$1" in -G) exit 0 ;; -o|-p|-l) shift 2 ;; --) shift; break ;; -*) shift ;; *) break ;; esac
+  case "$1" in
+    -G) given=1; shift ;;
+    -o) case "$2" in
+          HostKeyAlias=*) alias=${alias:-${2#*=}} ;;
+          UserKnownHostsFile=*) known=${known:-${2#*=}}; known=${known%% *} ;;
+          StrictHostKeyChecking=*) strict=${strict:-${2#*=}} ;;
+          PreferredAuthentications=none) none=1 ;;
+        esac; shift 2 ;;
+    -p|-l) shift 2 ;; --) shift; break ;; -*) shift ;; *) break ;;
+  esac
 done
-target=$1
-at=${target#*@}
+target=$1 at=${1#*@}
+[ -z "$given" ] || { printf 'hostname %s\nport 22\n' "$at"; exit 0; }
+if grep -qxF "$at" "$HOME/off" 2>/dev/null; then
+  echo "ssh: connect to host $at port 22: Operation timed out" >&2; exit 255
+fi
+key=$(sed -n "s/^$at //p" "$HOME/keys")
+[ -z "$none" ] || [ ! -f "$HOME/shown" ] || key=$(sed -n "s/^$at //p" "$HOME/shown")
+if [ -n "$known" ] && [ "$strict" = yes ]; then
+  grep -qxF "$alias $key" "$known" || { echo "Host key verification failed." >&2; exit 255; }
+elif [ -n "$known" ]; then printf '%s %s\n' "${alias:-$at}" "$key" >> "$known"
+fi
+[ -z "$none" ] || { echo "$target: Permission denied (publickey,password)." >&2; exit 255; }
 if grep -q "^$at " "$HOME/refusing" 2>/dev/null && ! grep -qxF "$at" "$HOME/taken" 2>/dev/null; then
   echo "$target: Permission denied ($(sed -n "s/^$at //p" "$HOME/refusing"))." >&2; exit 255
 fi
 if [ -f "$HOME/locked" ] && [ ! -f "$HOME/agent" ]; then
   echo "$target: Permission denied (publickey,password)." >&2; exit 255
-fi
-if grep -qxF "$at" "$HOME/off" 2>/dev/null; then
-  echo "ssh: connect to host $at port 22: Operation timed out" >&2; exit 255
 fi
 exit 0
 """
@@ -58,14 +78,15 @@ class Login(unittest.TestCase):
         os.makedirs(os.path.join(self.home, ".ssh"))
         os.makedirs(os.path.join(self.home, ".config", "herdr-fold"))
         self.write(".config/herdr-fold/machines.txt", LISTED)
+        self.write("keys", f"192.0.2.10 {STUDIO[0]}\n192.0.2.11 {HARBOR[0]}\n")
         self.write("herdr.json", json.dumps([{"label": "studio", "id": "m1", "target": f"root{AT}192.0.2.10"},
                                              {"label": "harbor-web", "id": "m2", "target": f"root{AT}192.0.2.11"}]))
         self.pkg = copy_package(os.path.join(self.tmp, "pkg"))
         fakes = stubs(os.path.join(self.tmp, "stubs"), {
             "ssh": SSH, "ssh-copy-id": COPY_ID, "herdr": HERDR, "tailscale": "#!/bin/sh\nexit 1\n",
-            "netbird": "#!/bin/sh\nexit 1\n", "agent-add": SSH_ADD})
+            "netbird": "#!/bin/sh\nexit 1\n", "ssh-add": SSH_ADD})
         self.env = {"HOME": self.home, "PATH": f"{fakes}:/usr/bin:/bin:/usr/sbin:/sbin", "TERM": "dumb",
-                    "HERDR_FOLD_SSH_ADD": os.path.join(fakes, "agent-add"), "PYTHONDONTWRITEBYTECODE": "1"}
+                    "HERDR_FOLD_SSH_ADD": os.path.join(fakes, "ssh-add"), "PYTHONDONTWRITEBYTECODE": "1"}
 
     def write(self, rel, text):
         with open(os.path.join(self.home, rel), "w") as f:
@@ -98,8 +119,9 @@ class Login(unittest.TestCase):
         self.assertIn(self.says("machines.why_login", "studio"), shown)
         self.assertIn(self.says("machines.login_put", "studio"), shown)
         self.assertIn(self.says("machines.login_in", "studio"), shown)
-        self.assertEqual(self.calls("ssh-copy-id"), [
-            f"ssh-copy-id -i {self.home}/.ssh/id_ed25519.pub -- root{AT}192.0.2.10"])     # harbor-web takes it already
+        copied, = self.calls("ssh-copy-id")                                           # harbor-web takes it already
+        self.assertTrue(copied.startswith(f"ssh-copy-id -i {self.home}/.ssh/id_ed25519.pub -o "), copied)
+        self.assertTrue(copied.endswith(f" -- root{AT}192.0.2.10"), copied)
         self.assertEqual(self.calls("herdr machine reconnect"), ["herdr machine reconnect m1"])
 
     def test_no_leaves_a_machine_as_it_is(self):
@@ -130,10 +152,9 @@ class Login(unittest.TestCase):
 
     def test_a_mac_without_a_key_makes_one_that_names_nobody(self):
         self.write("refusing", "192.0.2.10 publickey,password\n192.0.2.11 publickey,password\n")
-        shown = self.login()
-        self.assertIn(self.says("machines.login_made_key"), shown)
+        self.assertIn(self.says("install.ssh_key_ask"), self.login())
         with open(os.path.join(self.home, ".ssh", "id_ed25519.pub")) as f:
-            self.assertEqual(len(f.read().split()), 2)               # its kind and the key, no name of this Mac's
+            self.assertEqual(f.read().split()[2:], ["herdr-fold"])       # no name of the account's or this Mac's
         self.assertEqual(len(self.calls("ssh-copy-id")), 2)
 
     def test_a_machine_that_lets_keys_alone_in_gets_the_line_to_add(self):
@@ -144,6 +165,38 @@ class Login(unittest.TestCase):
         with open(os.path.join(self.home, ".ssh", "id_ed25519.pub")) as f:
             self.assertIn(f.read().split()[1], shown.replace(" ", ""))
         self.assertEqual(self.calls("ssh-copy-id"), [])
+
+    def test_the_password_goes_only_to_the_machine_the_list_knows_and_forwards_nothing(self):
+        self.key()
+        self.write("refusing", "192.0.2.10 publickey,password\n")
+        self.login("studio")
+        copied, = self.calls("ssh-copy-id")
+        for option in ("StrictHostKeyChecking=yes", "HostKeyAlias=herdr-fold.studio", "GlobalKnownHostsFile=/dev/null",
+                       "ForwardAgent=no", "ClearAllForwardings=yes"):
+            self.assertIn(f"-o {option} ", copied)
+        with open(os.path.join(self.home, ".ssh", "known_hosts")) as f:        # where herdr's own strict ssh looks
+            self.assertEqual(f.read(), f"192.0.2.10 {STUDIO[0]}\n")
+
+    def test_another_machine_answering_in_its_place_gets_no_password_and_no_trust(self):
+        self.key()
+        self.write("refusing", "192.0.2.10 publickey,password\n")
+        self.write("shown", f"192.0.2.10 {OTHER[0]}\n")
+        shown = self.login("studio")
+        self.assertIn(self.says("machines.why_host_key", "studio"), shown)
+        self.assertNotIn(self.says("machines.login_put", "studio"), shown)
+        self.assertEqual((self.calls("ssh-copy-id"), self.calls("herdr machine reconnect")), ([], []))
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".ssh", "known_hosts")))
+
+    def test_a_machine_listed_without_its_key_is_asked_about_by_its_fingerprint_enter_alone_a_no(self):
+        self.key()
+        self.write(".config/herdr-fold/machines.txt", f"studio | root{AT}192.0.2.10 | linux\n")
+        self.write("refusing", "192.0.2.10 publickey,password\n")
+        shown = self.login()
+        self.assertIn(self.says("machines.hostkey_ask", "studio"), shown)
+        self.assertIn(STUDIO[1], shown.replace(" ", ""))
+        self.assertEqual(self.calls("ssh-copy-id"), [])
+        self.login(answers=lambda line: "y")
+        self.assertEqual(len(self.calls("ssh-copy-id")), 1)
 
     def test_a_windows_machine_is_told_where_the_line_goes(self):
         self.key()

@@ -306,11 +306,15 @@ again…** in the machine's properties (the TUI's Machines view, the app's Machi
 - **The key came along, locked.** A key with a passphrase needs it once more, as the new keychain may not know it: it is
   asked for once and the keychain keeps it (`ssh-add --apple-use-keychain`). Nothing changes on the machines. Where
   `~/.ssh/config` does not say so yet, a line names the two settings that load it after a restart.
-- **There is no key.** `This computer has no SSH key. Make one?` (Enter: yes): ED25519, `ssh-keygen` asks for its
-  passphrase, and there is no name in it.
+- **There is no key.** `Create an SSH key for this Mac?` (Enter: yes), the installer's own question: ED25519,
+  `ssh-keygen` asks for its passphrase, and it names neither you nor the Mac.
 - **The machine does not know the key.** `Put this computer's public key on studio? It asks for your password there
   once.` (Enter: yes), each machine asked about (`ssh-copy-id`). A machine that lets keys alone in, and a Windows one,
   gets the line to add and where: do it from a computer that still gets in, then run it again.
+
+Before a password goes anywhere, the machine's own key is read with no login and compared with the list's fingerprint:
+another machine answering in its place gets neither your password nor this Mac's trust. One the list has no key of is
+asked about by its fingerprint first (Enter: no). That login goes by this one key and forwards nothing.
 
 Then herdr connects to each again (`herdr machine reconnect`). A machine away for another reason says why, as above.
 

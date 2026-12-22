@@ -178,15 +178,21 @@ record_outside() {
   local file="$HOME/.local/state/herdr-fold/outside.txt"
   mkdir -p "$(dirname "$file")" && { grep -qxF "$1" "$file" 2>/dev/null || printf '%s\n' "$1" >> "$file"; }
 }
-# make_ssh_key — a new ED25519 key, after a question; its comment is herdr-fold's name, not user@host: the public key
+# new_ssh_key — a new ED25519 key, after a question; its comment is herdr-fold's name, not user@host: the public key
 # goes into every machine's authorized_keys and shows on screen, and those would name the account and the Mac
-make_ssh_key() {
-  ask "$(t install.ssh_key_ask)" y || return 0
+new_ssh_key() {
+  ask "$(t install.ssh_key_ask)" y || return 1
   mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
-  ssh-keygen -t ed25519 -f "$HOME/.ssh/id_ed25519" -C herdr-fold </dev/tty || return 0
+  ssh-keygen -t ed25519 -f "$HOME/.ssh/id_ed25519" -C herdr-fold </dev/tty || return 1
   record_outside ssh-key
   ssh_config_block
   ssh-add --apple-use-keychain "$HOME/.ssh/id_ed25519" </dev/tty 2>/dev/null
+  return 0
+}
+
+# make_ssh_key — new_ssh_key's, and how each machine takes it
+make_ssh_key() {
+  new_ssh_key || return 0
   echo "  $(t install.ssh_key_authorize)"
   note "$(t install.ssh_key_unix)"
   note "$(t install.ssh_key_windows_admin 'C:\ProgramData\ssh\administrators_authorized_keys')"
