@@ -6,10 +6,20 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-22
+
+The whole environment `herdr-fold 0.8.4` and its plugins `herdr-fold.sidebar 0.8.4`, `herdr-fold.sessions-view 0.8.4`
+and `herdr-fold.spaces 0.8.4`, with herdr-fold's mod for herdr's desktop app.
+
 ### Changed
 
-- The theme preview draws the sidebar's file icons in their type's color, as the TUI does since 0.8.3; the pictures of
-  the sidebar, the preview tab and the themes are taken again.
+- The theme preview draws the sidebar's file icons in their type's color, as the TUI does since 0.8.3; the TUI's
+  pictures are taken again.
+
+### Fixed
+
+- Opus 5.6 and Sonnet 5.6: the Agent view tells their context window (`starts at 15.9k of 1M`), an effort saved for
+  `opus` goes under Opus 5.6, where Claude reads it, and the Herdr app's model list offers both in place of 5.5.
 
 ## [0.8.3] - 2026-12-22
 
@@ -937,7 +947,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.8.3...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.8.4...HEAD
+[0.8.4]: https://github.com/princesshu/herdr-fold/releases/tag/v0.8.4
 [0.8.3]: https://github.com/princesshu/herdr-fold/releases/tag/v0.8.3
 [0.8.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.8.2
 [0.8.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.8.1
