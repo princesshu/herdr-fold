@@ -171,27 +171,26 @@ the field narrows; under 160, the mark alone, an icon button whose tip says the 
 
 ### Command palette
 
-herdr-fold's own, opened onto the title row's field as commands.html's Nyitva draws it: 600 wide on the window's centre
-(the window less 8 at each side when narrower), 8 under its top, the nearest the app lets a popup come (Nyitva draws it
-at the top), so its field, 25 high and 5 inside, lies over the title row's 8 lower than drawn, the field becoming it:
-the mark where the field's is, `Type a command…` in the space's name's place and Esc in the key's (`dim`, 11), a
-hairline round it in the inputs' color (`input`), rounded 6, 4 inside the palette's edge. Under it a hairline across the
-palette, then the panels' list form (the chat bar's, `menus.js`: the popover's surface, a hairline round it, rounded 10,
-lifted; a part's name 11, medium, dim, 8 over it and 4 under; a row 32, 12 in, rounded 6, 2 apart, the keys' row on the
-hover fill, the pointer moving it), 384 high at most and scrolled past it, the keys' row kept in view. The rows are the
-app's commands as the app's palette names and groups them (Tab, Pane, Space, Layout, Terminal, Agent, Window, App; the
-window's own off macOS, a layout each to switch to, a command it has no name for titled from its own), each with its key
-at its end as it works in the layout (the layout's own binding, else a global one the layout leaves, else a terminal's);
-after the app's groups herdr-fold's own commands in one more, `herdr-fold` (`PALETTE_OWNED`: Settings…, Files, Search,
-Changes, Issues on GitHub only, Agent, Chats, New chat as + names it, Styleguide, Mark agent unread, Commit and push,
-Write commit message; not the palette itself, nor Commit, whose message is typed in Changes, nor Sync, Changes' own),
-rows as the rest. A key is a cap for each part (`keyCap`, 16 high on the row's line, 4 apart, in the text's color on the
-keys' row; ⌘ ⇧ ⌥ ⌃ and ↩ ← on macOS, words elsewhere). The first row is lit. Typed, the rows are found as the / menu
-finds its own (`slashRank`: a title or command that starts so, then a word of either, then either holding it, then the
-words it is known by besides), in one list with no part's name, the best first and lit, each with its group as a muted
-tag at its end; nothing found, `No command matches` in the first row's place. Enter runs the lit row, ↑ ↓ move it, Esc,
-a press beside it or the key again closes it; a command that needs a name asks for it, as the app's does. There is one
-palette: in the layout the app's palette key opens this one.
+herdr-fold's own, opened onto the title row's field: 600 wide on the window's centre (the window less 8 at each side
+when narrower), 8 under its top, the nearest the app lets a popup come, so its field, 25 high and 5 inside, lies over
+the title row's, 8 lower, the field becoming it: the mark where the field's is, `Type a command…` in the space's name's
+place and Esc in the key's (`dim`, 11), a hairline round it in the inputs' color (`input`), rounded 6, 4 inside the
+palette's edge. Under it a hairline across the palette, then the panels' list form (the chat bar's, `menus.js`: the
+popover's surface, a hairline round it, rounded 10, lifted; a part's name 11, medium, dim, 8 over it and 4 under; a row
+32, 12 in, rounded 6, 2 apart, the keys' row on the hover fill, the pointer moving it), 384 high at most and scrolled
+past it, the keys' row kept in view. The rows are the app's commands as the app's palette names and groups them (Tab,
+Pane, Space, Layout, Terminal, Agent, Window, App; the window's own off macOS, a layout each to switch to, a command it
+has no name for titled from its own), each with its key at its end as it works in the layout (the layout's own binding,
+else a global one the layout leaves, else a terminal's); after the app's groups herdr-fold's own commands in one more,
+`herdr-fold` (`PALETTE_OWNED`: Settings…, Files, Search, Changes, Issues on GitHub only, Agent, Chats, New chat as +
+names it, Styleguide, Mark agent unread, Commit and push, Write commit message; not the palette itself, nor Commit,
+whose message is typed in Changes, nor Sync, Changes' own), rows as the rest. A key is a cap for each part (`keyCap`, 16
+high on the row's line, 4 apart, in the text's color on the keys' row; ⌘ ⇧ ⌥ ⌃ and ↩ ← on macOS, words elsewhere). The
+first row is lit. Typed, the rows are found as the / menu finds its own (`slashRank`: a title or command that starts so,
+then a word of either, then either holding it, then the words it is known by besides), in one list with no part's name,
+the best first and lit, each with its group as a muted tag at its end; nothing found, `No command matches` in the first
+row's place. Enter runs the lit row, ↑ ↓ move it, Esc, a press beside it or the key again closes it; a command that
+needs a name asks for it, as the app's does. There is one palette: in the layout the app's palette key opens this one.
 
 ### Tab bar
 
@@ -350,7 +349,7 @@ The dock's fifth view, as center-chat.html's Agent panel: an agent's setup as la
 
 | Part | Measures |
 |---|---|
-| Head | 12 in and over it, 6 under: the agent's icon 14, its name 13 semibold, `in lumen-api` in `muted`, 6 apart; the filter's icon button at its end; under it the head's line 12 in `muted` (`Opus 5.5 · High · starts at 34.2k of 1M`), its model and effort a press (4 in, rounded 4, the hover fill, `selected` while their form is open), the problems' chips 18 high at its end, a press choosing its row; a file it could not read 12 in `ansi1` under it, the file its tip |
+| Head | 12 in and over it, 6 under: the agent's icon 14, its name 13 semibold, `in lumen-api` in `muted`, 6 apart; the filter's icon button at its end; under it the head's line 12 in `muted` (`Opus 5.6 · High · starts at 34.2k of 1M`), its model and effort a press (4 in, rounded 4, the hover fill, `selected` while their form is open), the problems' chips 18 high at its end, a press choosing its row; a file it could not read 12 in `ansi1` under it, the file its tip |
 | Bar | 12 in, 8 under, a hairline under it: 6 high on `canvas`, its parts 2 apart, each as long as its share, rules the accent, skills `ansi6`, connectors `ansi4` (`partColor`, the Context panel's too); no legend |
 | Section head | 28 high, 6 in, rounded 6, the hover fill under the pointer: the chevron 14 in `dim` (`fold`; none on an empty section, its room kept), its title 12 semibold, its count 11 in `muted`, 6 apart; at its end Permissions' summary 11 in its tones, Connectors' +, and the cost 11 in `muted` in a column 52 wide after its part's swatch 7 square, rounded 2 |
 | Row | 26 high, 10 in, 12: its mark in a column 12 (✕ 12 in `ansi1` failed, a 6 dot in `ansi3` to sign in or a conflict, in `ansi2` used), its name (one that does not run here in `muted`), 6 after it its marks 4 apart (a connector's logo 14, no other row an icon; both agents' icons 12 where Claude and Codex both have the connector), its note 11 in `muted` (a subagent's model and tools in the states' column); then its state 11 in its tone, a rule's or a skill's readers (`readerColumn`: a slot 12 for each other installed agent in the agents' order, 4 apart, its mark where it reads the file, else empty), its tag (`scopeTag`: 11, 16 high, 6 in, rounded 4, `muted` on `raised`, never a hue) in the section's one column, its cost 11 in `muted`, right-aligned in 52; a group's head (Hooks) 22 high, 11 in `muted`, from the names' column, rounded 6, its state (`off here`) at its end; Claude's a press choosing it, as a row |
@@ -435,11 +434,11 @@ agent shown with no reading keeps its row: `limits not told` at its end, 11 in `
 
 ### The Agents tab
 
-The main area's tab of that name, one a space, under Lucide's share-2 in the tab bar: usage.html's head, its Graph
-(agent-graph.html's Wiring and This chat), its Usage (usage.html's Riport) and its Runs (runs.html's). The nodes, the
-edges, the figures, the runs and every word are core's (`graph.py`, `costs.py`, `report.py`, `runs.py`); the views keep
-the layout (`agentstab.js`, `usageview.js` and `runsview.js`, their rules in `graph.js`, `report.js` and `runs.js`).
-The styleguide's parts are `agents-graph`, `agents-usage` and `agents-runs`, each in two halves.
+The main area's tab of that name, one a space, under Lucide's share-2 in the tab bar: its head, its Graph (Wiring and
+This chat), its Usage and its Runs. The nodes, the edges, the figures, the runs and every word are core's (`graph.py`,
+`costs.py`, `report.py`, `runs.py`); the views keep the layout (`agentstab.js`, `usageview.js` and `runsview.js`, their
+rules in `graph.js`, `report.js` and `runs.js`). The styleguide's parts are `agents-graph`, `agents-usage` and
+`agents-runs`, each in two halves.
 
 ![The graph's Wiring: Claude in lumen-api, code-reviewer chosen, its edges always, on demand, waiting and failed with
 their gates, a connector off here; a failed connector chosen; a folded node chosen; Codex through the same shapes; not
@@ -455,10 +454,10 @@ chat read](../assets/styleguide/agents-graph-conversation.webp)
 | Switch | `segmented` in `parts.js` (usage.html's `.seg`): 26 high on `canvas` with a hairline, 2 in, rounded 8; a part 8 in, rounded 6, 12 in `muted`, the chosen one on `raised` in the text's color, the hover fill under the pointer |
 | Canvas | 12 from the card's sides and foot: a hairline frame, rounded 10, on `surface`; dots 2 square, 20 apart, in the text's color at 5%; where the graph needs more room its view moves (`Viewport`), never past the graph's edges (24 round the outermost node): the hand over the canvas beside the nodes (over them too while Space is held), closed while it drags; its thumbs as a zoomed picture's (`thumbBars`: 6 thick, 3 from the edge, 24 long at least, round ends, in `dim` at 85%), dragged too |
 | Columns | their names 11 in `muted`, 48 down: In from the left edge, Agents over the agent, Uses to the right edge; the first node 80 down, 24 from the sides; two nodes 12 apart, two groups (rules and skills, tools and connectors) 32; the agent on the middle, its subagents 48 under it, 16 in, 12 apart; In and the agents 96 apart, the agents and Uses as far as the widest edge's gates need, so no gate lies over a node (`gatesRoom`: 96 to 528); a canvas too narrow for that brings both nearer, to 48 and the gates' own room (`gatesRoom`'s tight one), before it scrolls; with nothing going in, the agent from the left edge |
-| Node | on `chrome`, a 1 px line in the edges' color, rounded 10, lifted (`shadow_md`), 8 over and under and 12 in, 190 wide at least (the agent 250, a subagent 230), 300 at most: its icon 14 in `muted` (a connector's logo or letter tile 14, the agent's own icon), its title 12 semibold, its source's tag 11 at its top right in the tag's color read 4.5:1 on the node (`tagInk`), cut at twelve characters; 2 under it its line 11 in `muted`, 16 high |
+| Node | on `chrome`, a line in the edges' color and as wide (1.5), rounded 10, lifted (`shadow_md`), 8 over and under and 12 in, 190 wide at least (the agent 250, a subagent 230), 300 at most: its icon 14 in `muted` (a connector's logo or letter tile 14, the agent's own icon), its title 12 semibold, its source's tag 11 at its top right in the tag's color read 4.5:1 on the node (`tagInk`), cut at twelve characters; 2 under it its line 11 in `muted`, 16 high |
 | Agent's node | its fill the accent's 6% of `chrome`, its edge the accent at 60%, its line in `muted`; its chips 6 under: 18 high, 6 in, rounded 4, the code font 11 in `muted` on `canvas`, 4 apart |
 | A node's state | failed: its edge `ansi1` at 60%, its line in red; to sign in: its edge `ansi3` at 50%, its line in yellow (`toneInk` on the node); one that does not run here at half strength, with no edge |
-| Chosen node | ringed 2 in the accent, drawn over the others; under the pointer the grab hand, the closed one while it drags |
+| Chosen node | its own line in the accent, 2 wide (one line, never a second round it), at full strength, drawn over the others; under the pointer the grab hand, the closed one while it drags |
 | Edge | 1.5 wide, from a node's right to the next one's left as a cubic with handles 120 long (half the way where closer), a node's edges leaving it 4 apart in their targets' order; a subagent's straight down from its agent's foot, 24 in from its own left; always solid in `muted`; on demand dashed 5 and 5; waiting dashed in `ansi3`, failed dashed in `ansi1`; each color moved toward the text until it is seen 3:1 on `surface` (`wireColor`) |
 | Gate | pills centred 55% along their edge, over the nodes: 18 high, 6 in, rounded 4, a hairline, on `canvas`, 11, 4 apart; ask in `ansi3`, allow in `ansi2`, deny in `ansi1`, a hook in the accent, each read 4.5:1 there (`toneInk`); where the graph would not fit the canvas, each gate's brief words (core's: its first exception and the count, `allow pytest +2`; a hook `hook`), its whole words its tip |
 | Legend | at the canvas's top right, 12 in: 26 high, 12 inside, rounded 8, a hairline, `chrome` at 90%; a sample 22 wide and 2 high (dashed: three 5 px pieces), its word 11 in `muted`, 6 apart, the kinds 12 apart |
@@ -543,7 +542,7 @@ names folded and unfolded; an SSH server with a classical key exchange](../asset
 | Legend | the Agents tab's, at the top right: direct (solid), relayed (dashed), standby route (three dots 2 wide, 4 apart, at 55%), away (dashed red); then each corner mark a node shows, its dot 8 and its words (`restart required` `ansi1`, `security updates` `ansi3`) |
 | Columns | their names 11 in `muted`, 48 down, each over its column's left edge: This computer, Networks, Machines, Through (only while a machine is behind another); the first node 80 down, 24 from the left; each column's left edges in one line; two columns as far apart as the widest label between them needs to stand 8 clear of both (96 at least), spread to 180 where the canvas has room, then the canvas scrolls; the machines in core's order 12 apart, a network's 32 from the next one's; a machine behind another from its jump host's height, 12 under the one above; a network beside its machines' middle, one with none after those with some; This computer beside the networks' middle |
 | Node | the Agents tab's: on `chrome`, rounded 10, 8 and 12 in, 190 wide at least, 300 at most; its mark 14 (This computer's monitor, a network's mark, a machine's server in `muted`), its title 12 semibold, its tag 11 in `muted` at its top right (a system; a network's state, `signed out` in `ansi3`); its line 11 in `muted` in core's tones (`Codex waiting` `ansi3`, `unreachable` `ansi1` with its edge); a machine's corner mark (core's `update_mark()`), a dot 10 ringed 2 in `surface`, its middle 1 inside the corner: `ansi1` while a restart is required, `ansi3` while security updates wait, none for plain ones; This computer on the accent's 6%, its edge the accent at 60%; a node at half strength while its network is not on; chosen, ringed 2 in the accent, a border, so a node at half strength shows no fill through it |
-| Edge | the Agents tab's (1.5 wide, a node's edges leaving it 4 apart); direct solid, relayed dashed 5 and 5, away dashed in `ansi1`, a machine's other route dotted 2 and 4 in the faint line at 55% (`#8c`), no label; a chosen machine on two routes or more, its route in use 2 wide in the accent, over the others (graph.html's Két út) |
+| Edge | the Agents tab's (1.5 wide, a node's edges leaving it 4 apart); direct solid, relayed dashed 5 and 5, away dashed in `ansi1`, a machine's other route dotted 2 and 4 in the faint line at 55% (`#8c`), no label; a chosen machine on two routes or more, its route in use 2 wide in the accent, over the others |
 | Label | at its edge's middle (graph.html's `.lab`), as a gate: 18 high, 6 in, rounded 4, a hairline, on `canvas`, 11 in `muted`: the way and the time (`direct 12 ms`, `relayed`, `19 ms`) |
 | Properties | at the canvas's lower left, 12 in, as the Agents tab's (graph.html's `.insp`), or where its head was let go: a popover 300 wide (a hairline, rounded 10, `shadow_lg`), 12 inside, its parts 6 apart, 12: the title 20 high (the node's mark, its name semibold, its state 11 in its tone: `connected` `ansi2`, `unreachable` and `off` in `muted`, × 16); why it is away in `ansi3`, wrapping; what to do in `muted`, a command in a box 26 high, 8 in, rounded 6, a hairline, on `canvas`: its words, the command in the code font 11, `Copy` in `muted` at its end (`Copied` a moment); a line 20 high, its label in `muted` in 70, a route's network mark 12 before its value, a fingerprint in the code font 11, the way behind another with `›` in `dim` and its network's mark 12, what it says at its right 11 (`in use`, `3 ms` in `muted`, `standby` in `muted`); `Restart` `Required` in `ansi1` and why in `muted`, `Updates` with `5 security` in `ansi3` and `checked today 9:14` in `muted`, ` · ` between them in `muted`; under it the names of its updates (`.upkg`), 18 high, 78 in, 11 in `muted`, the names in the text's color, a chevron 12 before them, 8 apart: folded the first two and `and 21 more`, unfolded every one, wrapping, a click either way; the SSH line's `classical key exchange` in `ansi3`, its tip why it matters and what to do |
 | Buttons | properties buttons (`actButton`) 26 high, 6 apart, one row (the TUI view's): the first raised (Update… while updates wait, else Status; Check again, a network's `Add 3 machines…`), the others plain (Status, Check now, `Checking…` and faint while it looks), then a machine's ⋯ 26 square, its menu (`panelSurface`, 220) over it with Show in Spaces, Set up again, Remove… and, on a Linux or macOS machine, Look around from here…; Remove… asks first in the buttons' place (`Take build-01 off the list, and herdr-fold off it?` 12 in red, Remove raised, Cancel plain); without the package's `machines.sh` the actions that need it faint, their tip saying why |
@@ -588,7 +587,8 @@ a comment), a thread or a comment added a card under its line (a hairline, round
 
 ### The preview tab
 
-![The preview tab with a diff, a commit, loading, an error and a PDF scrolled](../assets/styleguide/preview.webp)
+![The preview tab: an agent's picture and a sound, where each came from under it; a video, a diff, a commit, loading, an
+error, a PDF scrolled to its second page and one at 800%](../assets/styleguide/preview.webp)
 
 ![A page in the preview tab: its code and picture side by side, its code above its picture, its code alone and its
 picture alone](../assets/styleguide/preview-page.webp)
@@ -627,18 +627,20 @@ place holds a neutral dot 8 (the foreground), the × under the pointer; Files' r
 
 ### Spaces
 
-![The left sidebar's Spaces list: by machine, a worktree under its checkout, the waits in yellow beside the branch, a
-machine folded with its longest wait, one asleep, one rebuilt with Connect; this computer alone, each machine's home
-first with a root and a drive, a space dragged, and loading](../assets/styleguide/spaces.webp)
+![The left sidebar's Spaces list: by machine, a worktree under its checkout, each branch under its space, the waits in
+yellow at the row's end, a machine folded with its longest wait, one asleep, one rebuilt with Connect; this computer
+alone, each machine's home first with a root and a drive, a space dragged, and
+loading](../assets/styleguide/spaces.webp)
 
-Drawn as the app's own list, on the 4 px grid (a row 32 high, a worktree's and a machine's head 28; avatars in the
-colors every app mod gives a space), with the TUI's waits: `waiting 12m` in ansi3, last in the row. Over it the
-sidebar's head, on the tab row's line (as high as the tab bar, under the title row): Herdr's mark and name at its start,
-as the app's own head has them, in the Spaces rows' columns (the mark 18, rounded 4, 16 in over their avatars; the name
-13, semibold, in the text's color, 8 after it); Go to space or tab (the app's picker) and the sidebar's toggle at its
-end, as the mockups draw it, 8 in, the toggle over Spaces' +; Spaces' own head has its +. Under the list the sidebar's
-foot, as the app's own foot: 69 high on the side's level under a hairline, Settings and Add machine… each a row 28, 8
-in, rounded 8, an icon 14 and its name 13, 8 apart, muted, Add machine… dim; Settings opens [Settings](#settings).
+Drawn as the app's own list, on the 4 px grid (a row 32 high, 44 with its branch under the name, a worktree's and a
+machine's head 28; avatars in the colors every app mod gives a space), with the TUI's waits: `waiting 12m` in ansi3,
+last in the row. Over it the sidebar's head, on the tab row's line (as high as the tab bar, under the title row):
+Herdr's mark and name at its start, as the app's own head has them, in the Spaces rows' columns (the mark 18, rounded 4,
+16 in over their avatars; the name 13, semibold, in the text's color, 8 after it); Go to space or tab (the app's picker)
+and the sidebar's toggle at its end, as the mockups draw it, 8 in, the toggle over Spaces' +; Spaces' own head has its
++. Under the list the sidebar's foot, as the app's own foot: 69 high on the side's level under a hairline, Settings and
+Add machine… each a row 28, 8 in, rounded 8, an icon 14 and its name 13, 8 apart, muted, Add machine… dim; Settings
+opens [Settings](#settings).
 
 Each machine's home is its first row, always. With no space there it is a space's row all the same, in its place and at
 its height, saying nothing is open by being dim: the avatar a 1 px outline in `border` with `~` in `dim` where the
@@ -752,7 +754,7 @@ terminal (shown under the chat or put away, the button in the accent while it sh
 (center-chat.html's `.ctxm`: the ring, `context` dim and the share semibold in the ring's color, green, yellow from 50
 %, red from 80 %; 28 high, flat), the clock (Lucide's clock: this folder's chats), then at the right the model
 chip, the mode chip, and send or stop. The model chip is center-chat.html's `.chip`: the model and its effort in the
-muted tone (Opus 5.5 High), 28 high on the raised fill; the mode chip is flat, its icon and its name; neither carries a
+muted tone (Opus 5.6 High), 28 high on the raised fill; the mode chip is flat, its icon and its name; neither carries a
 chevron. A chip or a tool whose panel is open is raised and ringed in the accent, as the mockup's. Where the bar has no
 room the meter's words are left out first, then the model chip's level, each tip saying what went, each back only with
 room to spare (so none flickers); narrower still the bar's tools leave whole from their end (the clock first, then the
@@ -760,7 +762,7 @@ meter) and the model's name is cut short; the mode and send are never cut. Files
 typed, 12 in and 4 apart, wrapping: a chip 24 high on the raised fill, rounded 6, the type's icon 16, the name 12 (200
 wide at most, its path its tip), its × in a 20 px square.
 
-![The model chip's panel: Opus 5.5 in use, Default before Claude runs, a model Claude's list lacks; the Modes panel:
+![The model chip's panel: Opus 5.6 in use, Default before Claude runs, a model Claude's list lacks; the Modes panel:
 Manual at High, Ultracode on with the keys on Effort, Ultracode refused, Plan and Extra high picked for its
 start](../assets/styleguide/chat-panel-model-and-modes.webp)
 

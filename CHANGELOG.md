@@ -6,6 +6,18 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The app's graphs (Agents, Machines): the line round a node is as wide as the edges, and a chosen node has one line,
+  its own in the accent, in place of a second one round it.
+- The styleguide's pictures are taken again: a space's branch under its name, Opus 5.6 and Sonnet 5.6, the machine's
+  properties as they are now.
+
+### Fixed
+
+- The app's Styleguide draws Empty states, Panels and a page in the preview tab again, where each showed `This view
+  could not be rendered`, and the budget's notice over a chat's prompt, which was missing.
+
 ## [0.8.4] - 2026-12-22
 
 The whole environment `herdr-fold 0.8.4` and its plugins `herdr-fold.sidebar 0.8.4`, `herdr-fold.sessions-view 0.8.4`

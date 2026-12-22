@@ -421,7 +421,7 @@ function made(proto, fields = {}) {
     open: null, hovered: null, offer: null, writing: null,
     mode: "commit", folded: foldedSections([]), note: null, loading: false, searching: false,
     switches: { case: false, word: false, regex: false }, found: null, searched: null, results: [], peek: null,
-    peekRows: [], input: InputState.new({ placeholder: "Commit message" }),
+    peekRows: [], changesScroll: ScrollHandle.new(), input: InputState.new({ placeholder: "Commit message" }),
     find: InputState.new({ placeholder: "Search" }),
   }, fields);
   for (const name of INERT) state[name] = () => {};
@@ -540,6 +540,11 @@ function previewOf({ zoom = {}, ...fields }) {
   Object.assign(preview.zoom, zoom);
   return preview;
 }
+
+/** The preview tab on docs/pagination.html, SHOWN (code, split or picture), STACKED its code over its picture. */
+const pageOf = (/** @type {any} */ shown, /** @type {any} */ stacked = null) => previewOf({ picture: { png: PAGE },
+  drawing: true, shown, stacked, what: { n: 0, kind: "file", path: "docs/pagination.html", root: "/work/lumen-api",
+    on: null } });
 
 /** What Claude asks: TOOL with its INPUT and SUGGESTIONS (core/chat_hook.py's request.json), in KIND's way. */
 const asked = (tool, input, suggestions = [], kind = "permission") => ({ id: tool, kind, tool_name: tool,
@@ -785,7 +790,7 @@ const sectionOf = (id, title, count, cost, rows, over = {}) => ({ id, title, cou
   swatch: ["rules", "skills", "connectors"].includes(id) ? id : null, summary: [], rows, groups: [], ...over });
 const PROBLEMS_SAID = /** @type {[string, string, string][]} */ ([["1 failed", "bad", "connector:sentry"],
   ["1 sign in", "warn", "connector:figma"]]);
-const LAYERS = { head: headOf("Claude", "in lumen-api", "Opus 5.5 · High · starts at 34.2k of 1M", PROBLEMS_SAID),
+const LAYERS = { head: headOf("Claude", "in lumen-api", "Opus 5.6 · High · starts at 34.2k of 1M", PROBLEMS_SAID),
   bar: barOf(5400, 4000, 11400), error: null, connect: CONNECT,
   sections: [
     sectionOf("subagents", "Subagents", 7, null, [REVIEWER, layer("bot", "doc-checker", { id:
@@ -838,7 +843,7 @@ const CODEX_LAYERS = { head: headOf("Codex", "in tidepool", "GPT-5.2 Codex · Hi
       layer("plug", "Notion", { tag: "Global", state: said("off", "off"), dim: true, brand: "notion" })])] };
 // OpenCode in tidepool, as core reads it: its instructions, the model its config sets, a server off and one not
 // checked; no Permissions, no + and no Show in graph (core changes and draws nothing of OpenCode's)
-const OPENCODE_LAYERS = { head: headOf("OpenCode", "in tidepool", "Sonnet 5.5 · High · starts at ~2.1k of 1M", []),
+const OPENCODE_LAYERS = { head: headOf("OpenCode", "in tidepool", "Sonnet 5.6 · High · starts at ~2.1k of 1M", []),
   bar: barOf(2100, 0, 0), error: null, connect: { ...CONNECT, add: null },
   sections: [
     sectionOf("rules", "Rules", 2, "2.1k", [
@@ -853,7 +858,7 @@ const OPENCODE_LAYERS = { head: headOf("OpenCode", "in tidepool", "Sonnet 5.5 ·
         agents: ["opencode"] })])] };
 // Copilot in harbor-web, as core reads it: its instructions (one for the API's files alone, by its applyTo), the model
 // its settings set, its servers not checked and one off; no Permissions, no + and no Show in graph
-const COPILOT_LAYERS = { head: headOf("Copilot", "in harbor-web", "Sonnet 5.5 · Medium · starts at ~1.5k of 1M", []),
+const COPILOT_LAYERS = { head: headOf("Copilot", "in harbor-web", "Sonnet 5.6 · Medium · starts at ~1.5k of 1M", []),
   bar: barOf(1500, 0, 0), error: null, connect: { ...CONNECT, add: null },
   sections: [
     sectionOf("rules", "Rules", 3, "1.5k", [
@@ -1296,11 +1301,9 @@ export function guide(proto, cx) {
     pageViews: [["Its code and picture side by side", "split", false, 280],
       ["Its code above its picture", "split", true, 400], ["Its code alone", "code", null, 280],
       ["Its picture alone", "picture", null, 280]]
-      .map(([name, shown, stacked, h]) => [name, previewOf({ picture: { png: PAGE }, drawing: true, shown, stacked }),
-        h]),
+      .map(([name, shown, stacked, h]) => [name, pageOf(shown, stacked), h]),
     issue: previewOf({ issue: ISSUE }),
-    page: previewOf({ picture: { png: PAGE }, drawing: true, shown: "split", what: { n: 0, kind: "file",
-      path: "docs/pagination.html", root: "/work/lumen-api", on: null } }),
+    page: pageOf("split"),
     /** @type {[string, Editing, number, number][]} the editor's states, made once the page has started */
     editors: /** @type {[string, Editing, number, number][]} */ ([]),
     files: [["Default", filesOf()], ["A file chosen", filesOf({ picked: "src/lumen/app.py" })],
@@ -1346,7 +1349,7 @@ export function guide(proto, cx) {
       ["While Claude works: a message queued, esc stops it", chatOf(cx, { state: "working", context: 72 })],
       ["A usage limit near its end, the context nearly full", chatOf(cx, { context: 92,
         limits: { five_hour: { used: 86, resets: null } } })],
-      ["A budget near its end (usage.html's Keret): Codex's month, its pace past it", chatOf(cx,
+      ["A budget near its end: Claude's month on an API key, its pace past it", chatOf(cx,
         { budget: BUDGET_NOTICE })],
       ["Both: the limit's, then the budget's, each closed by its ×", chatOf(cx, { context: 92,
         limits: { five_hour: { used: 86, resets: null } }, budget: BUDGET_NOTICE })],
@@ -1371,7 +1374,7 @@ export function guide(proto, cx) {
     // the Context panel: the use and its parts in the Agent panel's colors, what the chat cost, Compact
     contexts: [["lumen-api: the use, its rules, skills and connectors by color; Show all in Agent lists them",
       chatOf(cx, { setup: { ...setup, servers: SERVERS }, rows: USED })],
-      ["What the chat cost (usage.html's Áttekintés): its whole, a row a model, Usage", chatOf(cx, { setup,
+      ["What the chat cost: its whole, a row a model, Usage", chatOf(cx, { setup,
         rows: USED, costs: COSTS })],
       ["With an API key the whole is spent; a model with no price says so", chatOf(cx, { setup, rows: USED,
         costs: { ...COSTS, kind: "spent", subs: { review: { cost: null, text: "no price",
@@ -1438,7 +1441,7 @@ export function guide(proto, cx) {
     restored: chatOf(cx, { rows: timeline(CHECKED), checkpoints: { undo: { point: POINTS[0], files: 2 } } }),
     fresh: chatOf(cx, { fresh: true }),
     // the Agent panel: [name, view, height, width]
-    agentPanels: [["Claude in lumen-api, as connectors.html's Áttekintés: its head line and problems, the bar, Usage, "
+    agentPanels: [["Claude in lumen-api: its head line and problems, the bar, Usage, "
       + "Subagents, Permissions with its Hooks, sentry failed, figma to sign in, a permission hidden",
     agentOf(LAYERS, { usage: USAGE, report: REPORT, agents: ON_KEY, folded: [] }), 1000],
     ["git typed: the rows it finds, their sections open, the rest left out", agentOf(LAYERS, { query: "git" }), 420],
@@ -1461,12 +1464,12 @@ export function guide(proto, cx) {
     // its chosen node's properties alone: [name, view, height]
     machinesInspector: machineInspectors(),
     // the Agents tab: [name, view, height, width]
-    agentsGraph: [["Wiring, as agent-graph.html's: Claude in lumen-api, code-reviewer chosen; an edge always, on "
+    agentsGraph: [["Wiring: Claude in lumen-api, code-reviewer chosen; an edge always, on "
       + "demand, waiting and failed, the gates on them, a connector off here", agentsOf(GRAPH, { chosen: SUB_NODE }),
     640, 1100],
     ["A failed connector chosen: its error", agentsOf(GRAPH, { chosen: SENTRY.id }), 640, 1100],
     ["A folded node chosen: its names a list", agentsOf(GRAPH, { chosen: MORE_SKILLS }), 640, 1100],
-    ["This chat, as usage.html's Gráf: its whole in the head, what ran lit and numbered in its order, the rest at "
+    ["This chat: its whole in the head, what ran lit and numbered in its order, the rest at "
       + "half strength, the agents' costs and shares in their models' colors, the tools' calls; Claude chosen: its "
       + "cost lines, Open in Usage", agentsOf(ranOf(), { mode: "run", chosen: "agent" }), 720, 1100],
     ["A call running: its edge wider; a tool chosen: its calls", agentsOf(ranOf(true), { mode: "run",
@@ -1477,12 +1480,12 @@ export function guide(proto, cx) {
     ["The read failed: why, in the graph's place", agentsOf(null, { error: "graph.py: Permission denied" }), 96, 540],
     ["An agent that is not installed", agentsOf(null, { missing: true }, "codex"), 96, 540]],
     // the Agents tab's Usage: [name, view, height, width]
-    agentsUsage: [["Usage, as usage.html's Riport: seven days, every agent; a row asked for (Open in Usage) marked",
+    agentsUsage: [["Usage: seven days, every agent; a row asked for (Open in Usage) marked",
       agentsOf(null, { view: "usage", usage: usageViewOf(REPORT, { marked: "a1b2c3d4-0003" }) }), 1250, 1100],
     ["The pointer on Nov 7: its tip", usagePart(usageViewOf(REPORT, { tip: 4 }), "daily", REPORT), 300, 1100],
     ["Thirty days: a column a day, every few named", usagePart(usageViewOf(REPORT_MONTH), "daily", REPORT_MONTH),
       300, 1100],
-    ["Over its budget (usage.html's Keret): its pace's line past the budget's", agentsOf(null,
+    ["Over its budget: its pace's line past the budget's", agentsOf(null,
       { view: "usage", usage: usageViewOf(REPORT_OVER) }), 880, 1100],
     ["Budget… pressed: a field an agent on an API key", usagePart(usageViewOf(REPORT, { budget: { rows: [
       { key: "codex", name: "Codex", input: budgetInput }], error: null, busy: false } }), "budgetForm"), 170, 340],
@@ -1500,7 +1503,7 @@ export function guide(proto, cx) {
     ["Not read yet", agentsOf(null, { view: "usage" }), 96, 540],
     ["The read failed: why, in its place", agentsOf(null, { view: "usage", usage: usageViewOf(null,
       { error: "report.py: Permission denied" }) }), 96, 540],
-    ["A limit's window (analysis.html#usage-windows): an account a block, its percent as its agent tells it, its "
+    ["A limit's window: an account a block, its percent as its agent tells it, its "
       + "chats by their share of its API value, one unfolded to its files; Codex on an API key tells none",
     agentsOf(null, { view: "usage", usage: usageViewOf(REPORT_WINDOW, { unfolded: new Map([["claude w-docs",
       "claude"]]), files: new Map([["claude w-docs", DOCS_FILES]]) }) }), 1000, 1100],
@@ -1513,7 +1516,7 @@ export function guide(proto, cx) {
         ["codex c-notes", null]]), files: new Map([["codex c-cards", CARDS_FILES], ["codex c-notes", { kept: false,
         files: [], other: { tokens: 18_900, share: 100 } }]]) }), "chats", REPORT_CODEX_FILES), 300, 1100]],
     // the Agents tab's Runs: [name, view, height, width]
-    agentsRuns: [["Runs, as runs.html's: working first, then each day; the hero image's run chosen, its pictures "
+    agentsRuns: [["Runs: working first, then each day; the hero image's run chosen, its pictures "
       + "small", agentsOf(null, { view: "runs", runs: runsViewOf(RUNS_ANSWER, { chosen: "claude:9e8d7c6b" }) }), 820,
     1000],
     ["A background session working: what it does now, Attach and Stop", agentsOf(null, { view: "runs",
@@ -1819,9 +1822,9 @@ const GRAPH = { agent: "claude", name: "Claude", folder: LUMEN, words: WORDS, co
   graphNode(MORE_SKILLS, "in", "skills", "15 more skills", "listed always · 3.7k", { properties: { lines: [
     ["commit", "Global", null], ["release-notes", "Global", null], ["review-pr", "pr-review-toolkit", null],
     ["frontend-design", "frontend-design", null], ["figma-use", "figma", null], ["", "10 more", null]] } }),
-  graphNode("agent", "agents", "agent", "Claude", "Opus 5.5 · High · Manual", { icon: "claude",
+  graphNode("agent", "agents", "agent", "Claude", "Opus 5.6 · High · Manual", { icon: "claude",
     chips: ["PermissionRequest → herdr-fold"], properties: {
-      lines: [["Model", "Opus 5.5", null], ["Effort", "High", null], ["Mode", "Manual", null],
+      lines: [["Model", "Opus 5.6", null], ["Effort", "High", null], ["Mode", "Manual", null],
         ["Hook", "PermissionRequest", "herdr-fold"]] } }),
   graphNode(SUB_NODE, "agents", "sub", "code-reviewer", "Opus · 3 tools", { parent: "agent",
     tag: "pr-review-toolkit", properties: { state: null, lines: [
@@ -1864,7 +1867,7 @@ edges: [["rule:/home/dev/.codex/AGENTS.md", "agent", "always", []], [`rule:${LUM
   run: null })) };
 
 // Usage as core's report tells it (report.py): usage.html's Riport, seven days of Claude on Max and Codex on a key
-const MODEL = { opus: ["claude-opus-5-5", "Opus 5.5", "#3987e5"], sonnet: ["claude-sonnet-5-5", "Sonnet 5.5",
+const MODEL = { opus: ["claude-opus-5-6", "Opus 5.6", "#3987e5"], sonnet: ["claude-sonnet-5-6", "Sonnet 5.6",
   "#d95926"], haiku: ["claude-haiku-5-5", "Haiku 5.5", "#199e70"], codex: ["gpt-5-codex", "GPT-5 Codex", "#c98500"] };
 const MODELS_IN = /** @type {(keyof typeof MODEL)[]} */ (["opus", "sonnet", "haiku", "codex"]);
 const SPENT = [[14.2, 2.1, 0.9, 1.1], [22.8, 3.4, 1.6, 0], [9.1, 1.2, 0.4, 2.4], [18.4, 4.0, 1.3, 0.8],
@@ -2030,14 +2033,14 @@ function usageViewOf(report, fields = {}) {
 // the Agents tab's Runs: runs.html's list, as core's runs.py words it
 const runOf = (/** @type {Record<string, any>} */ more) => ({ agent: "claude", name: "Claude", kind: "background",
   folder: LUMEN, place: "lumen-api", group: "Today", day: "Today", took: "4 min", state: "done", said: "done",
-  files: [], media: [], pr: null, cost_line: "", ran_as: "Background session · Claude · Sonnet 5.5", now: null,
+  files: [], media: [], pr: null, cost_line: "", ran_as: "Background session · Claude · Sonnet 5.6", now: null,
   session: "5f0c6d9e-1b2a-4c3d-8e9f-0a1b2c3d4e5f", ...more, key: `${more.agent ?? "claude"}:${more.id}`,
   title: more.prompt.split(";")[0], prompt: more.prompt });
 const HERO = "/work/harbor-web/renders/hero-dawn-";
 const RUNS_LISTED = [
   runOf({ id: "7c5dcf5d", prompt: "Update the API docs from the routes; keep the error format section as it is",
     group: "Running", time: "14:02", took: "6 min", state: "running", said: "running · 6 min", made: "2 files",
-    cost: "~$0.31", cost_line: "~$0.31 API value so far", ran_as: "Background session · Claude · Opus 5.5",
+    cost: "~$0.31", cost_line: "~$0.31 API value so far", ran_as: "Background session · Claude · Opus 5.6",
     now: "Edit docs/api.md", files: [`${LUMEN}/docs/api.md`, `${LUMEN}/docs/errors.md`] }),
   runOf({ id: "1a2b3c4d", prompt: "Bump dependencies, run the tests and open a pull request if they pass",
     time: "03:00", took: "12 min", made: "PR #61", cost: "~$0.84", cost_line: "~$0.84 API value",
@@ -2082,7 +2085,7 @@ const usagePart = (view, name, report = null) => ({ draw: (/** @type {any} */ t)
 function ranOf(busy = false) {
   const ran = (/** @type {Record<string, any>} */ over = {}) => ({ ran: true, order: null, sub: null, tag: null,
     calls: null, count: 0, cost: null, model: null, share: null, started: null, properties: null, ...over });
-  const lines = [["Model", "Opus 5.5 · High", null], ["Input", "30.0k", null], ["Cache write", "120k", null],
+  const lines = [["Model", "Opus 5.6 · High", null], ["Input", "30.0k", null], ["Cache write", "120k", null],
     ["Cache read", "790k", "84% of its input"], ["Output", "60.0k", null], ["Share", "90% of this chat", null]];
   const explore = graphNode("agent:Claude:Explore", "agents", "sub", "Explore", "Haiku · read-only",
     { parent: "agent", run: ran({ order: 2, cost: "~$0.42", share: 0.1, sub: "Haiku 5.5 · 210k tokens",
@@ -2092,7 +2095,7 @@ function ranOf(busy = false) {
           ["Share", "10% of this chat", null]], text: null, error: null,
         actions: showsOf("sub", "agent:Claude:Explore") } }) });
   /** @type {Record<string, any>} */
-  const told = { agent: ran({ cost: "~$3.70", share: 0.9, sub: "Opus 5.5 · 38 turns · 1.0M tokens",
+  const told = { agent: ran({ cost: "~$3.70", share: 0.9, sub: "Opus 5.6 · 38 turns · 1.0M tokens",
     model: { name: MODEL.opus[1], color: MODEL.opus[2] }, properties: { title: "Claude", text: null, error: null,
       state: { text: "~$3.70 API value", tone: "ok" }, lines, actions: [{ id: "usage", label: "Open in Usage",
         session: "a1b2c3d4-0001" }, ...showsOf("agent", "agent")] } }),
@@ -2122,8 +2125,8 @@ const COSTS = { session: "a1b2c3d4-0001", kind: "API value", text: "~$4.12", tok
   line: "1.2M tokens · 82% from cache", agent: { cost: 3.7, text: "~$3.70", model: { id: MODEL.opus[0],
     name: MODEL.opus[1], color: MODEL.opus[2] } }, subs: { Explore: { cost: 0.42, text: "~$0.42",
     model: { id: MODEL.haiku[0], name: MODEL.haiku[1], color: MODEL.haiku[2] } } } };
-const BUDGET_NOTICE = { notices: [{ key: "codex:2026-11", agent: "codex",
-  text: "Codex has spent ~$45.10 of $50 this month · on pace for ~$58 by Nov 30" }] };
+const BUDGET_NOTICE = { notices: [{ key: "claude:2026-11", agent: "claude",
+  text: "Claude has spent ~$45.10 of $50 this month · on pace for ~$58 by Nov 30" }] };
 
 /** The Agents tab of FOUND (a graph, core's) with FIELDS over a fresh view's, for AGENT: nothing pressed, no place
  * kept; its Usage (a view of its own) shown where FIELDS give one. @param {any} found
@@ -2283,12 +2286,12 @@ function inspectorOf(found, node, fields = {}) {
 
 /** The Machines tab's specimens, made once (each keeps what it measured): [name, view, height, width]. */
 function machineGraphs() {
-  return [["Wiring after Refresh, as graph.html's: a login to each, its time on the edges; build-01 behind lumen-api "
+  return [["Wiring after Refresh: a login to each, its time on the edges; build-01 behind lumen-api "
     + "chosen", machinesOf(machineWorld(), { chosen: "machine:build-01" }), 680, 1100],
-  ["NetBird off on this Mac, graph.html's Hálózat le: its edge and its machines failed, its node chosen: why, the "
+  ["NetBird off on this Mac: its edge and its machines failed, its node chosen: why, the "
     + "command with Copy, Check again", machinesOf(machineWorld({ netbird: "off" }), { chosen: "network:netbird" }),
   680, 1100],
-  ["A machine on two routes, graph.html's Két út: studio chosen, the local network in use, Tailscale standby",
+  ["A machine on two routes: studio chosen, the local network in use, Tailscale standby",
     machinesOf(machineWorld(), { chosen: "machine:studio" }), 680, 1100],
   ["The minute's look before Refresh: the networks' own words on the edges, no login made",
     machinesOf(machineWorld({ logged: false }), { logged: false }), 680, 1100],
@@ -2314,7 +2317,7 @@ function machineInspectors() {
   ["Its restart required and why, its updates (the security ones yellow, when looked at), their names folded; "
     + "Update… first", inspectorOf(world, "machine:lumen-api"), 300],
   ["Their names unfolded, a click on them", inspectorOf(world, "machine:lumen-api",
-    { unfolded: new Set(["lumen-api"]) }), 330],
+    { unfolded: new Set(["lumen-api"]) }), 410],
   ["Check now pressed: Checking… while its look asks the network", inspectorOf(world, "machine:lumen-api",
     { busy: true, asked: "lumen-api" }), 300],
   ["An SSH server with no post-quantum key exchange: its row, its tip says why", inspectorOf(world,
@@ -2602,14 +2605,13 @@ function sections(g, t) {
       ([name, view, h, width], i) => specimen(t, `agents-graph-${i}`, String(name), fixed(Number(h),
         /** @type {any} */ (view).draw(t)), {
       width: Number(width), spec: i ? "" : "the head 15 semibold, 12 in · the canvas a hairline frame, radius 10, "
-        + "dots 20 apart · a node on the side's level: 8 and 12 in, radius 10, its title 12 semibold, its tag 11 at "
-        + "its top right (a raised chip, muted), its line 11 muted, chips code 11 on the window's level; the agent's "
-        + "edge the accent at 60% on "
-        + "its 6%, the chosen one ringed 2 · an edge 1.5, seen 3:1; on demand, waiting and failed dashed 5 and 5 · a "
-        + "gate h 18, 6 in, radius 4, a hairline · the legend h 26 at the top right · the properties 300 wide, a "
-        + "popover, 12 in, the labels in 70 · This chat (its whole in the head's switch): an edge that ran 2 in the "
-        + "accent, the running one "
-        + "3, the others at 35%; a first use's number a disc 18 in the accent on its node's top right corner, 11 "
+        + "dots 20 apart · a node on the side's level: 8 and 12 in, radius 10, its line as an edge's, its title 12 "
+        + "semibold, its tag 11 at its top right (a raised chip, muted), its words 11 muted, chips code 11 on the "
+        + "window's level; the agent's edge the accent at 60% on its 6%, the chosen one's own line 2 in the "
+        + "accent · an edge 1.5, seen 3:1; on demand, waiting and failed dashed 5 and 5 · a gate h 18, 6 in, radius 4, "
+        + "a hairline · the legend h 26 at the top right · the properties 300 wide, a popover, 12 in, the labels in "
+        + "70 · This chat (its whole in the head's switch): an edge that ran 2 in the accent, the running one 3, the "
+        + "others at 35%; a first use's number a disc 18 in the accent on its node's top right corner, 11 "
         + "bold; a cost 12 at the top right, a model's square 8 before its line, its share a 4 px bar; the "
         + "properties 340 wide, the labels in 82" }))))]),
     ...halves("agents-usage", (keep) => [group(t, "The Agents tab: Usage", keep(g.agentsUsage.map(
@@ -2655,8 +2657,9 @@ function sections(g, t) {
         + "why it is away in ansi3, wrapping; what to do muted, a command in a box: h 26, 8 in, radius 6, a "
         + "hairline, on canvas, the code font 11, Copy muted at its end · a line 20 high, its label muted in 70, a "
         + "route's mark 12 before it, a fingerprint in the code font 11, the way's › dim with its network's mark 12, "
-        + "what it says at its right 11 · buttons h 26, 6 apart, one row: Status, Set up again, Check again raised, "
-        + "Remove… plain, a machine's ⋯ 26 square (Show in Spaces, Look around from here…)" })))]],
+        + "what it says at its right 11 · buttons h 26, 6 apart, one row: the first raised (Update…, Status, Check "
+        + "again), the others plain, a machine's ⋯ 26 square (Show in Spaces, Set up again, Remove…, Look around from "
+        + "here…)" })))]],
     ...halves("agent-properties", (keep) => [group(t, "The Agent panel: the chosen row's properties",
       keep(g.agentProperties.map(
       ([name, view, h], i) => specimen(t, `agent-properties-${i}`, String(name), fixed(Number(h),
@@ -2762,9 +2765,10 @@ function sections(g, t) {
         div().h(42).child(sidebarHead(t, true)), { width: SIDEBAR, spec: "h 42, on the tab row's line, under the "
           + "title row · Herdr's mark 18, radius 4, 16 in, its name 13 semibold 8 after it: the Spaces rows' avatar "
           + "and name · each button 26 square, its icon 15, 4 apart · 8 from the edge, the toggle over Spaces' +" }),
-      specimen(t, "spaces-machines", "By machine, the waits beside the branch, lab's head hovered",
+      specimen(t, "spaces-machines", "By machine, a branch under its space, the waits at the end, lab's head hovered",
         fixed(listHeight(MACHINES), spacesList(t, MACHINES, { hovered: "lab" })),
-        { width: SIDEBAR, spec: "h 32 a row · 28 a worktree's and a machine's · + on its hover · ansi3" }),
+        { width: SIDEBAR, spec: "h 32 a row, 44 with its branch under the name · 28 a worktree's and "
+          + "a machine's · + on its hover · the waits ansi3" }),
       specimen(t, "spaces-local", "This computer only", fixed(listHeight([LOCAL]), spacesList(t, [LOCAL])),
         { width: SIDEBAR }),
       specimen(t, "spaces-home", "Each machine's home, first: nothing open on this computer and on mini, open on lab; "
@@ -2846,7 +2850,7 @@ function sections(g, t) {
         + "type's icon 16, the name 12 (200 at most, its path its tip), × 20 · 4 apart, 12 in, wrapping" })))]],
     ...halves("chat-plus", (keep) => [group(t, "The + menu", keep(g.plus.map(([name, chat], i) => specimen(t,
       `plus-${i}`, name, div().p(20).child(chat.plusPanel(t)), { width: PLUS + 40,
-      spec: i ? "" : "connectors.html's + menü · upward "
+      spec: i ? "" : "upward "
         + "from the +, left-aligned · w 380 · rows 32, icons 16 muted, the keys as caps · Connectors 12 semibold "
         + "muted, a problem's pill 16 high, Manage › in the accent · a logo 14, the switch 28 × 16" })))),
     group(t, "Add context's list", keep(g.mentions.map(([name, chat], i) => specimen(t, `mention-${i}`, name,
@@ -2857,7 +2861,7 @@ function sections(g, t) {
         spec: i ? "" : "upward from the chip · w 320 · "
         + "a name 13 medium over its line 12 dim, 8 over and under, 12 in · ✓ on the accent's tint" })))),
     group(t, "The Modes panel", keep(g.modes.map(([name, chat], i) => specimen(t, `modes-${i}`, name,
-      div().p(20).child(chat.modesPanel(t)), { width: 412, spec: i ? "" : "center-chat.html's Modes · w 372 · "
+      div().p(20).child(chat.modesPanel(t)), { width: 412, spec: i ? "" : "w 372 · "
         + "icons 18 muted · slider 24 high, a stop 16, knob 14 · the level 76 at the end · switch 34 × 20" })))),
     group(t, "The / menu", keep(g.commands.map(([name, chat], i) => specimen(t, `commands-${i}`, name,
       div().p(20).child(chat.commandsPanel(t)), { width: COMMANDS + 40, spec: i ? "" : "over the prompt, its left "
@@ -2870,7 +2874,7 @@ function sections(g, t) {
         + "left-aligned · w 430 · the bar 8 high in the Agent panel's colors: rules the accent, skills ansi6, "
         + "connectors ansi4, the rest muted; the legend 12 muted, a swatch 8 · links without an arrow" }))))]),
     ["chat-plan", () => [group(t, "The plan strip", g.plans.map(([name, chat, wide = CHAT], i) => specimen(t,
-      `plan-${i}`, name, chat.bottom(t, CODE_FONT), { width: wide, spec: i ? "" : "plan-todo.html's · over the "
+      `plan-${i}`, name, chat.bottom(t, CODE_FONT), { width: wide, spec: i ? "" : "over the "
         + "prompt, 8 apart, radius 10 on the side's level · its head 34: the step at work with a spinner 12 in the "
         + "accent, the count 12 muted, a chevron · open: a row 26, done a check in done, to do a ring 10 in dim, "
         + "what it waits for 12 dim at its end" })).concat([specimen(t, "plan-timeline",
@@ -2880,7 +2884,7 @@ function sections(g, t) {
       name, chat.bottom(t, CODE_FONT), { width: CHAT, spec: i ? "" : "in the prompt's place · a digit picks" })))]],
     ["chat-checkpoints", () => [group(t, "A prompt's checkpoint", [specimen(t, "restore-action",
       "A prompt under the mouse while Claude is idle: Restore files to here… beside its time", fixed(300,
-        g.restoring.timeline(t, CODE_FONT)), { width: CHAT, spec: "checkpoints.html's · 11, muted, the foreground "
+        g.restoring.timeline(t, CODE_FONT)), { width: CHAT, spec: "11, muted, the foreground "
         + "under the mouse · Lucide's rotate-ccw 12 · only where its turn wrote files Claude keeps" })]
       .concat(g.restores.map(([name, chat], i) => specimen(t, `restore-${i}`, name, chat.bottom(t, CODE_FONT),
         { width: CHAT, spec: i ? "" : "in the prompt's place, its border neutral · head 44 · a file 22: its name in "
@@ -2893,7 +2897,7 @@ function sections(g, t) {
       "A chat, a command waiting", fixed(360, g.chat.timeline(t, CODE_FONT)),
       { width: CHAT, spec: "a dot a step: done, failed ansi1, running accent, waiting ansi3 and fading" })])),
     group(t, "Connectors in the timeline", keep(g.connected.map(([name, chat], i) => specimen(t, `connected-${i}`,
-      name, fixed(340, chat.timeline(t, CODE_FONT)), { width: CHAT, spec: i ? "" : "connectors.html's · a call: the "
+      name, fixed(340, chat.timeline(t, CODE_FONT)), { width: CHAT, spec: i ? "" : "a call: the "
         + "brand's logo 14, its name bold, the tool in the code font 12 muted, its first words dim · a sign-in: the "
         + "dot ansi3, Connect 24 high on the raised fill, radius 6 · signing in: a spinner 12 in the accent" }))))]),
     ["chat-new", () => [group(t, "A new chat", [

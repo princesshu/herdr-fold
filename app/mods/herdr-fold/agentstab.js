@@ -9,7 +9,7 @@ import { mixColor, panelStep, RECENT_AGENTS } from "./agents.js";
 import { AGENT, AGENTS_ASK, agentsAsked, agentsTab, badgeAt, boxes, DISC, dragTo, dropLayout, EDGE, edgePath, extent,
   briefed, faded, gateAt, gatesRoom, GRAPH_LAYOUT, HEADS, keepLayout, layout, layoutKey, legendOf, nodeFor, nodeLines,
   measured, nodeShown, placed, portOf, propertiesOf, running, seen, shareWidth, shownInAgent, sizeOf, stepNode,
-  RING, unzoomed, viewWords, VIEWS, Viewport, wireColor, wireLook, FLOATS, floatPlace } from "./graph.js";
+  RING, unzoomed, viewWords, VIEWS, Viewport, WIRE, wireColor, wireLook, FLOATS, floatPlace } from "./graph.js";
 import { AGENT_STATE, COSTS, GRAPH } from "./helper.js";
 import { AGENT_CHOSEN, agentList, errorColors, GRAPHED, graphAgent, keepAgent, NAMES, tagWord, toneInk, usageAgents }
   from "./layers.js";
@@ -669,9 +669,11 @@ export class AgentsView {
       ?? ""] ?? [];
     const shown = nodeShown(node, view), panning = Boolean(this.viewport.grab && !this.viewport.grab.bar);
     const ground = agent ? mixColor(t.chrome, t.accent, AGENT_TINT) : t.chrome, code = codeFont();
-    const edge = color ? `${t[color]}${alpha}` : agent ? `${t.accent}${AGENT_EDGE}` : wireColor(t, "always");
-    const card = v_flex().id(`agents-node-${viewId(this)}-${node.id}`).min_w(sizeOf(node).w).max_w(MOST).py(8).px(PAD)
-      .rounded(10).border_1().border_color(edge).bg(ground).shadow_md()
+    const edge = chosen ? t.accent : color ? `${t[color]}${alpha}` : agent ? `${t.accent}${AGENT_EDGE}`
+      : wireColor(t, "always"), line = chosen ? RING : WIRE;      // one line, the padding giving a chosen one's room
+    const card = v_flex().id(`agents-node-${viewId(this)}-${node.id}`).absolute().left(box.x).top(box.y)
+      .min_w(sizeOf(node).w).max_w(MOST).py(8 + WIRE - line).px(PAD + WIRE - line).rounded(10).border(line)
+      .border_color(edge).bg(ground).shadow_md()
       .on_size_change((/** @type {{ width: number, height: number }} */ size, /** @type {any} */ cx) => {
         const { w, h } = measured(size, appZoom()), was = this.sizes[node.id];
         if (was?.w === w && was?.h === h) return;
@@ -696,12 +698,10 @@ export class AgentsView {
       .when(node.chips.length > 0, (e) => e.child(h_flex().mt(6).gap(4).flex_wrap().children(node.chips.map((chip) =>
         div().h(18).px(6).flex().items_center().rounded(4).bg(t.canvas).font_family(code).text_size(11)
           .text_color(t.muted).whitespace_nowrap().child(chip)))));
-    return div().absolute().left(box.x - RING).top(box.y - RING).rounded(10).border_2()   // RING: its 2 px
-      .border_color(chosen ? t.accent : `${t.accent}00`)
-      .child((this.still ? card : card.when(this.drag?.id === node.id || panning, (e) => e.cursor_grabbing())
-        .when(this.drag?.id !== node.id && !panning, (e) => e.cursor_grab())
-        .on_mouse_down("left", (/** @type {any} */ e, /** @type {any} */ cx) => this.grab(node, { x: box.x,
-          y: box.y }, e, cx))).when(faded(node, view), (e) => e.opacity(0.5)));
+    return (this.still ? card : card.when(this.drag?.id === node.id || panning, (e) => e.cursor_grabbing())
+      .when(this.drag?.id !== node.id && !panning, (e) => e.cursor_grab())
+      .on_mouse_down("left", (/** @type {any} */ e, /** @type {any} */ cx) => this.grab(node, { x: box.x, y: box.y },
+        e, cx))).when(faded(node, view) && !chosen, (e) => e.opacity(0.5));
   }
 
   /** The chosen NODE's properties in VIEW at the canvas's foot (agent-graph.html's .insp): its title with ×, its

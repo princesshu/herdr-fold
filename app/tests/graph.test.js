@@ -11,7 +11,7 @@ import { AGENT, AGENTS_TAB, agentsAsked, agentsTab, APART, askAgents, boxes, dra
   GROUP, INDENT, IN_ROOM, keepLayout, layout, layoutKey, nodeFor, nodeLines,
   placed, portOf, sizeOf, stepNode, TIGHT, UNDER, USES_ROOM, GATES_MOST, wireColor, badgeAt, DISC, faded,
   FAINT, legendOf, measured, nodeShown, propertiesOf, running, seen, shareWidth, shownInAgent, unzoomed, VIEWS,
-  viewWords, wireLook, askMachines, dashOf, labelAt, labelWidth, LABEL_HIGH, MACHINE_ROOM, MACHINE_ROOM_MOST,
+  viewWords, WIRE, wireLook, askMachines, dashOf, labelAt, labelWidth, LABEL_HIGH, MACHINE_ROOM, MACHINE_ROOM_MOST,
   MACHINES, MACHINES_TAB, machinesAsked, machinesLayout, machinesPlaced, machinesTab, networkUnder, litEdges,
   stack, Viewport, viewInside }
   from "../mods/herdr-fold/graph.js";
@@ -110,7 +110,7 @@ test("three columns: In from the left, the agent in the middle with its subagent
     assert.equal(agent.h, sizeOf(LUMEN.nodes[0]).h + 24);                   // its chips' row
     // the agents' block centred on the tallest column beside it
     const tall = box["skills:more"].y + box["skills:more"].h - FIRST;
-    assert.equal(agent.y, FIRST + (tall - (sub.y + sub.h - agent.y)) / 2);
+    assert.equal(agent.y, Math.round(FIRST + (tall - (sub.y + sub.h - agent.y)) / 2));
     // Uses: their left edges in one line, the widest reaching the right edge; the connectors a group of their own
     const uses = LUMEN.nodes.slice(7).map((n) => box[n.id]);
     assert.ok(uses.every((one) => one.x === SIZE.width - EDGE - 190));
@@ -764,4 +764,13 @@ test("a machine on two routes, chosen, lights the one in use (graph.html's Két 
   assert.deepEqual([...litEdges(WORLD.edges, "machine:studio")], ["network:local>machine:studio"]);
   assert.deepEqual([...litEdges(WORLD.edges, "machine:build-01")], []);
   assert.deepEqual([...litEdges(WORLD.edges, null)], []);
+});
+
+test("a node has one line, as wide as an edge, a chosen one's own a little wider, in both tabs", () => {
+  assert.equal(wireLook(THEME, { from: "a", to: "b", style: "always", gates: [], run: null }, "wiring").width, WIRE);
+  for (const file of ["agentstab.js", "machinestab.js"]) {
+    const code = readFileSync(new URL(`../mods/herdr-fold/${file}`, import.meta.url), "utf8");
+    assert.match(code, /line = chosen \? RING : WIRE;/, file);
+    assert.equal(code.match(/\.border\(line\)/g)?.length, 1, file);
+  }
 });

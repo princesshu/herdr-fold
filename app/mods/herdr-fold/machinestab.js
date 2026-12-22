@@ -8,7 +8,7 @@ import { agents, exec, hc, home, panes, readTextFile, setShared, shared, spaces,
 import { mixColor } from "./agents.js";
 import { boxes, dashOf, dragTo, dropLayout, edgePath, extent, GRAPH_LAYOUT, HEADS, keepLayout, labelAt, LABEL_HIGH,
   litEdges, MACHINES, MACHINES_ASK, machinesAsked, machinesLayout, machinesPlaced, machinesTab, measured, networkUnder,
-  portOf, RING, sizeOf, stepNode, unzoomed, Viewport, wireColor, wireLook, FLOATS, floatPlace } from "./graph.js";
+  portOf, RING, sizeOf, stepNode, unzoomed, Viewport, WIRE, wireColor, wireLook, FLOATS, floatPlace } from "./graph.js";
 import { MACHINE_GRAPH, MACHINE_WORDS, NETWORKS } from "./helper.js";
 import { toneInk } from "./layers.js";
 import { appMachines, graphPipe, importCommand, lastLine, lookFlags, machineCommand, machineRuns, machinesKept,
@@ -330,12 +330,14 @@ export class MachinesView {
     const mac = node.kind === "mac", chosen = node.id === this.chosen, [color, alpha] = STATE_EDGE[node.state ?? ""]
       ?? [];
     const ground = mac ? mixColor(t.chrome, t.accent, MAC_TINT) : t.chrome, mark = this.mark(t, node);
-    const edge = color ? `${t[color]}${alpha}` : mac ? `${t.accent}${MAC_EDGE}` : wireColor(t, "always");
+    const edge = chosen ? t.accent : color ? `${t[color]}${alpha}` : mac ? `${t.accent}${MAC_EDGE}`
+      : wireColor(t, "always"), line = chosen ? RING : WIRE;      // one line, the padding giving a chosen one's room
     const tagInk = node.kind === "network" && node.state === "warn" ? toneInk(t, "warn", ground) : t.muted;
     const parts = node.parts?.length ? node.parts : node.sub ? [[node.sub, "muted"]] : [];
     const panning = Boolean(this.viewport.grab && !this.viewport.grab.bar);
-    const card = v_flex().id(`machines-node-${viewId(this)}-${node.id}`).relative().min_w(sizeOf(node).w).max_w(MOST)
-      .py(8).px(PAD).rounded(10).border_1().border_color(edge).bg(ground).shadow_md()
+    const card = v_flex().id(`machines-node-${viewId(this)}-${node.id}`).absolute().left(box.x).top(box.y)
+      .min_w(sizeOf(node).w).max_w(MOST).py(8 + WIRE - line).px(PAD + WIRE - line).rounded(10).border(line)
+      .border_color(edge).bg(ground).shadow_md()
       .on_size_change((/** @type {{ width: number, height: number }} */ size, /** @type {any} */ cx) => {
         const { w, h } = measured(size, appZoom()), was = this.sizes[node.id];
         if (was?.w === w && was?.h === h) return;
@@ -351,12 +353,10 @@ export class MachinesView {
       .when(Boolean(CORNER[node.corner ?? ""]), (e) => e.child(div().absolute().top(-MARK / 2 + 1 - MARK_RING)
         .right(-MARK / 2 + 1 - MARK_RING).size(MARK + 2 * MARK_RING).rounded_full().border(MARK_RING)
         .border_color(t.surface).bg(t[CORNER[String(node.corner)]])));
-    return div().absolute().left(box.x - RING).top(box.y - RING).rounded(10).border_2()        // RING: its 2 px
-      .border_color(chosen ? t.accent : `${t.accent}00`)
-      .child((this.still ? card : card.when(this.drag?.id === node.id || panning, (e) => e.cursor_grabbing())
-        .when(this.drag?.id !== node.id && !panning, (e) => e.cursor_grab())
-        .on_mouse_down("left", (/** @type {any} */ e, /** @type {any} */ cx) => this.grab(node, { x: box.x,
-          y: box.y }, e, cx))).when(node.dim, (e) => e.opacity(0.5)));
+    return (this.still ? card : card.when(this.drag?.id === node.id || panning, (e) => e.cursor_grabbing())
+      .when(this.drag?.id !== node.id && !panning, (e) => e.cursor_grab())
+      .on_mouse_down("left", (/** @type {any} */ e, /** @type {any} */ cx) => this.grab(node, { x: box.x, y: box.y },
+        e, cx))).when(node.dim && !chosen, (e) => e.opacity(0.5));
   }
 
   /** The chosen NODE's properties at the canvas's lower left, as the Agents tab's (graph.html's .insp): its title

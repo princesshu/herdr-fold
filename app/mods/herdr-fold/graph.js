@@ -12,12 +12,11 @@ export const AGENT = "agent";                        // the agent's own node, as
 export const MORE_TOOLS = "tools:more";              // the node the tools a chat alone called fold into
 // px: the canvas's edge to a column, the columns' names' and the first node's top, between two nodes, two groups
 export const EDGE = 24, HEADS = 48, FIRST = 80, APART = 12, GROUP = 32;
-export const RING = 2;     // px: a chosen node's ring in both tabs, a border (a dimmed node's card fades alone)
 export const UNDER = 48, INDENT = 16;                // px: a subagent under its agent, and in from its left
 export const IN_ROOM = 96, USES_ROOM = 264;          // px at least between two columns: the edges', the gates' too
 export const TIGHT = 48;                             // px at least between two columns on a canvas too narrow for those
 export const GATES_MOST = 2 * USES_ROOM;             // px at most a row of gates keeps: two named, a deny and a hook
-const NODE = 190, HIGH = 54, CHIPS = 24;             // px: a node's width at least, its height, its chips' row
+const NODE = 190, HIGH = 55, CHIPS = 24;             // px: a node's width at least, its height, its chips' row
 const WIDE = /** @type {Record<string, number>} */ ({ agent: 250, sub: 230, subs: 230, mac: 170 });
 const HANDLE = 120, SHORT = 40;                      // px: an edge's handles, agent-graph.html's; at least
 const SPREAD = 4, PORTS = 5;                         // px between two edges leaving a node, and how many apart
@@ -34,7 +33,8 @@ const HEX = /^#[0-9a-f]{6}$/i;
 export const VIEWS = ["wiring", "run"];              // the graph's two views, core's words' keys (graph.py's)
 export const DISC = 18;                              // px: a first use's number, on its node's top right corner
 export const FAINT = "59";                           // an edge that did not run, This chat's: at 35%
-const WIRE = 1.5, RAN = 2, RUNNING = 3;              // px: an edge's line; one that ran; the one running now
+export const WIRE = 1.5, RING = 2;                   // px: an edge's line, a node's too; a chosen node's
+const RAN = 2, RUNNING = 3;                          // px: an edge that ran; the one running now
 const STYLES = ["always", "demand", "waiting", "failed", "standby"];   // an edge's styles, core's; any other: demand
 const DASHED = [5, 5], DOTTED = [2, 4];              // px: an on-demand, waiting or failed edge's dashes; a standby's
 const STANDBY = "8c";                                // a standby route's line: faint, at 55% (graph.html's)
