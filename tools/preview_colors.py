@@ -18,7 +18,7 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [os.path.join(ROOT, "src", "themes"), os.path.join(ROOT, "src", "plugins", "sidebar")]
 import apply  # noqa: E402
 from dock import GROUPS, PANELS  # noqa: E402
-from icons import glyphs, icon  # noqa: E402
+from icons import file_role, glyphs, icon  # noqa: E402
 
 
 def sheep():
@@ -60,11 +60,13 @@ def content():
     with open(apply.LOGO, encoding="utf-8") as f:
         drawn = f.read()
     # the dock's row as the TUI has it (core/dock.py): each view's short name and its icon, in the row's order; the
-    # glyphs Changes draws in the sketch (the repository's, the sync's, a Python file's); herdr's quieted frames
+    # glyphs Changes draws in the sketch (the repository's, the sync's, a Python file's in its color's role); herdr's
+    # quieted frames
     data = {"sheep": sheep(),
             "views": {panel: {"name": PANELS[panel]["name"], "glyph": views[PANELS[panel]["glyph"]]}
                       for _group, panels in GROUPS for panel in panels},
-            "marks": {"repo": views["repo"], "refresh": views["refresh"], "py": icon("books.py")},
+            "marks": {"repo": views["repo"], "refresh": views["refresh"],
+                      "py": {"glyph": icon("books.py"), "role": file_role("books.py")}},
             "logo": for_cards(drawn).splitlines(),
             "themes": {theme["id"]: {"sidebar": apply.sidebar_colors(theme), "frame": apply.quiet_frames(theme),
                                      "loading": apply.loading_colors(theme), "icon": apply.icon_colors(theme)}

@@ -224,6 +224,7 @@ const CHEVRON = '<svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><pa
 // terminal. The row of views is the TUI's (PREVIEW.views), More and » last; Changes' glyphs PREVIEW.marks
 function mock(t) {
   const mark = PREVIEW.marks;
+  const py = `<span style="color: var(--s-${mark.py.role})">${mark.py.glyph}</span>`;
   const views = [...Object.entries(PREVIEW.views), ["more", { name: "More", glyph: "⋯" }]]
     .map(([id, view]) => `<div class="view${id === "changes" ? " on" : ""}"><div class="icon-row">${view.glyph}${
       id === "changes" ? '<span class="mark">3</span>' : ""}</div><div class="label">${view.name}</div></div>`)
@@ -306,14 +307,14 @@ function mock(t) {
             <div class="gap"></div>
             <div class="line"><span class="chev">${CHEVRON}</span><span class="title">Staged changes</span><span
               class="badge end">1</span></div>
-            <div class="line in"><span class="dim">${mark.py}</span><span class="text">books.py</span><span
+            <div class="line in">${py}<span class="text">books.py</span><span
               class="dim">src/lumen/routes</span><span class="modified end">M</span></div>
             <div class="gap"></div>
             <div class="line"><span class="chev">${CHEVRON}</span><span class="title">Changes</span><span
               class="badge end">2</span></div>
-            <div class="line in"><span class="dim">${mark.py}</span><span class="text">app.py</span><span
+            <div class="line in">${py}<span class="text">app.py</span><span
               class="dim">src/lumen</span><span class="modified end">M</span></div>
-            <div class="line in"><span class="dim">${mark.py}</span><span class="text">test_books.py</span><span
+            <div class="line in">${py}<span class="text">test_books.py</span><span
               class="dim">tests</span><span class="modified end">M</span></div>
           </div>
           <div class="pane term"><span class="ttl">terminal</span>

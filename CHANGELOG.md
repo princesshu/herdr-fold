@@ -6,6 +6,11 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The theme preview draws the sidebar's file icons in their type's color, as the TUI does since 0.8.3; the pictures of
+  the sidebar, the preview tab and the themes are taken again.
+
 ## [0.8.3] - 2026-12-22
 
 The whole environment `herdr-fold 0.8.3` and its plugins `herdr-fold.sidebar 0.8.3`, `herdr-fold.sessions-view 0.8.3`
