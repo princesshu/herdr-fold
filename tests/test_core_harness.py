@@ -15,6 +15,7 @@ from support import PACKAGE, set_env
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
 import agent_setup    # noqa: E402
+import words          # noqa: E402
 import harness_edit    # noqa: E402
 import harness    # noqa: E402
 
@@ -145,20 +146,21 @@ class Model(Harness):
     def test_an_effort_is_kept_where_its_model_reads_it(self):
         """Opus 5.5 and later read modelSettings.<id>.effortLevel and pass the one effortLevel by: the change line
         names the key written, by the model chosen, else the files', else the one the head says runs."""
+        newest = words.own_effort("opus")
         self.settings("project", model="opus", effortLevel="low")
         made = self.plan("model")
         self.assertEqual(self.field(made, "effort")["value"], None)            # the one effortLevel is not Opus's
         made = self.save("model", effort="high")
         self.assertEqual(self.lines(made), [(".claude/settings.json", [
-            ["+", '"modelSettings": {"claude-opus-5-5": {"effortLevel": "high"}}']])])
+            ["+", f'"modelSettings": {{"{newest}": {{"effortLevel": "high"}}}}']])])
         self.assertEqual(self.read("project"), {"model": "opus", "effortLevel": "low",
-                                                "modelSettings": {"claude-opus-5-5": {"effortLevel": "high"}}})
+                                                "modelSettings": {newest: {"effortLevel": "high"}}})
         self.assertEqual(agent_setup.claude_setup(self.folder, self.home)["effort"], "high")
         self.assertEqual(self.field(self.plan("model"), "effort")["value"], "high")
         made = self.plan("model", effort="xhigh")
         self.assertEqual(self.lines(made), [(".claude/settings.json", [
-            ["-", '"modelSettings": {"claude-opus-5-5": {"effortLevel": "high"}}'],
-            ["+", '"modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}}']])])
+            ["-", f'"modelSettings": {{"{newest}": {{"effortLevel": "high"}}}}'],
+            ["+", f'"modelSettings": {{"{newest}": {{"effortLevel": "xhigh"}}}}']])])
         text = self.files()
         saved = harness_edit.apply("claude", self.folder, self.home, made["edits"])
         harness_edit.apply("claude", self.folder, self.home, saved["undo"])

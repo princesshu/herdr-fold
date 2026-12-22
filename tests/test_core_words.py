@@ -70,7 +70,7 @@ class Models(unittest.TestCase):
                            ("gpt-5.3-codex", None), ("", None), (None, None)):
             with self.subTest(model):
                 self.assertEqual(words.own_effort(model), own)
-        self.assertEqual(words.own_effort("opus"), "claude-opus-5-5")       # today's table
+        self.assertEqual(words.own_effort("opus"), "claude-opus-5-6")       # today's table
 
     def test_the_windows_are_what_the_tool_writes(self):
         # tools/prices.py's, from the map's max_input_tokens beside the prices: a hand edit fails here
@@ -90,6 +90,9 @@ class Models(unittest.TestCase):
                                       prices),
                          {"claude-opus-5-5": 1000000, "gpt-5-codex": 272000})
         self.assertEqual(json.loads(json.dumps(model_windows.WINDOWS)), model_windows.WINDOWS)
+        for id, bundled in (("gpt-6.3-astra", True), ("gpt-6.2-cyber", True), ("gpt-6.3-astra-healthcare", False),
+                            ("gpt-6.3-astra-law", False)):       # a trade's own edition: no coding agent runs on it
+            self.assertEqual(bool(tool.BUNDLED.fullmatch(id)), bundled, id)
 
 
 class Waits(unittest.TestCase):

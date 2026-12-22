@@ -40,8 +40,8 @@ test("a first prompt goes last, after --, so a dash at its start is no option", 
 test("a model picked before the chat starts goes with --model; Default, Claude's own, with none", () => {
   assert.deepEqual(claudeArgv({ python: PYTHON, session: SESSION, mode: "manual" }).slice(5), ["--permission-mode",
     "manual"]);                                                               // Manual as Claude's CLI names it
-  const argv = claudeArgv({ python: PYTHON, session: SESSION, model: "claude-sonnet-5-5", effort: "low" });
-  assert.deepEqual(argv.slice(5), ["--model", "claude-sonnet-5-5", "--effort", "low"]);
+  const argv = claudeArgv({ python: PYTHON, session: SESSION, model: "claude-sonnet-5-6", effort: "low" });
+  assert.deepEqual(argv.slice(5), ["--model", "claude-sonnet-5-6", "--effort", "low"]);
   assert.deepEqual(claudeArgv({ python: PYTHON, session: SESSION, model: "default" }),
     ["claude", "--session-id", SESSION, "--settings", claudeSettings(PYTHON)]);
 });
@@ -298,7 +298,7 @@ test("the mode in effect is read off Claude's own screen, its last mode line; no
 });
 
 test("Claude's models are its CLI's, Default first (its own), each with a name and a line; ids it takes", () => {
-  assert.deepEqual(claude.models.map((m) => m.label), ["Default", "Opus 5.5", "Fable 5.2", "Sonnet 5.5", "Haiku 5.5"]);
+  assert.deepEqual(claude.models.map((m) => m.label), ["Default", "Opus 5.6", "Fable 5.2", "Sonnet 5.6", "Haiku 5.5"]);
   for (const m of claude.models) {
     assert.ok(m.description && !m.description.endsWith("."), m.id);            // one line, no full stop, as a menu's
     assert.match(m.id, /^(default|claude-[a-z]+-\d+(-\d+)?)$/);
@@ -307,29 +307,29 @@ test("Claude's models are its CLI's, Default first (its own), each with a name a
 
 test("the model the agent names is its row: by id (dated, [1m]) or by the status line's name; else none", () => {
   const id = (/** @type {string | null} */ name) => modelOf(claude, name)?.id ?? null;
-  assert.deepEqual(["claude-opus-5-5", "claude-opus-5-5[1m]", "Opus 5.5", "Opus 5.5 (1M context)", "Opus",
-    "claude-haiku-5-5-20261001", "Sonnet 5.5"].map(id), ["claude-opus-5-5", "claude-opus-5-5", "claude-opus-5-5",
-    "claude-opus-5-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-sonnet-5-5"]);
+  assert.deepEqual(["claude-opus-5-6", "claude-opus-5-6[1m]", "Opus 5.6", "Opus 5.6 (1M context)", "Opus",
+    "claude-haiku-5-5-20261001", "Sonnet 5.6"].map(id), ["claude-opus-5-6", "claude-opus-5-6", "claude-opus-5-6",
+    "claude-opus-5-6", "claude-opus-5-6", "claude-haiku-5-5", "claude-sonnet-5-6"]);
   // one it does not list (an older one, another agent's), none said, and Default, which no agent names, are none
-  assert.deepEqual(["claude-opus-4-8", "claude-opus-5-5-preview", "gpt-x", "", null, "default", "Default"].map(id),
+  assert.deepEqual(["claude-opus-4-8", "claude-opus-5-6-preview", "gpt-x", "", null, "default", "Default"].map(id),
     [null, null, null, null, null, null, null]);
 });
 
 test("the model chip's rows are its adapter's models, the one in use first where it lists none such", () => {
-  assert.deepEqual(modelRows(claude, { id: "claude-opus-5-5", label: "Opus 5.5" }).map((r) => r.kind === "model"
-    && r.id), ["default", "claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-5", "claude-haiku-5-5"]);
+  assert.deepEqual(modelRows(claude, { id: "claude-opus-5-6", label: "Opus 5.6" }).map((r) => r.kind === "model"
+    && r.id), ["default", "claude-opus-5-6", "claude-fable-5-2", "claude-sonnet-5-6", "claude-haiku-5-5"]);
   const unlisted = modelRows(claude, { id: null, label: "Opus 4.8" });
   assert.deepEqual([unlisted.length, unlisted[0]], [6, { kind: "model", id: null, label: "Opus 4.8",
     description: "In use in this chat" }]);
   assert.deepEqual(modelRows({ ...claude, models: [] }, null), []);
-  assert.equal(modelRows(claude, null, { label: "Opus 5.5" })[0].description,     // what Default runs as, on its line
-    "The recommended model for your account: Opus 5.5");
+  assert.equal(modelRows(claude, null, { label: "Opus 5.6" })[0].description,     // what Default runs as, on its line
+    "The recommended model for your account: Opus 5.6");
 });
 
 test("a chat on Default not started yet names the model and level Default last ran as, never the word", () => {
-  assert.deepEqual(defaultRan(claude, { model: "claude-opus-5-5", effort: "xhigh" }), { label: "Opus 5.5",
+  assert.deepEqual(defaultRan(claude, { model: "claude-opus-5-6", effort: "xhigh" }), { label: "Opus 5.6",
     effort: "xhigh" });
-  assert.deepEqual(defaultRan(claude, { model: "Opus 5.5" }), { label: "Opus 5.5", effort: null });
+  assert.deepEqual(defaultRan(claude, { model: "Opus 5.6" }), { label: "Opus 5.6", effort: null });
   assert.equal(defaultRan(claude, { model: "claude-opus-4-8" })?.label, modelName("claude-opus-4-8"));  // unlisted
   assert.deepEqual([defaultRan(claude, null), defaultRan(claude, { effort: "high" })], [null, null]);   // never ran
 });

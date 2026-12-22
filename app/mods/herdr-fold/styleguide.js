@@ -1109,7 +1109,7 @@ const ABOUT_FOUND = { version: "0.4.0", latest: "0.4.0", newer: false, on: true,
 
 function chatOf(cx, { rows = [], context = 34, typed = "", state = "idle", limits = null, waits = null, asks = false,
   shown = false, switches = {}, refused = {}, fresh = false, lit = null, cursor = null, folded = 0,
-  model = ["claude-opus-5-5", "Opus 5.5"], effort = "high", first = {}, setup = null, setupError = null,
+  model = ["claude-opus-5-6", "Opus 5.6"], effort = "high", first = {}, setup = null, setupError = null,
   menu = /** @type {string | null} */ (null), files = /** @type {string[]} */ ([]),
   mention = /** @type {string | null} */ (null), listed = /** @type {any} */ (null),
   listError = /** @type {string | null} */ (null), signing = {}, connectFailed = {}, toTell = [],
@@ -1378,7 +1378,7 @@ export function guide(proto, cx) {
           model: { id: "codex-auto-review", name: "codex-auto-review", color: "#8b8b8b" } } } } })],
       ["The setup not read yet: the use as one part", chatOf(cx)]],
     // the model chip's panel: Claude's models
-    models: [["Opus 5.5 in use, the keys on Sonnet", chatOf(cx, { cursor: 3 })],
+    models: [["Opus 5.6 in use, the keys on Sonnet", chatOf(cx, { cursor: 3 })],
       ["Before Claude runs: Default, Claude's own", chatOf(cx, { fresh: true })],
       ["A model Claude's list lacks: the one in use, on top", chatOf(cx, { model: ["claude-opus-4-8", "Opus 4.8"],
         effort: "medium" })]],

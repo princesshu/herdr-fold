@@ -14,8 +14,9 @@ TABLE = os.path.join(ROOT, "core", "price_table.py")
 WINDOWS = os.path.join(ROOT, "core", "model_windows.py")
 AGENT = "herdr-fold-tools"    # the request's User-Agent: the tool, nothing else
 # the models bundled: Claude's, and the GPT-5 line and later that Codex runs on, each without a date (a dated id is
-# priced as its undated one, core/prices.py's price_of())
-BUNDLED = re.compile(r"claude-[a-z0-9-]+|gpt-[5-9][a-z0-9.-]*")
+# priced as its undated one, core/prices.py's price_of()); not a trade's own edition, which no coding agent runs on:
+# each row is in every helper the app runs as one argument (test_tools_build's HELPER_LARGEST)
+BUNDLED = re.compile(r"claude-[a-z0-9-]+|gpt-[5-9](?!.*-(?:healthcare|law)$)[a-z0-9.-]*")
 
 
 def core():

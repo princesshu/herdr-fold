@@ -41,12 +41,12 @@ const NO = { label: "No, tell Claude what to do instead", choice: "deny" };
 export const ADAPTERS = {
   claude: {
     name: "Claude",
-    // Claude Code's own model list (claude 2.1.325's catalog, its main section, in its order) and its words for each;
+    // Claude Code's own model list (claude 2.1.355's catalog, its main section, in its order) and its words for each;
     // Default as /model's first line: what the account gets unasked. A model it does not list is drawn as said.
     models: [{ id: "default", label: "Default", description: "The recommended model for your account" },
-      { id: "claude-opus-5-5", label: "Opus 5.5", description: "For complex work and everyday tasks" },
+      { id: "claude-opus-5-6", label: "Opus 5.6", description: "For complex work and everyday tasks" },
       { id: "claude-fable-5-2", label: "Fable 5.2", description: "For your toughest challenges" },
-      { id: "claude-sonnet-5-5", label: "Sonnet 5.5", description: "Most efficient for simpler tasks" },
+      { id: "claude-sonnet-5-6", label: "Sonnet 5.6", description: "Most efficient for simpler tasks" },
       { id: "claude-haiku-5-5", label: "Haiku 5.5", description: "Fastest for quick answers" }],
     modes: [
       // written: the name Claude's session file gives the mode, when not its command line's; shown: its footer's line

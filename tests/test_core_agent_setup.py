@@ -13,6 +13,7 @@ from support import PACKAGE, AgentHome, set_env
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
 import agent_setup    # noqa: E402
+import words          # noqa: E402
 
 
 class AgentSetup(AgentHome, unittest.TestCase):
@@ -735,14 +736,15 @@ class AgentSetup(AgentHome, unittest.TestCase):
         """Claude reads modelSettings.<id>.effortLevel for these and passes the settings' one effortLevel by: the
         reader takes the one in effect for the model in use, an alias's by the newest id the price table has."""
         effort = lambda: agent_setup.claude_setup(self.folder, self.home)["effort"]      # noqa: E731
+        newest = words.own_effort("opus")
         self.settings("user", model="opus", effortLevel="low")
         self.assertIsNone(effort())
         self.settings("user", model="opus", effortLevel="low", modelSettings={
-            "claude-opus-5-5": {"effortLevel": "high"}, "claude-sonnet-5-5": {"effortLevel": "medium"}})
+            newest: {"effortLevel": "high"}, "claude-sonnet-5-5": {"effortLevel": "medium"}})
         self.assertEqual(effort(), "high")
-        self.settings("local", modelSettings={"claude-opus-5-5": {"effortLevel": "xhigh"}, "claude-opus-5": 5})
+        self.settings("local", modelSettings={newest: {"effortLevel": "xhigh"}, "claude-opus-5": 5})
         self.assertEqual(effort(), "xhigh")
-        for model, said in (("claude-opus-5-5[1m]", "xhigh"), ("claude-opus-5", "low"), ("sonnet", "low"),
+        for model, said in ((f"{newest}[1m]", "xhigh"), ("claude-opus-5", "low"), ("sonnet", "low"),
                             ("claude-opus-4-8", "low")):
             self.settings("project", model=model)
             self.assertEqual(effort(), said, model)
@@ -751,10 +753,10 @@ class AgentSetup(AgentHome, unittest.TestCase):
         self.assertEqual(effort(), "medium")
         set_env(self, CLAUDE_CODE_EFFORT_LEVEL=None)
         os.unlink(os.path.join(self.folder, ".claude", "settings.json"))
-        self.settings("user", effortLevel="low", modelSettings={"claude-opus-5-5": {"effortLevel": "high"}})
+        self.settings("user", effortLevel="low", modelSettings={newest: {"effortLevel": "high"}})
         self.assertEqual(effort(), "low")                           # no model named, none run yet
         self.session("a1", json.dumps({"type": "assistant", "message": {
-            "model": "claude-opus-5-5", "usage": {"input_tokens": 10}}}))
+            "model": newest, "usage": {"input_tokens": 10}}}))
         self.assertEqual(effort(), "xhigh")                         # the newest chat's is the one in use
 
     def test_what_the_settings_files_turn_off_is_read_by_the_keys_the_forms_write(self):
