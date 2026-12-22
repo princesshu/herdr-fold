@@ -543,8 +543,8 @@ herdr-fold) and Open in Browser, Preview or Player at the end (QuickTime Player,
 like one that is none stays shut, and says so), what each did said at their left. Runs counts the same
 files as its media.
 
-![A PDF's pages one under another in the preview tab, where its first page meets the second, under the page count and
-Open in Browser; beside it Files](../assets/screenshots/app-pdf.webp)
+![A PDF's pages one under another in the preview tab, where its first page meets the second, under the page count,
+the zoom and Open in Browser; beside it Files](../assets/screenshots/app-pdf.webp)
 
 ![An HTML page's code above the page drawn for its width, under Code, Split and Picture; beside it
 Files](../assets/screenshots/app-split.webp)
@@ -581,14 +581,14 @@ of it, a chat's chevron unfolding the files it read; a list past 10 rows folds t
 chats` in the filters' row narrows every list); the palette's Runs and the status bar's `1 run working` on Runs;
 opened again, the same tab is shown.
 
-![The Agents tab's graph, Wiring: Claude in lumen-api, Opus 5.5 at High, Edit automatically, its hooks on it, between
-the project's CLAUDE.md, AGENTS.md, its SessionStart hook and five skills on the left and Read · Edit · Write and Bash
+![The Agents tab's graph, Wiring: Claude in lumen-api, Opus 5.6 at High, Edit automatically, its hooks on it, between
+the project's CLAUDE.md, AGENTS.md, its SessionStart hook and four skills on the left and Read · Edit · Write and Bash
 with their allow, ask and deny gates and a hook (in brief, the canvas being narrow), and the project's ElevenLabs, fal,
 GitHub, Linear, Runway and Sentry behind an ask on the right; six more subagents on
 demand](../assets/screenshots/app-agents-graph.webp)
 
 ![The Agents tab's Usage on the 5h limit, all spaces: Claude on Max at 64% of its 5 hours, Fable's week at 24%, since
-00:06 and resetting at 05:06, its three chats by their share of the window, the API docs chat unfolded to the files it
+14:50 and resetting at 19:50, its three chats by their share of the window, the API docs chat unfolded to the files it
 read and wrote (docs/api.md first) and Other; Codex on an API key telling no limit
 windows](../assets/screenshots/app-agents-usage.webp)
 
