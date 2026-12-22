@@ -77,13 +77,13 @@ prompt). Cmd + D and Cmd + E step through them.
 In the Spaces list a branch always stands under the name it belongs to, in gray, and a space with no branch is one
 line: a space in a repository shows that one's branch and git status under its name. A space whose folder is no
 repository but holds one, as a folder of notes around a project's repository, shows that repository's name under its
-own (left out where it is the same), and its branch under that, with ↑ the commits to push and ↓ to pull against its
-remote branch (any git host); where it holds several, the one its active pane is in:
+own (left out where it is the same), and its branch under that, with ↑ the commits to push in green and ↓ those to pull
+in red, against its remote branch (any git host); where it holds several, the one its active pane is in:
 
 ```
 · home
   harbor-web
-  main ↑2
+  main · ↑2
 ```
 
 The Spaces list says how long an agent has waited on you, blocked or done, beside its space's name: `waiting 12m`

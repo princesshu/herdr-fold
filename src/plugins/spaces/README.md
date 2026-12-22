@@ -15,12 +15,13 @@ workspaces). It draws no list of its own: herdr draws Spaces, and this plugin lo
 - A space herdr named after the home folder or a root, by its path (`~`, `/`, `C:\`), takes herdr-fold's name:
   `home`, `root`, or the drive, `C:`, and so does its main tab (seen at the next pane you focus, and when herdr
   starts). A space at home keeps the name it has.
-- Under each space's name its active branch with how far it is from its upstream on any git host: `main ↑2 ↓1` for
-  two commits to push and one to pull, nothing on a detached HEAD. The repository's own name stands between them only
-  where it is not the space's folder's: a folder that is no repository shows the one inside it the space's active pane
-  is in, else the one a pane of it was last in, else the only one up to two folders down (your home folder itself is
-  never searched). The same rule as the Herdr app's Spaces list (`core/git.py`). These are its `repo` and
-  `repo_branch` tokens, which herdr-fold's theme shows under the name (`$repo`, `$repo_branch`).
+- Under each space's name its active branch, faint, with how far it is from its upstream on any git host: `main · ↑2 ·
+  ↓1` for two commits to push (green) and one to pull (red), nothing on a detached HEAD. The repository's own name
+  stands between them only where it is not the space's folder's: a folder that is no repository shows the one inside
+  it the space's active pane is in, else the one a pane of it was last in, else the only one up to two folders down
+  (your home folder itself is never searched). The same rule as the Herdr app's Spaces list (`core/git.py`). These are
+  its `repo`, `repo_branch`, `repo_ahead` and `repo_behind` tokens, which herdr-fold's theme shows under the name,
+  each in its color (`$repo`, `$repo_branch`, `$repo_ahead`, `$repo_behind`).
 - A space whose folder is gone says deleted under its name: its `folder` token, which herdr-fold's theme shows
   in the Spaces list (`$folder`).
 - A space herdr ended with its last tab stays a row in Spaces: it is made again at once in its place, with its

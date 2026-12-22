@@ -25,14 +25,15 @@ rows = [
   ["state_text", { token = "agent", fg = "#8f94ae" }],
 ]
 
-# The Spaces rows: the name (its folder's, Spaces'), an agent's wait beside it in yellow (AI
-# Sessions'); under it the repository where named apart, in the text color, deleted in red
-# when the folder is gone; under that its branch, faint (Spaces', both clients' one rule)
+# The Spaces rows: the name (its folder's, Spaces'), an agent's wait beside it in yellow (AI Sessions');
+# under it the repository where named apart, in the text color, deleted in red when the folder is gone;
+# under that its branch, faint, commits to push in green, to pull in red (Spaces', as the app's)
 [ui.sidebar.spaces]
 rows = [
   ["state_icon", "workspace", { token = "$waiting", fg = "#f9e2af" }],
   [{ token = "$repo", fg = "#cdd6f4" }, { token = "$folder", fg = "#f38ba8" }],
-  [{ token = "$repo_branch", fg = "#7f849c" }],
+  [{ token = "$repo_branch", fg = "#6c7086" }, { token = "$repo_ahead", fg = "#a6e3a1" },
+   { token = "$repo_behind", fg = "#f38ba8" }],
 ]
 # --- end of theme ---
 

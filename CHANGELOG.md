@@ -15,6 +15,9 @@ and `herdr-fold.spaces 0.8.2`, with herdr-fold's mod for herdr's desktop app.
 
 - The TUI: a line longer than the editor's tab can be read. micro, which has no way sideways but its cursor's, breaks it
   at a space; your own `softwrap` and `wordwrap` in its `settings.json` win.
+- The TUI: in Spaces the commits to push are green and those to pull red again (`main · ↑2 · ↓1`), as in the app; since
+  0.8.0 they had the branch's grey. The branch is as faint as the app's, and a long one is cut short, not its arrows.
+- The app in GitHub Dark: its dimmest text (a branch, a line number) is fainter than its captions, no longer the same.
 
 ## [0.8.1] - 2026-12-22
 

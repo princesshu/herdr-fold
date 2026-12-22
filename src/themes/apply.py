@@ -50,6 +50,8 @@ FRAMES = 2.4
 ON_ACTIVE_ROW = 3.0
 # the sidebar's faintest text (a chat's agent, the tree lines) against the panes' background: still legible
 GUIDE = 2.2
+# a space's branch on the active row, under its name there: as faint as the app's on its own
+BRANCH = 1.9
 # an archived chat in the sidebar's Chats: a shade behind the faint text, still legible
 ARCHIVED = 2.8
 
@@ -161,14 +163,18 @@ def herdr_block(theme):
              "# sessions", "[ui.sidebar.agents]", "row_gap = 1", "rows = [",
              f'  ["state_icon", {{ token = "pane", fg = "{h["text"]}", bold = true }}],',
              f'  ["state_text", {{ token = "agent", fg = "{faint_row(theme)}" }}],', "]"]
+    # a space's branch: the app's dim, toward the faint text as far as the active row needs; its arrows as herdr's own
+    # git_status draws them
+    branch = readable(dim(theme, h["sidebar_bg"]), faint(theme), h["active_row_bg"], BRANCH)
     body += ["",
-             "# The Spaces rows: the name (its folder's, Spaces'), an agent's wait beside it in yellow (AI",
-             "# Sessions'); under it the repository where named apart, in the text color, deleted in red",
-             "# when the folder is gone; under that its branch, faint (Spaces', both clients' one rule)",
+             "# The Spaces rows: the name (its folder's, Spaces'), an agent's wait beside it in yellow (AI Sessions');",
+             "# under it the repository where named apart, in the text color, deleted in red when the folder is gone;",
+             "# under that its branch, faint, commits to push in green, to pull in red (Spaces', as the app's)",
              "[ui.sidebar.spaces]", "rows = [",
              f'  ["state_icon", "workspace", {{ token = "$waiting", fg = "{h["yellow"]}" }}],',
              f'  [{{ token = "$repo", fg = "{h["text"]}" }}, {{ token = "$folder", fg = "{h["red"]}" }}],',
-             f'  [{{ token = "$repo_branch", fg = "{faint(theme)}" }}],', "]"]
+             f'  [{{ token = "$repo_branch", fg = "{branch}" }}, {{ token = "$repo_ahead", fg = "{h["green"]}" }},',
+             f'   {{ token = "$repo_behind", fg = "{h["red"]}" }}],', "]"]
     return body + [END]
 
 
@@ -248,6 +254,14 @@ def faint(theme):
     if contrast(color, background) >= contrast(h["text"], background):
         color = mix(h["text"], background, 0.5)
     return readable(color, h["text"], background, 3.5)
+
+
+def dim(theme, background):
+    """The theme's dimmest text on BACKGROUND, the app's dim and a space's branch in the TUI: herdr's overlay0, or the
+    faint text where that is the fainter (GitHub Dark's), still legible there."""
+    h = theme["colors"]["herdr"]
+    return readable(min(h["overlay0"], faint(theme), key=lambda color: contrast(color, background)), h["text"],
+                    background, GUIDE)
 
 
 def faint_row(theme):

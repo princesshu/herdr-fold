@@ -46,7 +46,7 @@ LAST_TAB = "tab.closed"
 RECENT = 60
 # git gets GIT_WAIT seconds for a repository's branch (on each pane's focus); herdr keeps a token's first VALUE
 # characters. A space's repository: its name where it is not the space's, its branch with how far from its upstream
-GIT_WAIT, VALUE, REPO_TOKENS = 2, 80, ("repo", "repo_branch")
+GIT_WAIT, VALUE, REPO_TOKENS = 2, 80, ("repo", "repo_branch", "repo_ahead", "repo_behind")
 
 
 def linked_worktree(path):
@@ -166,14 +166,14 @@ def held_chats(path, home):
 
 
 def repo_tokens(place, label):
-    """The repo and repo_branch tokens of a space named LABEL for its repository (PLACE): its name, and its branch with
-    herdr's arrows ("main ↑2 ↓1", none level or without an upstream); each None where it is LABEL or there is none (no
-    branch on a detached HEAD)."""
+    """The REPO_TOKENS of a space named LABEL for its repository (PLACE): its name and its branch, each None where it is
+    LABEL or there is none (no branch on a detached HEAD); the commits to push ("↑2") and to pull ("↓1"), each a token
+    of its own as herdr gives a token one color, None level or without an upstream."""
     def said(text):
-        return text if text and text.lower() != label.lower() else ""
-    status = " ".join(f"{mark}{n}" for mark, n in (("↑", place["ahead"]), ("↓", place["behind"])) if n)
-    named = said(place["branch"])[:VALUE - len(status) - 1 if status else VALUE]
-    return {"repo": said(place["name"])[:VALUE] or None, "repo_branch": " ".join(filter(None, (named, status))) or None}
+        return text[:VALUE] if text and text.lower() != label.lower() else None
+    return {"repo": said(place["name"]), "repo_branch": said(place["branch"]),
+            "repo_ahead": f"↑{place['ahead']}" if place["ahead"] else None,
+            "repo_behind": f"↓{place['behind']}" if place["behind"] else None}
 
 
 def read_place(repo):

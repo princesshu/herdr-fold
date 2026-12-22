@@ -235,7 +235,7 @@ class PackageSettings(unittest.TestCase):
     def test_a_spaces_wait_is_beside_its_name_and_under_it_its_repository_then_its_branch(self):
         # AI Sessions' $waiting beside the name in the theme's yellow; under the name Spaces' $repo (the repository's
         # name, where it differs) in the text color and $folder in red (it reports "deleted"); under that Spaces'
-        # $repo_branch faint, both clients' one rule. herdr drops a row with nothing in it
+        # $repo_branch faint, $repo_ahead green and $repo_behind red as the app's. herdr drops a row with nothing in it
         for theme in apply.load_themes():
             h = theme["colors"]["herdr"]
             body = "\n".join(apply.herdr_block(theme))
@@ -245,17 +245,18 @@ class PackageSettings(unittest.TestCase):
             self.assertEqual(rows.split("\n"), [
                 "rows = [", f'  ["state_icon", "workspace", {{ token = "$waiting", fg = "{h["yellow"]}" }}],',
                 f'  [{{ token = "$repo", fg = "{h["text"]}" }}, {{ token = "$folder", fg = "{h["red"]}" }}],',
-                f'  [{{ token = "$repo_branch", fg = "{branch.group(1)}" }}],'], theme["id"])
+                f'  [{{ token = "$repo_branch", fg = "{branch.group(1)}" }}, {{ token = "$repo_ahead", '
+                f'fg = "{h["green"]}" }},', f'   {{ token = "$repo_behind", fg = "{h["red"]}" }}],'], theme["id"])
             self.assertGreaterEqual(apply.contrast(h["yellow"], h["sidebar_bg"]), 4.5, theme["id"])
-            # the branch grey: the theme's faint text, the sidebar's muted (the owner: fainter under the folder), no
-            # stronger than a session's agent on the active row, and fainter than the name
-            grey = branch.group(1)
-            self.assertEqual(grey, apply.faint(theme), theme["id"])
-            self.assertLessEqual(apply.contrast(grey, h["active_row_bg"]),
-                                 apply.contrast(apply.faint_row(theme), h["active_row_bg"]), theme["id"])
-            self.assertLess(apply.contrast(grey, h["sidebar_bg"]), apply.contrast(h["text"], h["sidebar_bg"]),
-                            theme["id"])
+            # the branch grey: the app's own dim, toward the sidebar's faint text only as far as the active row needs
+            # to keep it legible, never stronger than that
+            grey, dim = branch.group(1), apply.dim(theme, h["sidebar_bg"])
+            wanted = apply.readable(dim, apply.faint(theme), h["active_row_bg"], apply.BRANCH)
+            self.assertEqual(grey, wanted, theme["id"])
+            self.assertLessEqual(apply.contrast(grey, h["sidebar_bg"]),
+                                 apply.contrast(apply.faint(theme), h["sidebar_bg"]), theme["id"])
         self.assertIn('\n  ["state_icon", "workspace", { token = "$waiting", fg = "#', self.herdr)
+        self.assertIn('token = "$repo_branch", fg = "#6c7086"', self.herdr)      # Catppuccin's: the app's dim as it is
 
     def test_a_sessions_agent_shows_on_the_active_row_and_stays_fainter_than_its_name(self):
         # the active row is mixed from the accent: herdr's own faint gray all but vanished on it

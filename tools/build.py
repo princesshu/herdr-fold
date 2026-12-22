@@ -339,7 +339,7 @@ def app_theme(theme):
     # on it (One Dark's 4.2, Solarized's 3.5)
     selected = next((one for one in (apply.mix(frame["active_row_bg"], card, n / 10) for n in range(11))
                      if apply.contrast(text, one) >= READ), card)
-    dim = apply.readable(frame["overlay0"], text, card, apply.GUIDE)
+    dim = apply.dim(theme, card)
     # an agent's state as the TUI marks it (theme.py's STATE_ROLE): the accent the theme's own, another role its
     # terminal color (31-37 the palette's 1-7, 90-97 its bright 8-15)
     shades = module("theme")

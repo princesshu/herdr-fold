@@ -649,8 +649,8 @@ class LastTabClosed(unittest.TestCase):
 
 class RepositoryInside(unittest.TestCase):
     """A workspace, named as its own folder, shows its repository's name under its own where they differ ($repo: a
-    folder holding repositories, one below a repository's top), and under that the branch with ↑↓ ($repo_branch), the
-    app's rule. One thing never gets two signals."""
+    folder holding repositories, one below a repository's top), and under that the branch ($repo_branch) and how far it
+    is from its upstream ($repo_ahead, $repo_behind), the app's rule. One thing never gets two signals."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -717,8 +717,11 @@ class RepositoryInside(unittest.TestCase):
         self.git(app, "push", "-q")
         self.git(app, "reset", "-q", "--hard", "HEAD~1")                    # one to pull
         self.commit(app)                                                    # one to push
-        self.assertEqual(self.focus(self.folder), [("--token", "repo=app"), ("--token", "repo_branch=main ↑1 ↓1")])
+        self.assertEqual(self.focus(self.folder), [("--token", "repo=app"), ("--token", "repo_branch=main"),
+                                                   ("--token", "repo_ahead=↑1"), ("--token", "repo_behind=↓1")])
         self.assertEqual(self.focus(self.folder), [])                       # said already
+        self.git(app, "reset", "-q", "--hard", "origin/main")               # level: each arrow off, the branch stays
+        self.assertEqual(self.focus(self.folder), [("--clear-token", "repo_ahead"), ("--clear-token", "repo_behind")])
 
     def test_a_repository_without_a_stamp_is_read_again_on_each_look(self):
         # past refs_stamp's cap there is no stamp to keep a read by: git is asked each time
@@ -816,7 +819,7 @@ class RepositoryInside(unittest.TestCase):
         self.focus(self.folder)
         self.assertEqual(len(calls), asked)
         self.commit(app)
-        self.assertEqual(self.focus(self.folder), [("--token", "repo_branch=main ↑1")])
+        self.assertEqual(self.focus(self.folder), [("--token", "repo_ahead=↑1")])
         self.assertGreater(len(calls), asked)
 
 
