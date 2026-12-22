@@ -18,7 +18,7 @@ from widgets import MENU_WIDEST, Action, Keyed, Menu, Popup, TextInput, wrap
 
 FIRST = 5                     # rows a section shows before "N more": its problems and used ones always
 TAG = 12                      # cells a tag takes at most (a plugin's name may be long)
-NAME_LEAST = 8                # cells a section's names keep at least: below that its tags go, its states stay
+NAME_LEAST = 10               # cells a name keeps at least, its brand's mark too: below, the tags go, then the costs
 UNDER = 2                     # cells what lies under a row (its properties, a reset, a conflict) stands in from it
 TEXT_ROWS, ERROR_ROWS = 3, 2  # rows of a chosen row's text (a rule's first lines) and of its error
 # the actions core offers, and a sign-in's own (core's connecting()); Claude's own command on Claude's rows alone.

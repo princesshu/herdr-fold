@@ -691,8 +691,9 @@ not take it brings the row back, why on the card's foot ([Problems and empty sta
 
 ### The sidebar folded
 
-![The left sidebar folded to a dock of Spaces, its icon lit while Spaces floats beside it, the float, and its toggle
-in its head over the dock](../assets/styleguide/sidebar-folded.webp)
+![The left sidebar folded to a dock: each space's mark under Spaces, with machines each one's under its name, Spaces'
+icon lit while it floats beside the dock, the float, and the toggle in the
+dock's head](../assets/styleguide/sidebar-folded.webp)
 
 Folded, the sidebar is a dock, as Adobe's panels collapse to icons: Spaces on a square (`iconTab`: 30 square, radius 6),
 its name under it, 16 under its head, level with the right rail's first icon; under it each space's mark

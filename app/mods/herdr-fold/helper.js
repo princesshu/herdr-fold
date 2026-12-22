@@ -21738,7 +21738,8 @@ export const MACHINE_GRAPH = [
     "\"Feature\": \"\\\\uea61\",',",
   "' \"Task\": \"\\\\U000f0a38\", \"lan\": \"\\\\U000f0317\", \"globe\": \"\\\\ueb01\", \"shield\": " +
     "\"\\\\ueb53\", \"wireguard\": \"\\\\uf383\",',",
-  "' \"cloudflare\": \"\\\\ue792\", \"eye\": \"\\\\uea70\", \"eye_closed\": \"\\\\ueae7\"}',",
+  "' \"cloudflare\": \"\\\\ue792\", \"eye\": \"\\\\uea70\", \"eye_closed\": \"\\\\ueae7\", \"spaces\": " +
+    "\"\\\\uebf3\"}',",
   "'PLAIN_GLYPHS = {\"closed\": \"\u203a\", \"open\": \"\u2304\", \"new_file\": \"+\", \"new_folder\": " +
     "\"\u229e\", \"refresh\": \"\u21bb\", \"collapse\": \"\u229f\",',",
   "' \"check\": \"\u2713\", \"more\": \"\u2304\", \"stage\": \"+\", \"unstage\": \"\u2212\", \"discard\": " +
@@ -21747,7 +21748,8 @@ export const MACHINE_GRAPH = [
     "\"\u00bb\", \"robot\": \"\u25c7\", \"web\": \"\u2197\",',",
   "' \"repo\": \"\u25a3\", \"terminal\": \"$\", \"close\": \"\u00d7\", \"funnel\": \"\u25bd\", \"lan\": " +
     "\"\u2302\", \"globe\": \"\u2295\", \"shield\": \"\u2229\",',",
-  "' \"wireguard\": \"W\", \"cloudflare\": \"C\", \"eye\": \"\u25c9\", \"eye_closed\": \"\u25cb\"}',",
+  "' \"wireguard\": \"W\", \"cloudflare\": \"C\", \"eye\": \"\u25c9\", \"eye_closed\": \"\u25cb\", \"spaces\": " +
+    "\"\u25e7\"}',",
   "'NETWORKS = {',",
   "' \"local\": {\"logo\": None, \"mono\": False, \"icon\": \"network\", \"glyph\": \"lan\", \"letter\": None, " +
     "\"color\": None},',",
@@ -24029,10 +24031,14 @@ export const MEDIA = [
   " return [\"xdg-open\", path] if shutil.which(\"xdg-open\") else None",
   "",
   "",
+  "def over_ssh():",
+  "",
+  " return bool(os.environ.get(\"SSH_CONNECTION\") or os.environ.get(\"SSH_CLIENT\"))",
+  "",
+  "",
   "def browsable():",
   "",
-  " return not (os.environ.get(\"SSH_CONNECTION\") or os.environ.get(\"SSH_CLIENT\")) and open_argv(\"\") is " +
-    "not None",
+  " return not over_ssh() and open_argv(\"\") is not None",
   "",
   "",
   "def app_pictures():",

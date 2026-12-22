@@ -21,7 +21,7 @@ from screen import COUNT as ROOM, INSET, MARGIN, Canvas, Style, short_count  # n
 GROUPS = [("project", ["files", "search"]), ("work", ["changes", "issues"]), ("chats", ["chats"])]
 WAITING, CHANGED = ("●", "deleted"), ("●", "modified")         # the dots: chats waiting, Changes' changes
 NERD = glyphs(True)
-# at its cells (70): buttons a cell in from the pane's side, a cell between two, each name in the very middle of its
+# at its cells (71): buttons a cell in from the pane's side, a cell between two, each name in the very middle of its
 # own: 9 cells for an odd name, 10 for an even one
 NAMES = "   Files     Search    Changes    Issues     Chats      More"
 SPANS = {"files": (1, 10), "search": (11, 21), "changes": (22, 31), "issues": (32, 42), "chats": (43, 52),
@@ -55,7 +55,7 @@ class Row(unittest.TestCase):
     """The buttons on two rows a cell in from the pane's sides, a cell between two, as the first version's tabs: its
     icon over its short name in its middle, else its icon alone in 5 cells; its dot beside the icon inside it."""
 
-    def row(self, cells=70, chosen="files", marks=None, groups=GROUPS, opened=None, pointed=None, icons=True):
+    def row(self, cells=71, chosen="files", marks=None, groups=GROUPS, opened=None, pointed=None, icons=True):
         """The row on rows 1 and 2 of a canvas with the blank rows round it (0 and 3)."""
         canvas = Canvas(cells, 4)
         stack.button_row(canvas, 1, groups, chosen, marks or {}, opened, pointed, icons)
@@ -92,7 +92,7 @@ class Row(unittest.TestCase):
         self.assertEqual([canvas.hit(x, 2) for x in (0, 10, 21, 63)], [None] * 4)    # the edge, between two, after
 
     def test_a_dot_stands_right_of_its_icon_inside_its_button_its_color_its_counts_and_moves_nothing(self):
-        for cells in (70, 43):                                    # names, and the icons alone
+        for cells in (71, 44):                                    # names, and the icons alone
             bare = self.row(cells)
             for marks in ({"changes": CHANGED}, {"chats": WAITING}, {"changes": CHANGED, "chats": WAITING}):
                 with self.subTest(cells=cells, marks=marks):
@@ -111,27 +111,27 @@ class Row(unittest.TestCase):
             canvas = self.row(cells, marks={"changes": (count, "accent", "●")})
             icon = icon_columns(canvas)[list(SPANS).index("changes")]
             return text(canvas, 1)[icon + 2:icon + 6].rstrip(), canvas.rows[1][icon + 2][1]
-        self.assertEqual([beside(43, n)[0] for n in (5, 71)], ["5", "●"])
-        self.assertEqual([beside(70, n)[0] for n in (71, 999, 1234, 12345, 123456)], ["71", "999", "1k", "12k", "●"])
-        self.assertEqual(beside(43, 71)[1], Style(fg="accent"))
+        self.assertEqual([beside(44, n)[0] for n in (5, 71)], ["5", "●"])
+        self.assertEqual([beside(71, n)[0] for n in (71, 999, 1234, 12345, 123456)], ["71", "999", "1k", "12k", "●"])
+        self.assertEqual(beside(44, 71)[1], Style(fg="accent"))
         self.assertEqual((short_count(1234), short_count(1234, 3), short_count(10, 1)), ("1.2k", "1k", None))
 
     def test_its_names_from_its_ideal_width_its_icons_alone_down_to_its_least(self):
         # names: 9 or 10 cells each, a cell between two, else the icons alone in 5 cells each, the first version's
-        # tabs; a cell in from the pane's side, then a cell of air and »'s block of an icon alone a cell in from the
-        # other: the column first opens at the names, never narrower than the icons
+        # tabs; a cell in from the pane's side, then a cell of air and the two that fold a side, three cells each, a
+        # cell in from the other: the column first opens at the names, never narrower than the icons
         without = [GROUPS[0], ("work", ["changes"]), GROUPS[2]]
-        self.assertEqual((stack.BUTTON, stack.ICON_BUTTON, stack.GAP), (7 + 2 * 1, 5, 1))
+        self.assertEqual((stack.BUTTON, stack.ICON_BUTTON, stack.CORNER, stack.GAP), (7 + 2 * 1, 5, 3, 1))
         self.assertEqual([stack.cells(groups, names) for groups in (GROUPS, without) for names in (True, False)],
-                         [70, 43, 59, 37])
-        self.assertEqual((stack.named(GROUPS, 70), stack.named(GROUPS, 69)), (True, False))
-        for cells, names in ((70, True), (43, False)):            # the last button a cell of air before »'s block
+                         [71, 44, 60, 38])
+        self.assertEqual((stack.named(GROUPS, 71), stack.named(GROUPS, 70)), (True, False))
+        for cells, names in ((71, True), (44, False)):            # the last button a cell of air before the two
             self.assertEqual(stack.laid(GROUPS, cells)[-1][2] + stack.GAP, stack.corner(cells), names)
-        self.assertEqual([stack.corner(cells) for cells in (70, 43)], [64, 37])     # a cell of air after it
+        self.assertEqual([stack.corner(cells) for cells in (71, 44)], [64, 37])     # a cell of air after them
 
     def test_at_its_least_its_icons_alone_as_the_first_versions_tabs(self):
         # 5 cells each a cell in from the pane's side, a cell between two, the icon on the middle cell, a dot last
-        canvas = self.row(43, marks={"chats": WAITING, "changes": CHANGED})
+        canvas = self.row(44, marks={"chats": WAITING, "changes": CHANGED})
         self.assertEqual(text(canvas, 1).rstrip(), f"   {NERD['files']}     {NERD['search']}     {NERD['git']} ●   "
                                                    f"{NERD['issues']}     {NERD['ai']} ●   {'⋯'}")
         self.assertEqual(text(canvas, 2).strip(), "")                   # no names: the tip names one
@@ -140,13 +140,13 @@ class Row(unittest.TestCase):
         self.assertEqual(icon_columns(canvas), [x + 2 for x in (1, 7, 13, 19, 25, 31)])     # the very middle
 
     def test_at_every_width_the_row_starts_at_the_panes_side_a_cell_between_two(self):
-        # from the widest down to the least: names from 70 cells, else the icons alone, the same at every width
+        # from the widest down to the least: names from 71 cells, else the icons alone, the same at every width
         # (what is left is at the right); each name in its block's middle
         marks = {"chats": WAITING, "changes": CHANGED}
-        names_row, icons_row = self.row(70, marks=marks), self.row(43, marks=marks)
-        for cells in range(100, 42, -1):
+        names_row, icons_row = self.row(71, marks=marks), self.row(44, marks=marks)
+        for cells in range(100, 43, -1):
             with self.subTest(cells=cells):
-                canvas, like = self.row(cells, marks=marks), names_row if cells >= 70 else icons_row
+                canvas, like = self.row(cells, marks=marks), names_row if cells >= 71 else icons_row
                 self.assertEqual([text(canvas, y)[:like.width].rstrip() for y in (1, 2)],
                                  [text(like, y).rstrip() for y in (1, 2)])
                 self.assertEqual(self.blocks(canvas), self.blocks(like))
@@ -176,8 +176,8 @@ class Row(unittest.TestCase):
         # half a row below (▀), on the blank rows round the row, the last one's too (» is on the icons' line); the
         # chosen one keeps the accent; with the mouse elsewhere those rows are blank again
         marks = {"chats": WAITING, "changes": CHANGED}
-        for cells, groups, names in ((70, GROUPS, True), (59, [GROUPS[0], ("work", ["changes"]), GROUPS[2]], True),
-                                     (43, GROUPS, False)):
+        for cells, groups, names in ((71, GROUPS, True), (60, [GROUPS[0], ("work", ["changes"]), GROUPS[2]], True),
+                                     (44, GROUPS, False)):
             bare, lines = self.row(cells, marks=marks, groups=groups), (1, 2) if names else (1,)
             self.assertEqual((self.lit(bare), halves(bare, 0, "▄"), halves(bare, lines[-1] + 1, "▀")), (set(), [], []))
             buttons = [panel for _group, panels in groups for panel in panels] + ["panels"]
@@ -300,6 +300,15 @@ class Rail(unittest.TestCase):
             with self.subTest(between=ORDER[n - 1:n + 1]):
                 self.assertEqual(seen, {None: (" " * 5, " " * 5), ORDER[n - 1]: ("▀" * 5, " " * 5),
                                         ORDER[n]: (" " * 5, "▄" * 5)})
+
+    def test_the_button_that_folds_spaces_comes_first_where_there_is_one(self):
+        # under «, its pair in the row: a block as the views', the views after it
+        canvas = Canvas(sidebar_column.RAIL, 18)
+        stack.rail(canvas, 0, 18, GROUPS, pointed="spaces", spaces=True)
+        self.assertEqual([text(canvas, y).strip() for y in (1, 4, 16)],
+                         [NERD[name] for name in ("spaces", "files", "ai")])
+        self.assertEqual([canvas.hit(2, y) for y in range(4)], ["spaces"] * 3 + ["icon:files"])
+        self.assertEqual(painted(canvas), {(y, x) for y in range(3) for x in range(5)})
 
     def test_the_tabs_terminal_comes_after_the_views_lit_while_raised(self):
         # its own block, as theirs, the last; the accent while it stands raised under the agent

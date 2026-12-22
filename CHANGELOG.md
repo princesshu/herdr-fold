@@ -10,6 +10,7 @@ All notable changes to this project are listed here. The format follows
 
 - The TUI: herdr's sidebar folds to a narrow bar where each space is its state and its name's first letter, each
   session its state and the start of its name. It stays as you left it over a restart and an update.
+- The TUI: a button left of the right column's » folds that bar, or opens it again, as Cmd + B does.
 - The app: the sidebar folded to its dock shows each space's mark with its state's dot under Spaces. A click goes to
   the space, a right click opens its menu; with machines, each one's spaces stand under its name.
 
@@ -21,6 +22,7 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- The TUI: in a narrow Agent view a long name with its brand's mark is no longer cut for its tag's sake.
 - Usage names a chat started since Chats was last opened, where it said `Untitled`.
 - The app: Usage's tables show every column in a narrower tab too, a long title is cut instead.
 - The app: a space's state counts its chats' agents, whose space looked idle while they worked.

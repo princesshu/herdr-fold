@@ -41,7 +41,8 @@ time; Chats (✦) opens the chats over it, and More at the row's end is the side
 Drag the right column's edge to resize it in every tab: the agent keeps 30 % of the tab at least, a window resized
 keeps the width, and narrower than its icons the column folds to a rail. The » at the row's end, or Cmd + Option + B,
 folds it to that rail of icons in every tab, the terminal moving under the agent; a press on an icon opens the
-sidebar again on that view, as « there does.
+sidebar again on that view, as « there does. The button left of » folds herdr's own sidebar, at the left, as Cmd + B
+does.
 
 In a new folder the agent first asks whether you trust it: answer in the pane. A pane you close stays closed in its
 tab, after a restart too, until Cmd + Shift + O (Restore panels) or the sidebar's More menu brings it back; a new

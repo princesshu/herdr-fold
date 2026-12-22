@@ -64,36 +64,41 @@ one to sign in to, the problems in its tip; nothing moves when a mark comes or g
 whole on the hover background a list's row has under it, half a row of it above and below; so does a rail's
 icon, its five cells, and a menu's line from frame to frame, its text a cell in. Chats, under the AI sparkle, opens the
 Chats list over the sidebar, under its button, on the views' own background, with the keys; its lit button, Esc, a click
-outside it or another pane closes it, and a press on another of the dock's buttons (a view's, ») closes it and does its
-own at once, as a flyout switches; the chosen chat's task list stands under its row ([Chats](usage.md#chats)). More, the
-row's last button, opens the pane's own menu under it (over the list while it is open, Show archived first there).
+outside it or another pane closes it, and a press on another of the dock's buttons (a view's, », Spaces') closes it and
+does its own at once, as a flyout switches; the chosen chat's task list stands under its row ([Chats](usage.md#chats)).
+More, the row's last button, opens the pane's own menu under it (over the list while it is open, Show archived first
+there).
 
-The column keeps one width everywhere, in cells: it first opens as wide as the names need (80 cells inside herdr's
+The column keeps one width everywhere, in cells: it first opens as wide as the names need (81 cells inside herdr's
 frame, and a cell more, so herdr's rounding never hides them; let go a hair short of them, up to three cells, it
 snaps up to them as a panel to an edge); drag it wider or narrower in one tab, and every other tab's column, in
 every space and window, gets that
 width at once, and keeps it after herdr restarts; a new column opens at it too. It leaves the agent 30 % of the tab at
 least, a drag wider coming back to that; a window resized keeps the width, narrower only while the window leaves the
-agent less, as wide again once it has the room. Narrower than the names need (80 cells,
-69 without Issues), the row shows its icons alone, each on the middle of five cells, a dot or not, the dot on the last
-one, its name in its tip; a tab's column is never narrower than that row (49 cells, 43 without Issues): dragged
+agent less, as wide again once it has the room. Narrower than the names need (81 cells,
+70 without Issues), the row shows its icons alone, each on the middle of five cells, a dot or not, the dot on the last
+one, its name in its tip; a tab's column is never narrower than that row (50 cells, 44 without Issues): dragged
 narrower and let go there, the dock folds to its rail as » folds it, « opening it again at the width it had. In a
 window too narrow for it, the row is cut at its right end, and the keys still show every view.
 
-The » at the right end of the row's icons' line, on an icon alone's five cells a cell after More, lit under the mouse as
-a button of the row, or Cmd + Option + B from anywhere (the same key opens it again), folds the dock to its rail, in
+At the right end of the row's icons' line, a cell after More, stand the two buttons that fold a side, three cells each,
+lit under the mouse as a button of the row. The first (Toggle Spaces) folds herdr's own bar at the left, Spaces and
+Sessions, to its first letters or opens it again, as Cmd + B does; herdr draws that bar and its « itself, at its foot,
+so this one stands here, and under « on the rail. It is there on this computer only: a machine's sidebar would fold the
+bar of a herdr nobody looks at.
+
+The second button, », or Cmd + Option + B from anywhere (the same key opens it again), folds the dock to its rail, in
 every tab as the width is, kept after herdr restarts: the row's icons alone, one under another, each on the middle of
 five cells, its name in its tip (centred under it), Changes', Agent's and Chats' dots on the last cell, each with its
 own half rows, three rows apart; the column takes 5 cells inside herdr's frame (a tenth of the tab where that is more,
 and odd), the icons on its middle. The terminal moves under the agent, down to its fewest rows (herdr's least share, a
 tenth of the tab's); Terminal, the rail's icon after Chats (or 6), raises it as tall as it was in the right column and
-lowers it again (a bare shell drawing its prompt again from the top, Ctrl+L), lit while raised (its tip
-`Terminal · shown`, as the app's; `No terminal in this tab` where there is none); the dock opened again puts it back at
-that height, and the choice stays for the next fold, a new tab's terminal or one brought back taking it too. A press on
-an icon opens the dock in every tab, as « does, on that view (Chats on its list), the keys its own, as VS Code's
-activity bar; so do Cmd + Shift + G and the other views' keys. « at the top, on five cells over the icons, opens the
-dock again at the width it had; so does dragging the rail's edge more than 3 cells wider, a smaller nudge going back to
-the rail.
+lowers it again (a bare shell drawing its prompt again from the top, Ctrl+L), lit while raised (its tip `Terminal ·
+shown`, as the app's; `No terminal in this tab` where there is none); the dock opened again puts it back at that height,
+and the choice stays for the next fold, a new tab's terminal or one brought back taking it too. A press on an icon opens
+the dock in every tab, as « does, on that view (Chats on its list), the keys its own, as VS Code's activity bar; so do
+Cmd + Shift + G and the other views' keys. « at the top, on five cells over the icons, opens the dock again at the width
+it had; so does dragging the rail's edge more than 3 cells wider, a smaller nudge going back to the rail.
 
 ## The Agent view
 

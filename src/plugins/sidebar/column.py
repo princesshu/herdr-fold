@@ -22,11 +22,11 @@ LIMITS = (0.3, 0.9)
 SPLIT = (0.1, 0.9)          # the shares herdr lets a split have
 SETTLE = 0.2                # seconds a tab's widths stay put before a pane takes them as chosen
 LOOKS = 5                   # times a tab not at rest or not readable whole (a pane on its way) is looked at again
-# the right column's cells inside herdr's frame: the row's buttons a cell apart and »'s block (stack.cells())
+# the right column's cells inside herdr's frame: the row's buttons a cell apart, its two CORNER ones (stack.cells())
 WITHOUT_ISSUES = [(group, [panel for panel in panels if panel != "issues"]) for group, panels in GROUPS]
-NARROWEST = stack.cells(GROUPS, names=False)    # every view's icon alone and More's (49): never narrower
-FEWEST = stack.cells(WITHOUT_ISSUES, names=False)   # the same without Issues (43): a tab's sidebar takes at least
-IDEAL = stack.cells(GROUPS)                     # every view's name and More's (80): the width it first opens to
+NARROWEST = stack.cells(GROUPS, names=False)    # every view's icon alone and More's (50): never narrower
+FEWEST = stack.cells(WITHOUT_ISSUES, names=False)   # the same without Issues (44): a tab's sidebar takes at least
+IDEAL = stack.cells(GROUPS)                     # every view's name and More's (81): the width it first opens to
 FRAME = 2                   # herdr's frame round a pane, in cells, where it is not measured
 SLACK = 1                   # a cell more than the row's names take: herdr's rounding of a split never hides them
 SNAP = 3                    # cells short of the names' width a column snaps up from, as a panel to an edge
