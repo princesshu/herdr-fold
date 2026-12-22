@@ -17,7 +17,7 @@ import media
 import panels
 import statefile
 from screen import Style
-from theme import Theme
+from theme import PALETTE_BG, PALETTE_FG, Theme, plugin_state
 
 PAGER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pager.py")
 LABEL = "preview: "
@@ -33,6 +33,19 @@ OPTIONS = {"micro": ["-basename", "true", "-statusformatl", " $(filename) $(modi
 WRAP = ("softwrap", "wordwrap")
 # Esc in micro, as a preview's: a selection off, else the tab closed (micro asks first where a change is unsaved)
 MICRO_ESC = "Deselect|Quit"
+# micro in the theme's colors, not its own (a grey page on the pane's): a scheme named SCHEME, each of micro's
+# groups in a role, its background a second one where it has one, else the pane's; TINTS are backgrounds alone
+SCHEME = "herdr-fold"
+GROUPS = {"default": "text", "comment": "muted", "identifier": "account", "constant": "conflict",
+          "constant.string": "added", "statement": "accent", "symbol": "subtext", "symbol.tag": "account",
+          "type": "modified", "preproc": "done", "special": "done", "underlined": "account", "todo": "accent",
+          "error": "deleted", "error-message": "deleted", "message": "text", "trailingws": "deleted",
+          "tab-error": "deleted", "diff-added": "added", "diff-modified": "modified", "diff-deleted": "deleted",
+          "gutter-error": "deleted", "gutter-warning": "modified", "line-number": "ignored",
+          "current-line-number": "text", "indent-char": "guide", "divider": "guide", "scrollbar": "muted",
+          "statusline": "badge_text,badge", "tabbar": "badge_text,badge", "selection": "text,selection",
+          "match-brace": "text,selection", "hlsearch": "button_text,button"}
+TINTS = {"cursor-line": "hover", "color-column": "hover"}
 READY = 1.5                   # seconds a new tab's sidebar may take to start before the tab is shown all the same
 QUICK = 2                     # seconds within which an editor that ends opened its own window
 
@@ -68,8 +81,8 @@ class Herdr:
 
 def editor(line=None, env=os.environ, which=shutil.which, mac=sys.platform == "darwin"):
     """The user's editor's argv, at LINE where it takes +N: $VISUAL, else $EDITOR (its words split as a shell would:
-    code -w), else the first of micro, nano and vim found (micro with micro_config()'s folder and micro_wrap()'s
-    words), on a MAC with its OPTIONS before +N; None without one."""
+    code -w), else the first of micro, nano and vim found (micro with micro_config()'s folder and micro_words()), on a
+    MAC with its OPTIONS before +N; None without one."""
     named = env.get("VISUAL") or env.get("EDITOR")
     try:
         argv = shlex.split(named, posix=os.name != "nt") if named else []
@@ -80,8 +93,8 @@ def editor(line=None, env=os.environ, which=shutil.which, mac=sys.platform == "d
     program = os.path.basename(argv[0] if argv else "").lower()
     at = [f"+{line}"] if line and program in AT_LINE else []
     folder = micro_config(env) if program == "micro" else None
-    wrap = micro_wrap(env) if program == "micro" else []
-    return argv + (["-config-dir", folder] if folder else []) + wrap + (OPTIONS.get(program, []) if mac else []) + at \
+    words = micro_words(env, bool(folder)) if program == "micro" else []
+    return argv + (["-config-dir", folder] if folder else []) + words + (OPTIONS.get(program, []) if mac else []) + at \
         if argv else None
 
 
@@ -92,9 +105,9 @@ def micro_own(env):
                      or os.path.join(env.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"), "micro"))
 
 
-def micro_wrap(env):
-    """micro's words for WRAP, on its command line alone, but for what the user's own settings say; none where those
-    cannot be read or ENV has no HOME."""
+def micro_words(env, themed):
+    """micro's words for WRAP and, THEMED (micro_config()'s folder, SCHEME in it), its colors, on its command line
+    alone, but for what the user's own settings say; none where those cannot be read or ENV has no HOME."""
     own = micro_own(env)
     if not own:
         return []
@@ -107,13 +120,27 @@ def micro_wrap(env):
         return []
     if not isinstance(settings, dict):
         return []
-    return [word for name in WRAP if name not in settings for word in (f"-{name}", "true")]
+    wanted = {**dict.fromkeys(WRAP, "true"), **({"colorscheme": SCHEME} if themed else {})}
+    return [word for name, value in wanted.items() if name not in settings for word in (f"-{name}", value)]
+
+
+def micro_scheme(colors):
+    """GROUPS and TINTS in COLORS (a Theme) as micro's schemes are written: a role's own #rrggbb, else the terminal's
+    color by its number; a tint only in a color of its own (the terminal's grey would hide the comments on it)."""
+    def color(role, ground):
+        code = int(PALETTE_FG[role]) if ground == "fg" else int(PALETTE_BG[role]) - 10
+        return colors.colors.get(role) or ("default" if code == 39 else str(code - (30 if code < 90 else 82)))
+
+    lines = [(group, ",".join(color(role, ground) for role, ground in zip(roles.split(","), ("fg", "bg"))))
+             for group, roles in GROUPS.items()]
+    lines += [(group, colors.colors.get(role, "default")) for group, role in TINTS.items()]
+    return "".join(f'color-link {group} "{value}"\n' for group, value in lines)
 
 
 def micro_config(env=os.environ):
-    """A config folder for micro that is the user's own, each of its entries linked in, but for its bindings: theirs
-    with Esc as MICRO_ESC; None (micro as it is) where they bound Esc, their bindings cannot be read or ENV has no
-    HOME."""
+    """A config folder for micro that is the user's own, each of its entries linked in, but for its bindings, theirs
+    with Esc as MICRO_ESC, and its color schemes, theirs and SCHEME; None (micro as it is) where they bound Esc, their
+    bindings cannot be read or ENV has no HOME."""
     own = micro_own(env)
     if not own:
         return None
@@ -128,6 +155,7 @@ def micro_config(env=os.environ):
         return None
     folder = os.path.join(env.get("XDG_STATE_HOME") or os.path.join(env["HOME"], ".local", "state"), "herdr-fold",
                           "micro")
+    schemes = os.path.join(folder, "colorschemes")
     try:
         for name in ("buffers", "backups"):            # its history and backups in their own folder, not this one
             os.makedirs(os.path.join(own, name), exist_ok=True)
@@ -135,9 +163,17 @@ def micro_config(env=os.environ):
         for name in os.listdir(folder):                 # the last editor's links, made again as their folder is now
             if os.path.islink(os.path.join(folder, name)) or name == "bindings.json":
                 os.remove(os.path.join(folder, name))
+        shutil.rmtree(schemes, ignore_errors=True)
+        os.mkdir(schemes)
         for name in os.listdir(own):
-            if name != "bindings.json":
+            if name not in ("bindings.json", "colorschemes"):
                 os.symlink(os.path.join(own, name), os.path.join(folder, name))
+        theirs = os.path.join(own, "colorschemes")
+        for name in os.listdir(theirs) if os.path.isdir(theirs) else []:
+            if name != f"{SCHEME}.micro":
+                os.symlink(os.path.join(theirs, name), os.path.join(schemes, name))
+        with open(os.path.join(schemes, f"{SCHEME}.micro"), "w", encoding="utf-8") as f:
+            f.write(micro_scheme(Theme.load(plugin_state())))
         statefile.write(os.path.join(folder, "bindings.json"), {**bindings, "Esc": MICRO_ESC})
     except OSError:
         return None

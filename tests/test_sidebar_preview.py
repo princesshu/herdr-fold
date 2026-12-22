@@ -56,6 +56,7 @@ esac
 
 SPEC = {"title": "a.py", "line": 3, "file": "/repo/a.py", "pipeline": []}
 WRAPPED = ["-softwrap", "true", "-wordwrap", "true"]            # micro's words that break a long line
+COLORED = ["-colorscheme", "herdr-fold"]                         # and those for the theme's colors
 
 
 def setUpModule():
@@ -213,7 +214,7 @@ class Commands(unittest.TestCase):
             f.write('{"Ctrl-q": "Quit"}')
         argv = preview.editor(None, {"HOME": home}, tools("micro"), mac=False)
         folder = os.path.join(home, ".local", "state", "herdr-fold", "micro")
-        self.assertEqual(argv, ["/opt/bin/micro", "-config-dir", folder, *WRAPPED])
+        self.assertEqual(argv, ["/opt/bin/micro", "-config-dir", folder, *WRAPPED, *COLORED])
         with open(os.path.join(folder, "bindings.json")) as f:
             self.assertEqual(json.load(f), {"Ctrl-q": "Quit", "Esc": "Deselect|Quit"})
         for name in ("settings.json", "plug", "buffers", "backups"):        # their history and backups stay theirs
@@ -234,13 +235,44 @@ class Commands(unittest.TestCase):
         home = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, home)
         os.makedirs(os.path.join(home, ".config", "micro"))
-        for settings, words in ((None, WRAPPED), ('{"tabsize": 2}', WRAPPED), ('{"softwrap": false}', WRAPPED[2:]),
-                                ('{"softwrap": true, "wordwrap": false}', []), ("{not json", []), ("[]", [])):
+        for settings, words in ((None, WRAPPED + COLORED), ('{"tabsize": 2}', WRAPPED + COLORED),
+                                ('{"softwrap": false}', WRAPPED[2:] + COLORED),
+                                ('{"softwrap": true, "wordwrap": false}', COLORED),
+                                ('{"colorscheme": "simple"}', WRAPPED), ("{not json", []), ("[]", [])):
             if settings:
                 with open(os.path.join(home, ".config", "micro", "settings.json"), "w") as f:
                     f.write(settings)
             argv = preview.editor(7, {"HOME": home}, tools("micro"), mac=False)
             self.assertEqual((argv[3:-1], argv[-1]), (words, "+7"), settings)
+
+    def test_micro_wears_the_theme_on_the_panes_own_background(self):
+        # its own scheme paints a grey page; this one, in its folder beside the user's own, names no background but a
+        # mark's, and follows colors.json, without one the terminal's own 16 colors
+        home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, home)
+        theirs = os.path.join(home, ".config", "micro", "colorschemes")
+        os.makedirs(theirs)
+        with open(os.path.join(theirs, "mine.micro"), "w") as f:
+            f.write('color-link default "white"\n')
+        set_env(self, HERDR_PLUGIN_STATE_DIR=home)
+
+        def scheme():
+            argv = preview.editor(None, {"HOME": home}, tools("micro"), mac=False)
+            folder = os.path.join(argv[2], "colorschemes")
+            self.assertEqual(sorted(os.listdir(folder)), ["herdr-fold.micro", "mine.micro"])
+            with open(os.path.join(folder, "herdr-fold.micro"), encoding="utf-8") as f:
+                return dict(re.findall(r'^color-link (\S+) "([^"]+)"$', f.read(), re.MULTILINE))
+
+        plain = scheme()
+        self.assertEqual([plain[name] for name in ("default", "comment", "statement", "hlsearch", "cursor-line")],
+                         ["default", "8", "5", "0,5", "default"])
+        with open(os.path.join(home, "colors.json"), "w") as f:
+            json.dump({"text": "#cdd6f4", "accent": "#cba6f7", "hover": "#313244", "selection": "#4a4060"}, f)
+        themed = scheme()
+        self.assertEqual([themed[name] for name in ("default", "statement", "cursor-line", "selection")],
+                         ["#cdd6f4", "#cba6f7", "#313244", "#cdd6f4,#4a4060"])
+        self.assertEqual({name for name, value in themed.items() if "," in value},
+                         {"statusline", "tabbar", "selection", "match-brace", "hlsearch"})
 
     def test_on_a_mac_micros_status_line_says_the_file_and_the_tabs_keys(self):
         # the Cmd keys cmd_keys.py gives micro, on its command line alone (never its settings), before +N: its flags

@@ -22,6 +22,8 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- The TUI: a file opened in micro is in the theme's colors on the terminal's background, not on micro's own grey.
+- The TUI: a picture's preview closed the moment it opens no longer leaves an empty folder in the temporary files.
 - The TUI: in a narrow Agent view a long name with its brand's mark is no longer cut for its tag's sake.
 - Usage names a chat started since Chats was last opened, where it said `Untitled`.
 - The app: Usage's tables show every column in a narrower tab too, a long title is cut instead.
