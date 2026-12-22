@@ -6,12 +6,17 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-22
+
+The whole environment `herdr-fold 0.8.0` and its plugins `herdr-fold.sidebar 0.8.0`, `herdr-fold.sessions-view 0.8.0`
+and `herdr-fold.spaces 0.8.0`, with herdr-fold's mod for herdr's desktop app.
+
 ### Changed
 
 - Spaces names each space after its own folder, in the TUI and the app alike: a name given by hand no longer stays,
   so a space and its repository never show as two names. Its active branch stands under the name (the app's row
   takes a second line for it), the repository's name between them only for a folder holding repositories; Spaces
-  gives the branch in both clients by one rule.
+  gives the branch in both clients by one rule, in the TUI in the theme's faint text color.
 
 ### Fixed
 
@@ -867,7 +872,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.8.0
 [0.7.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.7.2
 [0.7.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.7.1
 [0.7.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.7.0
