@@ -32,6 +32,7 @@ from vt import WHEEL, Key, Mouse  # noqa: E402
 
 # any escape sequence: CSI, OSC (ended by BEL or ST, or by the line), DCS SOS PM APC (ended by ST), or ESC and one more
 ESCAPE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[PX^_][^\x1b]*(?:\x1b\\)?|.?)", re.S)
+NUMBERED = re.compile(r"\s*(\d*)\s*⋮\s*(\d*)\s*│")     # delta's numbers before a line: the old file's, the new one's
 SGR = re.compile(r"\x1b\[[0-9;:]*m")
 CONTROL = {chr(c) for c in [*range(32), *range(0x7f, 0xa0)]}
 LIMIT = 8_000_000             # bytes read at most: a huge file or an endless command does not stall the pager
@@ -39,6 +40,7 @@ CONTEXT = 3                   # lines shown above the line the pager opens at, o
 WATCH = 0.3                   # seconds between looks at the spec's file: a new spec there is shown
 SIDE = 10                     # an SVG's or a page's code and picture: the least columns a side keeps (rows: a third)
 VIEWS = ("code", "split", "picture")   # an SVG's or a page's views, in its status row's order; c turns to the next
+CHANGE_HINT = "  n: next change"      # n's part of a status row, where a file shown whole has more than one
 CLOSE = "Close Preview"                     # a right click's menu: the tab closed
 BELOW = -1073741825           # a picture's z in the Kitty graphics protocol: under a cell with a background of its own
 WAIT = 30                     # seconds a pipeline may run (gh asking GitHub, a program that never ends): then stopped
@@ -124,6 +126,19 @@ def load(spec):
     if len(lines) > 1 and lines[-1] == "":
         lines.pop()
     return lines + ["…"] if cut else lines
+
+
+def changes(lines):
+    """Where each run of changed lines starts in LINES, a file's whole diff as delta numbers it (one of a line's two
+    numbers missing) or as git has it (+ or - first, after the hunk's @@)."""
+    found, before, body = [], False, False
+    for n, line in enumerate(map(plain, lines)):
+        numbers = NUMBERED.match(line)
+        changed = bool(numbers) and not all(numbers.groups()) or body and line[:1] in ("+", "-")
+        if changed and not before:
+            found.append(n)
+        before, body = changed, body or line.startswith("@@")
+    return found
 
 
 def plain(line):
@@ -345,8 +360,10 @@ def folded(line, cells):
 
 
 class Pager:
-    def __init__(self, lines, title, line=None, opens=None):
+    def __init__(self, lines, title, line=None, opens=None, changed=()):
         self.lines, self.title, self.opens = lines, title, opens      # opens: a page o opens in the browser
+        self.changes, self.change = changed, 0                        # where each starts (changes()), the one gone to
+        line = changed[0] + 1 if changed else line
         self.wrap = False                                             # a long line goes on in the next rows
         self.top = max(0, (line or 1) - 1 - CONTEXT)
         self.left = 0                                                 # cells scrolled sideways (none while wrapped)
@@ -364,7 +381,7 @@ class Pager:
             return "/" + self.typing
         if self.note:
             return self.note
-        hint = browse_hint(self.opens) if self.opens else ""
+        hint = browse_hint(self.opens) if self.opens else CHANGE_HINT if len(self.changes) > 1 else ""
         return f"{self.title}  {self.top + 1}-{min(len(self.lines), self.top + self.height)}/{len(self.lines)}{hint}"
 
     def choices(self):
@@ -472,6 +489,9 @@ class Pager:
             self.typing = ""
         elif key in ("n", "N") and self.query:
             self.find(self.top + CONTEXT if self.hit is None else self.hit, 1 if key == "n" else -1)
+        elif key in ("n", "N") and self.changes:
+            self.change = (self.change + (1 if key == "n" else -1)) % len(self.changes)
+            self.top = max(0, self.changes[self.change] - CONTEXT)
         elif key == "o" and self.opens:
             self.note = None if media.open_in_browser(self.opens) else "No browser to open it in"
         return True
@@ -1415,7 +1435,9 @@ def viewer(spec):
         return Clip(spec["picture"], spec.get("title") or "")
     if spec.get("picture"):
         return Picture(spec["picture"], spec.get("title") or "", told=True)
-    return Pager(load(spec), spec.get("title") or "", spec.get("line"), spec.get("open"))
+    lines = load(spec)
+    return Pager(lines, spec.get("title") or "", spec.get("line"), spec.get("open"),
+                 changes(lines) if spec.get("changes") else ())
 
 
 def redraw(view, term, drawn):

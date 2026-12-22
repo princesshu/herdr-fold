@@ -11,7 +11,7 @@ sys.path.insert(0, HERE)
 import preview  # noqa: E402
 import theme  # noqa: E402
 from agent_setup import KNOWN  # noqa: E402
-from chat_list import mark  # noqa: E402
+from herdr_cli import title_of  # noqa: E402
 from icons import glyphs  # noqa: E402
 from loop import Loop  # noqa: E402
 from machine_graph import clean, listed  # noqa: E402
@@ -19,7 +19,7 @@ from machines_view import kept  # noqa: E402
 from screen import BAND, Canvas, Style, icons_on, truncate, width  # noqa: E402
 from settings import CLOSE_CELLS, CLOSE_TIP, RIGHT, TIP_DELAY  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
-from words import GENERIC_TITLES, WAIT, WAITING, wait_order, wait_since, waited, why_waits, why_words  # noqa: E402
+from words import WAIT, WAITING, wait_order, wait_since, waited, why_waits, why_words  # noqa: E402
 
 LINE = f"{WAITING['title']}…"  # the sidebar's More line that opens it, first of herdr-fold's windows (every machine)
 PANE = ("plugin", "pane", "open", "--plugin", "herdr-fold.sidebar", "--entrypoint", "waiting", "--focus")
@@ -35,17 +35,6 @@ def open_popup(call):
 
 
 # --- what it reads
-
-def title_of(pane):
-    """A waiting agent's chat's name as its PANE (herdr's) tells it: its label (AI Sessions names it after the chat),
-    else its terminal's title; None for a fresh agent's (the agent's key, GENERIC_TITLES), its agent's name standing
-    there instead."""
-    for told in (pane.get("label"), pane.get("terminal_title_stripped")):
-        said = clean(told).strip() if isinstance(told, str) else ""
-        if said and said.lower() not in GENERIC_TITLES and said != pane.get("agent"):
-            return said
-    return None
-
 
 def machine_waits(call, machine=None):
     """On a job's thread: the agents waiting on you on MACHINE (None: this computer), as its herdr lists its panes (each
@@ -253,7 +242,7 @@ class WaitingView(Loop):
             if bg:
                 canvas.put(row, BAND, " " * (cells - BAND - RIGHT), Style(bg=bg))
             canvas.region(row, 0, cells, ("row", index))
-        glyph, role = mark(one["state"])
+        glyph, role = theme.mark(one["state"])
         canvas.put(y, MARK, glyph, Style(fg=role, bg=bg))
         wait, end = self.wait(one, now), cells - BAND - RIGHT
         canvas.put(y, end - width(wait), wait, Style(fg="modified", bg=bg))

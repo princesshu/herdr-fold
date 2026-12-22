@@ -121,18 +121,18 @@ class Apply(Themed):
             self.assertEqual(f.read(), theirs)
         self.assertEqual(apply.current_id(apply.GHOSTTY), "nord")
 
-    def test_a_theme_set_while_spaces_is_folded_keeps_it_folded_in_the_new_colors(self):
+    def test_a_theme_set_while_herdrs_bar_is_folded_or_put_away_keeps_it_so_in_the_new_colors(self):
         with open(os.path.join(PACKAGE, "config", "herdr", "config.toml"), encoding="utf-8") as f:
             theirs = f.read()
         nord, texts = apply.find(apply.load_themes(), "nord"), []
-        for text in (theirs, fold_spaces.fold(theirs)):
+        for text in (theirs, *(fold_spaces.put(theirs, how) for how in fold_spaces.NOW)):
             with open(apply.HERDR, "w", encoding="utf-8") as f:
                 f.write(text)
             self.assertTrue(apply.apply(nord)[0])
             with open(apply.HERDR, encoding="utf-8") as f:
                 texts.append(f.read())
         self.assertNotEqual(texts[0], theirs)
-        self.assertEqual(texts[1], fold_spaces.fold(texts[0]))
+        self.assertEqual(texts[1:], [fold_spaces.put(texts[0], how) for how in fold_spaces.NOW])
 
     def test_every_file_it_writes_is_in_the_test_folder(self):
         home = [name for name, value in vars(apply).items() if isinstance(value, str) and not name.startswith("__")

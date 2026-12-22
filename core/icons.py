@@ -72,6 +72,13 @@ FILE = "file"                   # Catppuccin Icons' name for any other file
 FOLDER = {"closed": "folder", "open": "folder-open"}      # and for a folder, closed and open
 
 
+# a space's mark in both clients, its first letter on a color of its own: one strong color a hue, light and dark alike,
+# by the theme's color of that hue; the first is a machine's own places' (home, a root), the others the projects'
+MARKS = {"ansi6": "#22a99a", "ansi3": "#e3814f", "ansi4": "#5b8def", "ansi5": "#8b7cf6", "ansi2": "#3fae6a",
+         "ansi1": "#d9649a"}
+MARK_TEXT = "#ffffff"
+
+
 def glyphs(icons):
     return NERD_GLYPHS if icons else PLAIN_GLYPHS
 

@@ -4,7 +4,7 @@
 
 import { AGENT_BRANDS, CHATS_NOT_DELETED, GENERIC_TITLES, GITHUB_FILTERS, JOB, MACHINE_WORDS, MEDIA_KINDS, MEDIA_WEB,
   THIS_COMPUTER, WAIT, WAITING, WAITS_ON_YOU } from "./helper.js";
-import { BRANDS, BY_EXTENSION, BY_NAME, FILE, FOLDER, LETTER, NETWORKS } from "./icons.js";
+import { BRANDS, BY_EXTENSION, BY_NAME, FILE, FOLDER, LETTER, MARK, NETWORKS } from "./icons.js";
 import { format, written as timeIn } from "./timeline.js";
 
 /** @typedef {{ kind: string, number?: number, text: string }} Row */
@@ -30,6 +30,9 @@ export function diffRows(lines) {
     return { kind: "", text: line };
   });
 }
+
+/** The row a changed file (its ROWS, whole) opens at: its first change. @param {Row[]} rows */
+export const firstChange = (rows) => Math.max(0, rows.findIndex(({ kind }) => kind === "+" || kind === "-"));
 
 /** A commit's message and diff (core/git.py's show) as rows: its header as it is, each file's name a heading, its
  * hunks numbered; a file's own lines (index, ---, +++) left out, what git says instead of a hunk kept.
@@ -1547,11 +1550,8 @@ export function loginColor(login) {
   return MARK[/** @type {keyof typeof MARK} */ (PALETTE[sum % PALETTE.length])];
 }
 
-// a space's avatar color, as every app mod draws one: one strong color per hue, light and dark alike
-export const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a",
-  ansi1: "#d9649a" };
-const PALETTE = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
-const OWN = "ansi6";                                    // a machine's own places (home, root, C:): theirs alone
+const PALETTE = Object.keys(MARK);                      // a space's avatar colors, the TUI's marks' too (core/icons.py)
+const OWN = PALETTE[0];                                 // a machine's own places (home, root, C:): theirs alone
 const PROJECTS = PALETTE.filter((color) => color !== OWN);       // a project's, from ansi3 on
 
 /** The spaces' colors as every app mod keeps them (shared "space.colors"): KEPT's for the spaces of LIST still there,

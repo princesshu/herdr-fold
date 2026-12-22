@@ -14,6 +14,7 @@ from dock import GROUPS
 FILE = "column.json"
 WIDTH = "open"              # FILE's key for the cells last dragged, frame and all
 SIDEBAR = "sidebar"         # the right column's top pane, by its name
+LEFT = "spaces"             # the left bar's (leftbar.py)
 RIGHT = 0.75                # the share before the right column where the tab's width cannot be read
 TOLERANCE = 0.002           # shares this close are the same width (a cell is about 0.007 of a wide window)
 # the share before a dragged column: outside this nobody chose it (a tab too small); the agent keeps the first, so the
@@ -106,6 +107,13 @@ def panes(node):
     if node.get("type") == "pane":
         return [node.get("pane_id")]
     return panes(node.get("first") or {}) + panes(node.get("second") or {})
+
+
+def agent(node):
+    """The first pane under NODE (the agent's side of a tab) that is not the left bar."""
+    if node.get("type") == "pane":
+        return None if node.get("label") == LEFT else node.get("pane_id")
+    return agent(node.get("first") or {}) or agent(node.get("second") or {}) if node else None
 
 
 def find(node, label, path=()):

@@ -1,0 +1,534 @@
+"""The left bar: Spaces and Sessions in a pane of its own left of every tab's agent, as herdr's own bar shows them: open
+the names, folded a rail of each space's letter on its color, as the app's; its fold button at the top, as the dock's.
+The same in every tab (leftbar.py). Usage: spaces_view.py"""
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import column  # noqa: E402
+import leftbar  # noqa: E402
+import panels  # noqa: E402
+import stack  # noqa: E402
+import theme  # noqa: E402
+from herdr_cli import Herdr, title_of  # noqa: E402
+from icons import MARK_TEXT, MARKS  # noqa: E402
+from loop import Loop  # noqa: E402
+from screen import BAND, CONTENT, INSET, Canvas, Style, truncate, width  # noqa: E402
+from vt import Focus, Key, Mouse, Resize  # noqa: E402
+from widgets import Confirm, Menu, draw_tip  # noqa: E402
+from words import counted  # noqa: E402
+
+SPACES, SESSIONS, NEW = "Spaces", "Sessions", "+"
+OPEN, FOLD = "»", "«"         # at the left: » opens the rail, « folds the bar to it, the dock's the other way
+HEAD, LIST = 1, 3             # the head's row, the list's first
+NAME = CONTENT + 2            # where a name starts, its state's mark two cells before it
+RAIL = stack.ROW + 3          # the first mark's row on the rail, the next ones three rows on: the dock's rail's own
+CHAT = "has_session"          # the token AI Sessions gives an agent's pane that holds a chat
+# what changes what is shown, as herdr's socket names it; a pane.updated is an agent's state or its chat's name
+EVENTS = ("workspace.created", "workspace.closed", "workspace.renamed", "workspace.moved", "workspace.reordered",
+          "workspace.updated", "workspace.metadata_updated", "workspace.focused", "tab.focused", "pane.focused",
+          "pane.updated", "pane.agent_detected", "pane.closed", "pane.moved")
+GAP = (0.2, 2.0)              # seconds between two looks at most, while herdr tells of changes: in front, behind
+IDLE, AGAIN = 30.0, 2.0       # seconds to a look nothing asked for; to a new line to herdr once one broke
+MACHINES = 60.0               # seconds between two looks for a machine saved meanwhile (then herdr's own bar is back)
+POLL = 5.0                    # seconds between two looks for a new theme, a new version
+TIP_DELAY = 0.5
+STILL = 3.0                   # seconds a mark stays lit after the mouse's last move: herdr tells no pane it left it
+KEYS = {"w": -1, "s": 1}      # as herdr's own list has them, ↑ and ↓ too (config/herdr/config.toml)
+MOVES = {"Move up": -1, "Move down": 2}        # herdr puts a space before the one at the index, itself counted
+CLOSE = "Close space…"
+SETTLER = os.path.join(HERE, "..", "..", "fold_spaces.py")
+OWN_PLACES = {"home": "~", "root": "/"}         # a machine's own places' letters, as the app's
+DRIVE = re.compile(r"[A-Za-z]:")
+
+
+def letter(label):
+    """The letter a space named LABEL shows on the rail."""
+    return OWN_PLACES.get(label) or label[:1].upper() or "?"
+
+
+def colored(labels, kept):
+    """The mark's color (MARKS) of each space of LABELS, in the list's order, by the app's rule (logic.js's
+    spaceColors): a machine's own places the first; a project the one KEPT, else the one fewest use."""
+    own, *others = MARKS
+    found = {name: kept[name] for name in labels if kept.get(name) in others}
+    for name in labels:
+        if name in OWN_PLACES or DRIVE.fullmatch(name):
+            found[name] = own
+        elif name not in found:
+            uses = list(found.values())
+            found[name] = min(others, key=uses.count)
+    return found
+
+
+def space_lines(space):
+    """SPACE's lines as herdr's own bar has them: its name with its agent's wait at the right; its repository where
+    that is named apart, deleted where its folder is gone; its branch, the commits to push and to pull by it. Each
+    line's pieces [(text, role)], its first the name."""
+    said = space.get("tokens") or {}
+    lines = [[(space.get("label") or "", "text")] + ([(said["waiting"], "modified")] if said.get("waiting") else [])]
+    second = [(said[name], role) for name, role in (("repo", "text"), ("folder", "deleted")) if said.get(name)]
+    third = [(said[name], role) for name, role in (("repo_branch", "muted"), ("repo_ahead", "added"),
+                                                   ("repo_behind", "deleted")) if said.get(name)]
+    return lines + [line for line in (second, third) if line]
+
+
+class SpacesView(Loop):
+    def __init__(self, terminal, herdr, state_dir, clock=time.monotonic, pane=None):
+        super().__init__(terminal, herdr, state_dir, clock)
+        self.pane = pane or os.environ.get("HERDR_PANE_ID")
+        self.held = leftbar.kept(state_dir)               # folded or open, and how wide, as every tab's
+        self.seen = None                                  # this tab's bar as it last settled
+        self.spaces, self.sessions = [], []               # herdr's workspaces, its agents' panes with a chat
+        self.space = self.tab = None                      # this tab's own, the space lit
+        self.beside = None                                # the tab's pane that had the keys last: they go back to it
+        self.front, self.stale = True, True
+        self.looked = clock() - IDLE
+        self.machines_at = clock() + MACHINES
+        self.marks_kept, self.marks = column.kept(state_dir).get("marks"), {}
+        self.top = {"spaces": 0, "sessions": 0, "rail": 0}        # each list's first row in sight
+        self.places = {}                                  # each list's rows on screen, for the wheel
+        self.at = None                                    # what the keys are on, once ↑ or ↓ was pressed
+        self.pointed = self.menu = self.confirm = self.tip = None
+        self.moved = 0.0                                  # when the mouse last moved over the bar
+        self.listening = False
+
+    # --- what it reads
+
+    def listen(self):
+        """herdr's own word of each change, on a thread of its own as long as the bar runs: a look for each."""
+        self.listening = True
+        threading.Thread(target=self.hear, name="spaces-events", daemon=True).start()
+
+    def hear(self):
+        asked = {"id": "left", "method": "events.subscribe",
+                 "params": {"subscriptions": [{"type": name} for name in EVENTS]}}
+        while not self.quit:
+            try:
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as line:
+                    line.connect(column.socket_path())
+                    line.sendall((json.dumps(asked) + "\n").encode())
+                    for told in line.makefile("rb"):
+                        self.answers.put(("told", self.told, told, None))
+                        self.term.wake()
+            except OSError:
+                pass                                      # herdr stopping, or too old for it: the idle looks stay
+            time.sleep(AGAIN)
+
+    def told(self, line):
+        """On the main thread: one of herdr's events: looked at soon, at once where this tab comes to the front."""
+        try:
+            data = json.loads(line).get("data") or {}
+        except (ValueError, AttributeError):
+            return
+        self.stale = True
+        if data.get("type") in ("workspace_focused", "tab_focused"):
+            self.front = data.get("workspace_id") == self.space or data.get("tab_id") == self.tab
+
+    def look(self):
+        """herdr's workspaces and the panes with a chat, asked on a job's thread."""
+        self.looked, self.stale = self.clock(), False
+        if "look" in self.running:
+            self.stale = True
+            return
+
+        def work():
+            return (column.call("workspace.list", {}).get("workspaces") or [],
+                    column.call("pane.list", {}).get("panes") or [])
+        self.job("look", work, self.got)
+
+    def got(self, found):
+        self.error = None
+        spaces, panes = found
+        mine = next((pane for pane in panes if pane.get("pane_id") == self.pane), {})
+        self.space, self.tab = mine.get("workspace_id"), mine.get("tab_id")
+        self.spaces = spaces
+        others = [pane for pane in panes if pane.get("tab_id") == self.tab and pane is not mine]
+        last = [pane for pane in others if pane.get("focused")] or \
+            [pane for pane in others if pane["pane_id"] == self.beside] or \
+            [pane for pane in others if pane.get("label") not in panels.ALL]
+        self.beside = last[0]["pane_id"] if last else None
+        self.sessions = [pane for pane in panes if pane.get("agent") and CHAT in (pane.get("tokens") or {})]
+        front = next((one for one in spaces if one.get("focused")), {})
+        self.front = front.get("workspace_id") == self.space and front.get("active_tab_id") == self.tab
+        labels = [one.get("label") or "" for one in spaces if one.get("label") != leftbar.PLACEHOLDER]
+        kept = self.marks_kept if isinstance(self.marks_kept, dict) else {}
+        self.marks = colored(labels, kept)
+        if self.marks != kept and self.front:            # every tab's the same: one writes them
+            self.marks_kept = self.marks
+            column.keep(self.state_dir, {"marks": self.marks})
+
+    def look_machines(self):
+        """A machine saved in herdr since: its spaces show in herdr's own bar alone, so that comes back (fold_spaces.py,
+        which closes every left bar, this one too)."""
+        self.machines_at = self.clock() + MACHINES
+        if self.front and "machines" not in self.running:
+            herdr = self.herdr
+
+            def work():
+                try:
+                    return bool(json.loads(herdr.text("machine", "list", "--json") or "[]"))
+                except ValueError:
+                    return False
+
+            def then(some):
+                if some:
+                    subprocess.Popen([sys.executable, "-B", SETTLER, "settle"], stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            self.job("machines", work, then)
+
+    # --- the loop's
+
+    def tick(self):
+        now, changed = self.clock(), False
+        if not self.listening:
+            self.listen()
+            self.resized()
+        if now >= self.next_poll:
+            self.next_poll = now + POLL
+            changed = self.follow(now)
+        if now >= self.due():
+            self.look()
+        if now >= self.machines_at:
+            self.look_machines()
+        if self.tip and not self.tip[-1] and now >= self.tip[4]:
+            changed, self.tip = True, (*self.tip[:5], True)
+        if self.pointed and now >= self.moved + STILL:
+            changed, self.pointed, self.tip = True, None, None
+        return changed
+
+    def due(self):
+        return self.looked + (GAP[0 if self.front else 1] if self.stale else IDLE)
+
+    def deadlines(self):
+        return ([self.next_poll, self.machines_at, self.due()] + ([self.moved + STILL] if self.pointed else [])
+                + ([self.tip[4]] if self.tip and not self.tip[-1] else []))
+
+    def resized(self):
+        """The pane changed size: dragged, or its window or the right column changed (leftbar.settle())."""
+        self.held = leftbar.kept(self.state_dir)
+        if not self.pane:
+            return
+        if "bar" in self.running:
+            self.again.add("bar")
+            return
+        state_dir, pane, seen = self.state_dir, self.pane, self.seen
+
+        def then(bar):
+            self.seen, self.held = bar or seen, leftbar.kept(state_dir)
+            if "bar" in self.again:
+                self.again.discard("bar")
+                self.resized()
+        self.job("bar", lambda: leftbar.settle(state_dir, pane, seen), then)
+
+    # --- what it does
+
+    def handle(self, event):
+        if not (isinstance(event, Mouse) and event.kind == "move"):
+            self.tip = None
+        if isinstance(event, Resize):
+            self.renderer.reset()
+            self.pointed = None
+            self.resized()
+        elif isinstance(event, Focus):
+            if not event.gained:
+                self.menu = self.confirm = self.at = None
+        elif isinstance(event, Key):
+            self.key(event)
+        elif isinstance(event, Mouse):
+            self.mouse(event)
+
+    def mouse(self, event):
+        target = self.canvas.hit(event.x, event.y) if self.canvas else None
+        if event.kind == "move":
+            self.moved = self.clock()
+            if self.menu:
+                self.menu[0].point(target)
+            if target != self.pointed:
+                self.pointed, self.tip = target, None
+                words = self.tip_for(target)
+                if words:
+                    self.tip = (words, event.x, self.under(target, event.y), target, self.clock() + TIP_DELAY, False)
+        elif event.rows:
+            name = next((name for name, (first, end) in self.places.items() if first <= event.y < end), None)
+            if name:
+                self.top[name] = max(0, self.top[name] + event.rows)
+        elif event.kind == "press":
+            if self.menu or self.confirm:
+                self.answer(target)
+            elif event.button == 2:
+                self.open_menu(target, event)
+            elif event.button == 0 and target:
+                self.press(target)
+
+    def key(self, key):
+        if self.confirm:
+            self.settle_confirm(self.confirm[0].handle(key))
+        elif self.menu:
+            choice = self.menu[0].handle(key)
+            if choice is not None:
+                self.choose(choice)
+        elif key.name in ("up", "down") or key.char in KEYS:
+            step = KEYS.get(key.char) or (1 if key.name == "down" else -1)
+            order = [("space", one["workspace_id"]) for one in self.spaces]
+            order += [("session", one["pane_id"]) for one in self.sessions] if not self.railed() else []
+            if order:
+                now = self.at if self.at in order else ("space", self.space)
+                at = order.index(now) if now in order else 0
+                self.at = order[max(0, min(len(order) - 1, at + step))]
+        elif key.name == "enter" and self.at:
+            self.press(self.at)
+        elif key.char.isdecimal() and 0 < int(key.char) <= len(self.spaces):
+            self.press(("space", self.spaces[int(key.char) - 1]["workspace_id"]))
+        elif key.name == "esc":
+            self.at = None
+            self.job("back", self.back)
+
+    def answer(self, target):
+        """A press with a menu or a question open: its line or button TARGET, else it goes."""
+        name, _, which = target.partition(":") if isinstance(target, str) else ("", "", "")
+        if self.confirm:
+            self.settle_confirm(which == "yes" if name == "confirm" else False)
+        else:
+            self.choose(self.menu[0].choices[int(which)] if name == "menu" else "cancel")
+
+    def press(self, target):
+        """A click, or Enter: a space or a session shown, New space, the bar folded or opened."""
+        if target == "fold":
+            self.fold(not self.railed())
+        elif target == "new":                             # as herdr's own New: its folder picker opens in it (Spaces)
+            self.ask("workspace.create", focus=True)
+        elif target[0] == "space":
+            self.ask("workspace.focus", workspace_id=target[1])
+        elif target[0] == "session":
+            self.ask("agent.focus", target=target[1])
+
+    def ask(self, method, **params):
+        def work():
+            self.back()
+            return column.call(method, params)
+        self.job(method, work)
+
+    def back(self):
+        """The keys to the tab's pane that had them before the bar, which a click or Ctrl+B, w gave them: on a return
+        to the tab they are the agent's."""
+        if self.beside:
+            try:
+                column.call("pane.focus", {"pane_id": self.beside})
+            except OSError:
+                pass                                      # closed meanwhile
+
+    def fold(self, rail):
+        """The bar a rail (RAIL) or open, in every tab: this one's drawn so at once, its cells and the others' next."""
+        state_dir, pane = self.state_dir, self.pane
+        self.held = {**self.held, "rail": rail}
+        self.job("fold", lambda: (self.back(), leftbar.fold(state_dir, rail, pane)),
+                 lambda _: setattr(self, "held", leftbar.kept(state_dir)))
+
+    def open_menu(self, target, event):
+        """A right click on a space: its place in the list (home stays first), and Close; on the rail, too narrow to ask
+        before it closes one, the place alone, in short."""
+        if not isinstance(target, tuple) or target[0] != "space":
+            return
+        at = next((n for n, one in enumerate(self.spaces) if one["workspace_id"] == target[1]), None)
+        if at is None or self.spaces[at].get("label") in OWN_PLACES:
+            return
+        first = int(self.spaces[0].get("label") in OWN_PLACES)
+        moves = [name for name, step in MOVES.items() if first <= at + step <= len(self.spaces)]
+        if self.railed():
+            choices = [name.split()[-1].capitalize() for name in moves]
+        else:
+            choices = moves + [None] * bool(moves) + [CLOSE]
+        if choices:
+            self.menu = (Menu(choices), event.y, event.x, target[1])
+
+    def choose(self, choice):
+        _menu, _y, _x, space = self.menu
+        self.menu = None
+        at = next((n for n, one in enumerate(self.spaces) if one["workspace_id"] == space), None)
+        if at is None:
+            return
+        step = next((step for name, step in MOVES.items() if name.lower().endswith(choice.lower())), None)
+        if step:
+            self.ask("workspace.move", workspace_id=space, insert_index=at + step)
+        elif choice == CLOSE:
+            one = self.spaces[at]
+            asked = f"Close {one['label']} and its {counted(one['tab_count'], 'tab')}?"
+            self.confirm = (Confirm(asked, "Close"), space)
+
+    def settle_confirm(self, answer):
+        if answer is not None:
+            space, self.confirm = self.confirm[1], None
+            if answer:
+                self.ask("workspace.close", workspace_id=space)
+
+    def tip_for(self, target):
+        """What TARGET says under the mouse: on the rail the name its letter stands for, with its agent's wait."""
+        if target == "fold":
+            return "Open Spaces" if self.railed() else "Fold to letters"
+        if target == "new":
+            return "New space"
+        if self.railed() and isinstance(target, tuple):
+            one = next((one for one in self.spaces if one["workspace_id"] == target[1]), None)
+            return one and " · ".join(filter(None, (one["label"], (one.get("tokens") or {}).get("waiting"))))
+        return None
+
+    def under(self, target, y):
+        """The row a tip of TARGET, pointed at on row Y, goes under: its last, on the rail its half row's."""
+        return max((row for row, _x0, _x1, one in self.canvas.regions if one == target), default=y)
+
+    # --- drawing
+
+    def railed(self):
+        """Whether it draws the rail: folded, or its pane not opened to its cells yet."""
+        return self.held["rail"] or self.term.size()[0] < leftbar.LEAST
+
+    def draw(self):
+        cells, rows = self.term.size()
+        canvas = Canvas(cells, rows)
+        self.places = {}
+        if self.railed():
+            self.draw_rail(canvas)
+        else:
+            self.draw_open(canvas)
+        if self.error:
+            canvas.put(rows - 1, INSET, truncate(self.error, cells - 2 * INSET), Style(fg="deleted"))
+        if self.confirm:
+            self.draw_confirm(canvas)
+        elif self.menu:
+            menu, y, x, _space = self.menu
+            menu.draw(canvas, *menu.at(y, x, cells, 0, rows))
+        elif self.tip and self.tip[-1]:
+            words, x, y, _target, *_ = self.tip
+            if self.railed():                             # under its mark's half row, on the marks' column
+                draw_tip(canvas, words, stack.rail_column(cells), y, middle=True, breaks=" /-")
+            else:
+                draw_tip(canvas, words, x, y, INSET)
+        self.canvas = canvas
+        self.term.write(self.renderer.frame(canvas))
+        self.term.flush()
+
+    def draw_confirm(self, canvas):
+        part = Canvas(canvas.width, min(canvas.height, 8))
+        high = self.confirm[0].draw(part, 1, BAND, canvas.width - 2 * BAND)
+        for y in range(high + 2):
+            part.tint(y, 0, part.width, "panel")
+        top = max(0, (canvas.height - high) // 3)
+        for y in range(min(high + 2, part.height)):
+            canvas.rows[top + y] = part.rows[y]
+        canvas.regions += [(y + top, x0, x1, target) for y, x0, x1, target in part.regions]
+
+    def draw_open(self, canvas):
+        """Spaces under its head and its buttons, Sessions under a line, right after the spaces where both fit; else the
+        sessions keep up to half of the rows, each list turned by the wheel."""
+        cells, room = canvas.width, canvas.height - LIST
+        canvas.put(HEAD, CONTENT, SPACES, Style(fg="text", bold=True))
+        fold = stack.corner(cells) + stack.ICON_BUTTON // 2
+        for x, glyph, target in ((fold, FOLD, "fold"), (fold - stack.ICON_BUTTON, NEW, "new")):
+            stack.head_button(canvas, HEAD, x, glyph, target, self.pointed == target)
+        spaces = self.blocks([(("space", one["workspace_id"]), one.get("agent_status"), space_lines(one))
+                              for one in self.spaces])
+        names = {one["workspace_id"]: one.get("label") or "" for one in self.spaces}
+        sessions = self.blocks([(("session", one["pane_id"]), one.get("agent_status"),
+                                 [[(title_of(one) or one["agent"], "text")],
+                                  [(f"{one.get('agent_status')} · {names.get(one.get('workspace_id'), '')}", "muted")]])
+                                for one in self.sessions], 1)
+        below = LIST + 1 + len(sessions) if sessions else 0       # its line, a blank row, its head, a blank row
+        if len(spaces) + 1 + below > room:
+            below = min(below, max(room // 2, room - len(spaces) - 1))
+        high = min(len(spaces), max(0, room - below - bool(below)))
+        self.draw_list(canvas, "spaces", LIST, high, spaces)
+        line = LIST + high + 1
+        if below > LIST + 1:
+            canvas.put(line, 0, "─" * cells, Style(fg="guide"))
+            canvas.put(line + 2, CONTENT, SESSIONS, Style(fg="text", bold=True))
+            self.draw_list(canvas, "sessions", line + LIST + 1, min(len(sessions), canvas.height - line - LIST - 1),
+                           sessions)
+
+    @staticmethod
+    def blocks(found, apart=0):
+        """FOUND's (target, state, lines) as the list's rows: each line with its place in its block, APART blank rows
+        between two blocks (herdr's own bar has none between its spaces, one between its sessions)."""
+        rows = []
+        for target, state, lines in found:
+            rows += [None] * apart * bool(rows)
+            rows += [(target, state if n == 0 else None, line, n) for n, line in enumerate(lines)]
+        return rows
+
+    def draw_list(self, canvas, name, first, high, rows):
+        """ROWS (blocks()) from row FIRST in HIGH rows, turned to where the wheel, or the keys' one, has them: the tab's
+        own space on the selection, the one under the mouse or the keys on the hover, a cell in from the sides."""
+        self.places[name] = (first, first + high)
+        at = next((n for n, row in enumerate(rows) if row and row[0] == self.at), None)
+        if at is not None and not self.top[name] <= at < self.top[name] + high:
+            self.top[name] = at
+        self.top[name] = max(0, min(self.top[name], len(rows) - high))
+        end = canvas.width - CONTENT
+        for y, row in enumerate(rows[self.top[name]:self.top[name] + high], first):
+            if not row:
+                continue
+            target, state, line, n = row
+            bg = ("selection" if target == ("space", self.space) else
+                  "hover" if target in (self.pointed, self.at) else None)
+            if bg:
+                canvas.band(y, bg)
+            canvas.region(y, 0, canvas.width, target)
+            tone = lambda role: "muted_row" if bg and role == "muted" else role             # noqa: B023, E731
+            if n == 0:
+                mark, role = theme.mark(state)
+                canvas.put(y, CONTENT, mark, Style(fg=role, bg=bg))
+                (text, role), *after = line
+                wait = after[0] if after else None
+                room = end - NAME - (width(wait[0]) + 2 if wait else 0)
+                canvas.put(y, NAME, truncate(text, max(1, room)), Style(fg=role, bg=bg, bold=True))
+                if wait:
+                    canvas.put(y, end - width(wait[0]), wait[0], Style(fg=wait[1], bg=bg))
+                continue
+            x = NAME
+            for k, (text, role) in enumerate(line):      # what follows the first keeps its room: ↑2 beside a branch
+                kept = sum(width(more) + 1 for more, _ in line[k + 1:])
+                x = canvas.put(y, x, truncate(text, max(1, end - x - kept)), Style(fg=tone(role), bg=bg)) + 1
+
+    def draw_rail(self, canvas):
+        """Folded: » at the top as the dock's «, then each space's letter on a square of its color, three rows apart as
+        the dock's rail's icons, paler but under the mouse or the keys; this tab's on the selection; + last."""
+        x, cells = stack.rail_column(canvas.width), canvas.width
+        first, end = stack.block(x, cells)
+        stack.head_button(canvas, stack.ROW, x, OPEN, "fold", self.pointed == "fold", True)
+        room = max(1, (canvas.height - RAIL + 1) // 3)
+        items = [*self.spaces, None]
+        self.top["rail"] = max(0, min(self.top["rail"], len(items) - room))
+        self.places["rail"] = (RAIL - 1, canvas.height)
+        for n, one in enumerate(items[self.top["rail"]:self.top["rail"] + room]):
+            y = RAIL + 3 * n
+            target = ("space", one["workspace_id"]) if one else "new"
+            lit = target in (self.pointed, self.at)
+            if one:
+                label = one.get("label") or ""
+                color = MARKS[self.marks.get(label) or next(iter(MARKS))]
+                own = one["workspace_id"] == self.space and not lit
+                bg = "selection" if own else color if lit else self.renderer.theme.paler(color)
+                stack.hover(canvas, (y,), first, end, bg)
+                canvas.put(y, x, letter(label), Style(fg="text" if own else MARK_TEXT, bg=bg, bold=True))
+            else:
+                canvas.put(y, x, NEW, Style(fg="text" if lit else "subtext"))
+            for row in (y - 1, y + 1, y):
+                canvas.region(row, 0, cells, target)
+
+
+def main():
+    from keys_unix import UnixTerminal
+    if SpacesView(UnixTerminal(), Herdr(), theme.plugin_state()).run():       # a new version: it, in this pane
+        os.execv(sys.executable, [sys.executable, "-B", os.path.abspath(__file__)])
+
+
+if __name__ == "__main__":
+    main()

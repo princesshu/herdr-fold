@@ -498,40 +498,40 @@ shows it again.
 ## The preview tab
 
 A space has one, as in the TUI: the first file, diff, commit or issue opened makes it, named after what it shows
-(`preview: docs/api.md`, `preview: #42 Pagination retur…`), and the next one shows there again. A diff is numbered once,
-a removed line by the old file and the others by the new one, a thin rule where lines are left out; a line longer than
-the tab is reached sideways (a trackpad, Shift + the wheel), its number staying, as in the TUI's; a commit shows its
-author, message and each file's diff; an issue its state, its priority's word in its color and its type (its icon and
-word), read only (the list's right click sets them), then its text and comments as markdown. A pull request shows its
-review, as GitHub's Files changed: its title, state, branches and checks, each file's diff numbered, a long line
-wrapped, each thread under its line, its replies folded (`2 replies`) and a resolved one folded to one line (`Resolved ·
-tom-walker`), a press opening either (Reply, Resolve, and on your own pull request To the agent, which sends the agent
-where the comment is and how to read it, never its words, and says under the thread where it went); a press on a line's
-number writes a comment, added to the review (`You · pending`, × takes it back); at the foot the summary, Comment,
-Approve (never on your own) or Request changes, and Submit review, which sends it all in one request (Comment and
-Request changes need a summary) and says above the summary what went (Review sent, Approved, Changes requested). A
-comment's or a reply's button is lit only with words in it. An image on this Mac (any macOS reads, HEIC, AVIF, PSD, EXR
-and a camera's raw file too) is drawn, fitted to the tab and never larger than it is; a PDF's pages one under another at
-their own size (smaller in a narrower tab), a gap apart and clear of the scrollbar, scrolled, each drawn as it comes
-into view, the page at the middle and Open in Browser above them; one on another machine is not. An image, a PDF and an
-SVG's picture zoom and move, as in the TUI: the bar's − level + before Open in Browser (at an image's bar's end), the
-end reached dim, + and − stepping 25 · 50 · 75 · 100 · 150 · 200 · 300 · 400 · 600 · 800% from Fit (100%: a pixel or a
-point a point, Fit never larger), the level's menu Fit (0), 100% (1), 200%, 400% and 800%, the level shown checked, as
-the right click offers them; while the picture has the keys (a press on it gives them) + or =, −, 0 and 1, the arrows
-and h j k l, Space and the page keys, never with ⌘ (the app's own zoom); ⌘ or Ctrl + wheel and a pinch zoom about the
-pointer, the wheel moves it (Shift: sideways), and while it is larger than its room a drag moves it (the hand, closed
-while it drags), two thin bars saying where, a bar's thumb dragged too. A file opens at Fit, a resize keeps the level
-and the middle, and once the zoom has stayed 250 ms what shows is drawn again sharp (`media.py region`: an image's part
-cut from the original, never past its pixels, a PDF page's part or an SVG's drawn at the screen's pixels). An SVG or
-an HTML page on this Mac shows its code and its picture side by side, as VS Code's preview to the side, or its code
-above its picture in a tab taller than wide: the divider between them drags, and the page is drawn for its side as a
-browser that size shows it, once the divider is let go, on the canvas as a design tool's artboard (an SVG at its own
-size, never larger, what it leaves empty clear); Code, Split and Picture above them show either alone or both again,
-and the button beside them sets the two side by side or one under the other. WebKit draws it offline, as in the TUI.
-Markdown is drawn the same way beside its code, as the issues' text is (no image fetched, no HTML). Their code is the
-editor ([Editing files](#editing-files)): a page or an SVG saved is drawn again, Markdown as you type. A right click
-in the tab offers those (Code, Split, Picture, then Side by side or Stacked), an SVG's zoom levels, Open in Browser and
-Close Preview. Herdr-fold's panel stays beside it.
+(`preview: docs/api.md`, `preview: #42 Pagination retur…`), and the next one shows there again. A changed file shows
+whole, its changes in place, from the first one; it is numbered once, a removed line by the old file and the others by
+the new one (in a commit's diff a thin rule where lines are left out); a line longer than the tab is reached sideways (a
+trackpad, Shift + the wheel), its number staying, as in the TUI's; a commit shows its author, message and each file's
+diff; an issue its state, its priority's word in its color and its type (its icon and word), read only (the list's right
+click sets them), then its text and comments as markdown. A pull request shows its review, as GitHub's Files changed:
+its title, state, branches and checks, each file's diff numbered, a long line wrapped, each thread under its line, its
+replies folded (`2 replies`) and a resolved one folded to one line (`Resolved · tom-walker`), a press opening either
+(Reply, Resolve, and on your own pull request To the agent, which sends the agent where the comment is and how to read
+it, never its words, and says under the thread where it went); a press on a line's number writes a comment, added to the
+review (`You · pending`, × takes it back); at the foot the summary, Comment, Approve (never on your own) or Request
+changes, and Submit review, which sends it all in one request (Comment and Request changes need a summary) and says
+above the summary what went (Review sent, Approved, Changes requested). A comment's or a reply's button is lit only with
+words in it. An image on this Mac (any macOS reads, HEIC, AVIF, PSD, EXR and a camera's raw file too) is drawn, fitted
+to the tab and never larger than it is; a PDF's pages one under another at their own size (smaller in a narrower tab), a
+gap apart and clear of the scrollbar, scrolled, each drawn as it comes into view, the page at the middle and Open in
+Browser above them; one on another machine is not. An image, a PDF and an SVG's picture zoom and move, as in the TUI:
+the bar's − level + before Open in Browser (at an image's bar's end), the end reached dim, + and − stepping 25 · 50 · 75
+· 100 · 150 · 200 · 300 · 400 · 600 · 800% from Fit (100%: a pixel or a point a point, Fit never larger), the level's
+menu Fit (0), 100% (1), 200%, 400% and 800%, the level shown checked, as the right click offers them; while the picture
+has the keys (a press on it gives them) + or =, −, 0 and 1, the arrows and h j k l, Space and the page keys, never with
+⌘ (the app's own zoom); ⌘ or Ctrl + wheel and a pinch zoom about the pointer, the wheel moves it (Shift: sideways), and
+while it is larger than its room a drag moves it (the hand, closed while it drags), two thin bars saying where, a bar's
+thumb dragged too. A file opens at Fit, a resize keeps the level and the middle, and once the zoom has stayed 250 ms
+what shows is drawn again sharp (`media.py region`: an image's part cut from the original, never past its pixels, a PDF
+page's part or an SVG's drawn at the screen's pixels). An SVG or an HTML page on this Mac shows its code and its picture
+side by side, as VS Code's preview to the side, or its code above its picture in a tab taller than wide: the divider
+between them drags, and the page is drawn for its side as a browser that size shows it, once the divider is let go, on
+the canvas as a design tool's artboard (an SVG at its own size, never larger, what it leaves empty clear); Code, Split
+and Picture above them show either alone or both again, and the button beside them sets the two side by side or one
+under the other. WebKit draws it offline, as in the TUI. Markdown is drawn the same way beside its code, as the issues'
+text is (no image fetched, no HTML). Their code is the editor ([Editing files](#editing-files)): a page or an SVG saved
+is drawn again, Markdown as you type. A right click in the tab offers those (Code, Split, Picture, then Side by side or
+Stacked), an SVG's zoom levels, Open in Browser and Close Preview. Herdr-fold's panel stays beside it.
 
 An image, audio or a video on this Mac shows under a bar with its path, its pixels or length (`1920×1080 · 0:05`) and,
 where an agent made it, the chat it came from (`from the chat “Landing hero”`). A video shows a frame a tenth in, and

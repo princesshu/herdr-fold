@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(HERE))     # i18n.py (the texts) and parts.py
 import i18n  # noqa: E402
 from i18n import line, t  # noqa: E402
 from parts import app_home, installed  # noqa: E402
+from theme import channels, mix  # noqa: E402
 
 HOME = os.path.expanduser("~")
 GHOSTTY = os.path.join(HOME, ".config", "ghostty", "config")
@@ -200,10 +201,6 @@ def set_starship(path, prompt):
         f.write("\n".join(out))
 
 
-def channels(color):
-    return [int(color[i:i + 2], 16) for i in (1, 3, 5)]
-
-
 def luminance(color):
     """A color's relative luminance (WCAG): 0 black, 1 white."""
     linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
@@ -215,11 +212,6 @@ def contrast(one, other):
     """The WCAG contrast ratio of two colors."""
     light, dark = sorted((luminance(one), luminance(other)), reverse=True)
     return (light + 0.05) / (dark + 0.05)
-
-
-def mix(color, toward, share):
-    """COLOR moved SHARE of the way (0 to 1) toward TOWARD."""
-    return "#" + "".join(f"{round(a + (b - a) * share):02x}" for a, b in zip(channels(color), channels(toward)))
 
 
 # The Ghostty icon's screen, bottom to top, as light as Catppuccin Mocha's background (#11111b) moved 30, 52 and 78 %
@@ -500,9 +492,9 @@ def icon_line(icon):
 
 
 def fold_spaces(how):
-    """herdr's bar folded or opened (HOW: fold, open) in its config by the TUI's own script: whether it changed."""
+    """herdr's bar put as HOW (open, fold, away) in its config by the TUI's own script: what it was; "": as it is."""
     return subprocess.run([sys.executable, os.path.join(os.path.dirname(i18n.__file__), "fold_spaces.py"), how, HERDR],
-                          capture_output=True).returncode == 0
+                          capture_output=True, text=True).stdout.strip()
 
 
 def apply(theme, parts=None):
@@ -518,14 +510,14 @@ def apply(theme, parts=None):
         icon = write_ghostty_icon(theme)
     except OSError:
         icon = None                             # Ghostty keeps the icon it has; the theme still applies
-    narrow = fold_spaces("open")                # Spaces folded: its rows are the theme's, so opened for them
+    was = fold_spaces("open")                   # herdr's bar folded or put away: its rows are the theme's, so opened
     try:
         replace_block(HERDR, herdr_block(theme))
         herdr_themed = True
     except ThemeError:
         herdr_themed = False
-    if narrow:
-        fold_spaces("fold")
+    if was:
+        fold_spaces(was)
     if os.path.exists(STARSHIP):
         set_starship(STARSHIP, theme["prompt"])
     try:

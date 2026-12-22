@@ -2,16 +2,16 @@
 // The preview tab, as the TUI sidebar's: one a space, showing a picture, a clip (an agent's with where it came from), a
 // PDF, a page, an SVG or Markdown, a diff, a commit, an issue or a review (review.js); a text file opens in the editor.
 import { div, image } from "gpui-kit";
-import { v_flex, h_flex, h_resizable, resizable_panel, Scrollbar, TextView, v_resizable, v_virtual_list }
-  from "gpui-base";
+import { v_flex, h_flex, h_resizable, resizable_panel, Scrollbar, TextView, v_resizable, v_virtual_list,
+  VirtualListScrollHandle } from "gpui-base";
 import { hc, home, panes, playSound, setShared, shared, spaces, terminals, window, run as command } from "herdr";
 import { Editing, openEditor } from "./editor.js";
 import { CONNECTORS, GIT, GITHUB, MEDIA, MEDIA_DENSITY, MEDIA_SERVICES, NAMED_FILES, OUTPUT_LINES, RUNS }
   from "./helper.js";
 import { BRANDS } from "./icons.js";
-import { browsable, CHAT_LABEL, CHAT_TAB, changeSides, clipTime, commitRows, diffRows, editsInTab, lastLine,
-  markdownFile, mediaKind, opener, previewName, previewTab, priorityColor, said, safeMarkdown, stacks, TYPE_ICON,
-  TYPES } from "./logic.js";
+import { browsable, CHAT_LABEL, CHAT_TAB, changeSides, clipTime, commitRows, diffRows, editsInTab,
+  firstChange, lastLine, markdownFile, mediaKind, opener, previewName, previewTab, priorityColor, said, safeMarkdown,
+  stacks, TYPE_ICON, TYPES } from "./logic.js";
 import { Menus } from "./menus.js";
 import { Review } from "./review.js";
 import { actButton, appZoom, BUTTON, chip, choices, codeSize, icon, iconButton, keepNote, small, THUMB_LEAST,
@@ -21,7 +21,7 @@ import { anchorAt, centred, codeMoved, codeWidth, glided, levelChoices, levelLab
   WHEEL_ZOOM, zoomedAbout, zoomEnds } from "./zoom.js";
 
 const PREVIEWS = "herdr-fold.previews";   // what each space's preview tab shows, by the space's id (shared)
-const LINES = 1500;                       // a diff's or a commit's lines shown at most
+const LINES = 1500, WHOLE = 100000;       // a commit's lines shown at most, a changed file's, which shows whole
 const PICTURE = 1600;                     // pixels: an image's or a PDF page's width as core/media.py makes it
 const GAP = 16;                           // px between two of a PDF's pages, as the TUI's row
 const MARGIN = 32;                        // px each side of a PDF's page: its air, the scrollbar's room on the right
@@ -102,6 +102,7 @@ export class Preview {
     this.what = null;
     /** @type {import("./logic.js").Row[]} */
     this.rows = [];
+    this.lines = VirtualListScrollHandle.new();   // the rows' list: a changed file opens at its first change
     this.left = 0;                          // px its lines are moved sideways (across())
     /** @type {number | null} px its longest line takes, once a wheel asks */
     this.wide = null;
@@ -216,11 +217,14 @@ export class Preview {
         const { text, error } = await this.core(GIT, [commit ? "show" : "diff", what.root, commit ? what.hash
           : what.path], what.root, what.on);
         if (what.n !== this.n) return;
-        if (commit) return void Object.assign(this, { rows: error ? [] : commitRows(text).slice(0, LINES),
-          note: error });
+        if (commit) {
+          Object.assign(this, { rows: error ? [] : commitRows(text).slice(0, LINES), note: error });
+          return void this.lines.scroll_to_item(0);
+        }
         const lines = text.replace(/\n$/, "").split("\n"), hunk = lines.findIndex((l) => l.startsWith("@@"));
-        Object.assign(this, hunk < 0 ? { note: error ?? "No text diff" }
-          : { rows: diffRows(lines.slice(hunk, hunk + LINES)) });
+        if (hunk < 0) return void (this.note = error ?? "No text diff");
+        this.rows = diffRows(lines.slice(hunk, hunk + WHOLE));
+        this.lines.scroll_to_item(firstChange(this.rows), "center");
       } catch (e) {
         if (what.n === this.n) this.note = said(e);
       } finally {
@@ -904,7 +908,7 @@ export class Preview {
     return div().id(`preview-diff-${viewId(this)}`).flex_1().min_h(0).relative().font_family(code)
       .text_size(codeSize()).on_size_change((size, cx) => this.measure(size, cx))
       .child(v_virtual_list("diff", this.rows.length, 22, (i) => String(i),
-        (range) => this.rows.slice(range.start, range.end).map(row)).size_full())
+        (range) => this.rows.slice(range.start, range.end).map(row)).track_scroll(this.lines).size_full())
       .child(div().absolute().inset_0().on_scroll_wheel((e, cx) => this.across(e, cx)))      // over the list: before it
       .child(Scrollbar.vertical("diff").viewport_from_layout().absolute().inset_0());
   }

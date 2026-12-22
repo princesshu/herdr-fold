@@ -121,6 +121,7 @@ case "$*" in
   --version) echo "herdr ${STUB_HERDR_VERSION:-0.9.6}" ;;
   "workspace list"*) cat "$STUB_WORKSPACES" 2>/dev/null ;;
   "pane list"*) cat "$STUB_PANES" 2>/dev/null ;;
+  "machine list --json") echo "${STUB_SAVED:-[]}" ;;
   "pane process-info --pane "*) for pane in "$@"; do :; done
     printf '{"result":{"process_info":{"foreground_processes":[{"name":"%s"}]}}}\n' \
       "$(sed -n "s/^$pane //p" "$STUB_PROGRAMS" 2>/dev/null)" ;;

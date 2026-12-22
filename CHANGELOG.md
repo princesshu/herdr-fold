@@ -13,15 +13,22 @@ and `herdr-fold.spaces 0.9.0`, with herdr-fold's mod for herdr's desktop app.
 
 ### Added
 
-- The TUI: herdr's sidebar folds to a narrow bar where each space is its state and its name's first letter, each
-  session its state and the start of its name. It stays as you left it over a restart and an update.
+- The TUI has a left bar of its own, a pane named `spaces` in every tab, in place of herdr's sidebar: the spaces with
+  their states, branches and waits, the chats under them. « at its top folds it to a rail, each space its first letter
+  on a color of its own, as the app's; it is as wide and as folded in every tab, over a restart and an update too.
+- Ctrl + B, then w gives that bar the keys (↑ ↓ or W / S, Enter, 1–9), and a right click there moves or closes a space.
+- The TUI: `n` and `N` step through a changed file's changes in the preview.
 - The app: the sidebar folded to its dock shows each space's mark with its state's dot under Spaces. A click goes to
   the space, a right click opens its menu; with machines, each one's spaces stand under its name.
 
 ### Changed
 
-- **Breaking:** Cmd + B in the TUI folds herdr's sidebar to that bar in place of herdr's own fold, whose key is now
-  Ctrl + B, then Option + B (`toggle_sidebar = "prefix+alt+b"`); its « is where it was.
+- **Breaking:** herdr's own sidebar shows in the TUI only while a remote machine is connected in herdr, as only it can
+  show a machine's spaces; the left bar takes its place otherwise.
+- **Breaking:** Cmd + B in the TUI folds the left bar, or herdr's sidebar to first letters where that shows, in place of
+  herdr's own fold, whose key is now Ctrl + B, then Option + B (`toggle_sidebar = "prefix+alt+b"`).
+- A changed file opened from Changes shows whole, in both clients, its changes in place, from the first one; it was cut
+  to the changed parts, and the app stopped at 1500 lines.
 - The app: the most urgent state's dot on the folded sidebar's Spaces is gone, each space has its own.
 
 ### Fixed

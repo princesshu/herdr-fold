@@ -16,6 +16,7 @@ TIMEOUT = 60
 # a repository inside a folder that is none is looked for this many folders down, among at most LOOKS folders
 DEPTH, LOOKS = 2, 1000
 NO_STATUS = "No status: a filter in its git config cannot be turned off"
+WHOLE = "--unified=1000000"          # a changed file is shown whole, its changes in place, never the changes alone
 NO_DIFF = "No diff: a filter in its git config cannot be turned off"
 NO_FOLDER = "This folder was renamed or deleted"
 GIT = shutil.which("git") or next(
@@ -263,14 +264,15 @@ def status(root):
 
 
 def diff(root, path):
-    """PATH's diff against the last commit, an untracked file's as all added: (its text, else why there is none)."""
+    """PATH's diff against the last commit, the whole file (WHOLE), an untracked one's as all added: (its text, else why
+    there is none)."""
     off = no_filters(root)
     if off is None:
         return "", NO_DIFF
     tracked = run(root, "ls-files", "-z", "--", path).stdout
     against = ["HEAD", "--", path] if tracked else ["--no-index", "--", os.devnull, path]
-    out = run(root, *off, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--ignore-submodules=dirty",
-              *against)
+    out = run(root, *off, "diff", WHOLE, "--no-ext-diff", "--no-textconv", "--no-color",
+              "--ignore-submodules=dirty", *against)
     return out.stdout, (last_line(out) or "No diff") if out.returncode > 1 else None    # --no-index: 1, they differ
 
 

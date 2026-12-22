@@ -263,7 +263,7 @@ class Settings(Loop):
 
         def lay_out(made):
             kinds = panels.present(self.herdr.call("pane", "list").get("panes") or []).get(tab)
-            panes.bring(self.herdr.call, made, kinds or set(panels.KINDS), self.state_dir)
+            panes.bring(self.herdr.call, made, kinds or set(panels.here()), self.state_dir)
 
         def work():
             if workspace:

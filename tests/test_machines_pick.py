@@ -385,6 +385,16 @@ class Step8(unittest.TestCase):
         with open(path) as f:
             self.assertEqual(f.read(), old)
 
+    def test_a_machine_connected_in_herdr_has_its_own_bar_settled(self):
+        # the TUI's left bar cannot show a machine's spaces: herdr's bar comes back (fold_spaces.py settle)
+        with open(os.path.join(self.home, ".config", "herdr-fold", "fold_spaces.py"), "w") as f:
+            f.write("import os, sys\nwith open(os.path.expanduser('~/herdr-calls'), 'a') as log:\n"
+                    "    log.write(f'fold_spaces {sys.argv[1]}\\n')\n")
+        self.run_questions(["y", "", "n", "n", "", "", "", " "], command=["new", "tailscale"], timeout=40)
+        calls = [call for call in self.herdr_calls() if call.startswith(("herdr machine add", "fold_spaces"))]
+        self.assertEqual(calls, ["herdr machine add dev@mac-mini.tail0000.ts.net --label mac-mini",
+                                 "fold_spaces settle"])
+
     def test_new_from_one_network_asks_only_its_machines_then_sets_up_the_new_ones(self):
         # what the clients' "Add 4 machines…" runs: Tailscale's questions alone, then the machine taken set up, as new
         prompts = self.run_questions(["y", "", "n", "n", "", "", "", " "], command=["new", "tailscale"], timeout=40)

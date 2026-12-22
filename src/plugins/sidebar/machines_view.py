@@ -431,7 +431,7 @@ class MachinesView(Loop):
 
         def lay_out(made):
             kinds = panels.present(herdr.call("pane", "list").get("panes") or []).get(tab)
-            panes.bring(herdr.call, made, kinds or set(panels.KINDS), state)
+            panes.bring(herdr.call, made, kinds or set(panels.here()), state)
 
         self.said = None
         self.job("tree", lambda: preview.open_preview(herdr, workspace, place, spec, state, lay_out, tab),

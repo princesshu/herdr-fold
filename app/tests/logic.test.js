@@ -8,14 +8,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { accountEnv, afterCommit, background, branchLabel, changeColor, changeName, commitMode, commitRows, chatChoices,
   chatRows, chatsAsked, coreAgents, coreSpaces, deleteOff, groupPlace, stillLeaving, withoutLeaving,
-  diffRows, excerpt, fileRows, floatHeight, folderIcon, foldedSections, foldedWidth,
+  diffRows, firstChange, excerpt, fileRows, floatHeight, folderIcon, foldedSections, foldedWidth,
   issueAgent, lastLine, launcher, letter, machineOf, marked, MODES, PANEL, panelShown, previewName,
   previewTab, priorityBar, priorityColor, pushOffer, pythonCommand, railed, resumeArgv, rowActions, safeMarkdown, said,
   searchRows, searchSummary, secretQuestion, shownView, strays, syncLabel, tabLabel, TALL, terminalId, TERMINALS,
   spaceTip, withoutTabs, withTerminal, written, waited, nextWaits, toggleUnread, spaceWaits, placeLabel, nested,
   folderKey, folderName, tabToClose, atHome, homeAsked, homeFirst, homeId, homesEmpty, homesSeen, homeSpace,
   withHomes, HOME_NAME,
-  spaceLabel, spaceColor, placeKey, spaceColors, avatarFill, MARK, listBody, listHeight, rowHeight, panelRailed,
+  spaceLabel, spaceColor, placeKey, spaceColors, avatarFill, listBody, listHeight, rowHeight, panelRailed,
   railFollow, railToggle, RAIL, RAIL_BLOCK,
   PANEL_PX, activeTerminal, hovering, tabRows, titleSide, fieldWidth, FIELD, FIELD_LEAST, paletteKey, toggleRoom,
   keyNames, keyWord, paletteEntries, entryKey, palettePlace, PALETTE_NAMED, PALETTE_GROUPS, PALETTE_OWNED,
@@ -41,7 +41,7 @@ import { accountEnv, afterCommit, background, branchLabel, changeColor, changeNa
   primaryLit, loginColor, recentProjects, homeShort, networkLook, agentPicture, noRepository }
   from "../mods/herdr-fold/logic.js";
 import { format } from "../mods/herdr-fold/timeline.js";
-import { NETWORKS } from "../mods/herdr-fold/icons.js";
+import { MARK, NETWORKS } from "../mods/herdr-fold/icons.js";
 
 test("a tab nobody named after its program, an agent's first, else Terminal; an agent's icon; zoomed marked", () => {
   const space = { tabs: [{ id: "t1", name: "1", named: false, active: true, status: "working" },
@@ -551,6 +551,15 @@ test("a diff's lines numbered once, old and new apart; no hunk header, a gap bet
     "+y"]);
   assert.deepEqual(rows.map((r) => [r.kind, r.number ?? null]),
     [[" ", 3], ["-", 4], ["+", 4], ["+", 5], ["gap", null], ["-", 20], ["+", 21]]);
+});
+
+test("a changed file, shown whole, opens at its first change", () => {
+  const same = Array.from({ length: 40 }, (_, n) => ` line ${n + 1}`);
+  const rows = diffRows(["@@ -1,41 +1,41 @@", ...same.slice(0, 20), "-old", "+new", ...same.slice(20)]);
+  assert.equal(rows.length, 42);
+  assert.equal(rows[firstChange(rows)].text, "old");
+  assert.equal(firstChange(diffRows(["@@ -0,0 +1 @@", "+all of it"])), 0);
+  assert.equal(firstChange([]), 0);
 });
 
 test("a commit's diff: its header as it is, each file's name a heading, its hunks numbered, its own lines left out",

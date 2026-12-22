@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from support import SRC, at_once
+from support import SRC, at_once, set_attrs
 
 sys.path.insert(0, os.path.join(SRC, "plugins", "sidebar"))
 import panels  # noqa: E402
@@ -107,6 +107,31 @@ class Bring(unittest.TestCase):
                                          "--no-focus")
         self.assertIn("pane rename new2 terminal", herdr.calls)
         self.assertEqual(herdr.calls[-2:], ["pane rename new1 sidebar", "pane run new1 sidebar.sh"])
+
+    def test_the_left_bar_left_of_the_agent_noted_as_the_tabs_only_where_herdrs_own_is_put_away(self):
+        state = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, state)
+        set_attrs(self, panels.leftbar, on=lambda: False, command=lambda: "bar.sh", share=lambda *_: 0.25)
+        herdr = Herdr()
+        self.assertFalse(panels.put_left(herdr, "w1:p1", "/repo", state, "w1:t1"))
+        self.assertEqual((herdr.calls, panels.had(state, "w1:t1")), ([], set()))
+        panels.leftbar.on = lambda: True
+        self.assertTrue(panels.put_left(herdr, "w1:p1", "/repo", state, "w1:t1"))
+        self.assertEqual(herdr.calls, ["pane list",
+                                       "pane split --pane w1:p1 --direction right --ratio 0.25 --cwd /repo --no-focus",
+                                       "pane swap --source-pane w1:p1 --target-pane new1",
+                                       "pane rename new1 spaces", "pane run new1 bar.sh"])
+        self.assertEqual(panels.had(state, "w1:t1"), {"spaces"})
+
+    def test_a_left_bar_put_in_a_tab_behind_leaves_the_keys_where_they_were(self):
+        focused = []
+        set_attrs(self, panels.leftbar.column, call=lambda method, params: focused.append((method, params)))
+        for front, given in (("w1:p1", []), ("w2:p4", [("pane.focus", {"pane_id": "w2:p4"})])):
+            with self.subTest(front):
+                herdr = Herdr()
+                herdr.listed = [{"pane_id": pane, "focused": pane == front} for pane in ("w1:p1", "w2:p4")]
+                panels.show_left(herdr, "w1:p1", None, "bar.sh", 0.25)
+                self.assertEqual(focused, given)
 
 
 if __name__ == "__main__":

@@ -234,6 +234,14 @@ export const LETTER = {
   "?": "U",
   "U": "!"
 };
+export const MARK = {
+  "ansi6": "#22a99a",
+  "ansi3": "#e3814f",
+  "ansi4": "#5b8def",
+  "ansi5": "#8b7cf6",
+  "ansi2": "#3fae6a",
+  "ansi1": "#d9649a"
+};
 export const BRANDS = {
   "bfl": {
     "name": "FLUX",

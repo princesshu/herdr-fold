@@ -10,7 +10,9 @@ It prepares each machine for the parts installed on the Mac, the TUI, the Herdr 
 1. installs git and Python if they are missing: on Linux as root (with apt, dnf or yum) and on Windows (with winget);
    elsewhere a missing one is reported. With the TUI, starship too, and the prompt in herdr's panes. Then it puts the
    settings in place (with the Herdr app alone, only the status line's);
-2. with the TUI: connects the machine to herdr, which installs herdr there (a single file, no admin rights);
+2. with the TUI: connects the machine to herdr, which installs herdr there (a single file, no admin rights); from then
+   on herdr's own sidebar, which shows the machine's spaces, stands in place of the left bar
+   ([Spaces](usage.md#spaces));
 3. with the TUI: installs the herdr integrations for Claude and Codex, names a herdr-sidebar of the machine's own, and
    links the sidebar, AI Sessions and Spaces; the sidebar comes with the settings, in the Mac's theme colors (a theme
    picked later reaches a machine with its next update), and runs with the machine's Python;

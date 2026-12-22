@@ -70,13 +70,24 @@ def block(x, cells):
     return max(MARGIN, x - ICON_BUTTON // 2), min(cells - MARGIN, x + ICON_BUTTON // 2 + 1)
 
 
-def hover(canvas, lines, first, end):
-    """Columns FIRST..END-1 of LINES (an icon's, a name's) on HOVER, half a row of it on the blank rows round them
+def hover(canvas, lines, first, end, role=HOVER):
+    """Columns FIRST..END-1 of LINES (an icon's, a name's) on ROLE, half a row of it on the blank rows round them
     (▄ above, ▀ below), as the first version's tall controls; nothing drawn moves or changes color."""
-    canvas.put(lines[0] - 1, first, "▄" * (end - first), Style(fg=HOVER))
+    canvas.put(lines[0] - 1, first, "▄" * (end - first), Style(fg=role))
     for row in lines:
-        canvas.tint(row, first, end, HOVER)
-    canvas.put(lines[-1] + 1, first, "▀" * (end - first), Style(fg=HOVER))
+        canvas.tint(row, first, end, role)
+    canvas.put(lines[-1] + 1, first, "▀" * (end - first), Style(fg=role))
+
+
+def head_button(canvas, y, x, glyph, target, lit, across=False):
+    """GLYPH's button in a panel's head: a block of an icon alone round column X of row Y, LIT under the mouse as the
+    row's buttons; its half rows its own, the pane's whole width with ACROSS."""
+    first, end = block(x, canvas.width)
+    canvas.put(y, x, glyph, Style(fg="text" if lit else "subtext"))
+    if lit:
+        hover(canvas, (y,), first, end)
+    for row in (y - 1, y + 1, y):
+        canvas.region(row, 0 if across else first, canvas.width if across else end, target)
 
 
 def button_row(canvas, y, groups, chosen, marks, opened=None, pointed=None, icons=True):

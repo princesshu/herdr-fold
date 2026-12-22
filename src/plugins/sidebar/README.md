@@ -146,7 +146,8 @@ agent is, and the sidebar and the terminal beside it as they are there, its side
 The next file, diff, commit or issue opened shows there too; `q`, Esc or Ctrl + C closes the whole tab, its terminal
 too. A pipe or a device is never shown, and a program that does not finish in 30 s (`gh` asking GitHub) is stopped with
 what it showed. `bat` colors a file and `delta` lays out a diff when they are installed (else the file plain, the diff
-in git's colors); the built-in pager shows either. A changed picture shows as VS Code's image diff does: before and
+in git's colors); the built-in pager shows either. A changed file shows whole, its changes in place, from the first one,
+`n` and `N` going to the next and the previous. A changed picture shows as VS Code's image diff does: before and
 after side by side, each under its name and size (Index and Working Tree, staged HEAD and Index), one above the other in
 a pane taller than wide, the status row's turn, `v` or the right click turning them; a new one's after alone.
 

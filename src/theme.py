@@ -15,10 +15,26 @@ PALETTE_BG = {"selection": "100", "hover": "100", "badge": "49", "button": "45",
 # herdr's agent states as every view marks them, the TUI's column and the app's theme (tools/build.py): working in the
 # accent, waiting on you (blocked) yellow, never an error's red; done, idle, unknown faint
 STATE_ROLE = {"blocked": "modified", "done": "done", "working": "accent", "idle": "added", "unknown": "ignored"}
+STATE_MARK = {"blocked": "●", "done": "●", "working": "●", "idle": "○", "unknown": "·"}
+PALER = 0.4             # the share a color of its own gives up where it is not under the mouse (a space's mark)
 HEX = re.compile(r"#([0-9a-fA-F]{6})")
 # the sidebar plugin's state folder, whoever asks (a popup of another plugin too): colors.json, the right column's
 # width as last dragged, what each tab has had
 STATE = os.path.join(os.path.expanduser("~"), ".local", "state", "herdr", "plugins", "herdr-fold.sidebar")
+
+
+def mark(state):
+    """STATE's mark and its color, as herdr draws them; no state: a faint dot."""
+    return (STATE_MARK[state], STATE_ROLE[state]) if state in STATE_MARK else ("·", "guide")
+
+
+def channels(color):
+    return [int(color[i:i + 2], 16) for i in (1, 3, 5)]
+
+
+def mix(color, toward, share):
+    """COLOR moved SHARE of the way (0 to 1) toward TOWARD."""
+    return "#" + "".join(f"{round(a + (b - a) * share):02x}" for a, b in zip(channels(color), channels(toward)))
 
 
 def plugin_state():
@@ -45,11 +61,15 @@ class Theme:
         """The SGR code of ROLE as foreground ("fg") or background ("bg")."""
         value = self.colors.get(role) or (role if HEX.fullmatch(role) else None)     # a brand's own color, as it is
         if value:
-            r, g, b = (int(value[i:i + 2], 16) for i in (1, 3, 5))
+            r, g, b = channels(value)
             return f"{38 if ground == 'fg' else 48};2;{r};{g};{b}"
         if ground == "fg" and role not in PALETTE_FG and role in PALETTE_BG:    # a background as a half block's color:
             return str(int(PALETTE_BG[role]) - 10)                              # its foreground code (45 → 35)
         return (PALETTE_FG if ground == "fg" else PALETTE_BG).get(role, "39" if ground == "fg" else "49")
+
+    def paler(self, color):
+        """COLOR (#rrggbb) moved PALER toward the menus' background; as it is on the terminal's own colors."""
+        return mix(color, self.colors["panel"], PALER) if "panel" in self.colors else color
 
     def sgr(self, style):
         codes = [code for flag, code in ((style.bold, "1"), (style.underline, "4"), (style.strike, "9")) if flag]

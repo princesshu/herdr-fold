@@ -7,10 +7,10 @@ the agent's pane, the sidebar's Changes, Issues and Chats, the terminal, then wh
 
 ## Spaces
 
-A space is a row of the Spaces list in herdr's sidebar; herdr's own commands and settings call it a workspace
+A space is a row of the Spaces list in the bar at the left; herdr's own commands and settings call it a workspace
 (`herdr workspace list`, `switch_workspace`). One space per repo:
 
-1. Click **new** under Spaces in herdr's sidebar (or Ctrl + B, then Shift + N). The folder picker shows the folder
+1. Click **+** beside Spaces (or press Ctrl + B, then Shift + N). The folder picker shows the folder
    holding most of your git repositories as a tree, as the sidebar's Files view does: the folder on top, open.
 2. Type to filter; ↑ ↓ or the wheel move, a click chooses. → opens a folder (or steps into an open one), ← closes it
    (or steps to its parent), and ← on the top row goes up a folder; a click on a folder's chevron opens or closes it.
@@ -23,11 +23,18 @@ A space is a row of the Spaces list in herdr's sidebar; herdr's own commands and
    (Ctrl + B, then Shift + M's): a space on another machine starts with the machine
    ([Remote machines](remote-machines.md)).
 
-Cmd + B folds herdr's sidebar to a narrow bar and opens it again: each space is its state and its name's first letter,
-each session its state and the start of its name. The choice stays, over a restart and an update too. herdr's own fold,
-the « at the foot of its sidebar (Ctrl + B, then Option + B), makes a still narrower bar, of numbers; while that one is
-on, Cmd + B says so and changes nothing. A key's command runs where the space in front is: on a machine's space herdr
-says that Cmd + B's is not there, and its own fold works.
+The bar is herdr-fold's own, a pane named `spaces` at the left of every tab, in place of herdr's sidebar: each space
+with its state, its branch and how long an agent waits, under them Sessions, the chats. « at its top, or Cmd + B, folds
+it to a rail in every tab: each space its first letter on a color of its own, stronger under the mouse, the space in
+front on the selection's; » opens it again. A click shows a space or a chat, a right click moves a space up or down and
+closes it (open). Dragged wider or narrower, the bar is as wide in every tab, and folds past its least. All of it stays,
+over a restart and an update too. Cmd + Shift + E, which leaves the agent alone in the tab, hides this bar as well.
+
+With a [remote machine](remote-machines.md) connected in herdr, herdr's own sidebar shows in its place, as only herdr
+can show a machine's spaces, and the bar comes back with the last machine gone. There **new** under Spaces makes a
+space, and Cmd + B folds the sidebar to a narrow bar, each space its state and its first letter. herdr's own fold, the «
+at its foot (Ctrl + B, then Option + B), makes a still narrower one, of numbers; while that is on, Cmd + B says so and
+changes nothing. A key's command runs where the space in front is: on a machine's space only herdr's own fold works.
 
 ![The New space folder picker over the new space: Documents as a tree with its three repositories, each open already,
 the agent toggle (claude, codex, opencode, copilot) at its top right, Add machine…, Cancel and Open at the
@@ -76,9 +83,9 @@ Add `--agent codex`, `--agent opencode` or `--agent copilot` for another agent.
 
 ## Sessions
 
-herdr's sidebar lists the current space's chats under Sessions, each with its state: working, blocked (it
-needs you: an approval, an answer or a choice), done (finished since you last looked) or idle (ready for your next
-prompt). Cmd + D and Cmd + E step through them.
+The left bar lists the chats under Sessions, each with its state and its space: working, blocked (it needs you: an
+approval, an answer or a choice), done (finished since you last looked) or idle (ready for your next prompt). A click
+goes to one, Cmd + D and Cmd + E step through the current space's.
 
 In the Spaces list a branch always stands under the name it belongs to, in gray, and a space with no branch is one
 line: a space in a repository shows that one's branch and git status under its name. A space whose folder is no
@@ -93,8 +100,8 @@ in red, against its remote branch (any git host); where it holds several, the on
 ```
 
 The Spaces list says how long an agent has waited on you, blocked or done, beside its space's name: `waiting 12m`
-in the theme's yellow, the longest wait when several agents wait there (herdr-fold opens herdr's sidebar 30 cells wide,
-so a name and its wait share the row). It counts on while you work elsewhere and goes once you answer, or look at the
+in the theme's yellow, the longest wait when several agents wait there (the bar is 30 cells wide at first, so a name
+and its wait share the row). It counts on while you work elsewhere and goes once you answer, or look at the
 finished one. To come back to one you have seen, mark it unread: Cmd + Shift + U on its pane, and its space says
 `waiting` again, from now, until you return to it after leaving it (Cmd + Shift + U again takes the mark off). The
 Herdr app's herdr-fold layout does the same: [Spaces](app.md#spaces).

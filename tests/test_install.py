@@ -592,7 +592,7 @@ class InstallCleanup(PackageHome, unittest.TestCase):
         self.write(".config/herdr/config.toml", THEIR_CONFIG)
         out = self.install()
         self.assertIn("herdr is set up here already", out)
-        config = self.read(".config/herdr/config.toml")
+        config = fold_spaces.opened(self.read(".config/herdr/config.toml"))
         self.assertTrue(config.startswith("# mine\n"), config[:200])
         self.assertIn("\n[keys]\n# >>> herdr-fold >>>\n", config)
         self.assertIn('next_agent = ["ctrl+n"]', config)
@@ -611,17 +611,23 @@ class InstallCleanup(PackageHome, unittest.TestCase):
         self.assertEqual(self.read(".config/herdr/config.toml"),
                          package.replace('delivery = "herdr"', 'delivery = "off"'))
 
-    def test_spaces_folded_stays_folded_over_an_update(self):
+    def test_herdrs_bar_is_put_away_and_with_a_machine_saved_stays_as_it_was_folded_too(self):
         for theirs in (None, THEIR_CONFIG):                         # the package's own config, and an added one
             with self.subTest(theirs=bool(theirs)):
                 if theirs:
                     shutil.rmtree(self.path(".local/state/herdr-fold"))
                     self.write(".config/herdr/config.toml", theirs)
+                self.env.pop("STUB_SAVED", None)
                 self.install()
-                opened = self.read(".config/herdr/config.toml")
-                self.write(".config/herdr/config.toml", fold_spaces.fold(opened))
+                away = self.read(".config/herdr/config.toml")
+                opened = fold_spaces.opened(away)
+                self.assertEqual(fold_spaces.state(away), "away")
+                self.env["STUB_SAVED"] = '[{"label": "vps-edge", "id": "m1"}]'
                 self.install()
-                self.assertEqual(self.read(".config/herdr/config.toml"), fold_spaces.fold(opened))
+                self.assertEqual(self.read(".config/herdr/config.toml"), opened)
+                self.write(".config/herdr/config.toml", fold_spaces.put(opened, "fold"))
+                self.install()
+                self.assertEqual(self.read(".config/herdr/config.toml"), fold_spaces.put(opened, "fold"))
                 state = os.listdir(self.path(".local/state/herdr-fold"))
                 self.assertEqual([d for d in state if d[:1].isdigit()], [])         # not taken for an edit of theirs
                 self.assertTrue(os.path.isfile(self.path(".config/herdr-fold/herdr_toml.py")))
@@ -719,7 +725,8 @@ class InstallCleanup(PackageHome, unittest.TestCase):
         self.install()
         reported = [call for call in self.herdr_calls() if call.startswith("herdr workspace report-metadata w1")]
         said = "herdr workspace report-metadata w1 --source herdr-fold.spaces --token "
-        self.assertEqual([call for call in reported if call.startswith(said)], [said + "repo_branch=main"])
+        self.assertEqual([call for call in reported if call.startswith(said)],
+                         [said + "initial=A", said + "repo_branch=main"])
         self.assertIn("herdr workspace rename w1 app", self.herdr_calls())              # the space is its folder's
         calls = self.herdr_calls()                       # the config this run wrote taken first, then the rows drawn
         self.assertLess(calls.index("herdr server reload-config"), calls.index("herdr workspace rename w1 app"))

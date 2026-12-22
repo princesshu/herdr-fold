@@ -10,13 +10,13 @@ all.
 | Cmd + 1…9 | jump to space 1…9 |
 | Cmd + ↓ / Cmd + ↑ | next / previous space, wrapping around |
 | Cmd + → / Cmd + ← | next / previous pane of the tab (the agent, the sidebar, the terminal), wrapping around; in typing, Ctrl + A / Ctrl + E (or Fn + ← / Fn + →) go to the start or end of the line |
-| Ctrl + B, then w | make the Spaces list active: W / S or ↑ / ↓ move the highlight, Enter switches, Esc cancels, 1–9 jumps |
-| Ctrl + B, then Shift + N | new space, with the folder picker (the same as the **new** button under Spaces) |
+| Ctrl + B, then w | the keys to the Spaces list: W / S or ↑ / ↓ move the highlight, Enter switches, Esc goes back to the agent, 1–9 jumps |
+| Ctrl + B, then Shift + N | new space, with the folder picker (the same as the **+** beside Spaces) |
 | Cmd + D / Cmd + E | next / previous session of the current space, even while typing; wraps around |
 | Cmd + Shift + U | mark the focused agent unread: its space says `waiting` again, from now, until you come back to it after leaving it; again on a marked one takes the mark off |
 | Cmd + Shift + A | Waiting for you: every agent waiting on you (blocked, done and not seen yet, marked unread), on this computer and on the machines, the blocked first; ↑ ↓ choose, Enter goes to one, Esc closes it ([Waiting for you](sidebar.md#waiting-for-you)) |
-| Cmd + B | fold herdr's sidebar (Spaces and Sessions) to a narrow bar of states and first letters / open it again; in a space of this computer ([Spaces](usage.md#spaces)) |
-| Ctrl + B, then Option + B | herdr's own fold of its sidebar, the « at its foot: a narrower bar of numbers |
+| Cmd + B | fold the left bar (Spaces and Sessions) to a rail of first letters in every tab / open it again, as its « and » do ([Spaces](usage.md#spaces)) |
+| Ctrl + B, then Option + B | with a remote machine connected: herdr's own fold of its sidebar, the « at its foot, a narrower bar of numbers |
 | Ctrl + B, then Shift + M | Add a machine: the installer's machine questions, in a window, for one more remote machine ([Remote machines](remote-machines.md#adding-a-machine-later)) |
 
 ## Panes and tabs
@@ -33,6 +33,7 @@ all.
 | Cmd + Shift + L | open a file the focused pane's output names (`src/app.py:42`, a traceback's line), at that line: a text file in your editor, a picture in the sidebar's preview tab; the newest first, type to narrow the list |
 | `e` | in the preview of a page or an SVG: Edit, the file in your editor in a tab of its own |
 | `+` or `=`, `-`, `0`, `1` | in the preview of an image, an SVG or a PDF: zoom in, out, Fit, 100% (the status row's − level +, a click on the level lists the levels); the arrows and `h` `j` `k` `l` move a zoomed picture, Ctrl + wheel zooms about the pointer, a drag moves it in whole cells |
+| `n` / `N` | in the preview of a changed file, which shows whole from its first change: the next / previous change |
 | ← → or `h` `l`, Shift + wheel | in the preview of a text, a diff or a graph's tree wider than the pane: scroll sideways (a sideways swipe too); a drag moves it in whole cells, the wheel and Page Up / Page Down up and down |
 | Cmd + T | new tab of the space with a shell, the sidebar and terminal beside it as in any new tab |
 | Cmd + Shift + ] / Cmd + Shift + [ | next / previous tab of the space, wrapping around; keep Cmd + Shift held and tap again to step on |
@@ -176,8 +177,9 @@ the `herdr-fold` folder copies this Mac's settings back.
 - **A Cmd key:** in `~/.config/ghostty/config`, change the left side of its `keybind = <keys>=text:…` line (for example
   `super+d` → `super+alt+s`), keep the right side, then press Cmd + Shift + ,. Use a Cmd combination: Ghostty sends
   Ctrl combinations such as Ctrl + Tab on release, or macOS takes them.
-- **The W / S keys of the Spaces list:** `navigate_workspace_up` and `navigate_workspace_down` in the `[keys]` section
-  of `~/.config/herdr/config.toml` (each can hold several keys), then Ctrl + B, then Shift + R.
+- **The W / S keys of herdr's own Spaces list** (with a remote machine connected): `navigate_workspace_up` and
+  `navigate_workspace_down` in the `[keys]` section of `~/.config/herdr/config.toml` (each can hold several keys), then
+  Ctrl + B, then Shift + R.
 
 Check that a key is free first:
 

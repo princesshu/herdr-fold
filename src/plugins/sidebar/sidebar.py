@@ -24,7 +24,6 @@ import theme  # noqa: E402
 import update  # noqa: E402
 from agent_panel import Agent  # noqa: E402
 from changes_panel import Changes  # noqa: E402
-from chat_list import STATE_MARK, STATE_ROLE  # noqa: E402
 from chats_panel import Chats                  # noqa: E402
 from files_panel import Files  # noqa: E402
 from loop import CODE, Loop  # noqa: E402
@@ -32,12 +31,12 @@ from machines_view import LOADING as MACHINES_LOADING, MACHINES, MACHINES_GRAPH,
 from machines_view import package as machines_package  # noqa: E402
 from dock import GROUPS, PANELS  # noqa: E402
 from layers import FOLDED, STATE_ROLE as LAYER_ROLE  # noqa: E402
-from screen import (CHOSEN_ROW, DONE, INSET, MARGIN, ROOMY, Canvas, Style, short_count,  # noqa: E402
+from screen import (DONE, INSET, MARGIN, ROOMY, Canvas, Style, short_count,  # noqa: E402
                     truncate, width)
 from tree import git_marks  # noqa: E402
 from vt import Focus, Key, Mouse, Resize  # noqa: E402
 from waiting_view import LINE as WAITING_LINE, open_popup as open_waiting  # noqa: E402
-from widgets import Menu, wrap  # noqa: E402
+from widgets import Menu, draw_tip  # noqa: E402
 import watch  # noqa: E402
 
 # 1 to 5 in the row's order; F9 to F12 are what herdr's actions send (actions.py), as F7 to find a chat
@@ -48,7 +47,7 @@ FIND = "f7"
 DOCK_KEY = "f6"               # the dock folded or opened again, in every tab (herdr's action: Cmd + Option + B)
 CHATS = "chats"       # the ✦'s: its list opens over the sidebar (on the rail, the dock opened); after the views
 AGENT = "agent"       # the Agent view: a dot by its icon while its setup has a problem
-DOT = STATE_MARK["blocked"]   # a mark by an icon in the row and on the rail: there is something; its number in the tip
+DOT = theme.STATE_MARK["blocked"]   # by an icon in the row and on the rail: there is something; its number in the tip
 VIEWS = tuple(panel for panel in PANELS if panel != CHATS)
 START = "files"               # the view a folder starts on
 # linked: the issue each repository's next commit fixes, {repository: [number, title]}
@@ -499,26 +498,12 @@ class App(Loop):
         return self.railed and (str(target).startswith("icon:") or target in ("to_dock", "terminal"))
 
     def draw_tip(self, canvas):
-        """The tip under the mouse (above it where the rows below are too few), whole inside the content's inset (the
-        rail: the pane, edge to edge), a cell of air round it where its words have room, once it is due; one too
-        wide for a row goes on in the next (a path after a /, a count's dot with its count)."""
+        """The tip under the mouse, once it is due: inside the content's inset, on the rail edge to edge."""
         target, tip, x, y, due, _ = self.tip
         if self.clock() < due:
             return
         self.tip = (target, tip, x, y, due, True)
-        inset = 0 if self.railed else INSET
-        room = max(1, canvas.width - 2 * inset)
-        air = int(max(width(word) for word in re.split("[ /]", tip)) + 2 <= room)
-        glued = tip.replace(" · ", " ·\u00a0")                              # "Changes · 2" breaks before its dot
-        lines = [glued[start:end].rstrip().replace("\u00a0", " ")
-                 for start, end in wrap(glued, max(1, room - 2 * air), breaks=" /")]
-        cells = max(width(line) for line in lines) + 2 * air
-        top = y + 1 if y + len(lines) < canvas.height else max(0, y - len(lines))
-        start = x - (cells - 1) // 2 if self.on_rail(target) else x       # a rail's: its middle on the icon's column
-        left = max(inset, min(start, canvas.width - inset - cells))
-        for row, line in enumerate(lines):
-            label = truncate(" " * air + line + " " * air, room)
-            canvas.put(top + row, left, label + " " * (cells - width(label)), CHOSEN_ROW)
+        draw_tip(canvas, tip, x, y, 0 if self.railed else INSET, middle=self.on_rail(target))
 
     # --- settings
 
@@ -730,12 +715,12 @@ class App(Loop):
         except RuntimeError:
             listed = []
         tab = next((p["tab_id"] for p in listed if p.get("pane_id") == pane), None)
-        present = {p.get("label") for p in listed if p.get("tab_id") == tab} & set(panels.KINDS)
+        present = {p.get("label") for p in listed if p.get("tab_id") == tab} & set(panels.ALL)
         shown = self.on_row()
         lines = [f"{'✓' if panel in shown else ' '} {PANELS[panel]['name']}" for panel in self.checked()]
         own = self.own_lines()                          # the panel with the keys: its own lines first
         lines = own + [None] + lines if own else lines
-        for part in (panels.menu(present) if tab else [], self.windows() if os.name != "nt" else []):
+        for part in (panels.menu(present, panels.here()) if tab else [], self.windows() if os.name != "nt" else []):
             lines += [None] + part if part else []
         menu = Menu(lines)
         self.menu = (menu, y, x if right is None else right - menu.width(), tab, present)
@@ -998,7 +983,7 @@ class App(Loop):
         dot in their color; Changes' count in the accent, as the app's (a dot where it has no room); Agent's while its
         setup has a problem, the worst one's (red over yellow); More's in the accent while a newer herdr-fold is out."""
         counts = self.counts()
-        marks = {CHATS: (DOT, STATE_ROLE["blocked"])} if counts[CHATS] else {}
+        marks = {CHATS: (DOT, theme.STATE_ROLE["blocked"])} if counts[CHATS] else {}
         if counts["changes"]:
             marks["changes"] = (DOT, "accent") if rail else (counts["changes"], "accent", DOT)
         tone = self.work[AGENT].tone()
@@ -1022,7 +1007,7 @@ class App(Loop):
             def lay_out(tab):
                 kinds = panels.present(self.herdr.call("pane", "list").get("panes") or []).get(here)
                 statefile.write(preview.seed_file(self.state_dir, tab), seed)
-                panes.bring(self.herdr.call, tab, kinds or set(panels.KINDS), self.state_dir)
+                panes.bring(self.herdr.call, tab, kinds or set(panels.here()), self.state_dir)
                 made = next((p.get("pane_id") for p in self.herdr.call("pane", "list").get("panes") or []
                              if p.get("tab_id") == tab and p.get("label") == column.SIDEBAR), None)
                 if made:                                    # this tab's widths, before anything there draws
@@ -1152,12 +1137,7 @@ class App(Loop):
         its half rows its own."""
         target, cells = "to_dock" if rail else "to_rail", canvas.width
         x = stack.rail_column(cells) if rail else stack.corner(cells) + stack.ICON_BUTTON // 2
-        first, end = stack.block(x, cells)
-        canvas.put(y, x, OPEN_DOCK if rail else FOLD_DOCK, Style(fg="text" if self.pointed == target else "subtext"))
-        if self.pointed == target:
-            stack.hover(canvas, (y,), first, end)
-        for row in (y - 1, y + 1, y):
-            canvas.region(row, 0 if rail else first, cells if rail else end, target)
+        stack.head_button(canvas, y, x, OPEN_DOCK if rail else FOLD_DOCK, target, self.pointed == target, rail)
 
     def draw_chats(self, canvas, top):
         """The Chats list in the view's place, from row TOP to the view's last, edge to edge on the views' own

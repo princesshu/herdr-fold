@@ -16,6 +16,8 @@ import filekinds
 import media
 import panels
 import statefile
+from git import WHOLE
+from herdr_cli import Herdr, quote_powershell  # noqa: F401  Herdr: the views' too, as every program's caller
 from screen import Style
 from theme import PALETTE_BG, PALETTE_FG, Theme, plugin_state
 
@@ -48,35 +50,6 @@ GROUPS = {"default": "text", "comment": "muted", "identifier": "account", "const
 TINTS = {"cursor-line": "hover", "color-column": "hover"}
 READY = 1.5                   # seconds a new tab's sidebar may take to start before the tab is shown all the same
 QUICK = 2                     # seconds within which an editor that ends opened its own window
-
-
-class Herdr:
-    """herdr's command line: the result part of its JSON answer; an error raises RuntimeError with its message."""
-
-    def __init__(self, binary=None):
-        self.binary = binary or os.environ.get("HERDR_BIN_PATH") or shutil.which("herdr") or "herdr"
-
-    def call(self, *args):
-        try:
-            out = subprocess.run([self.binary, *args], capture_output=True, text=True, timeout=15)
-        except (OSError, subprocess.TimeoutExpired) as err:
-            raise RuntimeError(str(err)) from err
-        if out.returncode != 0:
-            line = ((out.stderr or out.stdout).strip().splitlines() or ["herdr failed"])[-1]
-            raise RuntimeError(column.refusal(line) or line)        # its error's own message, never its JSON
-        try:
-            data = json.loads(out.stdout) if out.stdout.strip() else {}
-        except ValueError:
-            return {}
-        return data.get("result", {}) if isinstance(data, dict) else {}
-
-    def text(self, *args):
-        """What a command prints as text (a pane's rows): "" where it fails."""
-        try:
-            out = subprocess.run([self.binary, *args], capture_output=True, text=True, timeout=15)
-        except (OSError, subprocess.TimeoutExpired):
-            return ""
-        return out.stdout if out.returncode == 0 else ""
 
 
 def editor(line=None, env=os.environ, which=shutil.which, mac=sys.platform == "darwin"):
@@ -221,23 +194,26 @@ def git_argv(git, root, command):
 
 # delta as the preview shows it: the lines numbered, a hunk headed by its function alone (delta's own header is a box
 # open on the left, its line number flush against the edge)
-DELTA = ["--paging=never", "--line-numbers", "--hunk-header-decoration-style=none", "--hunk-header-style=syntax"]
+DELTA = ["--paging=never", "--line-numbers", "--hunk-header-decoration-style=none"]
 
 
 def diff_spec(root, path, staged, which=shutil.which):
-    """The diff of PATH (pages/[id].tsx is that one file); a picture's before and after (pager.PictureChange)."""
+    """PATH (pages/[id].tsx is that one file) whole with its changes marked, opened at the first (the pager's CHANGES);
+    a picture's before and after (pager.PictureChange)."""
     if filekinds.kind_of(path) == "image":
         return {"title": path, "change": {"root": root, "path": path, "staged": staged}}
     git, delta = which("git") or "git", which("delta")
-    diff = git_argv(git, root, "diff") + (["--cached"] if staged else [])
-    pipeline = [diff + ["--", path], [delta, *DELTA]] if delta else [diff + ["--color=always", "--", path]]
-    return {"title": path, "line": None, "file": None, "pipeline": pipeline}
+    diff = git_argv(git, root, "diff") + [WHOLE] + (["--cached"] if staged else [])
+    pipeline = ([diff + ["--", path], [delta, *DELTA, "--hunk-header-style=omit"]] if delta
+                else [diff + ["--color=always", "--", path]])
+    return {"title": path, "line": None, "file": None, "pipeline": pipeline, "changes": True}
 
 
 def commit_spec(root, commit, which=shutil.which):
     git, delta = which("git") or "git", which("delta")
     show = git_argv(git, root, "show")
-    pipeline = [show + [commit], [delta, *DELTA]] if delta else [show + ["--color=always", commit]]
+    pipeline = ([show + [commit], [delta, *DELTA, "--hunk-header-style=syntax"]] if delta
+                else [show + ["--color=always", commit]])
     return {"title": commit, "line": None, "file": None, "pipeline": pipeline}
 
 
@@ -279,13 +255,6 @@ def machines_spec(rows):
 def spec_file(state_dir, workspace):
     """Where WORKSPACE's preview tab takes what to show from, in the plugin's state folder."""
     return os.path.join(state_dir, "preview-" + re.sub(r"[^A-Za-z0-9]", "-", workspace) + ".json")
-
-
-def quote_powershell(text):
-    """TEXT as one PowerShell string: it ends a quoted string at a curly quote too, so those are doubled as well."""
-    for mark in "'\u2018\u2019\u201a\u201b":
-        text = text.replace(mark, mark * 2)
-    return "'" + text + "'"
 
 
 @dataclass(frozen=True)
@@ -375,7 +344,7 @@ def show_file(herdr, workspace, tab, root, path, line, state_dir, bring):
     """PATH at LINE in WORKSPACE's preview tab (file_spec()'s), asked from a pane of its own in TAB (open_file's popup,
     the Usage view): a new tab gets TAB's panes of the plugin's by BRING (panes.bring(), which imports this module),
     its sidebar's Files view on PATH, its folders from ROOT open."""
-    kinds = panels.present(herdr.call("pane", "list").get("panes") or []).get(tab) or set(panels.KINDS)
+    kinds = panels.present(herdr.call("pane", "list").get("panes") or []).get(tab) or set(panels.here())
     opened, up = [], os.path.dirname(path)
     while up != root and up.startswith(root):
         opened.insert(0, up)
@@ -454,6 +423,8 @@ def open_tab(herdr, workspace, root, name, launch, pane_name="issue", lay_out=No
     try:
         if lay_out:
             lay_out(tab)
+        else:                                          # an editor's: no column, the left bar as everywhere
+            panels.put_left(herdr.call, pane, root, plugin_state(), tab)
     finally:
         herdr.call("pane", "run", pane, launch.line)
         end = time.monotonic() + READY                 # no half-drawn tab, no column starting empty, on screen

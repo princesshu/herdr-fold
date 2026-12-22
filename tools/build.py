@@ -253,7 +253,7 @@ def icons_js():
               "BY_EXTENSION": {ext: file(name) for ext, (_glyph, name) in icons.BY_EXTENSION.items()},
               "BY_NAME": [[file(name), list(starts)] for _glyph, name, starts in icons.BY_NAME],
               "FILE": file(icons.FILE), "FOLDER": {state: file(name) for state, name in icons.FOLDER.items()},
-              "LETTER": icons.GIT_LETTER,
+              "LETTER": icons.GIT_LETTER, "MARK": icons.MARKS,
               "BRANDS": {key: {"name": one["name"], "logo": logo(one["logo"]), "mono": one["mono"]}
                          for key, one in brands.items()},
               # core/icons.py's, in its order, what the app draws of it: a plain icon by its path too
@@ -271,6 +271,7 @@ def icons_js():
 def tui_themes():
     """The TUI's themes (src/themes/themes.js), and the package's own among them (the one its Ghostty config sets)."""
     sys.path.insert(0, os.path.join(ROOT, "src", "themes"))
+    sys.modules.setdefault("theme", module("theme"))    # core's own: apply asks for the copy this script writes
     import apply
     themes = apply.load_themes()
     return themes, apply.find(themes, apply.current_id(os.path.join(ROOT, "config", "ghostty", "config")))

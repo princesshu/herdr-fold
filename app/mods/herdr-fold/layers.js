@@ -3,6 +3,7 @@
 // tone's color. The words, their order and the properties are core's (agent_layers.py's layers()), the TUI's too.
 import { contrast, mixColor, readableOn } from "./agents.js";
 import { AGENT_FOLDED } from "./helper.js";
+import { MARK } from "./icons.js";
 import { money, whole } from "./report.js";
 
 export const AGENT_CHOSEN = "herdr-fold.agent-chosen";   // shared: each space's agent, picked in the panel's head
@@ -432,7 +433,7 @@ export function claudeIn(space, agents, panes, terminals, tab) {
  * the first raised and the rest plain. @param {{ id: string }} action @param {number} n */
 export const actionLook = (action, n) => (action.id === "connect" ? "solid" : n ? "plain" : "raised");
 
-const TILES = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];    // the spaces' avatars' (logic.js's MARK)
+const TILES = Object.keys(MARK);                         // the spaces' avatars'
 
 /** A connector with no known brand: NAME's first letter on a tile, its color by its name. @param {string} name */
 export function tile(name) {

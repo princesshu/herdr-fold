@@ -1,11 +1,12 @@
 """The sidebar's controls: a list that keeps its selection in view, a text field (one line, or several for the commit
 message), a drop-down menu and a confirmation. Plus Action, what a view asks the app to do: the views stay free of
 side effects, so they are tested without a terminal."""
+import re
 import time
 from dataclasses import dataclass, replace
 
 from icons import glyphs
-from screen import MAIN_BUTTON, PLAIN, Style, char_width, truncate, width
+from screen import CHOSEN_ROW, MAIN_BUTTON, PLAIN, Style, char_width, truncate, width
 
 DOUBLE_CLICK = 0.4            # seconds: a click on the same place sooner than this after one is a double (or triple)
 TURN, TURNING = 0.08, "⌟"     # a fold's chevron turning: a terminal turns nothing, so a frame at 45° between › and ⌄
@@ -342,6 +343,23 @@ def wrap(text, cells, breaks=" "):
 
 
 MENU_WIDEST = 14              # a menu's cells at least, as herdr's own
+
+
+def draw_tip(canvas, tip, x, y, inset=0, middle=False, breaks=" /"):
+    """TIP under row Y (above it where the rows below are too few) from column X, or with its MIDDLE there, whole inside
+    INSET cells from the pane's sides, a cell of air round it where its words have room; one too wide for a row goes on
+    in the next after one of BREAKS (a path after a /, a count's dot with its count)."""
+    room = max(1, canvas.width - 2 * inset)
+    air = int(max(width(word) for word in re.split(f"[{re.escape(breaks)}]", tip)) + 2 <= room)
+    glued = tip.replace(" · ", " ·\u00a0")                                  # "Changes · 2" breaks before its dot
+    lines = [glued[start:end].rstrip().replace("\u00a0", " ")
+             for start, end in wrap(glued, max(1, room - 2 * air), breaks=breaks)]
+    cells = max(width(line) for line in lines) + 2 * air
+    top = y + 1 if y + len(lines) < canvas.height else max(0, y - len(lines))
+    left = max(inset, min(x - (cells - 1) // 2 if middle else x, canvas.width - inset - cells))
+    for row, line in enumerate(lines):
+        label = truncate(" " * air + line + " " * air, room)
+        canvas.put(top + row, left, label + " " * (cells - width(label)), CHOSEN_ROW)
 
 
 class Keyed(str):

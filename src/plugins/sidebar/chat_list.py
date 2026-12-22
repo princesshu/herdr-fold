@@ -9,13 +9,11 @@ from agent_setup import KNOWN
 from chats import TRASHED
 from checkpoint_list import CheckpointList
 from screen import AIR, CONTENT, PAD, PLAIN, Canvas, Style, truncate, width
-from theme import STATE_ROLE
+from theme import mark
 from vt import Key, Mouse
 from widgets import Action, Confirm, ListView, Menu, Popup, Row, TextInput, wrap
 from words import since
 
-# herdr's states as theme.py's STATE_ROLE colors them; a closed chat, which herdr has no state for, "·" faint
-STATE_MARK = {"blocked": "●", "done": "●", "working": "●", "idle": "○", "unknown": "·"}
 SHOW, HIDE = "Show archived", "Hide archived"           # the archived ones in sight or not: More's line, the list's
 MENU = ("Open", "Copy chat", "Rename")
 FILTER = "Filter chats"       # the filter's words while empty, Usage's chats' too
@@ -35,11 +33,6 @@ AFTER_LEAST = 8               # cells of what a step waits for at least: in fewe
 def printable(text):
     """TEXT as it may show: a control character (a title's escape codes) as ?"""
     return "".join(ch if ch.isprintable() else "?" for ch in text)
-
-
-def mark(state):
-    """STATE's mark and its color, as herdr draws them; no state: a faint dot."""
-    return (STATE_MARK[state], STATE_ROLE[state]) if state in STATE_MARK else ("·", "guide")
 
 
 @dataclass

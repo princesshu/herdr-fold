@@ -144,9 +144,34 @@ class Commands(unittest.TestCase):
         # shifted; the lines numbered as GitHub's, a hunk headed by its function alone
         for spec in (preview.diff_spec("/repo", "a.py", staged=True, which=tools("git", "delta")),
                      preview.commit_spec("/repo", "abc1234", which=tools("git", "delta"))):
-            self.assertEqual(spec["pipeline"][1], ["/opt/bin/delta", "--paging=never", "--line-numbers",
-                                                   "--hunk-header-decoration-style=none",
-                                                   "--hunk-header-style=syntax"])
+            self.assertEqual(spec["pipeline"][1][:4], ["/opt/bin/delta", "--paging=never", "--line-numbers",
+                                                       "--hunk-header-decoration-style=none"])
+        self.assertEqual(spec["pipeline"][1][4:], ["--hunk-header-style=syntax"])       # a commit's hunks
+
+    def test_a_changed_file_is_shown_whole_from_its_first_change_and_n_goes_to_the_next(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        set_env(self, GIT_CONFIG_GLOBAL=os.devnull, GIT_AUTHOR_NAME="dev", GIT_AUTHOR_EMAIL="dev@example.com",
+                GIT_COMMITTER_NAME="dev", GIT_COMMITTER_EMAIL="dev@example.com")
+        lines = [f"line {n}\n" for n in range(1, 61)]
+        for text, commands in ((lines, (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "init"])),
+                               (lines[:29] + ["new 30\n"] + lines[30:49] + lines[50:], ())):
+            with open(os.path.join(root, "a.txt"), "w") as f:
+                f.writelines(text)
+            for args in commands:
+                subprocess.run(["git", "-C", root, *args], check=True)
+        for programs in {("git",), ("git",) + (("delta",) if shutil.which("delta") else ())}:
+            with self.subTest(programs):
+                view = pager.viewer(preview.diff_spec(root, "a.txt", False, which=lambda name: shutil.which(name) if (
+                    name in programs) else None))
+                shown = [pager.plain(line) for line in view.lines]
+                self.assertEqual([sum(f"line {n}" in line for line in shown) > 0 for n in (1, 30, 50, 60)], [True] * 4)
+                self.assertIn("line 27", pager.plain(view.rows(60, 20)[0]))             # three lines over it
+                self.assertIn("n: next change", view.status())
+                view.handle(Key("char", "n"))
+                self.assertIn("line 47", pager.plain(view.rows(60, 10)[0]))
+                view.handle(Key("char", "n"))                                           # round to the first
+                self.assertIn("line 27", pager.plain(view.rows(60, 10)[0]))
 
     def test_a_diff_reads_the_name_as_a_name(self):
         argv = preview.diff_spec("/repo", "pages/[id].tsx", staged=False, which=tools("git"))["pipeline"][0]

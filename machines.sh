@@ -1025,6 +1025,9 @@ done
 EOF
 }
 
+# herdr_bar — herdr's own bar back while it has a machine, whose spaces only that bar shows, else the TUI's left bar
+herdr_bar() { python3 "$HOME/.config/herdr-fold/fold_spaces.py" settle >/dev/null 2>&1; }
+
 # Step 2 (after connecting, with herdr running on the machine): the herdr ↔ Claude/Codex integration, a
 #    herdr-sidebar of the machine's own named (Linux, macOS, Windows), then from the central Mac: linking the sidebar,
 #    AI Sessions and Spaces, and the sidebar back in every column
@@ -1152,6 +1155,7 @@ cmd_add() {
       note "$(t machines.herdr_asks_stop)"
       herdr machine add "$target" --label "$name" </dev/tty \
         || { warn "$(t machines.connect_failed)"; failed=1; continue; }
+      herdr_bar
     fi
     ! of_parts tui $parts || finish_machine "$name" "$target" "$os"
     ! of_parts app $parts || add_to_app "$name" "$target" "$os"
@@ -1193,6 +1197,7 @@ cmd_remove() {
   if [ -n "$id" ]; then
     herdr machine remove "$id" >/dev/null 2>&1 && ok "$(t machines.disconnected "$name")" \
       || warn "$(t machines.disconnect_failed "$name" "$id")"
+    herdr_bar
   fi
   remove_from_app "$name"
   # what goes through it jumps by its address from now on, its key pinned there as it was under its own name
