@@ -79,17 +79,20 @@ Cmd + Shift + U marks the focused agent unread, as in the TUI: its space says `w
 back to it after leaving it; again, it takes the mark off. The app keeps its own waits, apart from the TUI's.
 
 Folded, by its toggle, by Cmd + B or dragged narrower than 160 px and let go, the sidebar is a dock as wide as the right
-dock's rail, as Illustrator's and Photoshop's panels collapse to icons: Spaces, its icon and name, its most urgent
-state's dot at the corner, level with the right rail's first icon, and at its foot Settings… and Add machine…, centered,
-as the open sidebar's foot has them, Settings opening [Settings](#settings). Dragged more than 24 px wider, it opens
-again as wide as it was, as the right dock's rail does. Its toggle is in its head, on the tab bar's line: at its end
-while it is open, centred over the dock while folded, as the right dock's « over its rail; both say Collapse to icons
-and Expand panels, and Cmd + B does what it does. The sidebar is open or a dock, never hidden: hidden by anything else,
-it shows again at once. A press floats Spaces beside the dock, every time there, the open sidebar's list itself under a
-head with + (its machines' heads, each space's branch, wait and state), as tall as that list (440 px at most) and the
-window's room under it until the grip at its foot sizes it, which it keeps; its icon lit meanwhile and the keys in it:
-dragged by its head, it stays where it is dropped until its icon again, Esc, its ×, a press beside it or the dock's
-Settings and Add machine (which go on to their own) close it, or the sidebar opens.
+dock's rail, as Illustrator's and Photoshop's panels collapse to icons: Spaces, its icon and name, level with the right
+rail's first icon; under it each space's mark, its name's first letter as in the open list, its state's dot at the
+corner, the space in front on the chosen fill, its name, branch and wait its tip; a click goes to it, a right click
+opens its menu; with machines, each one's spaces under its name, which folds them as its head in the list does. At its
+foot are Settings… and Add machine…, centered, as the open sidebar's foot has them, Settings opening
+[Settings](#settings). Dragged more than 24 px wider, it opens again as wide as it was, as the right dock's rail does.
+Its toggle is in its head, on the tab bar's line: at its end while it is open, centred over the dock while folded, as
+the right dock's « over its rail; both say Collapse to icons and Expand panels, and Cmd + B does what it does. The
+sidebar is open or a dock, never hidden: hidden by anything else, it shows again at once. A press floats Spaces beside
+the dock, every time there, the open sidebar's list itself under a head with + (its machines' heads, each space's
+branch, wait and state), as tall as that list (440 px at most) and the window's room under it until the grip at its foot
+sizes it, which it keeps; its icon lit meanwhile and the keys in it: dragged by its head, it stays where it is dropped
+until its icon again, Esc, its ×, a press beside it or the dock's Settings and Add machine (which go on to their own)
+close it, or the sidebar opens.
 
 ## The tab bar
 

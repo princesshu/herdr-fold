@@ -745,7 +745,7 @@ export default class HerdrFold extends View {
     if (float?.panel === "spaces" && this.spaces) return sizedFloat(t, this.floatSize, "Spaces", float.overlay,
       this.spaces.list(t), { ...own, buttons: spacesButtons(t) });
     if (this.chats) return this.chats.render(t, cx);
-    if (this.spaces) return railed(layout()) ? liveDock(t) : this.spaces.render(t);
+    if (this.spaces) return railed(layout()) ? liveDock(t, this.spaces) : this.spaces.render(t);
     if (this.bar) {
       this.repo.follow(place(), cx);
       this.setup.follow(cx);

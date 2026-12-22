@@ -12,7 +12,7 @@ import { accountEnv, afterCommit, background, branchLabel, changeColor, changeNa
   issueAgent, lastLine, launcher, letter, machineOf, marked, MODES, PANEL, panelShown, previewName,
   previewTab, priorityBar, priorityColor, pushOffer, pythonCommand, railed, resumeArgv, rowActions, safeMarkdown, said,
   searchRows, searchSummary, secretQuestion, shownView, strays, syncLabel, tabLabel, TALL, terminalId, TERMINALS,
-  urgent, withoutTabs, withTerminal, written, waited, nextWaits, toggleUnread, spaceWaits, placeLabel, nested,
+  spaceTip, withoutTabs, withTerminal, written, waited, nextWaits, toggleUnread, spaceWaits, placeLabel, nested,
   folderKey, folderName, tabToClose, atHome, homeAsked, homeFirst, homeId, homesEmpty, homesSeen, homeSpace,
   withHomes, HOME_NAME,
   spaceLabel, spaceColor, placeKey, spaceColors, avatarFill, MARK, listBody, listHeight, rowHeight, panelRailed,
@@ -32,6 +32,7 @@ import { accountEnv, afterCommit, background, branchLabel, changeColor, changeNa
   terminalsAt, bottomPx, bottomShown, placeTerminals, bottomToggle, terminalChoice, NO_TERMINAL, find, CHAT_LABEL,
   chatWait, keepWait, WAY_OUT, chatTabOf, keepChatTab,
   waiting, chatAgents, updateNotice, ABOUT, aboutHeight, licenseOf, aboutTargets, agentsSaid, barStatuses, spaceAt,
+  spaceStatus,
   updateReady, SETTINGS,
   SECTIONS, APP_SECTIONS, settingsSection, sectionStep, settingsTargets, columnToggle, restoreCommands, keyMenuBounds,
   themeChoices, layoutToast, soundsFor, NOTE_SWITCHES, switchOn, noteShown, modTab, unsavedKey, unsavedTabs,
@@ -2192,11 +2193,11 @@ test("folded, the sidebar is as wide as the traffic lights on macOS; opened, the
   assert.equal(foldedWidth(at(76), true, undefined), 268);
 });
 
-test("a panel's most urgent state, as the app orders a space's: blocked, done, working, then idle", () => {
-  assert.equal(urgent(["idle", "working", null, "blocked"]), "blocked");
-  assert.equal(urgent(["idle", "done", "working"]), "done");
-  assert.equal(urgent(["idle", ""]), "idle");
-  assert.equal(urgent([null, ""]), null);
+test("on the folded sidebar a space's tip says its name, the line under it in the list and its wait", () => {
+  assert.equal(spaceTip({ name: "lumen-api", label: "main", wait: "waiting 3m" }), "lumen-api\nmain\nwaiting 3m");
+  assert.equal(spaceTip({ name: "notes", label: "", wait: null }), "notes");
+  assert.equal(spaceTip({ name: "~", label: "", wait: null, empty: true }),
+    "home\nNothing open in the home folder. Click to open a terminal there.");
 });
 
 test("a wait as a Space row says it, core's WAIT as the TUI's: under a minute, then minutes, hours, days", () => {
@@ -2624,6 +2625,19 @@ test("the status bar counts the chat tabs' agents with those in panes: a chat's 
     { words: "1 of 2 agents waiting for you", role: "waiting" });                // its card asks: it waits on you
   assert.deepEqual(agentsSaid(barStatuses([], [{ ...chat, state: "dead" }], new Set())),
     { words: "No agents", role: null });                                         // ended: none left
+});
+
+test("a space's state is its most urgent agent's, its chats' agents among them, which have no pane", () => {
+  const space = { status: "idle", tabs: [{ id: "tb1" }, { id: "tb2" }] };
+  const chat = (/** @type {string} */ tab, /** @type {any} */ more) => ({ state: "live", status: "working",
+    labels: { "herdr-fold.chat-tab": tab, "herdr-fold.chat": "s1" }, ...more });
+  assert.equal(spaceStatus(space, [], new Set()), "idle");
+  assert.equal(spaceStatus(space, [chat("tb1", {})], new Set()), "working");
+  assert.equal(spaceStatus(space, [chat("tb1", {}), chat("tb2", { status: "done" })], new Set()), "done");
+  assert.equal(spaceStatus(space, [chat("tb1", {})], new Set(["tb1"])), "blocked");       // its card asks
+  assert.equal(spaceStatus({ ...space, status: "blocked" }, [chat("tb1", {})], new Set()), "blocked");
+  assert.equal(spaceStatus(space, [chat("tb9", {}), chat("tb1", { state: "dead" })], new Set()), "idle");
+  assert.equal(spaceStatus({ status: null }, [], new Set()), null);
 });
 
 test("an update Herdr has ready is one item: the app's a restart (its core along), the core's an update, none managed",

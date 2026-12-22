@@ -3,21 +3,22 @@
 // its checkout, each space's branch, dragged into order, the app's menu on a right click; agents' waits, as the TUI's.
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, focused, hc, home, machines, openOverlay, panes, pickFolder, setShared, shared, spaces, watchFolder,
-  window, run as command } from "herdr";
+import { agents, focused, hc, home, machines, openOverlay, panes, pickFolder, run as command, setShared, shared,
+  spaces, terminals, watchFolder, window } from "herdr";
 import { chatWaits, newSpace } from "./chat.js";
 import { GIT, MACHINE_RESTART, THIS_COMPUTER, TREE } from "./helper.js";
-import { atHome, avatarFill, CENTRED, folderKey, folderName, HOME_NAME, homeFirst, homeId, homesEmpty, homesSeen,
-  homeSpace, importCommand, LIST, listHeight, nested, NETWORKS_FOLDED, NETWORKS_SEEN, nextWaits, placeKey, placeLabel,
-  rowHeight, spaceColor, spaceColors, spaceLabel, spacesItems, spaceWaits, toAddWords, toggleUnread, hovering, waited,
-  withHomes } from "./logic.js";
-import { icon, iconButton, listHead, networkMark, stateMark } from "./parts.js";
+import { atHome, avatarFill, CENTRED, folderKey, folderName, headed, HOME_NAME, homeFirst, homeId, homesEmpty,
+  homeSpace, homesSeen, hovering, importCommand, LIST, listHeight, nested, NETWORKS_FOLDED, NETWORKS_SEEN, nextWaits,
+  NOTHING_OPEN, placeKey, placeLabel, rowHeight, spaceColor, spaceColors, spaceLabel, spacesItems, spaceStatus,
+  spaceTip, spaceWaits, toAddWords, toggleUnread, waited, withHomes } from "./logic.js";
+import { cornerDot, icon, iconButton, listHead, networkMark, stateMark } from "./parts.js";
 
 const WAITS = "herdr-fold.waits";                  // each agent waiting on you: since when, and Cmd + Shift + U's mark
 export const FOLDED = "herdr-fold.machines-folded";       // the machines whose spaces are folded away
 const MENDING = "herdr-fold.machines-mending";     // a rebuilt machine forgotten and added again, step by step
 const FALLBACK = 60000;            // ms: a repository in view looked at again this often, with the window in front
 const SETTLE = 1500;               // ms: a new space waits this long for its place, to show under its checkout at once
+const RAIL_LOCAL = "local";        // this computer's name on the folded sidebar, as wide as a rail holds
 const OPENING = 3000;              // ms: a home's stand-in takes no second click while its space is being made
 
 /** @type {Record<string, string>} each machine's home folder as known ("": this computer's) */
@@ -128,6 +129,29 @@ export function spaceColorsKept() {
  *   busy: boolean, folded: boolean, wait: string | null, since: number | null, rows: Row[],
  *   loading: boolean }} Group */
 /** @typedef {import("./logic.js").SpacesItem} Item */
+
+/** MACHINE's spaces (null: this computer's) folded away under its head, or shown again.
+ * @param {string | null} machine */
+function foldMachine(machine) {
+  const folded = new Set(/** @type {any[]} */ (shared(FOLDED) ?? []));
+  if (!folded.delete(machine)) folded.add(machine);
+  setShared(FOLDED, [...folded]);
+}
+
+/** Row R's mark, 18 square: its name's first letter on its color; a worktree's branch; a home with nothing open,
+ * outlined. @param {Row} r */
+function rowMark(t, r) {
+  if (r.tree) return icon("git-branch", 13).text_color(t.dim);
+  const mark = h_flex().size(MARK_SIDE).flex_none().rounded(4).items_center().justify_center().text_size(11)
+    .font_bold();
+  return r.empty ? mark.border(1).border_color(t.border).text_color(t.dim).child(HOME_NAME)
+    : mark.bg(avatarFill(r.color, t)).text_color("#ffffff").child([...r.name][0]?.toUpperCase() ?? "?");
+}
+const MARK_SIDE = 18, RAIL_ROW = 30;               // px: a row's mark; its square on the folded sidebar, an iconTab's
+
+/** The app's own menu of row R's space, by a right click; a stand-in has none. @param {Row} r */
+const rowMenu = (r) => r.empty || openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260,
+  props: { tab: "space", target: { id: r.id } } });
 
 export class SpacesView {
   /** PYTHON: main.js's, core/ on a space's machine. @param {(source: string, args: string[], root: string,
@@ -354,8 +378,8 @@ export class SpacesView {
   }
 
   /** The spaces in order, each machine's home first, each worktree's under its checkout's, as shown; the app's order
-   * moved to it (space.move, each move counted in for the next). */
-  ordered() {
+   * moved to it (space.move, each move counted in for the next) unless another list does it now (MOVES false). */
+  ordered(moves = true) {
     const list = spaces(), ps = panes(), now = Date.now(), isHome = homeTest(list, ps);
     const settled = (w) => isHome(w) || this.placeOf(w, ps) !== undefined || now - (this.born[w.id] ??= now) > SETTLE;
     for (const w of list) if (!this.shown.has(w.id) && settled(w)) this.shown.add(w.id);
@@ -364,7 +388,7 @@ export class SpacesView {
     const order = list.map((w) => w.id), target = rows.map((r) => r.w.id);
     const key = JSON.stringify([order, target, machines()]);
     if (order.every((id, i) => id === target[i])) this.ordering = null;
-    else if (this.ordering?.key !== key || this.orderingDue(now)) {
+    else if (moves && (this.ordering?.key !== key || this.orderingDue(now))) {
       const moved = new Set();
       this.ordering = { key, at: now, machines: [] };
       target.forEach((id, i) => {
@@ -380,16 +404,17 @@ export class SpacesView {
   }
 
   /** What the list shows now: the spaces by machine, once another machine is known, each group's head as it is; a
-   * machine's home with no space there, a stand-in at its head. */
-  model() {
-    const rows = this.ordered(), colors = spaceColorsKept(), since = waitsBySpace(), now = Date.now();
+   * machine's home with no space there, a stand-in at its head; MOVES: ordered()'s. */
+  model(moves = true) {
+    const rows = this.ordered(moves), colors = spaceColorsKept(), since = waitsBySpace(), now = Date.now();
+    const ran = terminals(), asks = chatWaits().tabs;
     const mending = /** @type {Record<string, any>} */ (shared(MENDING) ?? {});
     const folded = new Set(/** @type {any[]} */ (shared(FOLDED) ?? []));
     const row = ({ w, g, tree, home }) => {                // rows.map's: its index never a name
       const name = folderName(w, home);
       return { id: w.id, name, active: w.active, color: spaceColor(w, colors), tree,
         label: (labels[w.id] = g ? placeLabel(g, tree, name) : ""), ahead: g?.ahead ?? 0, behind: g?.behind ?? 0,
-        wait: since[w.id] ? waited(now - since[w.id]) : null, status: w.status ?? null, home };
+        wait: since[w.id] ? waited(now - since[w.id]) : null, status: spaceStatus(w, ran, asks), home };
     };
     const empty = new Set(emptyHomes(spaces(), homeTest(spaces(), panes())));
     const standIn = (m) => ({ id: homeId(m), name: HOME_NAME, active: false, color: "ansi6", tree: false, label: "",
@@ -442,6 +467,36 @@ export class SpacesView {
               : item.kind === "row" ? this.row(t, item.row, item.group.rows, item.indent)
                 : item.kind === "loading" ? this.loadingRow(t, item.group, item.indent)
                   : this.emptyRow(t, item.group, item.indent)));
+  }
+
+  /** The list on the folded sidebar, under its icon (GROUPS: model()'s): each space's mark in a square, its state at
+   * the corner, the one in front on the selection, its name its tip; a press goes there. Once another machine is
+   * there, each one's spaces under its name, which folds them as its head in the list does. @param {Group[]} groups */
+  rail(t, groups) {
+    const heads = headed(groups);
+    return v_flex().id("spaces-rail").flex_1().min_h(0).w_full().items_center().gap(4).pb(LIST.foot)
+      .overflow_y_scrollbar().children(groups.flatMap((g, n) => [
+        ...(heads ? [div().id(`rail-machine-${g.machine ?? "local"}`).max_w_full().flex_none().px(4).truncate()
+          .text_size(10).text_color(t.dim).cursor_pointer().when(n > 0, (e) => e.mt(LIST.gap))
+          .hover((s) => s.text_color(t.muted)).tooltip(g.machine ?? THIS_COMPUTER)
+          .on_click((_e, cx) => (foldMachine(g.machine), cx.notify())).child(g.machine ?? RAIL_LOCAL)] : []),
+        ...(g.folded || g.rebuilt ? [] : g.rows.map((r) => this.railRow(t, r)))]));
+  }
+
+  /** @param {Row} r */
+  railRow(t, r) {
+    const dot = r.status && r.status !== "idle" ? t[r.status] : null;          // idle: nothing to say
+    return h_flex().id(`rail-${r.id}`).relative().size(RAIL_ROW).flex_none().items_center().justify_center().rounded(8)
+      .cursor_pointer().tooltip(spaceTip(r)).when(r.active, (e) => e.bg(t.selected))
+      .when(!r.active, (e) => e.hover((s) => s.bg(t.hover))).on_click(() => this.go(r))
+      .on_mouse_down("right", () => rowMenu(r)).child(rowMark(t, r))
+      .when(Boolean(dot), (e) => e.child(cornerDot(dot, r.active ? t.selected : t.chrome, (RAIL_ROW - MARK_SIDE) / 2)));
+  }
+
+  /** Row R pressed: its space in front, or a terminal opened in a home with nothing open. @param {Row} r */
+  go(r) {
+    if (r.empty) void openHome(r.machine ?? null, this.python);
+    else command("space.select", { id: r.id });
   }
 
   /** A network's head (machines.html's .nhead), 8 under what is above it: its mark, name, state while it is not on
@@ -498,13 +553,7 @@ export class SpacesView {
       .pl(8 + item.indent).pr(8).gap(6).items_center().rounded(6).text_size(11).text_color(t.dim).cursor_pointer()
       .hover((s) => s.bg(t.hover).text_color(t.muted)).on_hover(hovering(this, id))     // dim on the hover: 2:1
       .when(Boolean(item.tip), (e) => e.tooltip(String(item.tip)))
-      .on_click((_e, cx) => {
-        const folded = new Set(/** @type {any[]} */ (shared(FOLDED) ?? []));
-        if (folded.has(m)) folded.delete(m);
-        else folded.add(m);
-        setShared(FOLDED, [...folded]);
-        cx.notify();
-      })
+      .on_click((_e, cx) => (foldMachine(m), cx.notify()))
       .when(item.lead === "monitor" || item.lead === "server", (e) => e.child(icon(item.lead === "server" ? "server"
         : "monitor", CENTRED.headMark[1])))
       .when(item.lead === "mark", (e) => e.child(networkMark(t, item.network, CENTRED.headMark[1])))
@@ -543,7 +592,7 @@ export class SpacesView {
     // a drag stays within its machine's spaces, and off its home
     const mine = () => !r.home && rows.some((x) => x.id === this.pressed && !x.home);
     return v_flex().relative().id(`space-${r.id}`).py(2).h(rowHeight(r)).flex_none()
-      .when(Boolean(r.empty), (e) => e.tooltip("Nothing open in the home folder. Click to open a terminal there."))
+      .when(Boolean(r.empty), (e) => e.tooltip(NOTHING_OPEN))
       .when(this.pressed === r.id && this.over !== r.id && !r.home, (e) => e.opacity(0.5))
       .when(this.pressed !== null && this.over === r.id && this.pressed !== r.id, (e) => e.child(div().absolute()
         .left(8).right(8).h(2).rounded_full().bg(t.accent).when(from < at, (line) => line.bottom(-1))
@@ -564,22 +613,14 @@ export class SpacesView {
         if (pressed !== null && over === r.id && pressed !== r.id) {
           const index = spaces().findIndex((s) => s.id === r.id);
           if (index !== -1) command("space.move", { id: pressed, index: index + 1 });
-        } else if (pressed === r.id && r.empty) void openHome(r.machine ?? null, this.python);
-        else if (pressed === r.id) command("space.select", { id: r.id });
+        } else if (pressed === r.id) this.go(r);
         cx.notify();
       })
-      .on_mouse_down("right", () => r.empty || openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260,
-        props: { tab: "space", target: { id: r.id } } }))
+      .on_mouse_down("right", () => rowMenu(r))
       .child(v_flex().flex_1().pl(8 + indent).pr(8).justify_center().rounded(8).when(r.active, (e) => e.bg(t.selected))
         .when(!r.active, (e) => e.hover((s) => s.bg(t.hover)))
         .child(h_flex().gap(8).items_center()
-          .when(r.tree, (e) => e.pl(18 + 8).child(icon("git-branch", 13).text_color(t.dim)))  // under its checkout
-          .when(!r.tree && !r.empty, (e) => e.child(h_flex().size(18).flex_none().rounded(4).bg(avatarFill(r.color, t))
-            .items_center().justify_center().text_size(11).font_bold().text_color("#ffffff")
-            .child([...r.name][0]?.toUpperCase() ?? "?")))
-          .when(Boolean(r.empty), (e) => e.child(h_flex().size(18).flex_none().rounded(4).border(1)
-            .border_color(t.border).items_center().justify_center().text_size(11).font_bold().text_color(t.dim)
-            .child(HOME_NAME)))
+          .when(r.tree, (e) => e.pl(MARK_SIDE + 8)).child(rowMark(t, r))        // a worktree under its checkout
           .child(v_flex().flex_1().min_w(0).gap(2)
             .child(h_flex().gap(6).items_center()
               .child(div().min_w(0).truncate().text_color(r.empty ? t.dim : t.foreground).child(spaceLabel(r.name)))

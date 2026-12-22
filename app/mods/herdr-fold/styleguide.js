@@ -198,9 +198,7 @@ const TALKS = [
     folder: "/work/harbor-web", time: 1, state: "", pane: "", ago: "4d", space: "s2" },
   { agent: "codex", id: "s5", title: "Harbor map tiles", folder: "/work/harbor-web", time: 2, state: "idle",
     pane: "t5", ago: "5m", space: "s2" }];
-const SPACES = [{ id: "s1", name: "lumen-api", active: true, status: "blocked" },
-  { id: "s2", name: "harbor-web", active: false, status: "idle" },
-  { id: "s3", name: "notes", active: false, status: null }];
+const SPACES = [{ id: "s1", name: "lumen-api" }, { id: "s2", name: "harbor-web" }, { id: "s3", name: "notes" }];
 // the Spaces list's groups: this computer, a machine with a space, one folded while a space there waits, one asleep,
 // one rebuilt
 const GROUP = { connected: true, state: "connected", rebuilt: false, error: null, busy: false, folded: false,
@@ -2815,10 +2813,14 @@ function sections(g, t) {
           + "count 11 muted · a chat's agent (where no icon says it) and age two right-aligned columns, 11 muted · "
           + "marks in herdr's colors" }))))]),
     ["sidebar-folded", () => [group(t, "The sidebar folded", [
-      specimen(t, "sidebar-dock", "A dock of Spaces", fixed(260, dock(t, SPACES.map((space) => space.status))),
-        { width: 76 }),
+      specimen(t, "sidebar-dock", "A dock of Spaces, each space's mark under it", fixed(340, dock(t,
+        spacesView().rail(t, FLOATING))), { width: 76, spec: "a mark 18 in a square 30, 4 apart · its state's dot at "
+          + "its corner, none while idle · the space in front on the selection · its tip its name, branch and wait" }),
+      specimen(t, "sidebar-dock-machines", "With machines: each one's spaces under its name", fixed(400, dock(t,
+        spacesView().rail(t, MACHINES.slice(0, 3)))), { width: 76, spec: "the names 10 dim, 8 over all but the first · "
+          + "a press on one folds its spaces, as its head in the list does" }),
       specimen(t, "sidebar-dock-lit", "Spaces floating: its icon lit",
-        fixed(260, dock(t, SPACES.map((space) => space.status), true)),
+        fixed(340, dock(t, spacesView().rail(t, FLOATING), true)),
         { width: 76, spec: "the selected square, its icon and name in the accent · a press closes it" }),
       specimen(t, "spaces-float", "Spaces, floating beside it, home with nothing open",
         floatPanel(t, "Spaces", "", floatHeight(listHeight(FLOATING) - LIST.head) + FLOAT_GRIP, spacesButtons(t),

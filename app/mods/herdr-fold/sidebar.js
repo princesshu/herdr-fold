@@ -1,12 +1,11 @@
 // @ts-check
 // The sidebar folded to a rail, as Adobe's collapsed panel dock: Spaces as an icon, floating beside it when pressed,
-// its toggle in its head over it. Open: its head (Herdr's mark and name, Go to space or tab, the toggle), Spaces, foot.
+// the spaces' marks under it. Open: Spaces and the foot, under its head (Herdr's name, Go to space or tab, the toggle).
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { closeOverlay, layout, openOverlay, setShared, shared, spaces, window as appWindow, run as command }
-  from "herdr";
+import { closeOverlay, layout, openOverlay, setShared, shared, window as appWindow, run as command } from "herdr";
 import { find, FLOAT_GRIP, floatHeight, floating, floatTop, floatX, pressCloses, railed, sidebarRest, sidebarPx,
-  sidebarToggle, toggleRoom, urgent } from "./logic.js";
+  sidebarToggle, toggleRoom } from "./logic.js";
 import { menusOpen } from "./menus.js";
 import { BUTTON, GAP, icon, iconButton, iconTab, listName } from "./parts.js";
 import { newSpace } from "./chat.js";
@@ -153,32 +152,35 @@ export const sidebarFoot = (t) => v_flex().size_full().bg(t.chrome).border_t(1).
     .items_center().rounded(8).text_color(n ? t.dim : t.muted).cursor_pointer()
     .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => act()).child(icon(glyph, 14)).child(name)));
 
-/** The folded sidebar as Adobe's collapsed dock: Spaces at the most urgent of SPACES' states, floating beside it by a
- * press, LIT while it floats; FOOT at its foot, its icons alone. @param {(string | null)[]} spaces */
-export function dock(t, spaces, lit = false) {
-  const state = urgent(spaces);
+/** The folded sidebar as Adobe's collapsed dock: Spaces, floating beside it by a press, LIT while it floats, over MARKS
+ * (SpacesView.rail's: each space's, its state on it); FOOT at its foot, its icons alone. @param {any} marks */
+export function dock(t, marks, lit = false) {
   return v_flex().id("dock").size_full().min_h(0).items_center()
-    .child(v_flex().flex_1().pt(16).gap(12).items_center()     // its icon level with the right rail's
-      .child(dockButton(t, state ? t[state] : null, lit)))
+    .child(v_flex().flex_1().pt(16).gap(12).items_center().min_h(0).w_full()     // its icon level with the right rail's
+      .child(dockButton(t, lit)).child(marks))
     .child(v_flex().w_full().flex_none().items_center().gap(GAP).pt(4).pb(8).border_t(1).border_color(t.border)
       .children(FOOT.map(([id, glyph, name, act], n) => iconButton(t, `dock-${id}`, glyph, name,
         () => (shutFloat(DOCK_FLOAT), act()), n ? { color: t.dim } : {}))));
 }
 
-/** The folded sidebar as the spaces are now, Spaces lit while it floats. */
-export const liveDock = (t) => dock(t, spaces().map((space) => space.status), Boolean(floating(shared(DOCK_FLOAT))));
+/** The folded sidebar as VIEW's spaces are now, Spaces lit while it floats (the float's list keeps the order then).
+ * @param {import("./spaces.js").SpacesView} view */
+export function liveDock(t, view) {
+  const lit = Boolean(floating(shared(DOCK_FLOAT)));
+  return dock(t, view.rail(t, view.model(!lit)), lit);
+}
 
-/** Spaces on the folded rail, as Adobe's collapsed dock shows a panel: its icon on a square, DOT its most urgent
- * state's color, its name under it; a press floats it beside the rail, LIT then (the selected square, its icon and name
- * in the accent, as the right rail's), and closes it. @param {string | null} dot @param {boolean} lit */
-function dockButton(t, dot, lit) {
+/** Spaces on the folded rail, as Adobe's collapsed dock shows a panel: its icon on a square, its name under it; a press
+ * floats it beside the rail, LIT then (the selected square, its icon and name in the accent, as the right rail's), and
+ * closes it. @param {boolean} lit */
+function dockButton(t, lit) {
   return v_flex().id("dock-spaces").flex_none().items_center().gap(4).cursor_pointer()
     .on_mouse_down("left", (_e, cx) => {
       cx.stop_propagation();
       lit ? shutFloat(DOCK_FLOAT) : openFloat(floatFit());
     })
     .child(iconTab(t, "dock-spaces-tab", icon("layers", 15).when(lit, (e) => e.text_color(t.accent)),
-      { dot, active: lit, tip: "Spaces", act: () => {} }))
+      { active: lit, tip: "Spaces", act: () => {} }))
     .child(div().text_size(10).text_color(lit ? t.accent : t.dim).child("Spaces"));
 }
 

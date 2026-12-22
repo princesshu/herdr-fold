@@ -246,12 +246,6 @@ export function coreSpaces(spaces, panes) {
   });
 }
 
-const URGENCY = ["blocked", "done", "working", "idle"];      // as the app orders a space's agents
-
-/** The most urgent of STATES, as the app's SpaceInfo.status has it; null when none is an agent's.
- * @param {(string | null | undefined)[]} states */
-export const urgent = (states) => URGENCY.find((state) => states.includes(state)) ?? null;
-
 /** ITEM's key among the archived, as the TUI's column keeps it. @param {Chat} item */
 export const archiveKey = (item) => `${item.agent}:${item.id}`;
 
@@ -1448,6 +1442,11 @@ export function spaceLabel(name) {
   const root = name?.match(ROOT_PATH);
   return name === HOME_NAME ? "home" : root ? root[1] ?? "root" : name ?? "";
 }
+export const NOTHING_OPEN = "Nothing open in the home folder. Click to open a terminal there.";
+/** Row R's tip on the folded sidebar, where its mark alone shows: its name, its line in the list, its wait.
+ * @param {{ name: string, label: string, wait: string | null, empty?: boolean }} r */
+export const spaceTip = (r) => [spaceLabel(r.name), r.empty ? NOTHING_OPEN : r.label, r.wait].filter(Boolean)
+  .join("\n");
 /** Whether NAME is the app's for a machine's own place, its home or a root, not a project. @param {string} name */
 const ownPlace = (name) => name === HOME_NAME || ROOT_PATH.test(name);
 /** Space S's name as shown, as the TUI names its space: its own folder's last part (a name given by hand gives way),
@@ -2398,6 +2397,18 @@ export const chatAgents = (terminals, waiting) => terminals
  * @param {any[]} terminals @param {Set<string>} waiting */
 export const barStatuses = (agents, terminals, waiting) => [...agents.map((a) => a.status),
   ...chatAgents(terminals, waiting).map((a) => a.agent_status)];
+
+const URGENCY = ["blocked", "done", "working", "idle"];      // as the app orders a space's agents
+
+/** SPACE's state, its most urgent agent's: what the app says of its panes (SpaceInfo.status) and its chats' agents,
+ * terminals with no pane among TERMINALS (WAITING: the tabs of the chats waiting on you); null: no agent.
+ * @param {any} space @param {any[]} terminals @param {Set<string>} waiting */
+export function spaceStatus(space, terminals, waiting) {
+  const tabs = new Set((space.tabs ?? []).map((/** @type {any} */ tab) => tab.id));
+  const states = [space.status, ...terminals.filter((t) => t.state === "live" && tabs.has(t.labels?.[CHAT_TAB]))
+    .map((t) => (waiting.has(t.labels[CHAT_TAB]) ? "blocked" : t.status))];
+  return URGENCY.find((state) => states.includes(state)) ?? null;
+}
 
 /** The live chat agents among TERMINALS (the app's) whose tab is no longer among TABS (ids), to end.
  * @param {any[]} terminals @param {string[]} tabs */
