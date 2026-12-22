@@ -1,6 +1,7 @@
 """The sidebar's pager: a file or a pipeline's output in color, with less's keys, or an image or a PDF drawn; q or Esc
 closes the preview tab. It runs the pipeline itself so the keys stay the terminal's, and lets only colors through (no
 cursor moves, titles or clipboard). Usage: HERDR_FOLD_SPEC_FILE=PATH pager.py (preview.py writes each spec there)."""
+import atexit
 import base64
 import functools
 import json
@@ -657,6 +658,15 @@ def width_px(columns, cw=CELL_PX):
     return min(2400, max(480, round(columns * cw)))
 
 
+def work_folder(kind):
+    """A new folder for a preview's files (KIND: in its name), gone with this program however it ends: known before it
+    is made, so a tab closed at that very moment leaves none."""
+    path = os.path.join(tempfile.gettempdir(), f"herdr-fold-{kind}.{os.urandom(4).hex()}")
+    atexit.register(shutil.rmtree, path, ignore_errors=True)
+    os.mkdir(path, 0o700)
+    return path
+
+
 class Picture:
     """An image, an SVG or a page drawn in the pane, at Fit fitted and centered, an image or an SVG zoomed and moved:
     o opening it in the browser, q or Esc closing the tab; an image an agent made (TOLD) with where it came from under
@@ -664,7 +674,7 @@ class Picture:
 
     def __init__(self, path, title, image=PICTURE, told=False):
         self.path, self.title, self.note, self.image = path, title, None, image      # IMAGE: its id, one of two
-        self.work = tempfile.mkdtemp(prefix="herdr-fold-picture.")
+        self.work = work_folder("picture")
         self.opens, self.lead = media.browsable(), ""
         kind = filekinds.kind_of(path)
         self.drawn = kind in ("svg", "html")                     # WebKit draws it, sharp at any width
@@ -1271,7 +1281,7 @@ class PictureChange:
     def __init__(self, spec):
         change, self.title = spec["change"], spec.get("title") or ""
         root, path, staged = change["root"], change["path"], change["staged"]
-        self.work = tempfile.mkdtemp(prefix="herdr-fold-change.")
+        self.work = work_folder("change")
         found, here = [], os.path.join(root, path)
         for n, (label, at) in enumerate(zip(SIDES[staged], ("HEAD", "") if staged else ("", None))):
             out = os.path.join(self.work, f"{n}{os.path.splitext(path)[1]}")      # its extension kept: its kind
@@ -1471,7 +1481,6 @@ def main():
     if spec is None:
         print(f"nothing to show: {path}")
         return 1
-    pager = viewer(spec)
     if os.name == "nt":
         from keys_windows import WindowsTerminal as Terminal
     else:
@@ -1479,42 +1488,45 @@ def main():
     for name in ("SIGHUP", "SIGTERM"):                # a closed tab's pane ends so: the picture's files go too
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda *_: sys.exit(0))
-    with Terminal() as term:
-        drawn, menu, going, saved = None, None, True, stamp(spec["edit"]) if spec.get("edit") else None
-        try:
-            while going:
-                if stamp(path) not in (seen, None):     # the next preview, written by a sidebar
-                    seen, spec = stamp(path), spec_at(path)
-                    if spec is not None:
-                        if isinstance(pager, (Picture, PictureAndCode)):
-                            pager.close(term)
-                        pager, drawn, menu = viewer(spec), None, None
-                        saved = stamp(spec["edit"]) if spec.get("edit") else None
-                elif isinstance(pager, PictureAndCode) and pager.edits and stamp(pager.edits) not in (saved, None):
-                    # its file saved in the user's editor (e): drawn anew
-                    saved, pager, drawn, menu = stamp(pager.edits), again(pager, spec, term), None, None
-                drawn = redraw(pager, term, drawn)      # a mouse move changes nothing: no redraw
-                if menu:
-                    term.write(menu.draw())
-                    term.flush()
-                for event in term.read(WATCH):
-                    if menu:                            # the right click's menu takes every event while it is open
-                        chosen = menu.handle(event)
-                        if chosen is not None:
-                            menu, drawn = None, None     # its box goes with a draw anew
-                            going = not chosen or pager.choose(chosen)
-                    elif isinstance(event, Mouse) and event.kind == "press" and event.button == 2:
-                        menu = Popup(pager.choices(), event.y, event.x, *term.size())
-                    else:
-                        going = pager.handle(event)
-                        if isinstance(going, Popup):     # the zoom's level pressed: its levels over it
-                            menu, going = going, True
-                    if not going:
-                        break
-        finally:
-            if isinstance(pager, (Picture, PictureAndCode)):
-                pager.close(term)
-            forget(path, seen)                          # q, or the tab closed otherwise (a hang-up)
+    try:
+        pager = viewer(spec)
+        with Terminal() as term:
+            drawn, menu, going, saved = None, None, True, stamp(spec["edit"]) if spec.get("edit") else None
+            try:
+                while going:
+                    if stamp(path) not in (seen, None):     # the next preview, written by a sidebar
+                        seen, spec = stamp(path), spec_at(path)
+                        if spec is not None:
+                            if isinstance(pager, (Picture, PictureAndCode)):
+                                pager.close(term)
+                            pager, drawn, menu = viewer(spec), None, None
+                            saved = stamp(spec["edit"]) if spec.get("edit") else None
+                    elif isinstance(pager, PictureAndCode) and pager.edits and stamp(pager.edits) not in (saved, None):
+                        # its file saved in the user's editor (e): drawn anew
+                        saved, pager, drawn, menu = stamp(pager.edits), again(pager, spec, term), None, None
+                    drawn = redraw(pager, term, drawn)      # a mouse move changes nothing: no redraw
+                    if menu:
+                        term.write(menu.draw())
+                        term.flush()
+                    for event in term.read(WATCH):
+                        if menu:                            # the right click's menu takes every event while it is open
+                            chosen = menu.handle(event)
+                            if chosen is not None:
+                                menu, drawn = None, None     # its box goes with a draw anew
+                                going = not chosen or pager.choose(chosen)
+                        elif isinstance(event, Mouse) and event.kind == "press" and event.button == 2:
+                            menu = Popup(pager.choices(), event.y, event.x, *term.size())
+                        else:
+                            going = pager.handle(event)
+                            if isinstance(going, Popup):     # the zoom's level pressed: its levels over it
+                                menu, going = going, True
+                        if not going:
+                            break
+            finally:
+                if isinstance(pager, (Picture, PictureAndCode)):
+                    pager.close(term)
+    finally:
+        forget(path, seen)                          # q, or the tab closed otherwise (a hang-up)
     close()
     return 0
 
