@@ -1,8 +1,9 @@
-"""The plugin's panes in a tab: the sidebar above a terminal (the right column), the left bar where herdr's own is put
-away. What a tab has had is kept in panels.json, so a pane closed by hand stays closed until the user brings it back;
-one it never had may be put in. A connected machine's tabs are kept apart under its name (SCOPE)."""
+"""The plugin's panes in a tab: the sidebar above a terminal (the right column), the left rail while herdr's own bar is
+folded to it. What a tab has had is kept in panels.json, so a pane closed by hand stays closed until the user brings it
+back; one it never had may be put in. A connected machine's tabs are kept apart under its name (SCOPE)."""
 import os
 
+import column
 import leftbar
 import statefile
 from column import LEFT
@@ -14,7 +15,7 @@ RESTORE = "Restore panels"
 
 
 def here():
-    """The kinds a tab of this computer has: the left bar too where herdr's own is put away."""
+    """The kinds a tab of this computer has: the left rail too while herdr's own bar is folded to it."""
     return ALL if leftbar.on() else KINDS
 
 
@@ -64,14 +65,12 @@ def had(state_dir, tab, scope=""):
 
 
 def note(state_dir, present, scope="", tabs=None):
-    """PRESENT ({tab: kinds it has now}) added to what each tab has had; with TABS (every tab there is in SCOPE now),
-    the tabs gone forgotten; on what FILE holds then (statefile.update: every tab's sidebar writes it)."""
+    """PRESENT ({tab: kinds it has now, none too}) added to what each tab has had; with TABS (every tab there is in
+    SCOPE now), the tabs gone forgotten; on what FILE holds then (statefile.update: every tab's sidebar writes it)."""
     def noted(found):
         kept = loaded(found)
         for tab, kinds in present.items():
-            known = {kind for kind in kinds if kind in ALL}
-            if known:
-                kept.setdefault(key(tab, scope), set()).update(known)
+            kept.setdefault(key(tab, scope), set()).update(kind for kind in kinds if kind in ALL)
         if tabs is not None:
             alive = {key(tab, scope) for tab in tabs}
             kept = {name: kinds for name, kinds in kept.items()
@@ -124,30 +123,69 @@ def show_sidebar(call, terminal, cwd, run, height=0.5):
     return side
 
 
-def show_left(call, agent, cwd, run, share):
-    """The left bar left of AGENT, SHARE of the split AGENT's (split right of it, then swapped: herdr shows the tab of
-    a swap's pane and gives it the keys, so what had them gets them back); its pane id. RUN: its command."""
-    came = next((pane["pane_id"] for pane in call("pane", "list").get("panes") or [] if pane.get("focused")), agent)
-    left = split(call, agent, "right", share, cwd)
-    call("pane", "swap", "--source-pane", agent, "--target-pane", left)
-    if came != agent:
-        leftbar.column.call("pane.focus", {"pane_id": came})
-    call("pane", "rename", left, LEFT)
-    call("pane", "run", left, run)
-    return left
+def carry(call, terminal, tab, above, tall, between=lambda: None):
+    """TERMINAL set under the pane ABOVE in TAB, TALL of their rows, through a new tab, BETWEEN done while it is there:
+    herdr moves no pane inside its own tab; its program runs on."""
+    terminal = moved_id(call("pane", "move", terminal, "--new-tab", "--no-focus"), terminal)
+    try:
+        between()
+    finally:
+        call("pane", "move", terminal, "--tab", tab, "--target-pane", above, "--split", "down",
+             "--ratio", f"{1 - tall:.4g}", "--no-focus")
 
 
-def put_left(call, agent, cwd, state_dir, tab=None):
-    """show_left(), as wide as in the other tabs, where this computer has a left bar; noted as TAB's (None: its caller
-    notes it). Whether it came: herdr may have no room for it."""
+def moved_id(answer, pane):
+    """PANE's id after herdr's `pane move` ANSWER: a pane moved into another workspace gets a new one."""
+    return ((answer.get("move_result") or {}).get("pane") or {}).get("pane_id") or pane
+
+
+def rows(root, path):
+    """The share of the rows the pane at PATH (not the top) has in its split, in a tab's layout ROOT: half where that
+    split is not one above the other."""
+    parent = column.at(root, path[:-1])
+    ratio = float(parent.get("ratio", 0.5)) if parent.get("direction") == "down" else 0.5
+    return 1 - ratio if path[-1] else ratio
+
+
+def lacks_left(agent):
+    """The pane in front, where AGENT's tab is in front and lacks the left rail this computer has now; else None. Only
+    there: herdr brings a swap's tab to the front, and a finished chat seen so is no longer done. The other tabs get
+    theirs once they are shown (panes.py --shown)."""
+    found = column.call("pane.list", {}).get("panes") or []
+    front = next((pane for pane in found if pane.get("focused")), {})
+    tab = {pane["pane_id"]: pane.get("label") for pane in found if pane.get("tab_id") == front.get("tab_id")}
+    return front if agent in tab and LEFT not in tab.values() else None
+
+
+def show_left(call, agent, cwd, state_dir):
+    """The left rail left of AGENT where it lacks_left(), noted as its tab's, by one builder at a time; a terminal under
+    AGENT (the dock's rail) goes aside for it and back, so it has all of the tab's rows. Whether it came: herdr may have
+    no room for it."""
+    def put():                      # on herdr's socket: split right of AGENT and swapped before a frame shows it so
+        left = column.call("pane.split", {"target_pane_id": agent, "direction": "right", "cwd": cwd,
+                                          "ratio": round(leftbar.share(agent), 4)})["pane"]["pane_id"]
+        column.call("pane.swap", {"source_pane_id": agent, "target_pane_id": left})
+        if front["pane_id"] != agent:                                   # the swap gave AGENT the keys
+            column.call("pane.focus", {"pane_id": front["pane_id"]})
+        column.call("pane.rename", {"pane_id": left, "label": LEFT})
+        call("pane", "run", left, leftbar.command())
+        note(state_dir, {front["tab_id"]: {LEFT}})
+
     if not leftbar.on():
         return False
     try:
-        show_left(call, agent, cwd, leftbar.command(), leftbar.share(state_dir, agent))
-    except RuntimeError:
+        with statefile.locked(os.path.join(state_dir, FILE)):
+            front = lacks_left(agent)
+            if not front:
+                return False
+            root = (column.layout(agent) or {}).get("root") or {}
+            path = column.find(root, "terminal")
+            if path and path[-1] and column.at(root, path[:-1] + [False]).get("pane_id") == agent:
+                carry(call, column.at(root, path)["pane_id"], front["tab_id"], agent, rows(root, path), put)
+            else:
+                put()
+    except (OSError, RuntimeError, KeyError):
         return False
-    if tab:
-        note(state_dir, {tab: {LEFT}})
     return True
 
 
@@ -160,8 +198,8 @@ def show_terminal(call, above, cwd, tall=0.5):
 
 def show_rail(call, beside, cwd, run, share, tall=0.5, left=lambda: None):
     """The right column as the dock's rail, right of BESIDE (the agent), SHARE of the split BESIDE's, and a terminal
-    under BESIDE, TALL of its rows; the sidebar's pane id. RUN: the sidebar's command. LEFT puts the left bar beside
-    BESIDE: before the terminal goes under it, so the bar has all of the tab's rows."""
+    under BESIDE, TALL of its rows; the sidebar's pane id. RUN: the sidebar's command. LEFT puts the left rail beside
+    BESIDE: before the terminal goes under it, so the rail has all of the tab's rows."""
     side = split(call, beside, "right", share, cwd)
     left()
     show_terminal(call, beside, cwd, tall)

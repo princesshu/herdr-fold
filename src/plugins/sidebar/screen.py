@@ -174,6 +174,11 @@ class Canvas:
             for x in range(max(0, x0), min(self.width, x1)):
                 row[x] = (row[x][0], replace(row[x][1], bg=bg))
 
+    def ground(self, bg):
+        """The background BG under every cell that has none of its own."""
+        for row in self.rows:
+            row[:] = [(ch, style if style.bg else replace(style, bg=bg)) for ch, style in row]
+
     def control(self, y, x, cells, rows, color, roomy):
         """A control's shape: in a roomy pane tall, a half row of edge above and below its ROWS content rows; in a low
         one a chip (plain rows for more than one). Returns its first content row and the rows it takes."""

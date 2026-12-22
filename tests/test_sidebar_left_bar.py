@@ -1,6 +1,5 @@
-"""Tests for the TUI's left bar: spaces_view.py (Spaces and Sessions open, the rail of letters folded, the clicks, the
-keys, the right click's menu) and leftbar.py (its cells the same in every tab, dragged, folded, set back) through a
-stand-in herdr socket."""
+"""Tests for the TUI's left rail, herdr's own bar folded: spaces_view.py (the letters, the clicks, the keys, the right
+click's menu) and leftbar.py (its cells, set back after a drag or a resize) through a stand-in herdr socket."""
 import json
 import os
 import shutil
@@ -33,12 +32,10 @@ SPACES = [space("w1", "home"),
           space("w3", "tidepool", "feature/a-branch-longer-than-the-bar", agent_status="working", tab_count=2),
           space("w4", "gone", tokens={"folder": "deleted"})]
 PANES = [{"pane_id": "w2:p0", "tab_id": "w2:t1", "workspace_id": "w2", "label": "spaces"},
-         {"pane_id": "w2:p1", "tab_id": "w2:t1", "workspace_id": "w2", "agent": "claude", "agent_status": "blocked",
-          "terminal_title_stripped": "Empty page past the last one", "tokens": {"has_session": "1"}},
-         {"pane_id": "w3:p1", "tab_id": "w3:t1", "workspace_id": "w3", "agent": "codex", "agent_status": "working",
-          "tokens": {}}]
+         {"pane_id": "w2:p1", "tab_id": "w2:t1", "workspace_id": "w2", "agent": "claude"},
+         {"pane_id": "w3:p1", "tab_id": "w3:t1", "workspace_id": "w3", "agent": "codex"}]
 
-BACK = ("pane.focus", {"pane_id": "w2:p1"})                 # the keys to the agent again, before the bar's own call
+BACK = ("pane.focus", {"pane_id": "w2:p1"})                 # the keys to the agent again, before the rail's own call
 
 
 class View(unittest.TestCase):
@@ -49,11 +46,12 @@ class View(unittest.TestCase):
         set_attrs(self, column, call=lambda method, params: self.calls.append((method, params)) or {})
         self.addCleanup(end_jobs)
 
-    def bar(self, cols=30, rows=30, rail=False, spaces=SPACES, panes=PANES):
-        leftbar.keep(self.state, rail=rail)
-        app = spaces_view.SpacesView(FakeTerminal(cols, rows), mock.Mock(), self.state, lambda: self.now, "w2:p0")
+    def rail(self, rows=30, spaces=SPACES):
+        with open(os.path.join(self.state, "colors.json"), "w", encoding="utf-8") as f:
+            json.dump({"panel": "#1e1e2e"}, f)
+        app = spaces_view.SpacesView(FakeTerminal(9, rows), mock.Mock(), self.state, lambda: self.now, "w2:p0")
         app.listening = True                                        # no thread on a socket here
-        app.got((spaces, panes))
+        app.got((spaces, PANES))
         app.draw()
         return app
 
@@ -68,40 +66,8 @@ class View(unittest.TestCase):
     def backs(self, app, y):
         return [style.bg for _ch, style in app.canvas.rows[y]]
 
-    def test_open_it_shows_the_spaces_with_their_branches_and_the_sessions_under_a_line(self):
-        app = self.bar()
-        self.assertEqual(self.rows(app)[:18], [
-            "", "  Spaces             +    «", "",
-            "  · home",
-            "  ● lumen-api    waiting 12m", "    main ↑2",
-            "  ● tidepool", "    feature/a-branch-longer…",
-            "  · gone", "    deleted", "",
-            "─" * 30, "",
-            "  Sessions", "",
-            "  ● Empty page past the las…", "    blocked · lumen-api", ""])
-        for y in (4, 5):                                            # its own space lit, a cell in from both sides
-            self.assertEqual(self.backs(app, y), [None] + ["selection"] * 28 + [None])
-        self.assertEqual([app.canvas.rows[y][4][1].bold for y in (3, 4, 5)], [True, True, False])
-        self.assertEqual([app.canvas.rows[y][2][1].fg for y in (4, 6)], ["modified", "accent"])
-
-    def test_more_than_fits_turns_by_the_wheel_the_sessions_kept_in_sight(self):
-        many = [space(f"w{n}", f"repo-{n}", "main") for n in range(1, 12)]
-        app = self.bar(rows=20, spaces=many)
-        self.assertIn("  Sessions", self.rows(app))
-        self.assertIn("  · repo-1", self.rows(app))
-        for _ in range(4):
-            app.handle(Mouse("wheel_down", 5, 5))
-        app.draw()
-        self.assertNotIn("  · repo-1", self.rows(app))
-        self.assertIn("  · repo-3", self.rows(app))
-
-    def folded(self, **more):
-        with open(os.path.join(self.state, "colors.json"), "w", encoding="utf-8") as f:
-            json.dump({"panel": "#1e1e2e"}, f)
-        return self.bar(cols=9, rail=True, **more)
-
-    def test_folded_each_space_is_its_letter_on_a_square_with_nothing_beside_or_behind_it(self):
-        app = self.folded()
+    def test_each_space_is_its_letter_on_a_square_with_nothing_beside_or_behind_it(self):
+        app = self.rail()
         self.assertEqual(self.rows(app)[:17], [
             "", "    »", "",
             "  ▄▄▄▄▄", "    ~", "  ▀▀▀▀▀", "  ▄▄▄▄▄", "    L", "  ▀▀▀▀▀", "  ▄▄▄▄▄", "    T", "  ▀▀▀▀▀",
@@ -109,11 +75,11 @@ class View(unittest.TestCase):
         own, *others = MARKS.values()
         paler = [theme.mix(color, "#1e1e2e", theme.PALER) for color in (own, others[1], others[2])]
         for y, color in zip((4, 7, 10, 13), (paler[0], "selection", *paler[1:])):
-            self.assertEqual(self.backs(app, y), [None] * 2 + [color] * 5 + [None] * 2)
+            self.assertEqual(self.backs(app, y), ["bar"] * 2 + [color] * 5 + ["bar"] * 2)
             self.assertEqual([app.canvas.rows[row][2][1].fg for row in (y - 1, y + 1)], [color] * 2)
 
     def test_under_the_mouse_a_square_has_its_full_color_until_the_mouse_is_still(self):
-        app = self.folded()
+        app = self.rail()
         full = MARKS["ansi4"]
         app.handle(Mouse("move", 4, 9))                             # tidepool's upper half row
         app.draw()
@@ -128,38 +94,43 @@ class View(unittest.TestCase):
         self.assertNotIn(full, self.backs(app, 10))
         self.assertNotIn("tidepoo", "".join(self.rows(app)))
 
-    def test_its_fold_button_is_the_docks_a_block_lit_under_the_mouse_alone(self):
-        for app, x in ((self.bar(), 26), (self.folded(), 4)):
-            self.assertEqual(set(self.backs(app, 1)), {None})
-            app.handle(Mouse("move", x, 1))
-            app.draw()
-            self.assertEqual([n for n, bg in enumerate(self.backs(app, 1)) if bg == "hover"], [*range(x - 2, x + 3)])
-            self.assertEqual([text(app.canvas, y)[x - 2:x + 3] for y in (0, 2)], ["▄" * 5, "▀" * 5])
+    def test_its_button_is_the_docks_a_block_lit_under_the_mouse_alone(self):
+        app = self.rail()
+        self.assertEqual(set(self.backs(app, 1)), {"bar"})
+        app.handle(Mouse("move", 4, 1))
+        app.draw()
+        self.assertEqual(self.backs(app, 1), ["bar"] * 2 + ["hover"] * 5 + ["bar"] * 2)
+        self.assertEqual([text(app.canvas, y)[2:7] for y in (0, 2)], ["▄" * 5, "▀" * 5])
 
-    def test_the_button_folds_every_tabs_bar_this_one_at_once(self):
-        folds = []
-        set_attrs(self, leftbar, fold=lambda state_dir, rail, first: folds.append((rail, first)))
-        app = self.bar()
-        app.handle(Mouse("press", 26, 1))
-        self.assertTrue(app.railed())
-        end_jobs()
-        self.assertEqual(folds, [(True, "w2:p0")])
+    def test_more_than_fits_turns_by_the_wheel(self):
+        app = self.rail(rows=16, spaces=[space(f"w{n}", f"{n} repo", "main") for n in range(1, 10)])
+        self.assertEqual([row.strip() for row in self.rows(app)[4::3]], ["1", "2", "3", "4"])
+        for _ in range(9):
+            app.handle(Mouse("wheel_down", 5, 5))
+        app.draw()
+        self.assertEqual([row.strip() for row in self.rows(app)[4::3]], ["7", "8", "9", "+"])
 
-    def test_a_click_shows_a_space_or_a_session_and_plus_asks_for_a_new_space(self):
-        app = self.bar()
-        for x, y in ((6, 7), (6, 16), (21, 1)):
-            app.handle(Mouse("press", x, y))
+    def test_its_button_opens_herdrs_own_bar_again(self):
+        started, app = [], self.rail()
+        set_attrs(self, spaces_view.subprocess, Popen=lambda argv, **_: started.append(argv[1:]))
+        app.handle(Mouse("press", 4, 1))
+        self.assertEqual(started, [["-B", spaces_view.FOLDER]])
+        self.assertTrue(os.path.isfile(os.path.join(SRC, "fold_spaces.py")))
+
+    def test_a_click_shows_a_space_and_plus_asks_for_a_new_one(self):
+        app = self.rail()
+        for y in (10, 16):
+            app.handle(Mouse("press", 4, y))
             end_jobs()
         self.assertEqual(self.calls, [BACK, ("workspace.focus", {"workspace_id": "w3"}),    # the keys back first
-                                      BACK, ("agent.focus", {"target": "w2:p1"}),
                                       BACK, ("workspace.create", {"focus": True})])
 
     def test_the_arrows_go_from_its_own_space_and_enter_shows_the_one_reached(self):
-        app = self.bar()
+        app = self.rail()
         app.handle(Key("enter"))                                    # nothing reached yet
         app.handle(Key("down"))
         app.draw()
-        self.assertEqual(self.backs(app, 6)[1], "hover")
+        self.assertEqual(self.backs(app, 10)[2:7], [MARKS["ansi4"]] * 5)
         app.handle(Key("enter"))
         end_jobs()
         self.assertEqual(self.calls, [BACK, ("workspace.focus", {"workspace_id": "w3"})])
@@ -167,7 +138,7 @@ class View(unittest.TestCase):
         self.assertIsNone(app.at)
 
     def test_its_keys_are_those_of_herdrs_own_list_too(self):
-        app = self.bar()
+        app = self.rail()
         app.handle(Key("char", "s"))
         app.handle(Key("char", "s"))
         app.handle(Key("char", "w"))
@@ -180,56 +151,40 @@ class View(unittest.TestCase):
         end_jobs()
         self.assertEqual((app.at, self.calls[2:]), (None, [BACK]))
 
-    def test_a_right_click_moves_a_space_or_closes_it_once_asked_home_staying_first(self):
-        app = self.bar()
+    def test_a_right_click_moves_a_space_home_staying_first(self):
+        app = self.rail()
 
         def choices(y):
             app.menu = None
-            app.handle(Mouse("press", 6, y, button=2))
-            return app.menu and [choice for choice in app.menu[0].choices if choice]
-        self.assertIsNone(choices(3))                               # home's
-        self.assertEqual(choices(8), ["Move up", "Close space…"])  # the last's
-        self.assertEqual(choices(4), ["Move down", "Close space…"])
-        app.choose("Move down")
-        end_jobs()                                                  # before the one after tidepool, as herdr counts
-        self.assertEqual(self.calls, [BACK, ("workspace.move", {"workspace_id": "w2", "insert_index": 3})])
-        choices(6)
-        app.choose("Close space…")
-        app.draw()
-        self.assertIn("Close tidepool and its 2 tabs?", " ".join(" ".join(self.rows(app)).split()))
-        app.settle_confirm(False)
-        self.assertEqual(len(self.calls), 2)
-        choices(6)
-        app.choose("Close space…")
-        app.settle_confirm(True)
-        end_jobs()
-        self.assertEqual(self.calls[2:], [BACK, ("workspace.close", {"workspace_id": "w3"})])
-
-    def test_on_the_rail_the_right_click_has_the_moves_alone_in_words_that_fit(self):
-        app = self.folded()
-        app.handle(Mouse("press", 4, 10, button=2))
-        app.draw()
-        self.assertEqual(app.menu[0].choices, ["Up", "Down"])
+            app.handle(Mouse("press", 4, y, button=2))
+            app.draw()
+            return app.menu and app.menu[0].choices
+        self.assertIsNone(choices(4))                               # home's
+        self.assertEqual((choices(7), choices(13), choices(10)), (["Down"], ["Up"], ["Up", "Down"]))
         self.assertIn("│ Down  │", self.rows(app))
         app.choose("Up")
         end_jobs()
         self.assertEqual(self.calls, [BACK, ("workspace.move", {"workspace_id": "w3", "insert_index": 1})])
-        app.open_menu(("space", "w9"), Mouse("press", 4, 10, button=2))
-        app.menu = None
+        choices(7)
+        app.choose("Down")
+        end_jobs()                                                  # before the one after tidepool, as herdr counts
+        self.assertEqual(self.calls[2:], [BACK, ("workspace.move", {"workspace_id": "w2", "insert_index": 3})])
+        choices(7)
+        app.handle(Mouse("press", 4, 20))                           # beside the menu: it goes, nothing asked
+        self.assertEqual((app.menu, len(self.calls)), (None, 4))
         app.spaces = app.spaces[:2]
-        app.open_menu(("space", "w2"), Mouse("press", 4, 7, button=2))
-        self.assertIsNone(app.menu)                                 # nowhere to go
+        self.assertIsNone(choices(7))                               # nowhere to go
 
     def test_a_space_keeps_its_color_and_a_new_one_takes_the_fewest_used(self):
         own, first, second, *_ = MARKS
         self.assertEqual(spaces_view.colored(["home", "a", "b"], {}), {"home": own, "a": first, "b": second})
         self.assertEqual(spaces_view.colored(["b", "c", "home"], {"b": second, "gone": first}),
                          {"b": second, "c": first, "home": own})
-        self.bar()                                                  # the front tab's bar keeps them for the others
+        self.rail()                                                 # the front tab's bar keeps them for the others
         self.assertEqual(column.kept(self.state)["marks"]["lumen-api"], first)
 
     def test_herdrs_word_of_a_change_asks_for_a_look_and_a_tab_come_to_the_front_at_once(self):
-        app = self.bar()
+        app = self.rail()
         app.stale, app.front = False, False
         app.looked = self.now
         app.told(b"not json\n")
@@ -240,14 +195,14 @@ class View(unittest.TestCase):
         self.assertEqual((app.front, app.due()), (True, self.now + spaces_view.GAP[0]))
 
     def test_a_machine_saved_meanwhile_brings_herdrs_own_bar_back(self):
-        app, started = self.bar(), []
+        app, started = self.rail(), []
         set_attrs(self, spaces_view.subprocess, Popen=lambda argv, **_: started.append(argv[1:]))
         for told, settles in (("[]", 0), ('[{"label": "vps-edge"}]', 1)):
             app.herdr.text.return_value = told
             self.now = app.machines_at
             app.look_machines()
             self.settle(app)
-            self.assertEqual(started, [["-B", spaces_view.SETTLER, "settle"]] * settles)
+            self.assertEqual(started, [["-B", spaces_view.FOLDER, "settle"]] * settles)
         self.assertTrue(os.path.isfile(os.path.join(SRC, "fold_spaces.py")))
 
 
@@ -260,7 +215,7 @@ def split(direction, ratio, first, second):
 
 
 def tab(n, left=0.32, right=0.5):
-    """The left bar and the agent, the right column beside both; panes wN:p0…3."""
+    """The left rail and the agent, the right column beside both; panes wN:p0…3."""
     return split("right", right, split("right", left, pane(f"w{n}:p0", "spaces"), pane(f"w{n}:p1", "claude")),
                  split("down", 0.5, pane(f"w{n}:p2", "sidebar"), pane(f"w{n}:p3", "terminal")))
 
@@ -279,35 +234,19 @@ class Cells(unittest.TestCase):
     def cells(self):
         return [leftbar.read(f"w{n}:p0").cells for n in (1, 2)]
 
-    def test_it_is_as_wide_as_kept_never_over_half_of_the_agents_side(self):
-        for held, total, cells in (({"open": None, "rail": False}, 100, 32), ({"open": 41, "rail": False}, 100, 41),
-                                   ({"open": 80, "rail": False}, 100, 50), ({"open": None, "rail": False}, 30, 22),
-                                   ({"open": 41, "rail": True}, 100, 11), ({"open": 41, "rail": True}, 160, 17)):
-            self.assertEqual(leftbar.wanted(held, total), cells)
+    def test_it_is_a_mark_wide_or_the_least_herdr_gives_a_mark_on_its_middle(self):
+        for total, cells in ((30, 11), (100, 11), (160, 17)):
+            self.assertEqual(leftbar.wanted(total), cells)
 
-    def test_folded_and_opened_it_is_the_same_in_every_tab_the_right_column_untouched(self):
-        self.assertEqual(self.cells(), [32, 32])
-        leftbar.fold(self.state, True, "w2:p0")
-        self.assertEqual(self.cells(), [11, 11])
-        sets = [params for method, params in self.fake.calls if method == "layout.set_split_ratio"]
-        self.assertEqual([(one["tab_id"], one["path"]) for one in sets], [("w2:t1", [False]), ("w1:t1", [False])])
-        leftbar.fold(self.state, False)
-        self.assertEqual(self.cells(), [32, 32])
-
-    def test_a_drag_is_kept_for_every_tab_and_past_the_least_it_folds(self):
-        seen = leftbar.settle(self.state, "w1:p0", None)
-        for ratio, cells, held in ((0.4, [40, 40], {"open": 40, "rail": False}),
-                                   (0.15, [11, 11], {"open": 40, "rail": True}),
-                                   (0.3, [30, 30], {"open": 30, "rail": False})):
-            self.fake.tabs["w1:t1"][0]["first"]["ratio"] = ratio
-            seen = leftbar.settle(self.state, "w1:p0", seen)
-            self.assertEqual((self.cells(), leftbar.kept(self.state)), (cells, held))
-
-    def test_a_window_or_a_right_column_changed_sets_it_back_as_kept(self):
-        seen = leftbar.settle(self.state, "w1:p0", None)
+    def test_its_own_tabs_is_set_back_after_a_drag_or_a_resize_the_right_column_untouched(self):
+        leftbar.settle("w1:p0")
+        self.assertEqual(self.cells(), [11, 32])
         self.fake.width = 300
-        self.assertEqual(leftbar.settle(self.state, "w1:p0", seen).cells, 32)
-        self.assertIsNone(leftbar.kept(self.state)["open"])
+        leftbar.settle("w1:p0")
+        self.assertEqual(self.cells(), [leftbar.wanted(150), 48])
+        leftbar.settle("w1:p0")                                     # as it is to be: herdr is not asked again
+        self.assertEqual([params["path"] for method, params in self.fake.calls if method == "layout.set_split_ratio"],
+                         [[False]] * 2)
 
     def test_beside_the_right_column_alone_it_is_left_as_it_is(self):
         root = split("right", 0.5, pane("w1:p0", "spaces"),
@@ -315,7 +254,7 @@ class Cells(unittest.TestCase):
         self.fake.tabs["w1:t1"][0] = root
         self.assertIsNone(leftbar.read("w1:p0"))                    # the agent closed: that split is the column's
 
-    def test_it_is_on_where_herdrs_own_bar_is_put_away(self):
+    def test_it_is_on_while_herdrs_own_bar_is_put_away(self):
         self.assertFalse(leftbar.on())
         os.makedirs(os.path.join(self.tmp, ".config", "herdr"))
         with open(os.path.join(self.tmp, ".config", "herdr", "config.toml"), "w", encoding="utf-8") as f:

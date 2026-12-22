@@ -602,6 +602,50 @@ class NewTab(unittest.TestCase):
         self.assertEqual(self.columns, [])
 
 
+class Shown(unittest.TestCase):
+    """The left rail, herdr's own bar folded: in the tab in front at the fold, in the others once they are shown."""
+
+    def setUp(self):
+        self.known, self.brought, self.calls = {"w1:t1": {"sidebar"}}, [], []
+        self.listed = [{"pane_id": "w1:p1", "tab_id": "w1:t1", "focused": True}]
+        set_attrs(self, panes, bring=lambda call, tab, kinds, state_dir: self.brought.append((tab, kinds)))
+        set_attrs(self, panes.leftbar, on=lambda: True, command=lambda: "rail.sh")
+        set_attrs(self, panes.panels, load=lambda state_dir: self.known,
+                  forget=lambda state_dir, kind: self.calls.append(f"forget {kind}"))
+
+    def herdr(self, *args):
+        self.calls.append(" ".join(args))
+        return {"panes": self.listed} if args[:2] == ("pane", "list") else {
+            "process_info": {"foreground_processes": [{"name": "zsh"}]}}
+
+    def test_a_tab_come_to_the_front_gets_it_once(self):
+        panes.shown(self.herdr, "/state")
+        self.known["w1:t1"].add("spaces")                       # there, or closed by hand since
+        panes.shown(self.herdr, "/state")
+        self.assertEqual(self.brought, [("w1:t1", {"spaces"})])
+
+    def test_a_tab_not_noted_yet_is_left_to_what_lays_it_out_but_not_at_the_fold(self):
+        self.known = {}
+        panes.shown(self.herdr, "/state")
+        self.assertEqual(self.brought, [])
+        panes.left_bars(self.herdr, "/state")
+        self.assertEqual(self.brought, [("w1:t1", {"spaces"})])
+
+    def test_with_herdrs_own_bar_open_each_is_closed_and_comes_again_with_the_next_fold(self):
+        panes.leftbar.on = lambda: False
+        panes.shown(self.herdr, "/state")
+        self.assertEqual((self.calls, self.brought), ([], []))
+        self.listed += [{"pane_id": f"w{n}:p9", "tab_id": f"w{n}:t1", "label": "spaces"} for n in (1, 2)]
+        panes.left_bars(self.herdr, "/state")
+        self.assertEqual(self.calls, ["pane list", "forget spaces", "pane close w1:p9", "pane close w2:p9"])
+
+    def test_at_herdrs_start_its_program_runs_again_in_the_empty_shell(self):
+        self.known["w1:t1"].add("spaces")
+        self.listed.append({"pane_id": "w1:p9", "tab_id": "w1:t1", "label": "spaces"})
+        panes.left_bars(self.herdr, "/state")
+        self.assertEqual([call for call in self.calls if "run" in call], ["pane run w1:p9 rail.sh"])
+
+
 class Steady(unittest.TestCase):
     """At herdr's start a pane is decided about only once it stays the same: herdr is still resuming chats."""
 

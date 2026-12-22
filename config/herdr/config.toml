@@ -50,8 +50,8 @@ previous_agent = ["prefix+shift+up", "ctrl+alt+shift+up"]
 next_agent = ["prefix+shift+down", "ctrl+alt+shift+down"]
 toggle_sidebar = "prefix+alt+b"
 
-# The left bar (Spaces and Sessions) folded to first letters, or opened again (Ghostty: Cmd+B → Ctrl+B, b); with a
-# machine saved, herdr's own bar. herdr's own fold (toggle_sidebar, above) works in a machine's space too
+# Spaces and Sessions folded to a rail of first letters, or opened again (Ghostty: Cmd+B → Ctrl+B, b). herdr's own
+# fold (toggle_sidebar, above) shows numbers alone; it is the one that works in a machine's space too: Ctrl+B, Option+B
 [[keys.command]]
 key = "prefix+b"
 type = "shell"

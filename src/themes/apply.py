@@ -279,7 +279,7 @@ def sidebar_colors(theme):
             "done": h["teal"], "conflict": h["peach"], "account": h["blue"],
             "ignored": h["overlay0"], "selection": h["active_row_bg"], "hover": h["surface0"], "input": h["surface0"],
             "badge": h["surface0"], "badge_text": h["text"], "button": h["accent"], "button_text": h["sidebar_bg"],
-            "panel": h["panel_bg"]}
+            "panel": h["panel_bg"], "bar": h["sidebar_bg"]}
 
 
 def beside(path):

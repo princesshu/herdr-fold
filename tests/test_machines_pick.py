@@ -386,7 +386,7 @@ class Step8(unittest.TestCase):
             self.assertEqual(f.read(), old)
 
     def test_a_machine_connected_in_herdr_has_its_own_bar_settled(self):
-        # the TUI's left bar cannot show a machine's spaces: herdr's bar comes back (fold_spaces.py settle)
+        # the TUI's left rail cannot show a machine's spaces: herdr's own bar in its place (fold_spaces.py settle)
         with open(os.path.join(self.home, ".config", "herdr-fold", "fold_spaces.py"), "w") as f:
             f.write("import os, sys\nwith open(os.path.expanduser('~/herdr-calls'), 'a') as log:\n"
                     "    log.write(f'fold_spaces {sys.argv[1]}\\n')\n")

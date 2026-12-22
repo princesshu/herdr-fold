@@ -1,4 +1,4 @@
-"""Tests for fold_spaces.py (Cmd+B): herdr's own bar put away for the left one, or folded and opened again, in herdr's
+"""Tests for fold_spaces.py (Cmd+B): herdr's own bar put away for the left rail, or narrow, and opened again, in herdr's
 config.toml, the file as it was after it; which it is by the machines saved; what cannot fold said and left alone; herdr
 is a recorder. (An install and a theme set meanwhile: test_install.py, test_uninstall.py, test_themes.py.)"""
 import contextlib
@@ -78,10 +78,10 @@ class Key(unittest.TestCase):
         for folder in (os.path.dirname(self.path), self.views):
             os.makedirs(folder)
         self.write(PACKAGE)
-        self.calls, self.saved, self.bars = [], [], []
+        self.calls, self.saved, self.rails = [], [], []
         set_attrs(self, fold_spaces, herdr=lambda *args, check=True: self.calls.append(args) or {},
                   machines=lambda: self.saved, PLUGIN_STATE=os.path.join(home.name, "state"))
-        set_attrs(self, fold_spaces.panes, left_bars=lambda call, state_dir: self.bars.append(leftbar.on()))
+        set_attrs(self, fold_spaces.panes, left_bars=lambda call, state_dir: self.rails.append(leftbar.on()))
 
     def write(self, text):
         with open(self.path, "w", encoding="utf-8") as f:
@@ -91,27 +91,21 @@ class Key(unittest.TestCase):
         with open(self.path, encoding="utf-8") as f:
             return f.read()
 
-    def test_the_key_folds_then_opens_and_herdr_reads_it_each_time(self):
+    def test_the_key_folds_it_to_the_left_rail_then_opens_it_and_herdr_reads_it_each_time(self):
         self.assertEqual(fold_spaces.main([]), 0)
-        self.assertTrue(fold_spaces.state(self.read()) == "fold")
+        self.assertEqual(self.read(), fold_spaces.put(PACKAGE, "away"))
         fold_spaces.main([])
         self.assertEqual(self.read(), PACKAGE)
-        self.assertEqual(self.calls, [("server", "reload-config")] * 2)
+        self.assertEqual((self.calls, self.rails), ([("server", "reload-config")] * 2, [True, False]))
 
-    def test_with_herdrs_bar_put_away_the_key_folds_the_left_bar_the_front_tabs_first(self):
-        self.write(fold_spaces.put(PACKAGE, "away"))
-        set_env(self, HERDR_ACTIVE_TAB_ID="w1:t2")
-        folded = []
-        set_attrs(self, leftbar, fold=lambda state_dir, rail, first: folded.append((rail, first)))
-        listed = {"panes": [{"pane_id": f"w1:p{n}", "tab_id": f"w1:t{n}", "label": "spaces"} for n in (1, 2)]}
-        set_attrs(self, fold_spaces, herdr=lambda *args, check=True: listed)
+    def test_with_a_machine_saved_the_key_folds_herdrs_own_bar_which_alone_shows_its_spaces(self):
+        self.saved = [{"label": "vps-edge"}]
         fold_spaces.main([])
-        leftbar.keep(fold_spaces.PLUGIN_STATE, rail=True)
+        self.assertEqual((fold_spaces.state(self.read()), self.rails), ("fold", [False]))
         fold_spaces.main([])
-        self.assertEqual(folded, [(True, "w1:p2"), (False, "w1:p2")])
-        self.assertEqual(self.read(), fold_spaces.put(PACKAGE, "away"))         # herdr's own stays as it is
+        self.assertEqual(self.read(), PACKAGE)
 
-    def test_its_lists_key_goes_to_the_left_bar_while_herdrs_is_put_away(self):
+    def test_its_lists_key_goes_to_the_left_rail_while_herdrs_bar_is_put_away(self):
         for theirs, chord in ((PACKAGE, "prefix+w"), ('[keys]\nworkspace_picker = "prefix+e"\n', "prefix+e"),
                               ('[keys]\nworkspace_picker = ""\n', None),
                               ('[[keys.command]]\nkey = "prefix+w"\ncommand = "mine"\n', None)):
@@ -122,7 +116,7 @@ class Key(unittest.TestCase):
                 self.assertEqual(fold_spaces.opened(away), theirs)
                 self.assertNotIn("fold_spaces.py list", fold_spaces.put(theirs, "fold"))
 
-    def test_that_key_focuses_the_left_bar_of_the_tab_in_front_brought_back_where_it_was_closed(self):
+    def test_that_key_focuses_the_left_rail_of_the_tab_in_front_brought_back_where_it_was_closed(self):
         listed, focused = [], []
         set_env(self, HERDR_ACTIVE_TAB_ID="w1:t1")
         set_attrs(self, fold_spaces, herdr=lambda *args, check=True: {"panes": listed})
@@ -133,22 +127,20 @@ class Key(unittest.TestCase):
         fold_spaces.main(["list"])
         self.assertEqual((focused, len(listed)), ([("pane.focus", "w1:p9")] * 2, 1))
 
-    def test_a_machine_saved_brings_herdrs_bar_back_and_the_last_one_gone_puts_it_away(self):
-        fold_spaces.main(["settle"])
-        self.assertEqual((fold_spaces.state(self.read()), self.bars), ("away", [True]))
-        fold_spaces.main(["settle"])                                            # so already: herdr is not asked again
-        self.assertEqual((self.calls, self.bars), ([("server", "reload-config")], [True]))
-        self.saved = [{"label": "vps-edge"}]
-        fold_spaces.main(["settle"])
-        self.assertEqual((self.read(), self.bars), (PACKAGE, [True, False]))
+    def test_a_folded_bar_is_herdrs_own_once_a_machine_is_saved_and_the_rail_again_once_the_last_is_gone(self):
+        fold_spaces.main(["settle"])                                            # open: it stays so
+        self.assertEqual((self.read(), self.calls), (PACKAGE, []))
         fold_spaces.main([])
-        fold_spaces.main(["settle"])                                            # folded by the key: it stays folded
-        self.assertEqual((fold_spaces.state(self.read()), self.bars), ("fold", [True, False]))
+        for self.saved, how in (([{"label": "vps-edge"}], "fold"), ([], "away")):
+            fold_spaces.main(["settle"])
+            fold_spaces.main(["settle"])                                        # so already: herdr is not asked again
+            self.assertEqual(fold_spaces.state(self.read()), how)
+        self.assertEqual((self.calls, self.rails), ([("server", "reload-config")] * 3, [True, False, True]))
 
-    def test_the_uninstaller_brings_herdrs_bar_back_and_the_left_bars_close(self):
+    def test_the_uninstaller_opens_herdrs_bar_and_the_left_rails_close(self):
         self.write(fold_spaces.put(PACKAGE, "away"))
         fold_spaces.main(["off"])
-        self.assertEqual((self.read(), self.bars, self.calls), (PACKAGE, [False], [("server", "reload-config")]))
+        self.assertEqual((self.read(), self.rails, self.calls), (PACKAGE, [False], [("server", "reload-config")]))
 
     def test_under_herdrs_own_fold_it_says_what_opens_the_bar_and_changes_nothing(self):
         with open(os.path.join(self.views, "local-1.json"), "w", encoding="utf-8") as f:
@@ -171,11 +163,14 @@ class Key(unittest.TestCase):
         self.assertEqual(ran("open"), (1, ""))                                  # open already
         self.assertEqual([ran("away"), ran("fold"), ran("open")], [(0, "open"), (0, "away"), (0, "fold")])
         self.assertEqual((self.read(), self.calls), (PACKAGE, []))
-        for was in ((), ("fold",)):                                             # an install's: by the machines saved
-            for self.saved, now in (([{"label": "vps-edge"}], was[0] if was else None), ([], "away")):
-                ran("settle", *was)
+        for was in ("fold", "away"):                            # then an install's settle: by the machines saved
+            for self.saved, now in (([{"label": "vps-edge"}], "fold"), ([], "away")):
+                ran(was)
+                ran("settle")
                 self.assertEqual(fold_spaces.state(self.read()), now)
-            ran("open")
+                ran("open")
+        ran("settle")
+        self.assertEqual((self.read(), self.rails), (PACKAGE, []))                      # open, it stays open
 
     def test_the_package_binds_it_and_herdrs_own_fold_keeps_a_key(self):
         self.assertIn('key = "prefix+b"\ntype = "shell"\n'

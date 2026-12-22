@@ -21,7 +21,13 @@ on = "tab.created"
 platforms = ["macos", "linux"]
 command = ["/usr/bin/python3", "panes.py", "--new-tab"]
 
-# The same on Windows with Python (prepare-windows.ps1 fills in the full path of the machine's Python)
+# A tab come to the front while herdr's own bar is folded to the left rail (Cmd+B): the rail in it, where it has none
+[[events]]
+on = "tab.focused"
+platforms = ["macos", "linux"]
+command = ["/usr/bin/python3", "panes.py", "--shown"]
+
+# The new tab on Windows with Python (prepare-windows.ps1 fills in the full path of the machine's Python)
 [[events]]
 on = "tab.created"
 platforms = ["windows"]

@@ -1,6 +1,6 @@
-"""The plugin's panes in every tab with a right column (the sidebar above a terminal; on the dock's rail the terminal
-under the agent): --restore brings back panes closed by hand, --closed tips once, --new-tab lays out a new tab, --moved
-takes a moved agent's column along. Usage: python3 panes.py --restore | --closed | --new-tab | --moved | --startup"""
+"""The plugin's panes in a tab: the right column (the sidebar above a terminal; on the dock's rail that is under the
+agent) and the left rail. Usage: python3 panes.py --restore (panes closed by hand) | --closed (tips once) | --new-tab
+(laid out) | --shown (gets the rail) | --moved (an agent's column follows it) | --startup (herdr's)"""
 import glob
 import json
 import os
@@ -121,16 +121,15 @@ def resume(state_dir, pane, id):
     change(state_dir, lambda kept: {**kept, "resumed": {**reopened(kept), pane: id}})
 
 
-def build(call, pane, cwd, state_dir, sidebar_run=None, scope="", left=None):
+def build(call, pane, cwd, state_dir, sidebar_run=None, scope="", left=True):
     """The right column right of PANE, as wide as in the other tabs: the sidebar (SIDEBAR_RUN: its command) above a
-    terminal (on the dock's rail that is under PANE), and the left bar left of it (LEFT; None: where this computer has
-    it), noted as the tab's (panels.py: SCOPE, a machine's name, or this one); the sidebar's pane id."""
-    run, kinds = sidebar_run or sidebar_command(), set(panels.KINDS)
-    left = not scope and leftbar.on() if left is None else left
+    terminal (on the dock's rail that is under PANE), and with LEFT the left rail where this computer has it, noted as
+    the tab's (panels.py: SCOPE, a machine's name, or this one); the sidebar's pane id."""
+    run = sidebar_run or sidebar_command()
 
     def beside():
-        if left and panels.put_left(call, pane, cwd, state_dir):
-            kinds.add(column.LEFT)
+        if left and not scope:
+            panels.show_left(call, pane, cwd, state_dir)
 
     if column.railed(state_dir) and not scope:                  # the sidebar then sets the rail's width to the cell
         side = panels.show_rail(call, pane, cwd, run, column.SPLIT[1], low(state_dir), beside)
@@ -139,22 +138,8 @@ def build(call, pane, cwd, state_dir, sidebar_run=None, scope="", left=None):
         beside()
     tab = (call("pane", "get", side).get("pane") or {}).get("tab_id")
     if tab:
-        panels.note(state_dir, {tab: kinds}, scope)
+        panels.note(state_dir, {tab: panels.KINDS}, scope)
     return side
-
-
-def bring_left(call, agent, cwd, state_dir):
-    """panels.put_left() in a tab laid out already: a terminal under AGENT (the dock's rail) goes aside for it and back,
-    its program running on, so the bar has all of the tab's rows."""
-    found = column.layout(agent) or {}
-    root, path = found.get("root") or {}, column.find(found.get("root") or {}, "terminal")
-    above = column.at(root, path[:-1] + [False]) if path and path[-1] else {}
-    if above.get("pane_id") != agent:
-        return panels.put_left(call, agent, cwd, state_dir)
-    done = []
-    carry(call, column.at(root, path)["pane_id"], found["tab_id"], agent, rows(root, path),
-          lambda: done.append(panels.put_left(call, agent, cwd, state_dir)))
-    return done[0]
 
 
 def bring(call, tab, kinds, state_dir, sidebar_run=None, scope=""):
@@ -170,7 +155,7 @@ def bring(call, tab, kinds, state_dir, sidebar_run=None, scope=""):
     brought = set()
     if not side and not term and wanted & set(panels.KINDS) and others:
         side = build(call, others[0], cwd, state_dir, run, scope, left=column.LEFT in wanted)
-        wanted, brought = wanted - {column.LEFT}, brought | set(panels.KINDS)       # noted by it, if it came
+        wanted, brought = wanted - {column.LEFT}, brought | set(panels.KINDS)
     if "sidebar" in wanted and not side and term:
         side = rail_beside(call, others[0], cwd, run) if rail and not held(term) else panels.show_sidebar(
             call, term, cwd, run)
@@ -178,7 +163,7 @@ def bring(call, tab, kinds, state_dir, sidebar_run=None, scope=""):
     if "terminal" in wanted and side and "terminal" not in brought and not term:
         panels.show_terminal(call, others[0] if rail else side, cwd, low(state_dir) if rail else 0.5)
         brought.add("terminal")
-    if column.LEFT in wanted and others and bring_left(call, others[0], cwd, state_dir):
+    if column.LEFT in wanted and others and panels.show_left(call, others[0], cwd, state_dir):
         brought.add(column.LEFT)
     panels.note(state_dir, {tab: brought}, scope)
     return brought
@@ -210,29 +195,13 @@ def place_terminal(call, pane, rail, share=None):
     path = column.find(root, "terminal")
     if tab is None or not path or path[:len(tab.outer) + 1] == tab.outer + [not rail]:
         return False                                # none, or where it goes already: the agent's side, or the column
-    tall = share if share is not None else rows(root, path)
+    tall = share if share is not None else panels.rows(root, path)
     beside = column.agent(column.at(root, tab.outer + [False])) if rail else column.at(
         root, column.find(root, column.SIDEBAR)).get("pane_id")
-    if not beside:                                  # the agent closed, the left bar alone beside the column
+    if not beside:                                  # the agent closed, the left rail alone beside the column
         return False
-    carry(call, column.at(root, path).get("pane_id"), tab.tab, beside, tall)
+    panels.carry(call, column.at(root, path).get("pane_id"), tab.tab, beside, tall)
     return True
-
-
-def carry(call, terminal, tab, above, tall, between=lambda: None):
-    """TERMINAL set under the pane ABOVE in TAB, TALL of their rows, through a new tab, BETWEEN done while it is there:
-    herdr moves no pane inside its own tab; its program runs on."""
-    terminal = moved_id(call("pane", "move", terminal, "--new-tab", "--no-focus"), terminal)
-    try:
-        between()
-    finally:
-        call("pane", "move", terminal, "--tab", tab, "--target-pane", above, "--split", "down",
-             "--ratio", f"{1 - tall:.4g}", "--no-focus")
-
-
-def moved_id(answer, pane):
-    """PANE's id after herdr's `pane move` ANSWER: a pane moved into another workspace gets a new one."""
-    return ((answer.get("move_result") or {}).get("pane") or {}).get("pane_id") or pane
 
 
 def same_folder(one, other):
@@ -270,18 +239,18 @@ def moved(call, event, state_dir):
 def follow(call, agent, tab, side, term, state_dir, bar=False):
     """SIDE and TERM (herdr's panes left in the tab AGENT came from, either None) beside AGENT in TAB, as build() lays
     a column out: the terminal at its rows there (on the dock's rail under AGENT; alone, in the column itself), and a
-    new left bar where the tab it left had one (BAR). The kinds there now."""
+    left rail of its own where the tab it left had one (BAR). The kinds there now."""
     rail = column.railed(state_dir)
     left = ((column.layout(side["pane_id"]) or {}).get("root") or {}) if side and term and not rail else {}
     path = column.find(left, "terminal") if left else None          # its rows there, read before anything moves
-    tall = rows(left, path) if path else 0.5
+    tall = panels.rows(left, path) if path else 0.5
     share = column.SPLIT[1] if rail else column.split_share(state_dir, agent)
     beside = agent
     if side:
-        beside = moved_id(call("pane", "move", side["pane_id"], "--tab", tab, "--target-pane", agent, "--split",
+        beside = panels.moved_id(call("pane", "move", side["pane_id"], "--tab", tab, "--target-pane", agent, "--split",
                                "right", "--ratio", f"{share:.4g}", "--no-focus"), side["pane_id"])
     # inside the agent's side of the tab: after the column right of it, before a terminal goes under it
-    early, place = side or rail, lambda: bar and panels.put_left(call, agent, (side or term).get("cwd"), state_dir)
+    early, place = side or rail, lambda: bar and panels.show_left(call, agent, (side or term).get("cwd"), state_dir)
     bar = place() if early else bar
     if term:
         target, split, ratio = ((agent, "down", 1 - low(state_dir)) if rail else (beside, "down", 1 - tall) if side
@@ -300,15 +269,7 @@ def terminal(pane):
     path = column.find(root, "terminal")
     if tab is None or not path:
         return None
-    return round(rows(root, path), 4), path[:len(tab.outer) + 1] == tab.outer + [False]
-
-
-def rows(root, path):
-    """The share of the rows the pane at PATH (not the top) has in its split, in a tab's layout ROOT: half where that
-    split is not one above the other."""
-    parent = column.at(root, path[:-1])
-    ratio = float(parent.get("ratio", 0.5)) if parent.get("direction") == "down" else 0.5
-    return 1 - ratio if path[-1] else ratio
+    return round(panels.rows(root, path), 4), path[:len(tab.outer) + 1] == tab.outer + [False]
 
 
 def size_terminal(pane, share):
@@ -418,7 +379,7 @@ def picking(call, workspace):
 def new_tab(call, event, state_dir, wait=time.sleep):
     """herdr's tab.created (EVENT): a new tab still one unnamed pane running only a shell after NEW_TAB s (no builder's
     or preview tab; its shell waited for while it has not started) gets the right column, but for the "new" button's
-    workspace while Spaces' picker is open in it; any other the left bar alone. The sidebar's pane id, or None."""
+    workspace while Spaces' picker is open in it; any other the left rail alone. The sidebar's pane id, or None."""
     tab = ((event.get("data") or {}).get("tab") or {}).get("tab_id")
     if not tab:
         return None
@@ -426,17 +387,26 @@ def new_tab(call, event, state_dir, wait=time.sleep):
     wait(NEW_TAB)
     for _ in range(NEW_SHELL[1] + 1):
         found = [p for p in call("pane", "list", "--workspace", workspace).get("panes") or [] if p.get("tab_id") == tab]
-        if len(found) != 1 or found[0].get("label"):
-            if found and not picking(call, workspace) and leftbar.on():      # someone's own tab: the left bar alone
-                bring(call, tab, {column.LEFT} - panels.had(state_dir, tab), state_dir)
-            return None
-        state = state_of(call, found[0])
+        state = "someone's" if len(found) != 1 or found[0].get("label") else state_of(call, found[0])
         if state is not None:
             break
         wait(NEW_SHELL[0])
-    if state != "shell" or picking(call, workspace):
+    if not found or state is None or picking(call, workspace):
         return None
-    return build(call, found[0]["pane_id"], found[0].get("cwd") or os.path.expanduser("~"), state_dir)
+    if state == "shell":
+        return build(call, found[0]["pane_id"], found[0].get("cwd") or os.path.expanduser("~"), state_dir)
+    bring(call, tab, {column.LEFT} - panels.had(state_dir, tab), state_dir)
+    return None
+
+
+def shown(call, state_dir, focused=True):
+    """The left rail in the tab in front, where that never had one, while herdr's own bar is folded to it: at the fold,
+    and at herdr's tab.focused (FOCUSED): not then in a tab not noted yet, which new_tab() or moved() lays out."""
+    front = next((pane for pane in call("pane", "list").get("panes") or [] if pane.get("focused")), None) \
+        if leftbar.on() else None
+    known = panels.load(state_dir)
+    if front and column.LEFT not in known.get(front["tab_id"], ()) and (front["tab_id"] in known or not focused):
+        bring(call, front["tab_id"], {column.LEFT}, state_dir)
 
 
 def when_steady(call, starting, look, act):
@@ -500,14 +470,13 @@ def retire(call, workspaces, state_dir, local, say):
 
 
 def left_bars(call, state_dir, wait=time.sleep):
-    """Every tab's left bar where this computer has it: run in its pane's empty shell (herdr's start; no chat ever
-    resumes there, so at once), put in where a tab never had one; where herdr's own bar is back (a machine saved),
-    each closed."""
+    """The left rails while herdr's own bar is folded to them: one's program run again in its pane's empty shell
+    (herdr's start; no chat ever resumes there, so at once), the tab in front given its own; else each closed."""
     found = asked(call, "pane", "list").get("panes") or []
     mine = [pane for pane in found if pane.get("label") == column.LEFT]
     if not leftbar.on():
         if mine:
-            panels.forget(state_dir, column.LEFT)               # not closed by hand: it comes again with the bar
+            panels.forget(state_dir, column.LEFT)               # not closed by hand: it comes again with the next fold
         for pane in mine:
             asked(call, "pane", "close", pane["pane_id"])
         return
@@ -519,10 +488,7 @@ def left_bars(call, state_dir, wait=time.sleep):
             wait(NEW_SHELL[0])
         if state == "shell":
             asked(call, "pane", "run", pane["pane_id"], leftbar.command())
-    names = {w["workspace_id"]: w.get("label") for w in asked(call, "workspace", "list").get("workspaces") or []}
-    for tab, kinds in panels.present(found).items():
-        if column.LEFT not in kinds | panels.had(state_dir, tab) and names.get(tab.split(":")[0]) != PLACEHOLDER:
-            bring(call, tab, {column.LEFT}, state_dir)
+    shown(call, state_dir, focused=False)
 
 
 def restore_all(call, state_dir, sidebar_run=None, scope="", starting=False, say=lambda *told: None):
@@ -602,7 +568,7 @@ def restore_all(call, state_dir, sidebar_run=None, scope="", starting=False, say
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] not in (["--restore"], ["--closed"], ["--new-tab"], ["--moved"], ["--startup"]):
+    if sys.argv[1:] not in (["--restore"], ["--closed"], ["--new-tab"], ["--shown"], ["--moved"], ["--startup"]):
         print(__doc__.strip(), file=sys.stderr)
         sys.exit(2)
     try:
@@ -610,6 +576,8 @@ if __name__ == "__main__":
             tell(Herdr().call, state_folder(), os.environ.get("HERDR_WORKSPACE_ID"))
         elif sys.argv[1] == "--new-tab":                    # herdr's tab.created, the event in the environment
             new_tab(Herdr().call, json.loads(os.environ.get("HERDR_PLUGIN_EVENT_JSON") or "{}"), state_folder())
+        elif sys.argv[1] == "--shown":                      # herdr's tab.focused
+            shown(Herdr().call, state_folder())
         elif sys.argv[1] == "--moved":                      # herdr's pane.moved, the event in the environment
             moved(Herdr().call, json.loads(os.environ.get("HERDR_PLUGIN_EVENT_JSON") or "{}"), state_folder())
         elif sys.argv[1] == "--startup":                    # herdr's [[startup]], the session restored

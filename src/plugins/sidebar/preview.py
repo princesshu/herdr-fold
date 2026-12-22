@@ -423,12 +423,11 @@ def open_tab(herdr, workspace, root, name, launch, pane_name="issue", lay_out=No
     try:
         if lay_out:
             lay_out(tab)
-        else:                                          # an editor's: no column, the left bar as everywhere
-            panels.put_left(herdr.call, pane, root, plugin_state(), tab)
     finally:
         herdr.call("pane", "run", pane, launch.line)
         end = time.monotonic() + READY                 # no half-drawn tab, no column starting empty, on screen
         while not ready() and time.monotonic() < end:
             time.sleep(0.05)
         herdr.call("tab", "focus", tab)
+        panels.show_left(herdr.call, pane, root, plugin_state())        # with it, not once herdr's word of it came
     return pane, tab

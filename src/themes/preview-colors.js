@@ -218,7 +218,8 @@ const PREVIEW = {
     "badge_text": "#cdd6f4",
     "button": "#cba6f7",
     "button_text": "#181825",
-    "panel": "#1e1e2e"
+    "panel": "#1e1e2e",
+    "bar": "#181825"
    },
    "frame": "#4f5164",
    "loading": [
@@ -259,7 +260,8 @@ const PREVIEW = {
     "badge_text": "#cccccc",
     "button": "#0078d4",
     "button_text": "#181818",
-    "panel": "#181818"
+    "panel": "#181818",
+    "bar": "#181818"
    },
    "frame": "#50555c",
    "loading": [
@@ -300,7 +302,8 @@ const PREVIEW = {
     "badge_text": "#ffffff",
     "button": "#ffc799",
     "button_text": "#101010",
-    "panel": "#1a1a1a"
+    "panel": "#1a1a1a",
+    "bar": "#101010"
    },
    "frame": "#515151",
    "loading": [
@@ -341,7 +344,8 @@ const PREVIEW = {
     "badge_text": "#e6edf3",
     "button": "#58a6ff",
     "button_text": "#0d1117",
-    "panel": "#0d1117"
+    "panel": "#0d1117",
+    "bar": "#0d1117"
    },
    "frame": "#464c54",
    "loading": [
@@ -382,7 +386,8 @@ const PREVIEW = {
     "badge_text": "#c0caf5",
     "button": "#7aa2f7",
     "button_text": "#1a1b26",
-    "panel": "#1a1b26"
+    "panel": "#1a1b26",
+    "bar": "#1a1b26"
    },
    "frame": "#4d557a",
    "loading": [
@@ -423,7 +428,8 @@ const PREVIEW = {
     "badge_text": "#dcd7ba",
     "button": "#7e9cd8",
     "button_text": "#1f1f28",
-    "panel": "#1f1f28"
+    "panel": "#1f1f28",
+    "bar": "#1f1f28"
    },
    "frame": "#595856",
    "loading": [
@@ -464,7 +470,8 @@ const PREVIEW = {
     "badge_text": "#e0def4",
     "button": "#c4a7e7",
     "button_text": "#191724",
-    "panel": "#191724"
+    "panel": "#191724",
+    "bar": "#191724"
    },
    "frame": "#545169",
    "loading": [
@@ -505,7 +512,8 @@ const PREVIEW = {
     "badge_text": "#abb2bf",
     "button": "#61afef",
     "button_text": "#21252b",
-    "panel": "#282c34"
+    "panel": "#282c34",
+    "bar": "#21252b"
    },
    "frame": "#565d69",
    "loading": [
@@ -546,7 +554,8 @@ const PREVIEW = {
     "badge_text": "#f8f8f2",
     "button": "#bd93f9",
     "button_text": "#282a36",
-    "panel": "#282a36"
+    "panel": "#282a36",
+    "bar": "#282a36"
    },
    "frame": "#546088",
    "loading": [
@@ -587,7 +596,8 @@ const PREVIEW = {
     "badge_text": "#ebdbb2",
     "button": "#d79921",
     "button_text": "#282828",
-    "panel": "#282828"
+    "panel": "#282828",
+    "bar": "#282828"
    },
    "frame": "#685f56",
    "loading": [
@@ -628,7 +638,8 @@ const PREVIEW = {
     "badge_text": "#eceff4",
     "button": "#88c0d0",
     "button_text": "#2e3440",
-    "panel": "#2e3440"
+    "panel": "#2e3440",
+    "bar": "#2e3440"
    },
    "frame": "#4c566a",
    "loading": [
@@ -669,7 +680,8 @@ const PREVIEW = {
     "badge_text": "#93a1a1",
     "button": "#268bd2",
     "button_text": "#002b36",
-    "panel": "#002b36"
+    "panel": "#002b36",
+    "bar": "#002b36"
    },
    "frame": "#4b646c",
    "loading": [

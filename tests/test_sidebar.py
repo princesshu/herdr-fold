@@ -161,6 +161,11 @@ class Harness(AppScreen, Repo):
         """SCREEN under the row of buttons: the view shown."""
         return "\n".join(screen.split("\n")[sidebar.stack.TOP:])
 
+    def changes(self, *names):
+        """Changes shown and its list read: NAMES in it, and its field, as Files, shown before it, lists them too."""
+        self.term.type(Key("char", "3"))
+        self.until(lambda s: "Commit message" in s and all(name in self.body(s) for name in names))
+
     def at(self, part, top=sidebar.stack.TOP):
         """The first row from TOP on that shows PART."""
         return next(y for y in range(top, self.app.canvas.height) if part in text(self.app.canvas, y))
@@ -450,8 +455,7 @@ class Running(Harness):
         self.assertNotIn("from the ai", self.screen())
 
     def test_an_untracked_file_previews_as_the_file(self):
-        self.term.type(Key("char", "3"))
-        self.until(lambda s: "new.txt" in self.body(s))
+        self.changes("new.txt")
         rows = self.screen().splitlines()
         y = next(i for i, row in enumerate(rows) if i >= sidebar.stack.TOP and "new.txt" in row)
         self.term.type(Mouse("press", rows[y].index("new.txt"), y, 0))
@@ -484,8 +488,7 @@ class Running(Harness):
         self.until(lambda s: "in src" not in s and "needle" not in s)
 
     def test_the_changes_view_shows_the_changes(self):
-        self.term.type(Key("char", "3"))
-        self.until(lambda s: "Changes" in s and "new.txt" in s and "a.txt" in s)
+        self.changes("new.txt", "a.txt")
         self.until(lambda s: "init" in s)                                   # the graph
 
     def test_a_click_opens_a_text_file_in_the_editor_tab(self):
@@ -509,8 +512,7 @@ class Running(Harness):
 
     def test_a_hanging_ai_does_not_hang_the_view(self):
         with mock.patch.dict(commit_message.TIMEOUTS, {"claude": 1.5, "codex": 1.5}):
-            self.term.type(Key("char", "3"))
-            self.until(lambda s: "a.txt" in self.body(s) and "new.txt" in self.body(s))   # the status read
+            self.changes("a.txt", "new.txt")
             self.term.type(Key("char", "A"))                                 # nothing staged: it all goes in
             self.until(lambda s: "is writing the message" in s)
             self.term.type(Key("char", "1"))
@@ -518,8 +520,7 @@ class Running(Harness):
             self.until(lambda s: "claude failed" in s, timeout=15)          # however busy the machine
 
     def test_a_commit_with_nothing_staged_takes_every_change(self):
-        self.term.type(Key("char", "3"))
-        self.until(lambda s: "a.txt" in self.body(s) and "new.txt" in self.body(s))
+        self.changes("a.txt", "new.txt")
         self.term.type(*keys("feat: all of it"), Key("enter", alt=True))
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline and "feat: all of it" not in subprocess.run(
@@ -583,16 +584,14 @@ class Tips(Harness):
         self.fail(f"no such region:\n{self.screen()}")
 
     def test_an_icons_tip_shows_once_the_mouse_rests_on_it_and_a_key_hides_it(self):
-        self.term.type(Key("char", "3"))
-        self.until(lambda s: "a.txt" in s)
+        self.changes("a.txt")
         self.term.type(Mouse("move", *self.region(lambda target: target == "suggest")))
         self.until(lambda s: " Write message " in s, timeout=3)
         self.term.type(Key("char", "x", ctrl=True))
         self.until(lambda s: "Write message" not in s)
 
     def test_a_files_icons_tell_what_they_do(self):
-        self.term.type(Key("char", "3"))
-        self.until(lambda s: "a.txt" in s)
+        self.changes("a.txt")
         self.term.type(Mouse("move", *self.changed_row("a.txt")))
         self.term.type(Mouse("move", *self.region(lambda target: isinstance(target, tuple) and target[0] == "stage")))
         self.until(lambda s: " Stage " in s, timeout=3)
@@ -652,9 +651,8 @@ class Message(Harness):
         self.start()
 
     def typed(self, text):
-        """TEXT typed as the message, once Changes shows: where its first line starts in the field."""
-        self.term.type(Key("char", "3"))
-        self.until(lambda s: "a.txt" in self.body(s))
+        """TEXT typed as the message in Changes: where its first line starts in the field."""
+        self.changes("a.txt")
         self.term.type(*keys(text))
         first, last = text.split("\n")[0], text.split("\n")[-1]
         self.until(lambda s: first in s and last in s)

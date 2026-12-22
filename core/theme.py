@@ -1,6 +1,6 @@
 """herdr-fold's one palette, every TUI surface's (sidebar, popups, preview, Claude's status line): the terminal's 16
 colors, following its theme, unless colors.json (the theme setter's, in STATE) gives a role its own (muted_row: faint
-on a lit row; panel: the menus'; account: the start-up rule's blue); a role that is #rrggbb is that color."""
+on a lit row; panel: the menus'; bar: the left rail's; account: the start-up rule's blue); #rrggbb is that color."""
 import json
 import os
 import re
@@ -10,7 +10,8 @@ import re
 PALETTE_FG = {"text": "39", "subtext": "39", "muted": "90", "muted_row": "90", "guide": "90", "archived": "90",
               "accent": "35", "added": "32", "modified": "33", "deleted": "31", "done": "36", "conflict": "91",
               "ignored": "90", "account": "34", "badge_text": "39", "button_text": "30"}
-PALETTE_BG = {"selection": "100", "hover": "100", "badge": "49", "button": "45", "input": "100", "panel": "49"}
+PALETTE_BG = {"selection": "100", "hover": "100", "badge": "49", "button": "45", "input": "100", "panel": "49",
+              "bar": "49"}
 # herdr's agent states as every view marks them, the TUI's column and the app's theme (tools/build.py): working in the
 # accent, waiting on you (blocked) yellow, never an error's red; done, idle, unknown faint
 STATE_ROLE = {"blocked": "modified", "done": "done", "working": "accent", "idle": "added", "unknown": "ignored"}

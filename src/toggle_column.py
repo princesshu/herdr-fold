@@ -1,6 +1,6 @@
-"""Hide and show the right-hand column on the active tab (Cmd+Shift+E), the left bar with it, by zooming the agent pane,
-not closing panes, so the terminal's programs keep running and sizes come back. A sidebar or terminal closed by hand is
-brought back instead. herdr runs it with a minimal PATH, so the herdr binary comes from HERDR_BIN_PATH."""
+"""Hide and show the right-hand column on the active tab (Cmd+Shift+E), the left rail with it, by zooming the agent
+pane, not closing panes, so the terminal's programs keep running and sizes come back. A sidebar or terminal closed by
+hand is brought back instead. herdr runs it with a minimal PATH, so the herdr binary comes from HERDR_BIN_PATH."""
 import os
 import sys
 
@@ -28,7 +28,7 @@ def main():
     agents, ids = agent_pane_ids(tab_panes), {p["pane_id"] for p in tab_panes}
     docked = {p["pane_id"] for p in tab_panes if p.get("label") in panes.panels.ALL}
     shown = [p for p in lay["panes"] if p["pane_id"] in ids]
-    # no agent (a shell's tab): its own biggest pane, never the left bar's or the column's, however wide those are
+    # no agent (a shell's tab): its own biggest pane, never the left rail's or the column's, however wide those are
     own = [p for p in shown if p["pane_id"] not in docked] or shown
     agent = next((p for p in shown if p["pane_id"] in agents), None) or max(
         own, key=lambda p: p["rect"]["width"] * p["rect"]["height"])

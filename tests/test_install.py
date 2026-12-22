@@ -611,7 +611,7 @@ class InstallCleanup(PackageHome, unittest.TestCase):
         self.assertEqual(self.read(".config/herdr/config.toml"),
                          package.replace('delivery = "herdr"', 'delivery = "off"'))
 
-    def test_herdrs_bar_is_put_away_and_with_a_machine_saved_stays_as_it_was_folded_too(self):
+    def test_herdrs_bar_stays_open_or_folded_as_it_was_by_the_machines_saved(self):
         for theirs in (None, THEIR_CONFIG):                         # the package's own config, and an added one
             with self.subTest(theirs=bool(theirs)):
                 if theirs:
@@ -619,13 +619,12 @@ class InstallCleanup(PackageHome, unittest.TestCase):
                     self.write(".config/herdr/config.toml", theirs)
                 self.env.pop("STUB_SAVED", None)
                 self.install()
-                away = self.read(".config/herdr/config.toml")
-                opened = fold_spaces.opened(away)
-                self.assertEqual(fold_spaces.state(away), "away")
-                self.env["STUB_SAVED"] = '[{"label": "vps-edge", "id": "m1"}]'
-                self.install()
-                self.assertEqual(self.read(".config/herdr/config.toml"), opened)
+                opened = self.read(".config/herdr/config.toml")
+                self.assertIsNone(fold_spaces.state(opened))
                 self.write(".config/herdr/config.toml", fold_spaces.put(opened, "fold"))
+                self.install()
+                self.assertEqual(self.read(".config/herdr/config.toml"), fold_spaces.put(opened, "away"))
+                self.env["STUB_SAVED"] = '[{"label": "vps-edge", "id": "m1"}]'
                 self.install()
                 self.assertEqual(self.read(".config/herdr/config.toml"), fold_spaces.put(opened, "fold"))
                 state = os.listdir(self.path(".local/state/herdr-fold"))

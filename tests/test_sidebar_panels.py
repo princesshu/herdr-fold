@@ -41,7 +41,7 @@ class Record(unittest.TestCase):
     def test_what_a_tab_has_had_is_kept_and_a_pane_gone_from_it_was_closed(self):
         panels.note(self.state, {"w1:t1": {"sidebar", "terminal"}, "w1:t2": {"claude"}})
         self.assertEqual(panels.had(self.state, "w1:t1"), {"sidebar", "terminal"})
-        self.assertEqual(panels.had(self.state, "w1:t2"), set())                # none of the plugin's: nothing kept
+        self.assertEqual(panels.load(self.state)["w1:t2"], set())               # none of the plugin's: known, with none
         self.assertEqual(panels.closed(self.state, "w1:t1", {"sidebar"}), {"terminal"})
 
     def test_a_kind_an_older_version_kept_is_not_taken(self):
@@ -71,6 +71,7 @@ class Record(unittest.TestCase):
 
 class Menu(unittest.TestCase):
     def test_each_other_pane_closed_or_shown_back_in_screen_order(self):
+        set_attrs(self, panels.leftbar, on=lambda: False)
         every = {"sidebar", "terminal"}
         self.assertEqual(panels.menu(every), ["Close terminal"])
         self.assertEqual(panels.menu({"sidebar"}), ["Show terminal", "Restore panels"])
@@ -108,30 +109,57 @@ class Bring(unittest.TestCase):
         self.assertIn("pane rename new2 terminal", herdr.calls)
         self.assertEqual(herdr.calls[-2:], ["pane rename new1 sidebar", "pane run new1 sidebar.sh"])
 
-    def test_the_left_bar_left_of_the_agent_noted_as_the_tabs_only_where_herdrs_own_is_put_away(self):
-        state = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, state)
-        set_attrs(self, panels.leftbar, on=lambda: False, command=lambda: "bar.sh", share=lambda *_: 0.25)
-        herdr = Herdr()
-        self.assertFalse(panels.put_left(herdr, "w1:p1", "/repo", state, "w1:t1"))
-        self.assertEqual((herdr.calls, panels.had(state, "w1:t1")), ([], set()))
-        panels.leftbar.on = lambda: True
-        self.assertTrue(panels.put_left(herdr, "w1:p1", "/repo", state, "w1:t1"))
-        self.assertEqual(herdr.calls, ["pane list",
-                                       "pane split --pane w1:p1 --direction right --ratio 0.25 --cwd /repo --no-focus",
-                                       "pane swap --source-pane w1:p1 --target-pane new1",
-                                       "pane rename new1 spaces", "pane run new1 bar.sh"])
-        self.assertEqual(panels.had(state, "w1:t1"), {"spaces"})
 
-    def test_a_left_bar_put_in_a_tab_behind_leaves_the_keys_where_they_were(self):
-        focused = []
-        set_attrs(self, panels.leftbar.column, call=lambda method, params: focused.append((method, params)))
-        for front, given in (("w1:p1", []), ("w2:p4", [("pane.focus", {"pane_id": "w2:p4"})])):
-            with self.subTest(front):
-                herdr = Herdr()
-                herdr.listed = [{"pane_id": pane, "focused": pane == front} for pane in ("w1:p1", "w2:p4")]
-                panels.show_left(herdr, "w1:p1", None, "bar.sh", 0.25)
-                self.assertEqual(focused, given)
+class LeftRail(unittest.TestCase):
+    def setUp(self):
+        self.state = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.state)
+        self.listed = [{"pane_id": "w1:p1", "tab_id": "w1:t1", "focused": True},
+                       {"pane_id": "w2:p4", "tab_id": "w2:t1"}]
+        self.asked, self.root = [], {"type": "pane", "pane_id": "w1:p1"}
+        answers = {"pane.list": lambda: {"panes": self.listed}, "pane.split": lambda: {"pane": {"pane_id": "new1"}},
+                   "layout.export": lambda: {"layout": {"tab_id": "w1:t1", "root": self.root}}}
+
+        def call(method, params):
+            if method in ("pane.split", "pane.swap", "pane.focus", "pane.rename"):
+                self.asked.append((method, *params.values()))
+            return answers.get(method, dict)()
+        set_attrs(self, panels.column, call=call)
+        set_attrs(self, panels.leftbar, on=lambda: True, command=lambda: "rail.sh", share=lambda pane: 0.125)
+
+    def show(self, agent="w1:p1"):
+        self.herdr = Herdr()
+        return panels.show_left(self.herdr, agent, "/repo", self.state)
+
+    def test_it_goes_left_of_the_agent_noted_as_the_tabs(self):
+        self.assertTrue(self.show())
+        self.assertEqual(self.asked, [("pane.split", "w1:p1", "right", "/repo", 0.125), ("pane.swap", "w1:p1", "new1"),
+                                      ("pane.rename", "new1", "spaces")])
+        self.assertEqual(self.herdr.calls, ["pane run new1 rail.sh"])
+        self.assertEqual(panels.load(self.state), {"w1:t1": {"spaces"}})
+
+    def test_the_keys_stay_where_they_were(self):
+        self.listed[0]["focused"] = False
+        self.listed.append({"pane_id": "w1:p2", "tab_id": "w1:t1", "label": "sidebar", "focused": True})
+        self.assertTrue(self.show())
+        self.assertEqual(self.asked[2], ("pane.focus", "w1:p2"))
+
+    def test_never_in_a_tab_behind_nor_twice_nor_while_herdrs_own_bar_is_open(self):
+        self.assertFalse(self.show("w2:p4"))                    # herdr would bring its tab to the front
+        self.listed.append({"pane_id": "w1:p9", "tab_id": "w1:t1", "label": "spaces"})
+        self.assertFalse(self.show())
+        self.listed.pop()
+        panels.leftbar.on = lambda: False
+        self.assertFalse(self.show())
+        self.assertEqual((self.asked, self.herdr.calls, panels.load(self.state)), ([], [], {}))
+
+    def test_a_terminal_under_the_agent_goes_aside_for_it_and_back_as_high_as_it_was(self):
+        self.root = {"type": "split", "direction": "down", "ratio": 0.7, "first": self.root,
+                     "second": {"type": "pane", "pane_id": "w1:p3", "label": "terminal"}}
+        self.assertTrue(self.show())
+        self.assertEqual(self.herdr.calls, ["pane move w1:p3 --new-tab --no-focus", "pane run new1 rail.sh",
+                                            "pane move w1:p3 --tab w1:t1 --target-pane w1:p1 --split down --ratio 0.7 "
+                                            "--no-focus"])
 
 
 if __name__ == "__main__":

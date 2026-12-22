@@ -1025,7 +1025,8 @@ done
 EOF
 }
 
-# herdr_bar — herdr's own bar back while it has a machine, whose spaces only that bar shows, else the TUI's left bar
+# herdr_bar — a folded bar as it is with the machines saved now: herdr's own, which alone shows a machine's spaces, or
+# the TUI's left rail
 herdr_bar() { python3 "$HOME/.config/herdr-fold/fold_spaces.py" settle >/dev/null 2>&1; }
 
 # Step 2 (after connecting, with herdr running on the machine): the herdr ↔ Claude/Codex integration, a

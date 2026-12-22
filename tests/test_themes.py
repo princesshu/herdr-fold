@@ -460,7 +460,7 @@ class SidebarColors(Themed):
 
     def test_every_theme_is_readable_in_the_sidebar(self):
         pairs = (("button_text", "button"), ("badge_text", "badge"), ("text", "selection"), ("text", "hover"),
-                 ("text", "input"), ("text", "panel"), ("accent", "panel"))
+                 ("text", "input"), ("text", "panel"), ("accent", "panel"), ("subtext", "bar"))
         low = []
         for theme in apply.load_themes():
             colors, background = apply.sidebar_colors(theme), theme["colors"]["background"]
