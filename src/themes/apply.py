@@ -168,7 +168,7 @@ def herdr_block(theme):
              "[ui.sidebar.spaces]", "rows = [",
              f'  ["state_icon", "workspace", {{ token = "$waiting", fg = "{h["yellow"]}" }}],',
              f'  [{{ token = "$repo", fg = "{h["text"]}" }}, {{ token = "$folder", fg = "{h["red"]}" }}],',
-             f'  [{{ token = "$repo_branch", fg = "{faint_row(theme)}" }}],', "]"]
+             f'  [{{ token = "$repo_branch", fg = "{faint(theme)}" }}],', "]"]
     return body + [END]
 
 
@@ -251,9 +251,9 @@ def faint(theme):
 
 
 def faint_row(theme):
-    """Faint text on a sidebar row that can be the active one (a session's agent, a space's inner branch): the theme's
-    faint text color, moved toward its text color until it stands out from the active row's background by
-    ON_ACTIVE_ROW; on the other rows still fainter than the name."""
+    """Faint text on a sidebar row that can be the active one (a session's agent): the theme's faint text color, moved
+    toward its text color until it stands out from the active row's background by ON_ACTIVE_ROW; on the other rows
+    still fainter than the name."""
     h = theme["colors"]["herdr"]
     return readable(faint(theme), h["text"], h["active_row_bg"], ON_ACTIVE_ROW)
 

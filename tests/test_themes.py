@@ -247,9 +247,12 @@ class PackageSettings(unittest.TestCase):
                 f'  [{{ token = "$repo", fg = "{h["text"]}" }}, {{ token = "$folder", fg = "{h["red"]}" }}],',
                 f'  [{{ token = "$repo_branch", fg = "{branch.group(1)}" }}],'], theme["id"])
             self.assertGreaterEqual(apply.contrast(h["yellow"], h["sidebar_bg"]), 4.5, theme["id"])
-            # the branch grey, legible on the active row, still fainter than the name on the others
+            # the branch grey: the theme's faint text, the sidebar's muted (the owner: fainter under the folder), no
+            # stronger than a session's agent on the active row, and fainter than the name
             grey = branch.group(1)
-            self.assertGreaterEqual(apply.contrast(grey, h["active_row_bg"]), apply.ON_ACTIVE_ROW, theme["id"])
+            self.assertEqual(grey, apply.faint(theme), theme["id"])
+            self.assertLessEqual(apply.contrast(grey, h["active_row_bg"]),
+                                 apply.contrast(apply.faint_row(theme), h["active_row_bg"]), theme["id"])
             self.assertLess(apply.contrast(grey, h["sidebar_bg"]), apply.contrast(h["text"], h["sidebar_bg"]),
                             theme["id"])
         self.assertIn('\n  ["state_icon", "workspace", { token = "$waiting", fg = "#', self.herdr)

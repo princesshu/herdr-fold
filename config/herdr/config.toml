@@ -32,7 +32,7 @@ rows = [
 rows = [
   ["state_icon", "workspace", { token = "$waiting", fg = "#f9e2af" }],
   [{ token = "$repo", fg = "#cdd6f4" }, { token = "$folder", fg = "#f38ba8" }],
-  [{ token = "$repo_branch", fg = "#8f94ae" }],
+  [{ token = "$repo_branch", fg = "#7f849c" }],
 ]
 # --- end of theme ---
 

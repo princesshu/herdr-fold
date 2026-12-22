@@ -25,7 +25,7 @@ Changes over the terminal), with its loading sheep and its app icon](../assets/s
 - Ghostty's colors;
 - herdr's colors, the Spaces and Sessions highlight too, and the Spaces list's labels: `waiting 12m` in the theme's
   yellow, `deleted` in its red, the repository inside a folder that is not one in the text color under the space's
-  name, and the branch under that in a gray still legible on the active row;
+  name, and the branch under that in the theme's faint text color;
 - the prompt's colors. The prompt never names the repository, which the space already shows: at a repository's top
   it is the branch, its status and the ❯ on one line; below the top, the path inside it (`/src`) stands above them;
   outside a repository, the path;
