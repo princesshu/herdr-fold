@@ -6,12 +6,17 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-22
+
+The whole environment `herdr-fold 0.8.5` and its plugins `herdr-fold.sidebar 0.8.5`, `herdr-fold.sessions-view 0.8.5`
+and `herdr-fold.spaces 0.8.5`, with herdr-fold's mod for herdr's desktop app.
+
 ### Changed
 
 - The app's graphs (Agents, Machines): the line round a node is as wide as the edges, and a chosen node has one line,
   its own in the accent, in place of a second one round it.
-- The styleguide's pictures are taken again: a space's branch under its name, Opus 5.6 and Sonnet 5.6, the machine's
-  properties as they are now.
+- The styleguide's pictures and the app's in its guide are taken again: a space's branch under its name, Opus 5.6 and
+  Sonnet 5.6, the machine's properties as they are now.
 
 ### Fixed
 
@@ -959,7 +964,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.8.4...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.8.5...HEAD
+[0.8.5]: https://github.com/princesshu/herdr-fold/releases/tag/v0.8.5
 [0.8.4]: https://github.com/princesshu/herdr-fold/releases/tag/v0.8.4
 [0.8.3]: https://github.com/princesshu/herdr-fold/releases/tag/v0.8.3
 [0.8.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.8.2
