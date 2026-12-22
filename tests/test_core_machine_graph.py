@@ -218,6 +218,13 @@ class NetworkOff(unittest.TestCase):
         self.assertEqual(props["why"][0], [["NetBird is not running on this computer.", "warn"]])
         self.assertEqual([one["id"] for one in props["actions"]], ["check", "copy"])
 
+    def test_a_machine_that_does_not_take_this_macs_key_offers_to_log_in_again_first(self):
+        refused = {"key": "machines.why_login", "args": ["lumen-api"], "then": None, "action": {
+            "key": "machines.why_do_login", "args": [], "command": "./machines.sh login lumen-api", "then": None}}
+        found = machine_graph.machine_actions({"why": refused, "updates": None, "os": "linux"})
+        self.assertEqual([(one["id"], one["label"], one["primary"]) for one in found], [
+            ("login", "Log in again…", True), ("check", "Check again", False), ("copy", "Copy command", False)])
+
 
 class Properties(unittest.TestCase):
     """Each machine's properties are the Machines view's rows (Task 11), label left and value right."""

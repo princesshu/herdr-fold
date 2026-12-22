@@ -68,7 +68,7 @@ an agent in a space waits on you, as the TUI's Space rows do:
 | Part | What it does |
 |---|---|
 | A space | its avatar in the color every app mod gives it (a worktree's, the branch icon, under its checkout's space), its name, its own folder's (where it was made: a name given by hand gives way, as the TUI's space takes its folder's; a machine's home and a root keep `home`, `root`, `C:`); beside it `waiting 12m` in yellow while an agent there waits on you, blocked or done and not seen yet, or a chat tab there asks you something or is done and not seen yet (until it is in front), the longest wait when several do; at its end its most urgent agent's state, as the TUI's Spaces marks it (working, blocked, done, a ring when idle). Under the name, smaller and dim, as the TUI shows it: its active branch, main too, ↑ the commits to push and ↓ to pull, after the repository's name only where it is not the space's folder's (a folder that only holds repositories: the active pane's among several). A tab moved in from home changes nothing. A row with nothing under its name (root, `C:`) is one line. The window's title row names the space so too. A click shows it, a drag puts it elsewhere among its machine's spaces, a right click opens the app's own menu for it |
-| Home | each machine's home folder is always a row, `home` (its avatar `~`), first among its machine's spaces: this computer's, and each connected machine's. The app ends a space with its last tab (it asks first), so with no space there the row stays as a stand-in with nothing open: its avatar an outline, its name dim, no branch. A click opens a terminal there, the space the app calls `~`, on another machine in the home folder that machine tells (`core/tree.py`'s `home`), never where its core started (a core started at `/` would open it at its root); the stand-in has no menu, and it is never dragged, nor anything dropped above it. Any other space closed is gone, as the app has it. Folded to its dock, the floating list shows the same rows |
+| Home | each machine's home folder is always a row, `home` (its avatar `~`), first among its machine's spaces: this computer's, and each connected machine's. The app ends a space with its last tab, so the tab bar's ×, Cmd + W and the palette's Close tab first put a fresh tab in the last one's place (New chat; in a home, Start; a shell where agents open in terminals): the space, its row and the dock stay. A space closed itself (its right click's menu), or by the app's own menu on its last tab, goes, and with none left at all this computer's home opens. With no space in a home its row stays as a stand-in with nothing open: its avatar an outline, its name dim, no branch. A click opens a terminal there, the space the app calls `~`, on another machine in the home folder that machine tells (`core/tree.py`'s `home`), never where its core started (a core started at `/` would open it at its root); the stand-in has no menu, and it is never dragged, nor anything dropped above it. Folded to its dock, the floating list shows the same rows |
 | A root | a space on a machine's root, which the app names by its path (`/`, `C:\`), is named by a word, as in the TUI: `root`, or the drive, `C:`. Its avatar is home's kind: a glyph tile in home's color, `/` or the drive's letter |
 | A machine | once another machine is known, a head for each: this computer first, then the others by name, each 8 under the one above it and wearing its network's mark ([Remote machines](remote-machines.md#networks)) while they stand under no network's head (below), how each is (asleep, unreachable…), `restart` in red while it waits for one ([A machine's restart and updates](remote-machines.md#a-machines-restart-and-updates): its properties in the Machines tab say why), + for a new space there on its hover (in the folder of the shown space's focused terminal where that is on the same machine, else in its home folder as that machine tells it, as the home row's), its dot green while connected; a click folds its spaces away, and folded, it says their longest wait. A machine with no space yet shows `Loading…` while its layout loads, then `New space there`, a click making one, in its home folder too. A machine rebuilt or replaced says so, and Connect adds it again the way it was added. One behind another stands under it, a step further in, its tip the way to it (`Through lumen-api (198.51.100.30)`); one on several routes is one head under the route in use, its tip naming the others |
 | A network | once five remote machines or more are on two networks or more, they stand under their network's head (its mark, its name, its machines' count, none while it has none of its own), in the routes' order: the local network, Tailscale, NetBird, ZeroTier, WireGuard, another tunnel, Cloudflare, public; those no network tells last, as before. While its client on this Mac is not on, its head says so (`off`, `signed out`…) and its tip says why and what to do, in `./machines.sh`'s words (`NetBird is not running on this computer.`, `Start it: netbird up`). A click folds its machines away, and folded, it says their longest wait. A network on with none of its machines added yet shows its head all the same, with `Add 3 machines…` (its tip names them): a click asks about each in a terminal tab on this Mac (`./machines.sh new netbird`, from the package's folder the installer kept), then sets up the ones you took |
@@ -96,7 +96,8 @@ Settings and Add machine (which go on to their own) close it, or the sidebar ope
 The tab bar is herdr-fold's, drawn as the app's own: the space's tabs, the first one named as the space until it is
 renamed (as the TUI's main tab), the others by their program, else Terminal; each with its agent's icon (the Agents tab
 Lucide's share, the Machines tab its waypoints), `Z` after the name while a pane is zoomed, a spinner while its agent
-works or a dot while it waits on you or is done, and × (Close tab) on the shown tab and under the pointer; dragged into
+works or a dot while it waits on you or is done, and × (Close tab; the last tab's leaves a fresh one, so the space
+stays) on the shown tab and under the pointer; dragged into
 order, a double click renaming one, a right click the app's menu, the wheel stepping through them; after the last tab, +
 starts an agent (New chat, Cmd + N: [New chats](#new-chats)) and >_ (New terminal) opens a terminal tab with the
 machine's shell (an agent starts as + starts it, a space from Spaces' +, a worktree from a space's right click); every
@@ -495,7 +496,8 @@ shows it again.
 
 A space has one, as in the TUI: the first file, diff, commit or issue opened makes it, named after what it shows
 (`preview: docs/api.md`, `preview: #42 Pagination retur…`), and the next one shows there again. A diff is numbered once,
-a removed line by the old file and the others by the new one, a thin rule where lines are left out; a commit shows its
+a removed line by the old file and the others by the new one, a thin rule where lines are left out; a line longer than
+the tab is reached sideways (a trackpad, Shift + the wheel), its number staying, as in the TUI's; a commit shows its
 author, message and each file's diff; an issue its state, its priority's word in its color and its type (its icon and
 word), read only (the list's right click sets them), then its text and comments as markdown. A pull request shows its
 review, as GitHub's Files changed: its title, state, branches and checks, each file's diff numbered, a long line
@@ -624,13 +626,14 @@ around from here…, in one row as the TUI view has them. Each of those but Show
 folder the installer kept, so its questions and fingerprints stay there (with that folder gone, they stay faint, their
 tip saying why). A machine or a network that is away says why in `./machines.sh`'s words (`NetBird is not running on
 this computer.`) with the command to run in a box (`Start it: netbird up`, Copy), and Check again in place of the other
-buttons; a network with none of its machines added yet offers them (`Add 3 machines…`, as in Spaces), and with no
-machine on the list at all This computer says so (`No machine on the list yet.`) and offers Add machine… there. Opened
-from Spaces, no node is chosen. Nodes drag and stay where they are let go, a double click beside them lays them out
-again, the arrows step from node to node (into view), and Esc or the × in their head puts the properties away (a
-Remove question first). A graph larger than the tab moves as the Agents tab's ([The graph](harness.md#the-graph)): a
-drag beside the nodes or with Space held, the wheel (Shift: sideways), a trackpad, the thin bars, Page Up and Page
-Down, Home and End.
+buttons, first Log in again… on one that does not take this Mac's key ([On a new
+Mac](remote-machines.md#on-a-new-mac)); a network with none of its machines added yet offers them (`Add 3 machines…`,
+as in Spaces), and with no machine on the list at all This computer says so (`No machine on the list yet.`) and offers
+Add machine… there. Opened from Spaces, no node is chosen. Nodes drag and stay where they are let go, a double click
+beside them lays them out again, the arrows step from node to node (into view), and Esc or the × in their head puts
+the properties away (a Remove question first). A graph larger than the tab moves as the Agents tab's ([The
+graph](harness.md#the-graph)): a drag beside the nodes or with Space held, the wheel (Shift: sideways), a trackpad,
+the thin bars, Page Up and Page Down, Home and End.
 
 Refresh stands at the canvas's top left (`Checking…` while it runs, its tip saying when the graph was looked at), the
 edges' legend at its top right (direct, relayed, standby route, away), and each column's head over it (This computer,

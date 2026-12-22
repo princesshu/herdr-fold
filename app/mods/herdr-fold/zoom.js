@@ -22,6 +22,16 @@ export const PAN = 40;             // px an arrow key moves a zoomed picture; wh
  * reports across already, as it is). @param {Point} delta @param {boolean} shift @returns {Point} */
 export const sideways = (delta, shift) => (shift && !delta.x ? { x: delta.y, y: 0 } : delta);
 
+// code scrolled sideways (a diff's lines, as long as they are): a character's width in the code font by its size, one
+// drawn double wide (CJK, emoji) two, a tab four
+const ADVANCE = 0.6, DOUBLE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60\u{1f300}-\u{1faff}]/u;
+/** The widest of LINES of code in px at SIZE. @param {string[]} lines @param {number} size */
+export const codeWidth = (lines, size) => Math.ceil(lines.reduce((most, line) => Math.max(most, [...line].reduce(
+  (sum, char) => sum + (char === "\t" ? 4 : char >= "\u1100" && DOUBLE.test(char) ? 2 : 1), 0)), 0) * size * ADVANCE);
+/** Where code WIDE px stands in a ROOM px wide, moved from LEFT by a wheel's BY: from its start to its end.
+ * @param {number} left @param {number} by @param {number} wide @param {number} room */
+export const codeMoved = (left, by, wide, room) => Math.max(0, Math.min(Math.max(0, wide - room), left - by));
+
 /** LEVEL's words in its field: Fit, else the percent (300%). @param {number | null} level */
 export const levelLabel = (level) => (level === null ? "Fit" : `${Math.round(level * 100)}%`);
 

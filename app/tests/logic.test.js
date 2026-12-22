@@ -13,7 +13,8 @@ import { accountEnv, afterCommit, background, branchLabel, changeColor, changeNa
   previewTab, priorityBar, priorityColor, pushOffer, pythonCommand, railed, resumeArgv, rowActions, safeMarkdown, said,
   searchRows, searchSummary, secretQuestion, shownView, strays, syncLabel, tabLabel, TALL, terminalId, TERMINALS,
   urgent, withoutTabs, withTerminal, written, waited, nextWaits, toggleUnread, spaceWaits, placeLabel, nested,
-  folderKey, folderName, atHome, homeAsked, homeFirst, homeId, homesEmpty, homesSeen, homeSpace, withHomes, HOME_NAME,
+  folderKey, folderName, tabToClose, atHome, homeAsked, homeFirst, homeId, homesEmpty, homesSeen, homeSpace,
+  withHomes, HOME_NAME,
   spaceLabel, spaceColor, placeKey, spaceColors, avatarFill, MARK, listBody, listHeight, rowHeight, panelRailed,
   railFollow, railToggle, RAIL, RAIL_BLOCK,
   PANEL_PX, activeTerminal, hovering, tabRows, titleSide, fieldWidth, FIELD, FIELD_LEAST, paletteKey, toggleRoom,
@@ -464,7 +465,8 @@ test("the palette's entries: the app's, named and grouped as its palette, a layo
 });
 
 test("the palette's own group: herdr-fold's commands after the app's groups, in their order, each its real key", () => {
-  const commands = ["tab.new", "app.quit", "app.frobnicate", "zeta.run"].map((name) => ({ name, args: [], about: "" }));
+  const commands = ["tab.new", "tab.close", "app.quit", "app.frobnicate", "zeta.run"].map((name) => ({ name, args: [],
+    about: "" }));
   const own = paletteEntries(commands, [], true, { github: true, plus: "New chat" });
   assert.deepEqual([...new Set(own.map((e) => e.group))], ["Tab", "App", "herdr-fold", "Zeta"]);
   assert.equal(PALETTE_GROUPS.at(-1), "herdr-fold");                  // after App: the app's groups stay first
@@ -489,6 +491,9 @@ test("the palette's own group: herdr-fold's commands after the app's groups, in 
   for (const out of ["palette", "commit", "whats-new", "machine-notice"]) {
     assert.ok(!PALETTE_OWNED.some(([name]) => name === `herdr-fold.${out}`));
   }
+  // Close tab is herdr-fold's (a space's last tab keeps the space), in the app's Tab group and never beside its own
+  assert.deepEqual(own.filter((e) => /close/i.test(e.name)).map((e) => [e.group, e.title, e.name]),
+    [["Tab", "Close tab", "herdr-fold.close-tab"]]);
   // each key keys.json binds in the layout is a row's, but the palette's own; a row shows it (entryKey)
   const bound = Object.entries(JSON.parse(readFileSync(new URL("../keys.json", import.meta.url), "utf8"))[
     "layout:herdr-fold"]).map(([keys, action]) => ({ section: "layout:herdr-fold", keys, action: String(action) }));
@@ -2296,6 +2301,18 @@ test("a space showing the repository inside its folder is no checkout, nor a wor
     [["archive", false], ["box", false], ["main", false], ["wt", true]]);
 });
 
+test("a tab's close knows its space's last tab: the space stays, a fresh tab in its place", () => {
+  const list = [{ id: "s1", active: false, tabs: [{ id: "a", active: true }] },
+    { id: "s2", active: true, tabs: [{ id: "b", active: false }, { id: "c", active: true }] }, { id: "s3" }];
+  const said = (/** @type {string | null} */ id, of = list) => {
+    const found = tabToClose(of, id);
+    return found && [found.space.id, found.tab, found.last];
+  };
+  assert.deepEqual(said(null), ["s2", "c", false]);                  // Cmd+W: the shown space's shown tab
+  assert.deepEqual(said("a"), ["s1", "a", true]);                    // a tab's ×, in a space not shown too
+  assert.deepEqual([said("gone"), said(null, []), said(null, [list[0]])], [null, null, null]);
+});
+
 test("a space is named as its folder, as the TUI names its space", () => {
   // a name given by hand gives way (harbor in harbor-web); home and a root keep the app's own, words spaceLabel's
   assert.equal(folderName({ name: "harbor", folder: "/w/harbor-web/" }), "harbor-web");
@@ -3281,6 +3298,8 @@ test("a machine's action asks through the package's machines.sh in a terminal ta
       ["tab.new", tab("Set up again lumen-api", "add")]);
     assert.deepEqual(machineCommand("remove", "lumen-api", "/work/herdr-fold", list),
       ["tab.new", tab("Remove lumen-api", "remove")]);
+    assert.deepEqual(machineCommand("login", "lumen-api", "/work/herdr-fold", list)?.[1].argv,
+      ["/bin/bash", "/work/herdr-fold/machines.sh", "login", "lumen-api"]);       // a new Mac's key, put on it again
     assert.deepEqual(machineCommand("through", "lumen-api", "/work/herdr-fold", list),
       ["tab.new", tab("Look around from lumen-api", "through")]);
     assert.deepEqual(machineCommand("update", "lumen-api", "/work/herdr-fold", list),       // sudo asks in its tab

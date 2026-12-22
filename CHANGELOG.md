@@ -6,6 +6,24 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `./machines.sh login`, and Log in again… in a machine's properties in both clients: after a move to a new Mac the
+  machines that do not take its key (`!auth` in herdr) take it again. A key's passphrase is asked for once and kept in
+  the keychain, a missing key made, the public half put on each machine by your password there; herdr then reconnects.
+
+### Changed
+
+- The app: Cmd + W, a tab's × and the palette's Close tab leave a fresh tab in a space's last one's place, so the space
+  stays; a window with no space left opens this computer's home.
+- A remote machine's prompt is starship 1.28.1, checked against the release's own sums.
+
+### Fixed
+
+- The TUI: a space whose last tab closed comes back with its sidebar and terminal at once (they came 1.5 s later).
+- The app: long code can be read whole. A change's long lines wrap in the chat and in Claude's question, a call's
+  output opens past its first 12 lines, and a diff in the preview tab moves sideways.
+
 ## [0.8.0] - 2026-12-22
 
 The whole environment `herdr-fold 0.8.0` and its plugins `herdr-fold.sidebar 0.8.0`, `herdr-fold.sessions-view 0.8.0`

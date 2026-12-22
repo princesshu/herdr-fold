@@ -36,7 +36,9 @@ BY_ADDRESS = "none yet: add one by its address"          # ZeroTier and WireGuar
 CONNECTED, NOT_CONNECTED, AWAY = "connected", "not connected", "unreachable"
 IN_USE, STANDBY = "in use", "standby"
 ACTIONS = {"status": "Status", "again": "Set up again", "remove": "Remove…", "through": "Look around from here…",
-           "check": "Check again", "copy": "Copy command", "update": "Update…", "now": "Check now"}
+           "check": "Check again", "copy": "Copy command", "update": "Update…", "now": "Check now",
+           "login": "Log in again…"}
+NO_KEY = "machines.why_login"                           # why a machine is away: it does not take this Mac's key
 # a machine's restart and updates (machine_updates.py's look): its row's word and the graph's corner mark, its
 # properties' words
 RESTART, REQUIRED = "restart", "Required"
@@ -348,11 +350,12 @@ def actions(made, menu=False):
 
 
 def machine_actions(one):
-    """What a machine's properties offer: away, looking again and its sentence's command; else Update… while updates
-    wait that a command installs, Status, Check now, and under ⋯ Set up again, Remove, Look around from here (on a
-    machine that can look around)."""
+    """What a machine's properties offer: away, looking again and its sentence's command, first Log in again… where it
+    does not take this Mac's key; else Update… while updates wait that a command installs, Status, Check now, and under
+    ⋯ Set up again, Remove, Look around from here (on a machine that can look around)."""
     if one["why"]:
-        return actions([("check", ACTIONS["check"])] + [("copy", ACTIONS["copy"])] * bool(first_command(one["why"])))
+        return actions([("login", ACTIONS["login"])] * (one["why"]["key"] == NO_KEY) + [("check", ACTIONS["check"])]
+                       + [("copy", ACTIONS["copy"])] * bool(first_command(one["why"])))
     updates = one["updates"] or {}
     first = [("update", ACTIONS["update"])] * bool(updates.get("count") and updates.get("system") in COMMANDS)
     return (actions(first + [(kind, ACTIONS[kind]) for kind in ("status", "now")])

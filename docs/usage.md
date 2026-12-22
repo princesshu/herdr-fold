@@ -125,14 +125,15 @@ Esc or **Cancel** keeps it); the chat stays in the sidebar's Chats, where Cmd + 
 
 herdr's own close of a tab (its tab's ×, its menu, its key) ends a space with its last tab, after asking
 "Close workspace?"; `herdr tab close` does without asking. The space stays a row in Spaces all the same: it is
-made again at once in its place, with its name, its folder and a new shell (what ran in the old one has ended), and
-in front again when it was. A space you close itself (its row's menu in Spaces, herdr's close-workspace key,
-`herdr workspace close`) stays closed, and so does one whose folder is gone or whose last pane you moved elsewhere.
+made again at once in its place, with its name, its folder, a new shell (what ran in the old one has ended) and the
+sidebar and terminal beside it, and in front again when it was. A space you close itself (its row's menu in Spaces,
+herdr's close-workspace key, `herdr workspace close`) stays closed, and so does one whose folder is gone or whose last
+pane you moved elsewhere.
 
 The home folder's space, `home`, is always the first row in Spaces: closed either way, it is made again at once
 with a new shell, behind the one in front unless its last tab was closed while it was in front; moved below another
 space, it goes back to the top. On a connected machine with herdr-fold's plugins, its spaces stay the same
-way. The Herdr app's herdr-fold layout keeps only home: [Spaces](app.md#spaces).
+way. In the Herdr app's herdr-fold layout a space's last tab leaves a fresh one: [Spaces](app.md#spaces).
 
 ## Claude in herdr panes
 

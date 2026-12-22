@@ -58,9 +58,10 @@ MORE = "⋯"                    # the chosen machine's menu: Set up again, Remov
 OPENED, COPIED = "Opened in a new tab", "Copied"
 NOTICE_WAY = f"Its properties: More › {MACHINES}"     # a machine's notice's body (tell()): its way, as an update's
 NO_TAB = "It opens in a herdr tab: open Machines in herdr"
-COMMANDS = {"status": "status", "again": "add", "remove": "remove", "through": "through", "update": "update"}
+COMMANDS = {"status": "status", "again": "add", "remove": "remove", "through": "through", "update": "update",
+            "login": "login"}         # machines.sh's commands and their tabs' names, the app's MACHINE_COMMANDS
 TABS = {"status": "Status", "again": "Set up again", "remove": "Remove", "through": "Look around from",
-        "update": "Update"}           # machines.sh's commands and their tabs' names, the app's MACHINE_COMMANDS
+        "update": "Update", "login": "Log in to"}
 
 
 # --- what it reads

@@ -171,6 +171,8 @@ that go through the machine it removes:
 | `Import build-01 (198.51.100.30, from lumen-api's ~/.ssh/config) through lumen-api?` | for each machine lumen-api sees that this Mac does not reach itself and that is not on the list, by where it saw it: also `Import db-02 (db-02.local, next to lumen-api) through lumen-api?`, `Import ci-runner (ci-runner.tail0000.ts.net, lumen-api's Tailscale) through lumen-api?`, `Import tidepool (tidepool.netbird.cloud, lumen-api's NetBird) through lumen-api?`; then the `user` (its Host's there, else `root`) | no |
 | `Trust this ED25519 key of build-01, read through lumen-api (compare it with the machine's own)?` | always, after its fingerprint, read end to end through lumen-api; Enter alone is no, and the machine is not added | no |
 | `Put this computer's public key on build-01, through lumen-api's own login?` | the machine does not take this Mac's key; never where lumen-api's Host for it logs in with a certificate or a security key. Yes: lumen-api logs in with its own key and adds this Mac's public key there | no |
+| `This computer has no SSH key. Make one?` | `./machines.sh login` on a Mac with none ([On a new Mac](remote-machines.md#on-a-new-mac)). Yes: an ED25519 key, `ssh-keygen` asking for its passphrase | yes |
+| `Put this computer's public key on studio? It asks for your password there once.` | `./machines.sh login`, for each machine that does not take this Mac's key and lets a password in | yes |
 | `Take build-01 off too? It goes through lumen-api.`, `Take build-01 and db-02 off too? They go through lumen-api.` | removing a machine others go through. Yes: they come off first; no: it stays their jump host by its address | no |
 
 ## What changes on your Mac

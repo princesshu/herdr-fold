@@ -455,7 +455,8 @@ class WhyOneIsAway(unittest.TestCase):
                 ("Host key verification failed.", why("machines.why_host_key", "lumen-api", action=todo(
                     "machines.why_do_host_key", command="ssh-keygen -R lumen-api.tail0000.ts.net"))),
                 (target + ": Permission denied (publickey).",
-                 why("machines.why_login", "lumen-api", action=todo("machines.why_do_login", command="ssh " + target))),
+                 why("machines.why_login", "lumen-api", action=todo("machines.why_do_login",
+                                                                   command="./machines.sh login lumen-api"))),
                 ("# Tailscale SSH requires an additional check.\n# To authenticate, visit: https://login.tailscale.com"
                  "/a/0000\n", why("machines.why_tailscale_check", "lumen-api",
                                   action=todo("machines.why_do_once", command="ssh " + target))),

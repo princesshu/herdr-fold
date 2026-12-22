@@ -8,6 +8,7 @@
     "cmd-shift-u": "herdr-fold.unread",
     "cmd-shift-a": "herdr-fold.waiting",
     "cmd-n": "herdr-fold.new-agent",
+    "cmd-w": "herdr-fold.close-tab",
     "cmd-,": "herdr-fold.settings",
     "cmd-shift-p": "herdr-fold.palette",
     "cmd-b": "herdr-fold.sidebar",

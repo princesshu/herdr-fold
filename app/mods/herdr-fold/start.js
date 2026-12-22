@@ -19,8 +19,12 @@ export function firstStart(space, shellsOnly) {
   if (met.includes(space.id)) return;
   const live = new Set(spaces().map((s) => s.id));
   setShared(SHOWN, [...met.filter((id) => live.has(id)), space.id]);
-  if (shellsOnly) command("tab.new", { name: "Start", space: space.id, mod: "herdr-fold", props: { part: "start" } });
+  if (shellsOnly) startTab(space.id);
 }
+
+/** A Start tab in SPACE (its id), shown. @param {string} space */
+export const startTab = (space) => command("tab.new", { name: "Start", space, mod: "herdr-fold",
+  props: { part: "start" } });
 
 export class StartView {
   /** CORE runs core/'s code on this Mac (main.js's python): the chats' projects asked for once. @param {any} core */

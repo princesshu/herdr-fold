@@ -26,13 +26,13 @@ import { openAgentPanel, openAgents, toggleChats } from "./panel.js";
 import { agentMark, brandMark, button, BUTTON, diffBox, fileMark, fold, icon, iconButton, keyCap, ring, savePanel,
   SAVING, spinner, swatch, systemForms, toggle, viewId } from "./parts.js";
 import { showPreview } from "./preview.js";
-import { firstStart } from "./start.js";
+import { firstStart, startTab } from "./start.js";
 import { notesOn, soundsOn } from "./settings.js";
 import { tokens } from "./report.js";
 import { bottomLayout, callWords, CARD_HEAD, clock, connectorRow, planStrip, planWords, RHYTHM as R, setForms,
   signinRow, stepLayout, timeline, timelineMarkdown, userLayout } from "./timeline.js";
 import { CHAT_LABEL, CHAT_TAB, CHAT_TABS, CHAT_WAITS, chatTabOf, chatWait, fileIcon, homeAsked, keepChatTab,
-  keepWait, lastLine, said, spaceAt, waiting } from "./logic.js";
+  keepWait, lastLine, said, spaceAt, tabToClose, waiting } from "./logic.js";
 
 const WORKING = 500, IDLE = 2000;     // ms between two reads of the session file, while the agent works and not
 const COLUMN = 680;                   // px: the timeline's and the prompt's width at most, mid-tab (connectors.html's)
@@ -171,6 +171,22 @@ export function firstChat(isHome) {
   const live = new Set(spaces().map((s) => s.id));
   setShared(CHAT_FIRST, [...met.filter((id) => live.has(id)), space.id]);
   if (shellsOnly(space, panes())) openChat({ space: space.id, agent, first: true });
+}
+
+/** Tab ID closed (none: the shown one). A space's last tab first gives its place to a fresh one (a home's Start, as
+ * ISHOME tells it, an empty chat, or a shell where agents open in terminals): the app ends a space with its last tab,
+ * the last one leaving the window empty. @param {string | null} id @param {(space: any) => boolean} isHome */
+export function closeTab(id, isHome) {
+  const found = tabToClose(spaces(), id);
+  if (!found) return;
+  const { space, tab, last } = found;
+  if (last) {
+    const { agent, as } = nextAgent(space.machine ?? null);
+    if (isHome(space)) startTab(space.id);
+    else if (as === "chat") openChat({ space: space.id, agent });
+    else command("tab.new", { space: space.id, folder: space.folder });
+  }
+  command("tab.close", { id: tab });
 }
 
 export class Chat {
@@ -2107,7 +2123,7 @@ export class Chat {
       return head("Skill", skill.name, skill.source);
     }
     if (row.kind === "agent") return v_flex().gap(R.inner).child(head(row.name ?? "Agent", row.task))
-      .when(this.isOpen(index) && Boolean(row.output), (e) => e.child(this.output(t, code, row.output)));
+      .when(this.isOpen(index) && Boolean(row.output), (e) => e.child(this.output(t, code, row.output, index)));
     const named = (/** @type {string} */ mark, /** @type {string} */ name, /** @type {string} */ words) => line()
       .gap(R.gap).child(icon(mark).text_color(t.muted)).child(div().flex_none().font_semibold().child(name))
       .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(words));
@@ -2122,14 +2138,21 @@ export class Chat {
       .child(via ? head(via.label, via.tool, callWords(row.input) || null, brandMark(t, via.brand, via.label))
         : head(row.name, row.main))
       .when(open && Boolean(row.change), (e) => e.child(diffBox(t, code, row.change, this.folder() || "/")))
-      .when(open && !row.change && Boolean(row.output), (e) => e.child(this.output(t, code, row.output)));
+      .when(open && !row.change && Boolean(row.output), (e) => e.child(this.output(t, code, row.output, index)));
   }
 
-  /** A call's output, its first OUTPUT lines, as code. @param {string} text */
-  output(t, code, text) {
-    const lines = text.split("\n");
-    const shown = lines.length > OUTPUT ? [...lines.slice(0, OUTPUT), `… ${lines.length - OUTPUT} more lines`] : lines;
-    return div().px(R.gap).py(R.inner).rounded(6).border(1).border_color(t.border).bg(t.chrome).font_family(code)
-      .text_size(12).text_color(t.muted).child(shown.join("\n"));
+  /** Call INDEX's output as code, its first OUTPUT lines; the rest a press on its last line away. @param {string} text
+   * @param {number} index */
+  output(t, code, text, index) {
+    const lines = text.split("\n"), all = `${this.key(index)}:all`;
+    const more = this.opened.get(all) ? 0 : Math.max(0, lines.length - OUTPUT);
+    return v_flex().px(R.gap).py(R.inner).rounded(6).border(1).border_color(t.border).bg(t.chrome).font_family(code)
+      .text_size(12).text_color(t.muted).child((more ? lines.slice(0, OUTPUT) : lines).join("\n"))
+      .when(more > 0, (e) => e.child(h_flex().child(div().id(`row-${index}-rest`).cursor_pointer().text_color(t.dim)
+        .hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => {
+          cx.stop_propagation();                  // the row's press folds it
+          this.opened.set(all, true);
+          cx.notify();
+        }).child(more === 1 ? "Show 1 more line" : `Show ${more} more lines`))));
   }
 }

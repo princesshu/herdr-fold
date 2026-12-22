@@ -22332,7 +22332,9 @@ export const MACHINE_GRAPH = [
   "ACTIONS = {\"status\": \"Status\", \"again\": \"Set up again\", \"remove\": \"Remove\u2026\", \"through\": " +
     "\"Look around from here\u2026\",",
   " \"check\": \"Check again\", \"copy\": \"Copy command\", \"update\": \"Update\u2026\", \"now\": \"Check " +
-    "now\"}",
+    "now\",",
+  " \"login\": \"Log in again\u2026\"}",
+  "NO_KEY = \"machines.why_login\"",
   "",
   "",
   "RESTART, REQUIRED = \"restart\", \"Required\"",
@@ -22659,8 +22661,9 @@ export const MACHINE_GRAPH = [
   "",
   "",
   " if one[\"why\"]:",
-  "  return actions([(\"check\", ACTIONS[\"check\"])] + [(\"copy\", ACTIONS[\"copy\"])] * " +
-    "bool(first_command(one[\"why\"])))",
+  "  return actions([(\"login\", ACTIONS[\"login\"])] * (one[\"why\"][\"key\"] == NO_KEY) + [(\"check\", " +
+    "ACTIONS[\"check\"])]",
+  " + [(\"copy\", ACTIONS[\"copy\"])] * bool(first_command(one[\"why\"])))",
   " updates = one[\"updates\"] or {}",
   " first = [(\"update\", ACTIONS[\"update\"])] * bool(updates.get(\"count\") and updates.get(\"system\") in " +
     "COMMANDS)",
@@ -26066,8 +26069,8 @@ export const NETWORKS = [
   " if any(word in text for word in NO_ANSWER):",
   "  return why(\"machines.why_no_answer\", name)",
   " if \"Permission denied\" in text:",
-  "  return why(\"machines.why_login\", name, action=todo(\"machines.why_do_login\", command=f\"ssh " +
-    "{target}\"))",
+  "  return why(\"machines.why_login\", name, action=todo(\"machines.why_do_login\", command=(",
+  " f\"./machines.sh login {name}\" if NAME.fullmatch(name) else f\"ssh-copy-id {target}\")))",
   " if LIST_KEY in text:",
   "  return why(\"machines.why_host_key\", name, action=todo(\"machines.why_do_list_key\",",
   " command=f\"./machines.sh remove {name}\"))",
@@ -34926,7 +34929,7 @@ export const MACHINE_WORDS = {
   "machines.why_do_host_key": "If it was set up again, check the new key on it, then: %s",
   "machines.why_do_list_key":
     "If it was set up again, check the new key on it, then take it off the list and add it again: %s",
-  "machines.why_do_login": "Try it by hand (a key with a passphrase: ssh-add --apple-use-keychain first): %s",
+  "machines.why_do_login": "To have it take it: %s",
   "machines.why_do_once": "Sign in once in a terminal: %s",
   "machines.why_do_route_on": "On %s it answers.",
   "machines.why_do_route_local": "On this local network it answers.",

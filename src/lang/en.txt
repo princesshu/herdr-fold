@@ -214,6 +214,7 @@ machines.help = Remote machines (Linux, macOS, Windows) in herdr — on the cent
   \n  ./machines.sh add [name…]     prepare + connect to herdr (herdr asks before it installs anything)\
   \n  ./machines.sh prepare [name…] update only (apps, settings, plugins)\
   \n  ./machines.sh remove <name>   takes herdr-fold off the machine, disconnects it, takes it off the list\
+  \n  ./machines.sh login [name…]   on a new Mac: the machines that do not take its key take it, herdr connects again\
   \n  ./machines.sh update <name>   installs its system updates in this terminal (sudo asks), then looks again\
   \n  ./machines.sh include         the line in ~/.ssh/config that lets herdr reach a machine by its other routes\
   \nWithout names it applies to every machine on the list (~/.config/herdr-fold/machines.txt; machines connected in\
@@ -287,6 +288,22 @@ machines.disconnected = %s disconnected in herdr
 machines.disconnect_failed = %s could not be disconnected in herdr — later: herdr machine remove %s
 machines.off_the_list = %s is off the machine list
 machines.update_on = %s's system updates, by its own command (sudo asks for its password here)
+machines.login_all = Every machine that answers takes this computer's key.
+machines.login_make_key = This computer has no SSH key. Make one?
+machines.login_made_key = SSH key made: ~/.ssh/id_ed25519
+machines.login_no_key = No key to put on them.
+machines.login_passphrase = The key %s has a passphrase this computer does not know. Type it once, the keychain \
+  keeps it.
+machines.login_keep = To have macOS load it by itself after a restart, under Host * in ~/.ssh/config: \
+  AddKeysToAgent yes and UseKeychain yes
+machines.login_locked = The key stays locked: no machine can take it.
+machines.login_put = Put this computer's public key on %s? It asks for your password there once.
+machines.login_not_put = %s still does not take it: the password was wrong, or it lets keys alone in.
+machines.login_keys_only = %s lets keys alone in, no password. On a computer that still gets in (the old one), or on \
+  %s itself, add this line to ~/.ssh/authorized_keys there, then run this again:
+machines.login_windows = %s runs Windows. Add this line there to C:\ProgramData\ssh\administrators_authorized_keys (an \
+  administrator's login), else to .ssh\authorized_keys in your own folder, then run this again:
+machines.login_in = %s takes this computer's key
 machines.update_none = No command for %s's updates is known: Check now in its properties looks at them again
 machines.update_looking = looking at %s's updates again
 machines.app_added = %s joined the Herdr app
@@ -431,7 +448,7 @@ machines.why_do_ssh_on = Turn SSH on there: on Linux, install openssh-server; on
 machines.why_do_host_key = If it was set up again, check the new key on it, then: %s
 machines.why_do_list_key = If it was set up again, check the new key on it, then take it off the list and add \
   it again: %s
-machines.why_do_login = Try it by hand (a key with a passphrase: ssh-add --apple-use-keychain first): %s
+machines.why_do_login = To have it take it: %s
 machines.why_do_once = Sign in once in a terminal: %s
 machines.why_do_route_on = On %s it answers.
 machines.why_do_route_local = On this local network it answers.

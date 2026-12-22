@@ -24,7 +24,8 @@ workspaces). It draws no list of its own: herdr draws Spaces, and this plugin lo
 - A space whose folder is gone says deleted under its name: its `folder` token, which herdr-fold's theme shows
   in the Spaces list (`$folder`).
 - A space herdr ended with its last tab stays a row in Spaces: it is made again at once in its place, with its
-  name as its main tab's, its folder and a shell, and in front again when it was. herdr says so with two events, the
+  name as its main tab's, its folder and a shell with the sidebar and terminal beside it, and in front again when it
+  was. herdr says so with two events, the
   space's close and the tab's; closed on purpose (the row's menu, herdr's close-workspace key,
   `herdr workspace close`) it sends the first alone, and that space stays closed. So does one whose folder is
   gone, and one whose last pane was moved to another space.

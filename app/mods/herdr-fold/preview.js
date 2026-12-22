@@ -16,15 +16,16 @@ import { Menus } from "./menus.js";
 import { Review } from "./review.js";
 import { actButton, appZoom, BUTTON, chip, choices, codeSize, icon, iconButton, keepNote, small, THUMB_LEAST,
   thumbBars, viewId } from "./parts.js";
-import { anchorAt, centred, glided, levelChoices, levelLabel, overflows, PAN, pagesShown, panned, pdfLayout,
-  pictureLayout, placedBoxes, serves, sharpParts, sideways, stepped, thumbMoved, thumbs, WHEEL_ZOOM, zoomedAbout,
-  zoomEnds } from "./zoom.js";
+import { anchorAt, centred, codeMoved, codeWidth, glided, levelChoices, levelLabel, overflows, PAN, pagesShown,
+  panned, pdfLayout, pictureLayout, placedBoxes, serves, sharpParts, sideways, stepped, thumbMoved, thumbs,
+  WHEEL_ZOOM, zoomedAbout, zoomEnds } from "./zoom.js";
 
 const PREVIEWS = "herdr-fold.previews";   // what each space's preview tab shows, by the space's id (shared)
 const LINES = 1500;                       // a diff's or a commit's lines shown at most
 const PICTURE = 1600;                     // pixels: an image's or a PDF page's width as core/media.py makes it
 const GAP = 16;                           // px between two of a PDF's pages, as the TUI's row
 const MARGIN = 32;                        // px each side of a PDF's page: its air, the scrollbar's room on the right
+const GUTTER = 44, DIFF_GAP = 16;         // px: a diff's line numbers, and what stands between them and the code
 const INSET = 24;                         // px of the board round a picture
 const FIT = 250;                          // ms the board's size stays before an SVG or a page is drawn for it
 const TICK = 200;                         // ms between two looks at the PDF's pages in view
@@ -101,6 +102,9 @@ export class Preview {
     this.what = null;
     /** @type {import("./logic.js").Row[]} */
     this.rows = [];
+    this.left = 0;                          // px its lines are moved sideways (across())
+    /** @type {number | null} px its longest line takes, once a wheel asks */
+    this.wide = null;
     /** @type {{ issue: any, ago: string[] } | null} core/github.py's view of the issue */
     this.issue = null;
     /** @type {Review | null} a pull request's review */
@@ -170,9 +174,9 @@ export class Preview {
     this.zoom.settling?.cancel();
     this.zoom = { ...this.zoom, level: null, anchor: null, grab: null, settling: null, sharp: [], listing: false };
     if (["image", "pdf"].includes(what.kind === "file" ? mediaKind(what.path) ?? "" : "")) this.focus?.focus();
-    Object.assign(this, { what, rows: [], issue: null, review: null, picture: null, change: null, pdf: null,
-      ticking: null, editing: null, drawing: false, markdown: false, drawnFor: null, fitting: null, loading: true,
-      note: null, clip: null, origin: null, played: null, playing: null, done: { note: null } });
+    Object.assign(this, { what, rows: [], left: 0, wide: null, issue: null, review: null, picture: null, change: null,
+      pdf: null, ticking: null, editing: null, drawing: false, markdown: false, drawnFor: null, fitting: null,
+      loading: true, note: null, clip: null, origin: null, played: null, playing: null, done: { note: null } });
     cx.spawn(async (cx) => {
       try {
         const kind = what.kind === "file" ? mediaKind(what.path) ?? "" : "";
@@ -873,19 +877,35 @@ export class Preview {
               .bg(t.canvas).child(caption))))));
   }
 
-  /** The rows: a commit's file names as headings, a thin rule where lines are left out between two changes. */
+  /** A wheel over a diff's rows: turned sideways (or with Shift) it moves their code, as the TUI's; else the list's. */
+  across(e, cx) {
+    const by = sideways(e.delta, e.modifiers.shift), zoom = appZoom();
+    if (Math.abs(by.x) <= Math.abs(by.y) || !this.room) return;
+    cx.stop_propagation();
+    this.wide = this.wide ?? codeWidth(this.rows.map((row) => row.text), codeSize());
+    const left = codeMoved(this.left, by.x / zoom, this.wide, this.room.width - GUTTER - DIFF_GAP - MARGIN);
+    if (left === this.left) return;
+    this.left = left;
+    cx.notify();
+  }
+
+  /** The rows: a commit's file names as headings, a thin rule where lines are left out between two changes; their code
+   * moved sideways under its numbers (across()). */
   diff(t, code) {
     const row = ({ kind, number, text }) => kind === "@"
       ? div().w_full().px(16).h(22).flex_none().flex().items_center().truncate().bg(t.raised).font_bold().child(text)
       : kind === "gap" ? div().w_full().h(22).flex_none().flex().items_center().px(16)
         .child(div().w_full().h(1).bg(t.border))
-      : h_flex().w_full().h(22).flex_none().gap(16)
+      : h_flex().w_full().h(22).flex_none().gap(DIFF_GAP)
         .when(kind === "+", (e) => e.bg(t.ansi2 + "18")).when(kind === "-", (e) => e.bg(t.ansi1 + "18"))
-        .child(div().w(44).flex_none().text_right().text_color(t.dim).child(number === undefined ? "" : String(number)))
-        .child(div().flex_1().min_w(0).truncate().child(text));
-    return div().flex_1().min_h(0).relative().font_family(code).text_size(codeSize())
+        .child(div().w(GUTTER).flex_none().text_right().text_color(t.dim).child(number === undefined ? ""
+          : String(number)))
+        .child(div().flex_1().min_w(0).overflow_hidden().child(div().ml(-this.left).whitespace_nowrap().child(text)));
+    return div().id(`preview-diff-${viewId(this)}`).flex_1().min_h(0).relative().font_family(code)
+      .text_size(codeSize()).on_size_change((size, cx) => this.measure(size, cx))
       .child(v_virtual_list("diff", this.rows.length, 22, (i) => String(i),
         (range) => this.rows.slice(range.start, range.end).map(row)).size_full())
+      .child(div().absolute().inset_0().on_scroll_wheel((e, cx) => this.across(e, cx)))      // over the list: before it
       .child(Scrollbar.vertical("diff").viewport_from_layout().absolute().inset_0());
   }
 

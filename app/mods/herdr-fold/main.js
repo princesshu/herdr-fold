@@ -21,7 +21,7 @@ import { followNotes, forgetSettings, openSettings, SettingsView, UPDATES, whats
 import { AgentLook, AgentView } from "./agent.js";
 import { AgentsView } from "./agentstab.js";
 import { MachinesView } from "./machinestab.js";
-import { Chat, firstChat, newAgentIn } from "./chat.js";
+import { Chat, closeTab, firstChat, newAgentIn } from "./chat.js";
 import { StartView } from "./start.js";
 import { ChatsView } from "./chats.js";
 import { FilesView } from "./files.js";
@@ -29,7 +29,7 @@ import { addMachine, forgetFloat, forgetFloats, liveDock, restSide, sidebarFoot,
   toggleSidebar } from "./sidebar.js";
 import { IssuesView, fixesChip } from "./issues.js";
 import { BranchPull, PullsView } from "./pulls.js";
-import { isHome, markUnread, pickSpace, SpacesView } from "./spaces.js";
+import { isHome, keepHome, markUnread, pickSpace, SpacesView } from "./spaces.js";
 import { liveStatus, watchNetworks, watchRuns } from "./status.js";
 import { TabsView } from "./tabs.js";
 import { Palette, pickTheme, TitleView, togglePalette } from "./title.js";
@@ -40,6 +40,7 @@ import { guide, styleguide } from "./styleguide.js";
 import { standIn, TerminalFollower } from "./terminal.js";
 
 const REFRESH = 10000;             // ms between two looks when no folder change says so (another machine's space)
+const EMPTY = 1000;                // ms between two looks for a window with no space left (keepHome)
 const POLL = 1500;                 // ms between two looks at the message being written
 const WRITING = 6 * 60 * 1000;     // ms the message may take: both AIs, each asked twice
 const LINES = 1500;                // a hit's file's lines shown at most
@@ -201,6 +202,7 @@ export default class HerdrFold extends View {
       forgetMenus();
       forgetWaiting();
       cx.timer.every(REFRESH, (cx) => (this.repo.look(place(), cx), this.setup.follow(cx)));
+      cx.timer.every(EMPTY, () => keepHome(python));
       cx.timer.after(0, () => void checkUpdates(python).then(() => sweepDrafts(python)));
       followNotes().catch(() => {});              // the layout's toast as Notifications has it: an install rewrote it
       cx.spawn(async (cx) => {
@@ -349,6 +351,7 @@ export default class HerdrFold extends View {
       const space = spaces().find((s) => s.active);
       if (space) newAgentIn(space).catch(() => {});
     }
+    else if (asked === "close-tab") closeTab(null, isHome);         // Cmd+W and the palette, as a tab's ×
     else if (asked === "chats") toggleChats();                      // Cmd+Shift+R, as the dock's ✦
     else if (asked === "sidebar") toggleSidebar();                  // Cmd+B: the left dock folded or opened
     else if (asked === "panels") foldDock();                        // Cmd+Option+B: the right one

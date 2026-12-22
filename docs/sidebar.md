@@ -155,7 +155,8 @@ terminal tab on this Mac, so the questions and a fingerprint stay in a terminal:
 their own command on the machine, sudo asking there), Status, Check now (its updates looked at again, asking the
 network; `Checking…` meanwhile), and under ⋯ Set up again (`add`), Remove (asked first:
 `Take build-01 off the list, and herdr-fold off it?`) and, on a Linux or macOS machine, Look around from here
-(`through`); an unreachable one has Check again and Copy command (its sentence's command) in their place. ↑ ↓ choose, ←
+(`through`); an unreachable one has Check again and Copy command (its sentence's command) in their place, first Log in
+again… (`login`) where it does not take this Mac's key. ↑ ↓ choose, ←
 → a button, Enter presses it, `r` Refresh, `s` Status, `u` Update, `g` the graph; the wheel, Page Up and Page Down
 scroll, Home and End go to its top and foot, and a look leaves the list where it was scrolled; Esc, `q`, its × or a
 click outside closes it. Its foot says `g Graph`, `r Refresh`, `s Status`, `u Update` and `Esc`, each a click away too

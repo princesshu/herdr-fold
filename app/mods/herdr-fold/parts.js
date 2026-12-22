@@ -380,19 +380,19 @@ export const noteToast = (t, note) => h_flex().id("note").size_full().px(16).gap
       .child(String(note.body).split("\n", 1)[0]))));
 
 /** A file's change in the timeline and in the card Claude waits on: its name, folder from ROOT and counts over a
- * hairline, its lines numbered by the file; MAX px high at most (the card's), scrolled past it.
+ * hairline, its numbered lines, a long one wrapped; MAX px high at most (the card's), scrolled past it.
  * @param {{ path: string, lines: string[] }} change @param {string} root @param {number | null} [max] */
 export function diffBox(t, code, change, root, max = null) {
   const added = change.lines.filter((l) => l.startsWith("+")).length;
   const removed = change.lines.filter((l) => l.startsWith("-")).length;
   const { name, folder } = filePlace(change.path, root);
   const line = (/** @type {{ kind: string, number?: number, text?: string }} */ { kind, number, text }) =>
-    kind === "gap" ? div().h(8) : h_flex().w_full().gap(R.inset).px(R.gap)
+    kind === "gap" ? div().h(8) : h_flex().w_full().items_start().gap(R.inset).px(R.gap)
       .when(kind === "+", (e) => e.bg(t.ansi2 + "18")).when(kind === "-", (e) => e.bg(t.ansi1 + "18"))
       .child(div().w(32).flex_none().text_right().text_color(t.dim).child(number === undefined ? "" : String(number)))
       .child(div().w(10).flex_none().text_color(kind === "+" ? t.ansi2 : kind === "-" ? t.ansi1 : t.dim)
         .child(kind === "+" || kind === "-" ? kind : ""))
-      .child(div().flex_1().min_w(0).truncate().child(text ?? ""));
+      .child(div().flex_1().min_w(0).child(text ?? ""));
   const rows = v_flex().py(R.pad).font_family(code).text_size(12).children(diffRows(change.lines).map(line));
   return v_flex().rounded(6).border(1).border_color(t.border).bg(t.chrome).overflow_hidden()
     .child(h_flex().px(R.gap).py(R.pad).gap(R.gap).border_b(1).border_color(t.border).text_size(12)

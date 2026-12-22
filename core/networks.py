@@ -773,7 +773,8 @@ def said(name, target, text, route=None):
     if any(word in text for word in NO_ANSWER):
         return why("machines.why_no_answer", name)
     if "Permission denied" in text:
-        return why("machines.why_login", name, action=todo("machines.why_do_login", command=f"ssh {target}"))
+        return why("machines.why_login", name, action=todo("machines.why_do_login", command=(
+            f"./machines.sh login {name}" if NAME.fullmatch(name) else f"ssh-copy-id {target}")))
     if LIST_KEY in text:
         return why("machines.why_host_key", name, action=todo("machines.why_do_list_key",
                                                               command=f"./machines.sh remove {name}"))

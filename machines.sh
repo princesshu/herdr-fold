@@ -6,6 +6,7 @@ set -u
 cd "$(dirname "$0")" || exit 1
 DOT=$(pwd)
 TAILSCALE_SECONDS=5   # tailscale status read at most this long (core/networks.py's TAILSCALE_SECONDS)
+SSH_ADD=${HERDR_FOLD_SSH_ADD:-/usr/bin/ssh-add}          # macOS's own, which knows the keychain (Homebrew's does not)
 . "$DOT/lib/common.sh"
 . "$DOT/src/remote.sh"
 
@@ -1206,6 +1207,86 @@ cmd_remove() {
   esac
 }
 
+# own_key — LOGIN_KEY: this Mac's private key, the half beside public_key_file's; without one, one made on a yes
+# (ssh-keygen asks for its passphrase itself), with no name of this Mac's in it
+own_key() {
+  local pub key=$HOME/.ssh/id_ed25519
+  if pub=$(public_key_file); then LOGIN_KEY=${pub%.pub}; return 0; fi
+  LOGIN_KEY=$key
+  if [ -f "$key" ]; then                                   # only its public half is gone
+    ssh-keygen -y -f "$key" > "$key.pub" && return 0
+    rm -f "$key.pub"; return 1
+  fi
+  interactive && ask "$(t machines.login_make_key)" y || return 1
+  mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+  ssh-keygen -q -t ed25519 -C '' -f "$key" && ok "$(t machines.login_made_key)"
+}
+
+# key_open — whether ssh can use LOGIN_KEY unasked: it has no passphrase, or the agent holds it; else it is asked for
+# once and the keychain keeps it (a Mac moved onto a new one brings its keys, not always what its keychain knew)
+key_open() {
+  [ -f "$LOGIN_KEY" ] || return 0                          # its private half elsewhere: a password manager's agent
+  ssh-keygen -y -P '' -f "$LOGIN_KEY" >/dev/null 2>&1 && return 0
+  "$SSH_ADD" --apple-load-keychain >/dev/null 2>&1         # what the keychain knows, unasked (gone after a restart)
+  "$SSH_ADD" -L 2>/dev/null | grep -qF "$(awk '{ print $2; exit }' "$LOGIN_KEY.pub")" && return 0
+  interactive || return 1
+  said "$(t machines.login_passphrase "~${LOGIN_KEY#"$HOME"}")"
+  "$SSH_ADD" --apple-use-keychain "$LOGIN_KEY" || return 1
+  grep -qi '^[[:space:]]*UseKeychain[[:space:]=]*yes' "$HOME/.ssh/config" 2>/dev/null || note "$(t machines.login_keep)"
+}
+
+# take_key NAME TARGET OS — machine NAME takes LOGIN_KEY: already, or its public half put there by the password it asks
+# for; where no password gets in, the line to add and where
+take_key() {
+  ssh_ok "$2" && return 0                                  # the key made or opened was all it needed
+  if [ "$3" = windows ]; then warn "$(t machines.login_windows "$1")"
+  else
+    case $(ssh_says "$2") in
+      *"(publickey)"*) warn "$(t machines.login_keys_only "$1" "$1")" ;;
+      *)
+        interactive && ask "$(t machines.login_put "$1")" y || return 1
+        ssh-copy-id -i "$LOGIN_KEY.pub" -- "$2" >/dev/null 2>&1          # ssh asks for the password on the terminal
+        ssh_ok "$2" && return 0
+        warn "$(t machines.login_not_put "$1")"; return 1 ;;
+    esac
+  fi
+  note "$(cat "$LOGIN_KEY.pub")"                           # its public half
+  return 1
+}
+
+# login [machine…]: each machine that does not take this Mac's key (a new Mac in the old one's place, say) takes it
+# again, and herdr connects to it again; one away for another reason says why, as status does
+cmd_login() {
+  local line=() name= target= os= any= keyless= refused=() one id failed=0
+  while IFS='|' read -r -a line <&3; do
+    [ "${line[0]}" = more ] || why_line flush
+    case ${line[0]} in
+      machine) any=1 name=${line[1]} os=${line[4]} target=${line[5]:-} ;;
+      reaching) progress "$(t machines.reaching "${line[1]}")" ;;
+      away) keyless=; why_line "${line[@]}"
+        [ "${line[1]}" != machines.why_login ] || { keyless=1; refused+=("$name|$target|$os"); } ;;
+      note|more) [ -n "$keyless" ] || why_line "${line[@]}" ;;
+    esac
+  done 3< <(networks_py status "$MACHINE_LIST" "$@" -- "${SSH_OPTS[@]}")
+  why_line flush
+  if [ -z "$any" ]; then
+    [ $# = 0 ] || { fail "$(t machines.not_listed "$*")"; return 1; }
+    skip "$(t machines.none_listed)"; return 0
+  fi
+  [ ${#refused[@]} -gt 0 ] || { ok "$(t machines.login_all)"; return 0; }
+  own_key || { warn "$(t machines.login_no_key)"; return 1; }
+  key_open || { warn "$(t machines.login_locked)"; return 1; }
+  for one in "${refused[@]}"; do
+    IFS='|' read -r name target os <<< "$one"
+    if ! take_key "$name" "$target" "$os"; then failed=1; continue; fi
+    ok "$(t machines.login_in "$name")"
+    of_parts tui $(installed_parts) && id=$(machine_field "$name" id) && [ -n "$id" ] || continue
+    herdr machine reconnect "$id" </dev/null >/dev/null 2>&1 && ok "$(t machines.connected)" \
+      || warn "$(t machines.connect_failed)"
+  done
+  return $failed
+}
+
 # cmd_update NAME — machine NAME's system updates installed in this terminal on it, by the command its last look found
 # (core/machine_updates.py: apt's, dnf's, softwareupdate's; Windows has none): sudo asks there, herdr-fold itself never
 # installs anything; then its updates looked at again (core/networks.py here --now), for the Machines views
@@ -1226,7 +1307,8 @@ cmd_update() {
 # sourced (the tests): only the functions above
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 case "${1:-status}" in
-  status|tailscale|netbird|local|sshconfig|through|manual|pick|new|add|prepare) take_over_connected; use_config_hosts ;;
+  status|tailscale|netbird|local|sshconfig|through|manual|pick|new|add|prepare|login)
+    take_over_connected; use_config_hosts ;;
 esac
 case "${1:-status}" in
   status)  shift $(( $# > 0 )); cmd_status "$@" ;;
@@ -1241,6 +1323,7 @@ case "${1:-status}" in
   add)     shift; cmd_add "$@" ;;
   prepare) shift; cmd_prepare "$@" ;;
   remove)  shift; cmd_remove "$@" ;;
+  login)   shift; cmd_login "$@" ;;
   update)  shift; cmd_update "$@" ;;
   include) cmd_include ;;
   -h|--help|help) echo "$(t machines.help)" ;;

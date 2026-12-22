@@ -343,7 +343,7 @@ const APP_KEYS = [...Object.entries({ "cmd-t": "tab.new", "cmd-p": "mod.open:pic
   .map(([keys, action]) => ({ section: "global", keys, action })),
 ...Object.entries({ "cmd-f": "terminal.search", "cmd-c": "terminal.copy", "cmd-v": "terminal.paste",
   "ctrl-v": "terminal.paste_image" }).map(([keys, action]) => ({ section: "terminal", keys, action })),
-...Object.entries({ "cmd-n": "herdr-fold.new-agent", "cmd-,": "herdr-fold.settings",
+...Object.entries({ "cmd-n": "herdr-fold.new-agent", "cmd-w": "herdr-fold.close-tab", "cmd-,": "herdr-fold.settings",
   "cmd-shift-p": "herdr-fold.palette", "cmd-shift-f": "herdr-fold.search", "cmd-shift-g": "herdr-fold.changes",
   "cmd-shift-i": "herdr-fold.issues",
   "cmd-shift-r": "herdr-fold.chats", "cmd-shift-u": "herdr-fold.unread", "cmd-shift-a": "herdr-fold.waiting",
@@ -359,8 +359,9 @@ const APP_KEYS = [...Object.entries({ "cmd-t": "tab.new", "cmd-p": "mod.open:pic
 /** The palette's key as herdr-fold's keys bind it, on macOS (MAC) or elsewhere. @param {boolean} mac */
 const PALETTE_KEY = (mac) => paletteKey(APP_KEYS, mac, "herdr-fold");
 // the palette's entries: the app's commands its palette names, its layouts, on macOS, then herdr-fold's own
-const PALETTE_ENTRIES = paletteEntries([...new Set(PALETTE_NAMED.map(([name]) => name))].map((name) => ({ name,
-  args: [], about: "" })), ["main", "herdr-fold", "terminals", "win98"], true, { github: true, plus: "New chat" });
+const PALETTE_ENTRIES = paletteEntries([...new Set([...PALETTE_NAMED.map(([name]) => name), "tab.close"])]
+  .map((name) => ({ name, args: [], about: "" })), ["main", "herdr-fold", "terminals", "win98"], true,
+  { github: true, plus: "New chat" });
 // the palette's specimens, each [name, what is typed, the stage's height]: open onto the field, typed, nothing found
 const PALETTES = [["Open onto the field: the app's commands in its groups, each its key at its end, the first lit", "",
   476], ["Typed: what it finds, the best first and lit, each its group as a tag, herdr-fold's own among the app's",

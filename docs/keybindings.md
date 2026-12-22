@@ -111,7 +111,7 @@ In herdr-fold's layout the app takes the TUI's keys. The same in both:
 | Cmd + Shift + C / Cmd + Shift + L | commit and push / open a file the output names |
 | Cmd + Shift + R / Cmd + Shift + U | find a chat / mark the agent unread |
 | Cmd + Shift + A | Waiting for you (in the app, upward from the status bar's agents item) |
-| Cmd + W | close the tab |
+| Cmd + W | close the tab (in the app, a space's last one leaves a fresh tab, so the space stays) |
 | Ctrl + B, then 1…9 | tab 1…9 of the space |
 | Ctrl + B, then w | the Spaces list (in the app, Go to space or tab) |
 | Ctrl + B, then Shift + N / Shift + M | a new space in a folder / add a machine (in the app, its own Add machine) |

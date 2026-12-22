@@ -21,8 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..")))
 # PLACEHOLDER: the "new" button's workspace while its folder is chosen (herdr names it after the folder it inherits:
 # ~, or the active workspace's own name a second time); the picker builds the chosen folder's and closes this one
-from herdrlib import (HOME_SPACE, PLACEHOLDER, free_label, herdr, own_name, project_folders, request,  # noqa: E402
-                      same_folder, space_labels)
+from herdrlib import (HOME_SPACE, PLACEHOLDER, add_column, free_label, herdr, own_name, project_folders,  # noqa: E402
+                      request, same_folder, space_labels)
 
 # its own copy of core/git.py (tools/build.py's), by its path: herdrlib's sidebar modules bring the sidebar's as git
 SPEC = importlib.util.spec_from_file_location("spaces_git", os.path.join(HERE, "git.py"))
@@ -242,20 +242,28 @@ def locked():
         yield
 
 
+def make_space(folder, label):
+    """A workspace on FOLDER behind the one in front, it and its main tab named LABEL: a shell with the right column
+    beside it at once (the sidebar's new-tab hook looks over a second later, and then finds it). Its id, or None."""
+    made = herdr("workspace", "create", "--cwd", folder, "--label", label, "--no-focus", check=False)
+    tab, pane = (made.get("tab") or {}).get("tab_id"), (made.get("root_pane") or {}).get("pane_id")
+    if not tab:
+        return None
+    herdr("tab", "rename", tab, label, check=False)
+    if pane:
+        with contextlib.suppress(RuntimeError):         # herdr refused a split: the hook tries again
+            add_column(pane, folder)
+    return tab.split(":")[0]
+
+
 def put_home(workspaces, panes, home):
-    """The home folder's workspace made again when none is left: named HOME_SPACE as its main tab, behind the one in
-    front, a shell in it (the sidebar's new-tab hook gives it the right column); and moved first when it is not, the
-    one in front staying there. Its id (None when it could not be made)."""
+    """The home folder's workspace made again when none is left (make_space, HOME_SPACE), and moved first when it is
+    not, the one in front staying there. Its id (None when it could not be made)."""
     # herdr's event of the move comes here again and finds it first, so it ends there
     found = (home_space(workspaces, panes, home) or {}).get("workspace_id")
     if home_kept(workspaces, panes, home):
         return found
-    if not found:
-        made = herdr("workspace", "create", "--cwd", home, "--label", HOME_SPACE, "--no-focus", check=False)
-        tab = (made.get("tab") or {}).get("tab_id")
-        if tab:
-            herdr("tab", "rename", tab, HOME_SPACE, check=False)
-            found = tab.split(":")[0]
+    found = found or make_space(home, HOME_SPACE)
     if found and workspaces:                            # herdr's socket API (no command moves one); alone it is first
         request("workspace.move", {"workspace_id": found, "insert_index": 0})
     return found
@@ -293,19 +301,15 @@ def make_again(note, count, home_id):
     """The workspace herdr ended with its last tab made again as NOTE has it, among COUNT others: its name (its main
     tab's too), its folder, its place in the list, in front when it was. Home's is put_home's (HOME_ID); one whose
     folder is gone stays closed. The id of the one made, None for none."""
-    # a shell in it: the sidebar's new-tab hook gives it the right column; herdr went to a neighbour meanwhile
-    made = None
+    made = None                                         # herdr went to a neighbour meanwhile
     if note["label"] in (HOME_SPACE, "~"):
         ws = home_id
     elif not os.path.isdir(note["folder"]):
         return None
     else:
-        tab = (herdr("workspace", "create", "--cwd", note["folder"], "--label", note["label"], "--no-focus",
-                     check=False).get("tab") or {}).get("tab_id")
-        if not tab:
+        ws = made = make_space(note["folder"], note["label"])
+        if not ws:
             return None
-        herdr("tab", "rename", tab, note["label"], check=False)
-        ws = made = tab.split(":")[0]
         if note["index"] < count:                       # made last: the last one closed is in its place already
             request("workspace.move", {"workspace_id": ws, "insert_index": note["index"]})
     if ws and note["front"]:

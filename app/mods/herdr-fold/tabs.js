@@ -5,7 +5,7 @@ import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { knownAgents, layout, openOverlay, panes, spaces, terminals, run as command } from "herdr";
 import { ADAPTERS } from "./agents.js";
-import { chatWaits, newAgentIn, nextAgent } from "./chat.js";
+import { chatWaits, closeTab, newAgentIn, nextAgent } from "./chat.js";
 import { unsavedIn } from "./editor.js";
 import { archivedChoice } from "./chats.js";
 import { agentsTab, machinesTab } from "./graph.js";
@@ -15,6 +15,7 @@ import { Menus } from "./menus.js";
 import { chatsShown, dockOpen, foldDock, openMore, panelToggle } from "./panel.js";
 import { BUTTON, GAP, icon, iconButton } from "./parts.js";
 import { RAIL_FLOAT, shutFloat } from "./sidebar.js";
+import { isHome } from "./spaces.js";
 
 const START = 10;                  // px before the first tab, as the app's own bar has it
 
@@ -150,7 +151,7 @@ export class TabsView {
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => {
           cx.stop_propagation();
-          command("tab.close", { id: r.id });
+          closeTab(r.id, isHome);
         })
         .child(dot ? div().size(8).rounded_full().bg(t.foreground) : icon("x", 12)));
   }

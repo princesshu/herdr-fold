@@ -782,6 +782,7 @@ export function paletteKey(list, mac, name) {
 // titles from their name named here; a key's binding its action. After them herdr-fold's own, in a group of its name
 export const PALETTE_COMMAND = "herdr-fold.palette";
 export const PALETTE_OWN = "herdr-fold";
+const CLOSE_TAB = "herdr-fold.close-tab";          // in tab.close's place, which ends a space with its last tab
 export const PALETTE_GROUPS = ["Tab", "Pane", "Space", "Layout", "Terminal", "Agent", "Window", "App", PALETTE_OWN];
 const WAYS = ["left", "right", "up", "down"];
 /** @typedef {[string, Record<string, unknown>, string, string, string]} Named [command, args, group, title, words] */
@@ -793,7 +794,7 @@ export const PALETTE_NAMED = [
   ["tab.new", {}, "Tab", "New tab", "tab agent new task"],
   ["mod.open", { name: "picker" }, "Tab", "Go to space or tab…", "switch jump find"],
   ["tab.rename", {}, "Tab", "Rename tab", "tab"],
-  ["tab.close", {}, "Tab", "Close tab", "tab kill"],
+  [CLOSE_TAB, {}, "Tab", "Close tab", "tab kill"],
   ["tab.next", {}, "Tab", "Next tab", "tab"],
   ["tab.prev", {}, "Tab", "Previous tab", "tab"],
   ["pane.split", { direction: "right" }, "Pane", "Split right", "vertical"],
@@ -877,10 +878,10 @@ export function themeChoices(themes, names, current) {
     .map(([name, label]) => ({ name, label, on: known.get(name) === colors }));
 }
 // what acts on something pointed at (an id, a terminal), or is the palette itself: not for a list
-const PALETTE_HIDDEN = new Set(["space.move", "tab.move", "space.select", "tab.select", "pane.focus", "terminal.keep",
-  "terminal.park", "terminal.kill", "terminal.show", "agent.focus", "layout.set", "layout.toggle", "layout.show",
-  "layout.hide", "layout.resize", "layout.select", "mod.open", "overlay.close", "tab.settle", "tab.unsettle",
-  "app.palette", "app.hide", "app.hide_others", "app.show_all", "app.theme", "app.settings"]);
+const PALETTE_HIDDEN = new Set(["space.move", "tab.move", "tab.close", "space.select", "tab.select", "pane.focus",
+  "terminal.keep", "terminal.park", "terminal.kill", "terminal.show", "agent.focus", "layout.set", "layout.toggle",
+  "layout.show", "layout.hide", "layout.resize", "layout.select", "mod.open", "overlay.close", "tab.settle",
+  "tab.unsettle", "app.palette", "app.hide", "app.hide_others", "app.show_all", "app.theme", "app.settings"]);
 const LAYOUT_TITLES = /** @type {Record<string, string>} */ ({ main: "Herdr", terminals: "Terminals",
   win98: "Herdr 98", "herdr-fold": "herdr-fold" });
 
@@ -900,7 +901,8 @@ const LAYOUT_TITLES = /** @type {Record<string, string>} */ ({ main: "Herdr", te
  * app's. @param {AppCommand[]} commands @param {string[]} layouts @param {boolean} mac @param {Own | null} [own] */
 export function paletteEntries(commands, layouts, mac, own = null) {
   const known = new Set(commands.map((c) => c.name)), titled = new Set(PALETTE_NAMED.map(([name]) => name));
-  const list = PALETTE_NAMED.filter(([name]) => known.has(name) && !(mac && name.startsWith("window.")))
+  const list = PALETTE_NAMED.filter(([name]) => known.has(name === CLOSE_TAB ? "tab.close" : name)
+    && !(mac && name.startsWith("window.")))
     .map(([name, args, group, title, words]) => ({ name, args, group, title, words }));
   if (known.has("layout.switch")) {
     for (const name of layouts) {
@@ -1405,6 +1407,17 @@ export function nested(rows) {
   return out;
 }
 
+/** The tab a close is for in LIST (spaces()): ID's, else the shown space's shown one; its space, and whether it is that
+ * space's LAST. Null: none. @param {any[]} list @param {string | null} id */
+export function tabToClose(list, id) {
+  for (const space of list) {
+    const tab = id || space.active ? (space.tabs ?? []).find((/** @type {any} */ t) => (id ? t.id === id : t.active))
+      : null;
+    if (tab) return { space, tab: String(tab.id), last: space.tabs.length === 1 };
+  }
+  return null;
+}
+
 /** Where space S is (PS: the app's panes()): its own folder, where it was made (a new tab of its starts there; a tab
  * moved in from home keeps home), else its first terminal's live folder, on its machine. @param {any} s
  * @param {any[]} ps */
@@ -1874,14 +1887,15 @@ function onThisMac(tab, list) {
 }
 
 // a machine's actions in the Machines tab: machines.sh's command for each, and its tab's name, the TUI view's
-const MACHINE_COMMANDS = { status: "status", again: "add", remove: "remove", through: "through", update: "update" };
+const MACHINE_COMMANDS = { status: "status", again: "add", remove: "remove", through: "through", update: "update",
+  login: "login" };
 const MACHINE_TABS = { status: "Status", again: "Set up again", remove: "Remove", through: "Look around from",
-  update: "Update" };
+  update: "Update", login: "Log in to" };
 const AGENT_WORD = /^[a-z_]{1,32}$/;              // an agent's key, core/machine_graph.py's WORD
 
-/** Machine NAME's action WHAT (core's id: status, again, remove, through, update) by the package's machines.sh (FOLDER)
- * in a terminal tab on this Mac, the name its one argument; null for another action or a name of no shape. @param
- * {string} what @param {string} name @param {string} folder @param {any[]} list @returns {any[] | null} */
+/** Machine NAME's action WHAT (core's id: status, again, remove, through, update, login) by the package's machines.sh
+ * (FOLDER) in a terminal tab on this Mac, the name its one argument; null for another action or a name of no shape.
+ * @param {string} what @param {string} name @param {string} folder @param {any[]} list @returns {any[] | null} */
 export function machineCommand(what, name, folder, list) {
   if (!Object.hasOwn(MACHINE_COMMANDS, what) || !isName(name)) return null;
   const key = /** @type {keyof typeof MACHINE_COMMANDS} */ (what);

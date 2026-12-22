@@ -276,7 +276,7 @@ of the checks below that fails, and under it what to do:
 | This local network | `lab-pi is not on this local network.` (its `.local` name gives no answer) | another route of it, where one shows its key: `On Tailscale it answers.` |
 | Its SSH | `db-02 does not answer: is it on and awake?`, `lumen-api answers, but no SSH server runs on it.`, `alpha: no machine of that name here — check the name, and that the Mac reaches its network.` | how to turn SSH on |
 | Its key | `lumen-api shows another host key than the one this computer trusts.`; on a route of a machine with several: `The machine at studio.local shows another key than studio's: not used.` | `ssh-keygen -R`, after checking the new key on it (a key other than the list's: take it off the list and add it again); another route that answers |
-| Its login | `lumen-api does not take this computer's key.`, `Tailscale SSH on lumen-api asks for a sign-in in the browser.`; anything else `Cannot log in to lumen-api:` and ssh's own last line | `ssh` to it by hand, once in a terminal |
+| Its login | `lumen-api does not take this computer's key.`, `Tailscale SSH on lumen-api asks for a sign-in in the browser.`; anything else `Cannot log in to lumen-api:` and ssh's own last line | `./machines.sh login lumen-api` ([On a new Mac](#on-a-new-mac)); a sign-in once in a terminal |
 | The machine in front of it | `build-01 is reached through lumen-api, which does not answer.` with lumen-api's own sentence under it, `lumen-api does not let connections through to other machines (AllowTcpForwarding no in its sshd_config).` | lumen-api's |
 
 A network is told from what this Mac knows, the list first: the network a route keeps there, else a name or address
@@ -291,6 +291,28 @@ Nothing is scanned. The networks' own status is read once for the whole list (5 
 asked only for an address none of them lists (2 seconds), each machine logged into once (ssh's own 10 seconds to
 connect, 30 at most in all); a route's key is read (`ssh-keyscan`, 3 seconds) only to find another route that answers.
 `./machines.sh add`, `prepare` and `remove`, and the questions, say a failed login in the same sentences.
+
+## On a new Mac
+
+Moved onto another Mac, the list comes along, but the machines may not take the new Mac: herdr then marks them `!auth`
+in red in Spaces, and `./machines.sh` says `studio does not take this computer's key.` One command, or **Log in
+again…** in the machine's properties (the TUI's Machines view, the app's Machines tab), puts it right:
+
+```bash
+./machines.sh login             # every machine on the list that does not take this Mac's key
+./machines.sh login studio      # that one
+```
+
+- **The key came along, locked.** A key with a passphrase needs it once more, as the new keychain may not know it: it is
+  asked for once and the keychain keeps it (`ssh-add --apple-use-keychain`). Nothing changes on the machines. Where
+  `~/.ssh/config` does not say so yet, a line names the two settings that load it after a restart.
+- **There is no key.** `This computer has no SSH key. Make one?` (Enter: yes): ED25519, `ssh-keygen` asks for its
+  passphrase, and there is no name in it.
+- **The machine does not know the key.** `Put this computer's public key on studio? It asks for your password there
+  once.` (Enter: yes), each machine asked about (`ssh-copy-id`). A machine that lets keys alone in, and a Windows one,
+  gets the line to add and where: do it from a computer that still gets in, then run it again.
+
+Then herdr connects to each again (`herdr machine reconnect`). A machine away for another reason says why, as above.
 
 ## A machine's restart and updates
 
@@ -374,6 +396,7 @@ In the `herdr-fold` folder:
 ./machines.sh add alpha         # set one machine up again
 ./machines.sh prepare           # push changed settings out to the machines
 ./machines.sh remove alpha      # take a machine off the list and the package off the machine
+./machines.sh login             # the machines that do not take this Mac's key take it (after a move to a new Mac)
 ./machines.sh update alpha      # install its system updates in this terminal on it (sudo asks), then look again
 ./machines.sh include           # the line in ~/.ssh/config for herdr-fold's Hosts, asked again after a no
 herdr machine list              # the connected machines

@@ -81,6 +81,13 @@ export async function openHome(machine, python) {
   command("space.new", homeSpace(machine, machine ? await machineHome(machine, python) : home()));
 }
 
+/** This computer's home opened where no space is left at all (the last one closed from the app's menu, or its shell's
+ * exit): never a window with nothing in it. Not while the spaces are still being read (emptyHomes). PYTHON: main.js's.
+ * @param {any} python */
+export function keepHome(python) {
+  if (!spaces().length && emptyHomes([], () => false).includes(null)) void openHome(null, python);
+}
+
 /** Ctrl+B, Shift+N, as the TUI's: a folder picked on this Mac, a new space there, its agent started as
  * Spaces' + starts one (newSpace's). */
 export async function pickSpace() {

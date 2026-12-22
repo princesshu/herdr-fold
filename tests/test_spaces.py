@@ -534,6 +534,18 @@ class LastTabClosed(unittest.TestCase):
         self.assertEqual(self.moves, [("workspace.move", {"workspace_id": "w9", "insert_index": 1})])
         self.assertEqual(self.focused(), [])
 
+    def test_it_comes_back_whole_its_sidebar_and_terminal_beside_the_shell_before_it_is_in_front(self):
+        # the owner: closing the last tab must not lose the sidebar (the new-tab hook alone came 1.5 s later)
+        real = spaces.herdr
+        set_attrs(self, spaces, herdr=lambda *args, **kwargs: {**real(*args, **kwargs), **(
+            {"root_pane": {"pane_id": "w9:p1"}} if args[:2] == ("workspace", "create") else {})},
+            add_column=lambda *args: self.calls.append(("column", *args)))
+        said = {**self.gone("w2"), "focused": True}
+        self.workspace_closed(said)
+        self.tab_closed("w2")
+        column = self.calls.index(("column", "w9:p1", self.work))
+        self.assertLess(column, self.calls.index(("workspace", "focus", "w9")))
+
     def test_herdrs_two_events_come_in_either_order(self):
         said = self.gone("w2")
         self.tab_closed("w2")

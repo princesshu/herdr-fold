@@ -743,7 +743,7 @@ class Unreachable(Prepare, unittest.TestCase):
     def test_a_key_it_does_not_take(self):
         out = self.reason("dev@box: Permission denied (publickey).")
         self.assertIn(catalog_text("machines.why_login", "box"), out)
-        self.assertIn(catalog_text("machines.why_do_login", "ssh box"), out)
+        self.assertIn(catalog_text("machines.why_do_login", "./machines.sh login box"), out)
 
     def test_a_changed_host_key(self):
         out = self.reason("Host key verification failed.")

@@ -3,9 +3,9 @@
 // room, the point kept under the pointer or at the middle, a pan stopped at the edges, the part drawn sharp.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { anchorAt, centred, glided, levelChoices, levelLabel, MOST, overflows, pagesShown, panned, pdfLayout,
-  pictureLayout, placedBoxes, pointAt, serves, sharpParts, sideways, stepped, thumbMoved, thumbs, zoomedAbout,
-  zoomEnds } from "../mods/herdr-fold/zoom.js";
+import { anchorAt, centred, codeMoved, codeWidth, glided, levelChoices, levelLabel, MOST, overflows,
+  pagesShown, panned, pdfLayout, pictureLayout, placedBoxes, pointAt, serves, sharpParts, sideways, stepped,
+  thumbMoved, thumbs, zoomedAbout, zoomEnds } from "../mods/herdr-fold/zoom.js";
 
 const ROOM = { width: 800, height: 600 };
 const MIDDLE = { page: 0, fx: 0.5, fy: 0.5 };
@@ -156,4 +156,15 @@ test("the thumbs show where the room is in the content, and a thumb's drag moves
   assert.deepEqual(h, { from: 200, length: 400 });
   assert.equal(thumbs(pictureLayout({ width: 400, height: 300 }, null, ROOM, 24), ROOM, { x: 0, y: 0 }, 24).v, null);
   assert.equal(thumbMoved(1200, 600, 300, 30), 60);
+});
+
+test("a diff's code moves sideways from its lines' start to the longest one's end, and no further", () => {
+  const wide = codeWidth(["const page = 20;", "\treturn books;", "語 = 1"], 12);
+  assert.equal(wide, Math.ceil(17 * 12 * 0.6));                 // the tab four, so the second is the longest
+  assert.equal(codeWidth(["語語語"], 10), 36);                    // drawn double wide
+  assert.equal(codeWidth([], 12), 0);
+  assert.equal(codeMoved(0, -30, 200, 120), 30);                // a wheel to the left shows what is on the right
+  assert.equal(codeMoved(70, -30, 200, 120), 80);
+  assert.equal(codeMoved(10, 30, 200, 120), 0);
+  assert.equal(codeMoved(0, -30, 100, 120), 0);                 // it fits: nothing moves
 });
