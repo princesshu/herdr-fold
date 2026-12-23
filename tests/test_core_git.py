@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from support import PACKAGE, hooked, lacking, set_attrs, set_env, sign_head, stubs, trap, trapped_submodule
+from support import PACKAGE, hooked, index_of, lacking, set_attrs, set_env, sign_head, stubs, trap, trapped_submodule
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
 import git  # noqa: E402
@@ -229,10 +229,11 @@ class ForeignConfig(Repo):
         self.write("a.txt")
         self.commit_all()
         read = hooked(self.root, "post-index-change", self.folder())
-        os.utime(os.path.join(self.root, "a.txt"), (1, 1))      # git diff looks again, and notes it in the index
+        os.utime(os.path.join(self.root, "a.txt"), (1, 1))      # git diff looks again, and would note it there
+        before = index_of(self.root)
         git.diff(self.root, "a.txt")
         git.status(self.root)
-        self.assertFalse(os.path.exists(read))
+        self.assertEqual((os.path.exists(read), index_of(self.root) == before), (False, True))
         mark = hooked(self.root, "pre-commit", self.folder())
         self.write("a.txt", "changed\n")
         self.assertTrue(git.commit(self.root, "fix: it")[0])

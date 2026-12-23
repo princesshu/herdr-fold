@@ -447,6 +447,11 @@ class InstallCleanup(PackageHome, unittest.TestCase):
     def test_tailscale_is_never_asked_for(self):
         # one way among many to a machine (any SSH reaches one): missing, the installer says nothing of it
         os.remove(shutil.which("tailscale", path=self.env["PATH"]))
+        common = os.path.join(self.pkg, "lib", "common.sh")
+        with open(common, encoding="utf-8") as f:
+            text = f.read()
+        with open(common, "w", encoding="utf-8") as f:                     # this Mac's own app is not the test's
+            f.write(text.replace("/Applications/Tailscale.app", os.path.join(self.tmp, "Tailscale.app")))
         self.assertNotIn("Tailscale", "\n".join(self.lines_of(self.install(), "install.step_prerequisites")))
 
     def test_each_step_says_what_it_did_not_its_parts(self):

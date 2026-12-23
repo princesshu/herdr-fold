@@ -433,10 +433,19 @@ def lacking(repo, path, folder):
 
 
 def hooked(repo, name, folder):
-    """Gives REPO a hook NAME that leaves a mark in FOLDER, as a downloaded folder can hold one; returns the mark."""
+    """Gives REPO a hook NAME that leaves a mark in FOLDER, as a downloaded folder can hold one, in its hooks and in its
+    config (git 2.54); returns the mark."""
     mark = os.path.join(folder, name + ".ran")
     stubs(os.path.join(repo, ".git", "hooks"), {name: f"#!/bin/sh\ntouch '{mark}'\n"})
+    for key, value in (("event", name), ("command", os.path.join(repo, ".git", "hooks", name))):
+        subprocess.run(["git", "-C", repo, "config", f"hook.{name}.{key}", value], check=True)
     return mark
+
+
+def index_of(repo):
+    """REPO's index as it is on the disk: git runs a hook as it writes one, so only reading leaves it alone."""
+    with open(os.path.join(repo, ".git", "index"), "rb") as f:
+        return f.read()
 
 
 def sign_head(repo):

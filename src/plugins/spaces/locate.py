@@ -11,9 +11,10 @@ import shutil
 # no fsmonitor, no signature check, a submodule told by its commits (its diff would run by its own config's programs)
 NO_PROGRAMS = ("-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-c", "format.pretty=medium",
                "-c", "diff.submodule=short")
-# only to read: no hook either (git diff notes in the index what it looked at again, which has one), and what a partial
-# clone lacks stays away (its fetch would run its remote's programs; the protocol for a git older than that switch)
-READ_ONLY = (*NO_PROGRAMS, "-c", "core.hooksPath=/dev/null")
+# only to read: no hook either (git diff would note in the index what it looked at again, which has one; git 2.54 takes
+# hooks from the config too, whatever the path says), and what a partial clone lacks stays away (its fetch would run its
+# remote's programs; the protocol for a git older than that switch)
+READ_ONLY = (*NO_PROGRAMS, "-c", "core.hooksPath=/dev/null", "-c", "diff.autoRefreshIndex=false")
 READ_ENV = {"GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "none"}
 
 

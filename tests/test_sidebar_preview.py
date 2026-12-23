@@ -16,8 +16,8 @@ import time
 import unittest
 from unittest import mock
 
-from support import PACKAGE, SRC, FakeTerminal, end_child, finished, hooked, lacking, logged, psd_in_preview, \
-    set_attrs, set_env, sign_head, stubs, trap, trapped_submodule
+from support import PACKAGE, SRC, FakeTerminal, end_child, finished, hooked, index_of, lacking, logged, \
+    psd_in_preview, set_attrs, set_env, sign_head, stubs, trap, trapped_submodule
 from test_core_media import mp4, pdf, png, wav
 from test_sidebar_machines import NOW as LOOKED, here as machines_look
 
@@ -429,7 +429,9 @@ class ForeignConfig(unittest.TestCase):
         git_only = lambda name: shutil.which(name) if name == "git" else None  # noqa: E731
         hook = hooked(root, "post-index-change", programs)
         os.utime(path, (1, 1))
+        before = index_of(root)
         pager.read(preview.diff_spec(root, "a.txt", False, which=git_only))
+        self.assertEqual(index_of(root), before)
         with open(path, "a") as f:
             f.write("b\n")
         fetch = lacking(root, "a.txt", programs)

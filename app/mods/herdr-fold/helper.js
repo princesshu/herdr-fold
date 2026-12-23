@@ -394,7 +394,7 @@ export const AGENT_LAYERS = [
   "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
     "\"format.pretty=medium\",',",
   "' \"-c\", \"diff.submodule=short\")',",
-  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\")',",
+  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\", \"-c\", \"diff.autoRefreshIndex=false\")',",
   "'READ_ENV = {\"GIT_OPTIONAL_LOCKS\": \"0\", \"GIT_NO_LAZY_FETCH\": \"1\", \"GIT_ALLOW_PROTOCOL\": " +
     "\"none\"}',",
   "'def search_path():',",
@@ -2680,7 +2680,7 @@ export const AGENT_SETUP = [
   "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
     "\"format.pretty=medium\",',",
   "' \"-c\", \"diff.submodule=short\")',",
-  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\")',",
+  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\", \"-c\", \"diff.autoRefreshIndex=false\")',",
   "'READ_ENV = {\"GIT_OPTIONAL_LOCKS\": \"0\", \"GIT_NO_LAZY_FETCH\": \"1\", \"GIT_ALLOW_PROTOCOL\": " +
     "\"none\"}',",
   "'def search_path():',",
@@ -4396,7 +4396,7 @@ export const AGENT_STATE = [
   "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
     "\"format.pretty=medium\",',",
   "' \"-c\", \"diff.submodule=short\")',",
-  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\")',",
+  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\", \"-c\", \"diff.autoRefreshIndex=false\")',",
   "'READ_ENV = {\"GIT_OPTIONAL_LOCKS\": \"0\", \"GIT_NO_LAZY_FETCH\": \"1\", \"GIT_ALLOW_PROTOCOL\": " +
     "\"none\"}',",
   "'def search_path():',",
@@ -11402,7 +11402,7 @@ export const CHECKPOINTS = [
   "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
     "\"format.pretty=medium\",',",
   "' \"-c\", \"diff.submodule=short\")',",
-  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\")',",
+  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\", \"-c\", \"diff.autoRefreshIndex=false\")',",
   "'READ_ENV = {\"GIT_OPTIONAL_LOCKS\": \"0\", \"GIT_NO_LAZY_FETCH\": \"1\", \"GIT_ALLOW_PROTOCOL\": " +
     "\"none\"}',",
   "'def search_path():',",
@@ -11806,7 +11806,7 @@ export const COMMIT_MESSAGE = [
   "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
     "\"format.pretty=medium\",',",
   "' \"-c\", \"diff.submodule=short\")',",
-  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\")',",
+  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\", \"-c\", \"diff.autoRefreshIndex=false\")',",
   "'READ_ENV = {\"GIT_OPTIONAL_LOCKS\": \"0\", \"GIT_NO_LAZY_FETCH\": \"1\", \"GIT_ALLOW_PROTOCOL\": " +
     "\"none\"}',",
   "'def search_path():',",
@@ -15595,7 +15595,7 @@ export const GIT = [
   "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
     "\"format.pretty=medium\",',",
   "' \"-c\", \"diff.submodule=short\")',",
-  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\")',",
+  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\", \"-c\", \"diff.autoRefreshIndex=false\")',",
   "'READ_ENV = {\"GIT_OPTIONAL_LOCKS\": \"0\", \"GIT_NO_LAZY_FETCH\": \"1\", \"GIT_ALLOW_PROTOCOL\": " +
     "\"none\"}',",
   "'def search_path():',",
@@ -17662,7 +17662,7 @@ export const GRAPH = [
   "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
     "\"format.pretty=medium\",',",
   "' \"-c\", \"diff.submodule=short\")',",
-  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\")',",
+  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\", \"-c\", \"diff.autoRefreshIndex=false\")',",
   "'READ_ENV = {\"GIT_OPTIONAL_LOCKS\": \"0\", \"GIT_NO_LAZY_FETCH\": \"1\", \"GIT_ALLOW_PROTOCOL\": " +
     "\"none\"}',",
   "'def search_path():',",
@@ -19831,7 +19831,7 @@ export const HARNESS = [
   "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
     "\"format.pretty=medium\",',",
   "' \"-c\", \"diff.submodule=short\")',",
-  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\")',",
+  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\", \"-c\", \"diff.autoRefreshIndex=false\")',",
   "'READ_ENV = {\"GIT_OPTIONAL_LOCKS\": \"0\", \"GIT_NO_LAZY_FETCH\": \"1\", \"GIT_ALLOW_PROTOCOL\": " +
     "\"none\"}',",
   "'def search_path():',",
@@ -23111,7 +23111,7 @@ export const MEDIA = [
   "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
     "\"format.pretty=medium\",',",
   "' \"-c\", \"diff.submodule=short\")',",
-  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\")',",
+  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\", \"-c\", \"diff.autoRefreshIndex=false\")',",
   "'READ_ENV = {\"GIT_OPTIONAL_LOCKS\": \"0\", \"GIT_NO_LAZY_FETCH\": \"1\", \"GIT_ALLOW_PROTOCOL\": " +
     "\"none\"}',",
   "'def search_path():',",
@@ -33497,7 +33497,7 @@ export const TREE = [
   "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
     "\"format.pretty=medium\",',",
   "' \"-c\", \"diff.submodule=short\")',",
-  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\")',",
+  "'READ_ONLY = (*NO_PROGRAMS, \"-c\", \"core.hooksPath=/dev/null\", \"-c\", \"diff.autoRefreshIndex=false\")',",
   "'READ_ENV = {\"GIT_OPTIONAL_LOCKS\": \"0\", \"GIT_NO_LAZY_FETCH\": \"1\", \"GIT_ALLOW_PROTOCOL\": " +
     "\"none\"}',",
   "'def search_path():',",
