@@ -51,7 +51,7 @@ KEYS = {"w": -1, "s": 1}      # as herdr's own list has them, ↑ and ↓ too (c
 MOVES = {"Move up": -1, "Move down": 2}        # herdr puts a space before the one at the index, itself counted
 CLOSE = "Close space…"
 SETTLER = os.path.join(HERE, "..", "..", "fold_spaces.py")
-REST, LIT = 0.7, 0.35         # how far a mark's color goes toward the background: at rest, under the mouse or the keys
+REST, LIT = 0.82, 0.35        # how far a mark's color goes toward the background: at rest, under the mouse or the keys
 OWN_PLACES = {"home": "~", "root": "/"}         # a machine's own places' letters, as the app's
 DRIVE = re.compile(r"[A-Za-z]:")
 
