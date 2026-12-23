@@ -147,6 +147,23 @@ def layout(pane):
     return None if found.get("zoomed") else found
 
 
+def placed(pane):
+    """layout(PANE) and where each of its panes is ({pane: rect}), both of one moment: herdr tells them in two answers,
+    and a pane come between the two (a new tab's left bar) would leave the tab's width short of it. No places where
+    herdr does not say them, or the two never agree."""
+    for _ in range(LOOKS):
+        found = layout(pane)
+        if not found:
+            return None, {}
+        try:
+            shown = {p["pane_id"]: p["rect"] for p in call("pane.layout", {"pane_id": pane})["layout"]["panes"]}
+        except (OSError, KeyError, TypeError):
+            break
+        if set(shown) == set(panes(found.get("root") or {})):
+            return found, shown
+    return found, {}
+
+
 def chosen(state_dir):
     """The right column's cells, its frame's too, as last dragged on this machine (WIDTH); None until one is dragged,
     so it first opens at the row's ideal width."""
@@ -256,16 +273,15 @@ def arrange(tab, right=None):
 def read(pane):
     """PANE's tab's columns, with their width in cells when herdr tells it; or None (no herdr, the agent zoomed, no
     right column)."""
-    found = layout(pane)
+    found, shown = placed(pane)
     tab = columns(found) if found else None
     if tab is None:
         return None
     try:
-        shown = {p["pane_id"]: p["rect"] for p in call("pane.layout", {"pane_id": pane}).get("layout", {})["panes"]}
         rects = [shown[name] for name in panes(at(found["root"], tab.outer))]
         tab.cells = max(r["x"] + r["width"] for r in rects) - min(r["x"] for r in rects)
         tab.widths = {name: rect["width"] for name, rect in shown.items()}
-    except (OSError, KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError):
         pass
     return tab
 

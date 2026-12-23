@@ -98,8 +98,8 @@ def share(state_dir, pane):
 
 def read(pane):
     """The left bar of PANE's tab, or None: no herdr, the agent zoomed, no left bar, or no agent beside it."""
-    found = column.layout(pane) or {}
-    root = found.get("root") or {}
+    found, rects = column.placed(pane)
+    root = (found or {}).get("root") or {}
     path = column.find(root, column.LEFT)
     if not path or path[-1]:
         return None
@@ -109,11 +109,10 @@ def read(pane):
             root, column.columns(found).outer + [True]):        # the agent closed: that split is the right column's
         return None
     try:
-        rects = {p["pane_id"]: p["rect"] for p in column.call("pane.layout", {"pane_id": pane})["layout"]["panes"]}
         inside = [rects[name] for name in column.panes(split)]
         total = max(r["x"] + r["width"] for r in inside) - min(r["x"] for r in inside)
         return Bar(found.get("tab_id"), path[:-1], total, rects[column.at(root, path)["pane_id"]]["width"])
-    except (OSError, KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError):
         return None
 
 

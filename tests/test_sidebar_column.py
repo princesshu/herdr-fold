@@ -351,6 +351,26 @@ class Column(unittest.TestCase):
         set_attrs(self, column, read=lambda pane: None)                      # no right column on screen: at once
         self.assertIsNone(column.steady("w1:p2"))
 
+    def test_a_left_bar_come_between_herdrs_two_answers_leaves_the_tabs_width_its_own(self):
+        # the tree told before a new tab's bar came, the places after it: 32 cells short, the column went to 102 of 172
+        # cells for 83, and to every other tab as if dragged there
+        fake = self.herdr()
+        told, barred = fake.answered, split("right", 0.6, split("right", 0.3, pane("w1:p0", "spaces"),
+                                                               pane("w1:p1", "claude")), right_column(1))
+
+        def torn(method, params):
+            if method == "pane.layout":
+                fake.tabs["w1:t1"] = (barred, False)
+            return told(method, params)
+        fake.answered = torn
+        self.assertEqual(column.read("w1:p2").cells, fake.width)
+
+        def never(method, params):                      # two answers that never agree: its width is not known
+            answer = told(method, params)
+            return {"layout": {"panes": answer["layout"]["panes"][1:]}} if method == "pane.layout" else answer
+        fake.answered = never
+        self.assertEqual(column.read("w1:p2").cells, 0)
+
     def test_alone_the_rail_takes_an_odd_width_inside_the_frame(self):
         # RAIL cells, or the tenth of the tab herdr keeps at least where that is more, a cell more where that would be
         # even: each icon on the rail's very middle
