@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field, replace
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 import statefile  # noqa: E402
-from locate import NO_PROGRAMS, find, tool_env  # noqa: E402
+from locate import READ_ENV, READ_ONLY, find, tool_env  # noqa: E402
 
 MAX_DIFF = 60_000
 # file names that look like a secret's: named before such a file is committed, its contents never shown to an AI
@@ -95,10 +95,11 @@ def git(root, *args):
     """git's plain output: no colors, whatever the user's settings say; no program the repository's own config names;
     nothing to read and no terminal to open (that config can name /dev/stdin or /dev/tty, the sidebar's own keys), and a
     time limit."""
-    argv = [find("git") or "git", "-C", root, "-c", "color.ui=never", *NO_PROGRAMS, *args]
+    argv = [find("git") or "git", "-C", root, "-c", "color.ui=never", *READ_ONLY, *args]
     try:
         return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
-                              stdin=subprocess.DEVNULL, start_new_session=True).stdout
+                              env=dict(os.environ, **READ_ENV), stdin=subprocess.DEVNULL,
+                              start_new_session=True).stdout
     except (OSError, subprocess.TimeoutExpired):
         return ""
 

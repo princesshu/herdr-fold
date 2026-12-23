@@ -18,7 +18,7 @@ import panels
 import statefile
 from git import NO_DIFF, WHOLE, no_filters
 from herdr_cli import Herdr, quote_powershell  # noqa: F401  Herdr: the views' too, as every program's caller
-from locate import NO_PROGRAMS
+from locate import READ_ENV, READ_ONLY
 from screen import Style
 from theme import PALETTE_BG, PALETTE_FG, Theme, plugin_state
 
@@ -186,11 +186,11 @@ def file_spec(root, path, line, which=shutil.which):
 
 
 def git_argv(git, root, command):
-    """git COMMAND without a program the repository's own config names (NO_PROGRAMS), a filter, an external diff or a
+    """git COMMAND without a program the repository's own config names (READ_ONLY), a filter, an external diff or a
     text conversion too; a path is read as a name, not a pattern. None where a filter cannot be turned off."""
     off = no_filters(root)
     return None if off is None else [
-        git, "--literal-pathspecs", *off, *NO_PROGRAMS, "-C", root, command, "--no-ext-diff", "--no-textconv",
+        git, "--literal-pathspecs", *off, *READ_ONLY, "-C", root, command, "--no-ext-diff", "--no-textconv",
         "--ignore-submodules=dirty"]
 
 
@@ -202,7 +202,7 @@ DELTA = ["--paging=never", "--line-numbers", "--hunk-header-decoration-style=non
 def git_spec(title, root, command, options, names, heads, which):
     """What git COMMAND says of NAMES with OPTIONS, in delta's look with a hunk's header in its style HEADS, else in
     git's own colors."""
-    spec, delta = {"title": title, "line": None, "file": None}, which("delta")
+    spec, delta = {"title": title, "line": None, "file": None, "env": READ_ENV}, which("delta")
     argv = git_argv(which("git") or "git", root, command)
     if argv is None:
         return {**spec, "failure": NO_DIFF}

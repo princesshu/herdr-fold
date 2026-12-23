@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from support import PACKAGE, set_attrs, set_env, sign_head, stubs, trap, trapped_submodule
+from support import PACKAGE, hooked, lacking, set_attrs, set_env, sign_head, stubs, trap, trapped_submodule
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
 import git  # noqa: E402
@@ -212,6 +212,31 @@ class ForeignConfig(Repo):
         self.run_git("commit", "-q", "-am", "moved")
         self.assertIn("+Subproject commit", git.show(self.root, self.run_git("rev-parse", "HEAD").strip())[0])
         self.assertEqual([os.path.basename(m) for m in marks if os.path.exists(m)], [])
+
+    def test_what_a_partial_clone_lacks_is_not_fetched_only_to_read_it(self):
+        """The fetch would run a program the repository's own config names (its remote's, its ssh command)."""
+        self.write("a.txt")
+        self.commit_all()
+        self.write("a.txt", "changed\n")
+        mark = lacking(self.root, "a.txt", self.folder())
+        self.assertIsNotNone(git.diff(self.root, "a.txt")[1])
+        self.assertIsNotNone(git.show(self.root, self.run_git("rev-parse", "HEAD").strip())[1])
+        self.assertFalse(git.committed(self.root, "a.txt", os.path.join(self.folder(), "before")))
+        self.assertIsNone(git.status(self.root).error)
+        self.assertFalse(os.path.exists(mark))
+
+    def test_a_hook_runs_for_what_the_user_does_never_to_read(self):
+        self.write("a.txt")
+        self.commit_all()
+        read = hooked(self.root, "post-index-change", self.folder())
+        os.utime(os.path.join(self.root, "a.txt"), (1, 1))      # git diff looks again, and notes it in the index
+        git.diff(self.root, "a.txt")
+        git.status(self.root)
+        self.assertFalse(os.path.exists(read))
+        mark = hooked(self.root, "pre-commit", self.folder())
+        self.write("a.txt", "changed\n")
+        self.assertTrue(git.commit(self.root, "fix: it")[0])
+        self.assertTrue(os.path.exists(mark))
 
     def test_a_signed_commit_does_not_start_the_repositorys_signature_check(self):
         """The Graph reads the log: a downloaded folder's log.showSignature must not start the signature program its

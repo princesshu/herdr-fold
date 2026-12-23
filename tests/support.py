@@ -419,6 +419,26 @@ def trapped_submodule(repo, folder):
     return [trap(inner, key, folder) for key in ("diff.external", "diff.conv.textconv")]
 
 
+def lacking(repo, path, folder):
+    """Makes REPO a partial clone without its last commit's PATH, its remote reached by a program in FOLDER: git would
+    fetch what it lacks by it, only to read; returns the program's mark, as trap()."""
+    def git(*args):
+        return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, check=True).stdout.strip()
+    blob = git("rev-parse", f"HEAD:{path}")
+    os.remove(os.path.join(repo, ".git", "objects", blob[:2], blob[2:]))
+    for key, value in (("core.repositoryformatversion", "1"), ("extensions.partialClone", "origin"),
+                       ("remote.origin.promisor", "true"), ("remote.origin.url", repo)):
+        git("config", key, value)
+    return trap(repo, "remote.origin.uploadpack", folder)
+
+
+def hooked(repo, name, folder):
+    """Gives REPO a hook NAME that leaves a mark in FOLDER, as a downloaded folder can hold one; returns the mark."""
+    mark = os.path.join(folder, name + ".ran")
+    stubs(os.path.join(repo, ".git", "hooks"), {name: f"#!/bin/sh\ntouch '{mark}'\n"})
+    return mark
+
+
 def sign_head(repo):
     """Makes REPO's HEAD a commit with a (made-up) signature, as a downloaded repository can hold one: git log and git
     show then hand it to the signature program (gpg.program) when log.showSignature is on."""

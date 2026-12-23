@@ -16,8 +16,8 @@ import time
 import unittest
 from unittest import mock
 
-from support import PACKAGE, SRC, FakeTerminal, end_child, finished, logged, psd_in_preview, set_attrs, set_env, \
-    sign_head, stubs, trap, trapped_submodule
+from support import PACKAGE, SRC, FakeTerminal, end_child, finished, hooked, lacking, logged, psd_in_preview, \
+    set_attrs, set_env, sign_head, stubs, trap, trapped_submodule
 from test_core_media import mp4, pdf, png, wav
 from test_sidebar_machines import NOW as LOOKED, here as machines_look
 
@@ -412,7 +412,31 @@ class ForeignConfig(unittest.TestCase):
         for spec in (preview.diff_spec(root, "a.txt", False, which=git_only),
                      preview.commit_spec(root, "HEAD", which=git_only)):
             self.assertIn("a", pager.read(spec).decode())
-        self.assertEqual([os.path.basename(m) for m in marks if os.path.exists(m)], [])
+
+    def test_a_diff_runs_no_hook_and_fetches_nothing(self):
+        """git diff notes in the index what it looked at again, which has a hook; what a partial clone lacks git would
+        fetch by a program its config names."""
+        root, programs = tempfile.mkdtemp(), tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        self.addCleanup(shutil.rmtree, programs)
+        set_env(self, GIT_CONFIG_GLOBAL=os.devnull, GIT_AUTHOR_NAME="dev", GIT_AUTHOR_EMAIL="dev@example.com",
+                GIT_COMMITTER_NAME="dev", GIT_COMMITTER_EMAIL="dev@example.com")
+        path = os.path.join(root, "a.txt")
+        with open(path, "w") as f:
+            f.write("a\n")
+        for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "init"]):
+            subprocess.run(["git", "-C", root, *args], check=True)
+        git_only = lambda name: shutil.which(name) if name == "git" else None  # noqa: E731
+        hook = hooked(root, "post-index-change", programs)
+        os.utime(path, (1, 1))
+        pager.read(preview.diff_spec(root, "a.txt", False, which=git_only))
+        with open(path, "a") as f:
+            f.write("b\n")
+        fetch = lacking(root, "a.txt", programs)
+        for spec in (preview.diff_spec(root, "a.txt", False, which=git_only),
+                     preview.commit_spec(root, "HEAD", which=git_only)):
+            pager.read(spec)
+        self.assertEqual([os.path.exists(mark) for mark in (hook, fetch)], [False, False])
 
     def test_no_diff_where_a_filter_cannot_be_turned_off(self):
         set_attrs(self, preview, no_filters=lambda root: None)
@@ -421,7 +445,8 @@ class ForeignConfig(unittest.TestCase):
             self.assertEqual(pager.load(spec), [preview.NO_DIFF])
 
     def test_a_signed_commit_shown_starts_no_signature_check(self):
-        """git show of a signed commit: a downloaded folder's log.showSignature must not start its gpg.program."""
+        """git show of a signed commit: neither a downloaded folder's log.showSignature nor its format.pretty (%G?) may
+        start its gpg.program."""
         root, programs = tempfile.mkdtemp(), tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root)
         self.addCleanup(shutil.rmtree, programs)
@@ -432,7 +457,8 @@ class ForeignConfig(unittest.TestCase):
         for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "init"]):
             subprocess.run(["git", "-C", root, *args], check=True)
         sign_head(root)
-        subprocess.run(["git", "-C", root, "config", "log.showSignature", "true"], check=True)
+        for key, value in (("log.showSignature", "true"), ("format.pretty", "%G? %s")):
+            subprocess.run(["git", "-C", root, "config", key, value], check=True)
         mark = trap(root, "gpg.program", programs)
         git_only = lambda name: shutil.which(name) if name == "git" else None  # noqa: E731
         self.assertIn("signed", pager.read(preview.commit_spec(root, "HEAD", which=git_only)).decode())

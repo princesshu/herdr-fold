@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 
-from support import PACKAGE, at_once, logged, set_attrs, set_env, sign_head, stubs, trap, trapped_submodule
+from support import PACKAGE, at_once, lacking, logged, set_attrs, set_env, sign_head, stubs, trap, trapped_submodule
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
 import commit_message as cm  # noqa: E402
@@ -289,6 +289,23 @@ class Context(unittest.TestCase):
         marks = [trap(root, key, programs) for key in ("core.fsmonitor", "diff.conv.textconv")]
         self.assertIn("+a", cm.request(root).diff)
         self.assertEqual([os.path.basename(m) for m in marks if os.path.exists(m)], [])
+
+    def test_what_a_partial_clone_lacks_is_not_fetched_for_the_message(self):
+        root, programs = tempfile.mkdtemp(), tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        self.addCleanup(shutil.rmtree, programs)
+        set_env(self, GIT_CONFIG_GLOBAL=os.devnull)
+        git = ["git", "-C", root, "-c", "user.name=dev", "-c", "user.email=dev@example.com"]
+        subprocess.run(git + ["init", "-q"], check=True)
+        for text in ("a\n", "b\n"):
+            with open(os.path.join(root, "a.txt"), "w") as f:
+                f.write(text)
+            subprocess.run(git + ["add", "a.txt"], check=True)
+            if text == "a\n":
+                subprocess.run(git + ["commit", "-q", "-m", "init"], check=True)
+        mark = lacking(root, "a.txt", programs)
+        self.assertEqual(cm.request(root).files, ["a.txt"])
+        self.assertFalse(os.path.exists(mark))
 
     def test_a_moved_submodules_own_programs_do_not_run_either(self):
         root, programs = tempfile.mkdtemp(), tempfile.mkdtemp()

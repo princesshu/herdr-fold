@@ -11,9 +11,10 @@ import sys
 from dataclasses import asdict, dataclass, field, replace
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
-from locate import NO_PROGRAMS, dot_git, repo_top  # noqa: E402
+from locate import NO_PROGRAMS, READ_ENV, READ_ONLY, dot_git, repo_top  # noqa: E402
 
 TIMEOUT = 60
+ACTS = ("add", "restore", "rm", "commit", "push", "pull")     # what the user asked for: hooks and fetches as ever
 # a repository inside a folder that is none is looked for this many folders down, among at most LOOKS folders
 DEPTH, LOOKS = 2, 1000
 NO_STATUS = "No status: a filter in its git config cannot be turned off"
@@ -63,16 +64,18 @@ class Commit:
 
 
 def run(root, *args, stdin=None, timeout=TIMEOUT, binary=False):
-    """git ARGS in ROOT, STDIN its input (else nothing to read), with no terminal to open: a repository's config can
-    name /dev/stdin or /dev/tty for git to read, which would be the sidebar's own terminal and its keys. BINARY: its
-    output as bytes."""
-    env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_LITERAL_PATHSPECS="1", LC_ALL="C")
+    """git ARGS in ROOT, only to read but for ACTS, STDIN its input (else nothing to read), with no terminal to open: a
+    repository's config can name /dev/stdin or /dev/tty for git to read, which would be the sidebar's own terminal and
+    its keys. BINARY: its output as bytes."""
+    act = args[0] in ACTS
+    env = dict(os.environ, **({"GIT_OPTIONAL_LOCKS": "0"} if act else READ_ENV), GIT_TERMINAL_PROMPT="0",
+               GIT_LITERAL_PATHSPECS="1", LC_ALL="C")
     env.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
     given = {"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}
     text = {} if binary else {"text": True, "encoding": "utf-8", "errors": "replace"}
     try:
-        return subprocess.run([GIT, *NO_PROGRAMS, "-C", root, *args], capture_output=True, timeout=timeout, env=env,
-                              start_new_session=True, **text, **given)
+        return subprocess.run([GIT, *(NO_PROGRAMS if act else READ_ONLY), "-C", root, *args], capture_output=True,
+                              timeout=timeout, env=env, start_new_session=True, **text, **given)
     except FileNotFoundError:
         return subprocess.CompletedProcess([GIT], 1, "", "git is not installed")
     except (OSError, subprocess.TimeoutExpired) as err:
