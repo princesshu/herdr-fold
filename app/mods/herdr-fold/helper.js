@@ -391,6 +391,8 @@ export const AGENT_LAYERS = [
   "'import glob',",
   "'import os',",
   "'import shutil',",
+  "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
+    "\"diff.submodule=short\")',",
   "'def search_path():',",
   "' home = os.path.expanduser(\"~\")',",
   "' extra = [os.path.join(home, \".local\", \"bin\"), \"/opt/homebrew/bin\", \"/usr/local/bin\",',",
@@ -2671,6 +2673,8 @@ export const AGENT_SETUP = [
   "'import glob',",
   "'import os',",
   "'import shutil',",
+  "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
+    "\"diff.submodule=short\")',",
   "'def search_path():',",
   "' home = os.path.expanduser(\"~\")',",
   "' extra = [os.path.join(home, \".local\", \"bin\"), \"/opt/homebrew/bin\", \"/usr/local/bin\",',",
@@ -4381,6 +4385,8 @@ export const AGENT_STATE = [
   "'import glob',",
   "'import os',",
   "'import shutil',",
+  "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
+    "\"diff.submodule=short\")',",
   "'def search_path():',",
   "' home = os.path.expanduser(\"~\")',",
   "' extra = [os.path.join(home, \".local\", \"bin\"), \"/opt/homebrew/bin\", \"/usr/local/bin\",',",
@@ -11381,6 +11387,8 @@ export const CHECKPOINTS = [
   "'import glob',",
   "'import os',",
   "'import shutil',",
+  "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
+    "\"diff.submodule=short\")',",
   "'def search_path():',",
   "' home = os.path.expanduser(\"~\")',",
   "' extra = [os.path.join(home, \".local\", \"bin\"), \"/opt/homebrew/bin\", \"/usr/local/bin\",',",
@@ -11779,6 +11787,8 @@ export const COMMIT_MESSAGE = [
   "'import glob',",
   "'import os',",
   "'import shutil',",
+  "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
+    "\"diff.submodule=short\")',",
   "'def search_path():',",
   "' home = os.path.expanduser(\"~\")',",
   "' extra = [os.path.join(home, \".local\", \"bin\"), \"/opt/homebrew/bin\", \"/usr/local/bin\",',",
@@ -11833,7 +11843,7 @@ export const COMMIT_MESSAGE = [
   "",
   "sys.dont_write_bytecode = True",
   "import statefile",
-  "from locate import find, tool_env",
+  "from locate import NO_PROGRAMS, find, tool_env",
   "",
   "MAX_DIFF = 60_000",
   "",
@@ -11926,9 +11936,7 @@ export const COMMIT_MESSAGE = [
   "",
   "",
   "",
-  " argv = [find(\"git\") or \"git\", \"-C\", root, \"-c\", \"color.ui=never\", \"-c\", " +
-    "\"core.fsmonitor=false\",",
-  " \"-c\", \"log.showSignature=false\", *args]",
+  " argv = [find(\"git\") or \"git\", \"-C\", root, \"-c\", \"color.ui=never\", *NO_PROGRAMS, *args]",
   " try:",
   "  return subprocess.run(argv, capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\", " +
     "timeout=60,",
@@ -15563,6 +15571,8 @@ export const GIT = [
   "'import glob',",
   "'import os',",
   "'import shutil',",
+  "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
+    "\"diff.submodule=short\")',",
   "'def search_path():',",
   "' home = os.path.expanduser(\"~\")',",
   "' extra = [os.path.join(home, \".local\", \"bin\"), \"/opt/homebrew/bin\", \"/usr/local/bin\",',",
@@ -15612,7 +15622,7 @@ export const GIT = [
   "from dataclasses import asdict, dataclass, field, replace",
   "",
   "sys.dont_write_bytecode = True",
-  "from locate import dot_git, repo_top",
+  "from locate import NO_PROGRAMS, dot_git, repo_top",
   "",
   "TIMEOUT = 60",
   "",
@@ -15674,9 +15684,9 @@ export const GIT = [
   " given = {\"input\": stdin} if stdin is not None else {\"stdin\": subprocess.DEVNULL}",
   " text = {} if binary else {\"text\": True, \"encoding\": \"utf-8\", \"errors\": \"replace\"}",
   " try:",
-  "  return subprocess.run([GIT, \"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", " +
-    "\"-C\", root, *args],",
-  " capture_output=True, timeout=timeout, env=env, start_new_session=True, **text, **given)",
+  "  return subprocess.run([GIT, *NO_PROGRAMS, \"-C\", root, *args], capture_output=True, timeout=timeout, " +
+    "env=env,",
+  " start_new_session=True, **text, **given)",
   " except FileNotFoundError:",
   "  return subprocess.CompletedProcess([GIT], 1, \"\", \"git is not installed\")",
   " except (OSError, subprocess.TimeoutExpired) as err:",
@@ -17622,6 +17632,8 @@ export const GRAPH = [
   "'import glob',",
   "'import os',",
   "'import shutil',",
+  "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
+    "\"diff.submodule=short\")',",
   "'def search_path():',",
   "' home = os.path.expanduser(\"~\")',",
   "' extra = [os.path.join(home, \".local\", \"bin\"), \"/opt/homebrew/bin\", \"/usr/local/bin\",',",
@@ -19785,6 +19797,8 @@ export const HARNESS = [
   "'import glob',",
   "'import os',",
   "'import shutil',",
+  "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
+    "\"diff.submodule=short\")',",
   "'def search_path():',",
   "' home = os.path.expanduser(\"~\")',",
   "' extra = [os.path.join(home, \".local\", \"bin\"), \"/opt/homebrew/bin\", \"/usr/local/bin\",',",
@@ -23059,6 +23073,8 @@ export const MEDIA = [
   "'import glob',",
   "'import os',",
   "'import shutil',",
+  "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
+    "\"diff.submodule=short\")',",
   "'def search_path():',",
   "' home = os.path.expanduser(\"~\")',",
   "' extra = [os.path.join(home, \".local\", \"bin\"), \"/opt/homebrew/bin\", \"/usr/local/bin\",',",
@@ -23106,7 +23122,7 @@ export const MEDIA = [
   "'import sys',",
   "'from dataclasses import asdict, dataclass, field, replace',",
   "'sys.dont_write_bytecode = True',",
-  "'from locate import dot_git, repo_top',",
+  "'from locate import NO_PROGRAMS, dot_git, repo_top',",
   "'TIMEOUT = 60',",
   "'DEPTH, LOOKS = 2, 1000',",
   "'NO_STATUS = \"No status: a filter in its git config cannot be turned off\"',",
@@ -23153,9 +23169,9 @@ export const MEDIA = [
   "' given = {\"input\": stdin} if stdin is not None else {\"stdin\": subprocess.DEVNULL}',",
   "' text = {} if binary else {\"text\": True, \"encoding\": \"utf-8\", \"errors\": \"replace\"}',",
   "' try:',",
-  "'  return subprocess.run([GIT, \"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", " +
-    "\"-C\", root, *args],',",
-  "' capture_output=True, timeout=timeout, env=env, start_new_session=True, **text, **given)',",
+  "'  return subprocess.run([GIT, *NO_PROGRAMS, \"-C\", root, *args], capture_output=True, timeout=timeout, " +
+    "env=env,',",
+  "' start_new_session=True, **text, **given)',",
   "' except FileNotFoundError:',",
   "'  return subprocess.CompletedProcess([GIT], 1, \"\", \"git is not installed\")',",
   "' except (OSError, subprocess.TimeoutExpired) as err:',",
@@ -33436,6 +33452,8 @@ export const TREE = [
   "'import glob',",
   "'import os',",
   "'import shutil',",
+  "'NO_PROGRAMS = (\"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", \"-c\", " +
+    "\"diff.submodule=short\")',",
   "'def search_path():',",
   "' home = os.path.expanduser(\"~\")',",
   "' extra = [os.path.join(home, \".local\", \"bin\"), \"/opt/homebrew/bin\", \"/usr/local/bin\",',",
@@ -33483,7 +33501,7 @@ export const TREE = [
   "'import sys',",
   "'from dataclasses import asdict, dataclass, field, replace',",
   "'sys.dont_write_bytecode = True',",
-  "'from locate import dot_git, repo_top',",
+  "'from locate import NO_PROGRAMS, dot_git, repo_top',",
   "'TIMEOUT = 60',",
   "'DEPTH, LOOKS = 2, 1000',",
   "'NO_STATUS = \"No status: a filter in its git config cannot be turned off\"',",
@@ -33530,9 +33548,9 @@ export const TREE = [
   "' given = {\"input\": stdin} if stdin is not None else {\"stdin\": subprocess.DEVNULL}',",
   "' text = {} if binary else {\"text\": True, \"encoding\": \"utf-8\", \"errors\": \"replace\"}',",
   "' try:',",
-  "'  return subprocess.run([GIT, \"-c\", \"core.fsmonitor=false\", \"-c\", \"log.showSignature=false\", " +
-    "\"-C\", root, *args],',",
-  "' capture_output=True, timeout=timeout, env=env, start_new_session=True, **text, **given)',",
+  "'  return subprocess.run([GIT, *NO_PROGRAMS, \"-C\", root, *args], capture_output=True, timeout=timeout, " +
+    "env=env,',",
+  "' start_new_session=True, **text, **given)',",
   "' except FileNotFoundError:',",
   "'  return subprocess.CompletedProcess([GIT], 1, \"\", \"git is not installed\")',",
   "' except (OSError, subprocess.TimeoutExpired) as err:',",

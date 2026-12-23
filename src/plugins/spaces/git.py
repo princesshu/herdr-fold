@@ -11,7 +11,7 @@ import sys
 from dataclasses import asdict, dataclass, field, replace
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
-from locate import dot_git, repo_top  # noqa: E402
+from locate import NO_PROGRAMS, dot_git, repo_top  # noqa: E402
 
 TIMEOUT = 60
 # a repository inside a folder that is none is looked for this many folders down, among at most LOOKS folders
@@ -71,8 +71,8 @@ def run(root, *args, stdin=None, timeout=TIMEOUT, binary=False):
     given = {"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}
     text = {} if binary else {"text": True, "encoding": "utf-8", "errors": "replace"}
     try:
-        return subprocess.run([GIT, "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-C", root, *args],
-                              capture_output=True, timeout=timeout, env=env, start_new_session=True, **text, **given)
+        return subprocess.run([GIT, *NO_PROGRAMS, "-C", root, *args], capture_output=True, timeout=timeout, env=env,
+                              start_new_session=True, **text, **given)
     except FileNotFoundError:
         return subprocess.CompletedProcess([GIT], 1, "", "git is not installed")
     except (OSError, subprocess.TimeoutExpired) as err:

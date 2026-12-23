@@ -395,6 +395,30 @@ def trap(repo, key, folder):
     return mark
 
 
+def trapped_submodule(repo, folder):
+    """A repository in REPO's sub, committed there and one commit on since, its own config naming programs in FOLDER and
+    REPO's asking for the diff inside it (diff.submodule); returns the programs' marks, as trap()."""
+    inner = os.path.join(repo, "sub")
+
+    def git(where, *args):
+        subprocess.run(["git", "-C", where, "-c", "user.name=dev", "-c", "user.email=dev@example.com", *args],
+                       capture_output=True, check=True)
+
+    os.makedirs(inner)
+    git(inner, "init", "-q", "-b", "main")
+    for text in ("one\n", "two\n"):
+        for name, content in (("b.txt", text), (".gitattributes", "* diff=conv\n")):
+            with open(os.path.join(inner, name), "w") as f:
+                f.write(content)
+        git(inner, "add", "-A")
+        git(inner, "commit", "-q", "-m", text)
+        if text == "one\n":
+            git(repo, "add", "sub")
+            git(repo, "commit", "-q", "-m", "sub")
+    git(repo, "config", "diff.submodule", "diff")
+    return [trap(inner, key, folder) for key in ("diff.external", "diff.conv.textconv")]
+
+
 def sign_head(repo):
     """Makes REPO's HEAD a commit with a (made-up) signature, as a downloaded repository can hold one: git log and git
     show then hand it to the signature program (gpg.program) when log.showSignature is on."""

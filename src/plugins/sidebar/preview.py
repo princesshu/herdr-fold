@@ -18,6 +18,7 @@ import panels
 import statefile
 from git import NO_DIFF, WHOLE, no_filters
 from herdr_cli import Herdr, quote_powershell  # noqa: F401  Herdr: the views' too, as every program's caller
+from locate import NO_PROGRAMS
 from screen import Style
 from theme import PALETTE_BG, PALETTE_FG, Theme, plugin_state
 
@@ -185,13 +186,12 @@ def file_spec(root, path, line, which=shutil.which):
 
 
 def git_argv(git, root, command):
-    """git COMMAND without a program the repository's own config names (a downloaded folder's .git/config is not the
-    user's): no filter, no fsmonitor, no signature check, no external diff, no text conversion; a path is read as a
-    name, not a pattern. None where a filter cannot be turned off."""
+    """git COMMAND without a program the repository's own config names (NO_PROGRAMS), a filter, an external diff or a
+    text conversion too; a path is read as a name, not a pattern. None where a filter cannot be turned off."""
     off = no_filters(root)
     return None if off is None else [
-        git, "--literal-pathspecs", *off, "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-C", root,
-        command, "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty"]
+        git, "--literal-pathspecs", *off, *NO_PROGRAMS, "-C", root, command, "--no-ext-diff", "--no-textconv",
+        "--ignore-submodules=dirty"]
 
 
 # delta as the preview shows it: the lines numbered, a hunk headed by its function alone (delta's own header is a box

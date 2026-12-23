@@ -7,6 +7,10 @@ import glob
 import os
 import shutil
 
+# git's options against a program a repository's own config names (a downloaded folder's .git/config is not the user's):
+# no fsmonitor, no signature check, a submodule told by its commits (its diff would run by its own config's programs)
+NO_PROGRAMS = ("-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-c", "diff.submodule=short")
+
 
 def search_path():
     home = os.path.expanduser("~")

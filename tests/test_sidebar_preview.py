@@ -17,7 +17,7 @@ import unittest
 from unittest import mock
 
 from support import PACKAGE, SRC, FakeTerminal, end_child, finished, logged, psd_in_preview, set_attrs, set_env, \
-    sign_head, stubs, trap
+    sign_head, stubs, trap, trapped_submodule
 from test_core_media import mp4, pdf, png, wav
 from test_sidebar_machines import NOW as LOOKED, here as machines_look
 
@@ -403,9 +403,12 @@ class ForeignConfig(unittest.TestCase):
             subprocess.run(["git", "-C", root, *args], check=True)
         with open(os.path.join(root, "a.txt"), "a") as f:
             f.write("b\n")
-        marks = [trap(root, key, programs) for key in ("core.fsmonitor", "diff.external", "diff.conv.textconv",
-                                                       "filter.conv.clean", "filter.conv.smudge")]
         git_only = lambda name: shutil.which(name) if name == "git" else None  # noqa: E731
+        marks = trapped_submodule(root, programs)     # its own config's programs, before the outer one's
+        self.assertEqual(pager.read(preview.diff_spec(root, "sub", False, which=git_only)).count(b"Subproject"), 2)
+        subprocess.run(["git", "-C", root, "commit", "-q", "-m", "moved", "--", "sub"], check=True)
+        marks += [trap(root, key, programs) for key in ("core.fsmonitor", "diff.external", "diff.conv.textconv",
+                                                        "filter.conv.clean", "filter.conv.smudge")]
         for spec in (preview.diff_spec(root, "a.txt", False, which=git_only),
                      preview.commit_spec(root, "HEAD", which=git_only)):
             self.assertIn("a", pager.read(spec).decode())

@@ -36,6 +36,8 @@ and `herdr-fold.spaces 0.9.0`, with herdr-fold's mod for herdr's desktop app.
 
 - The TUI: a change's or a commit's preview runs no filter the repository's own config names, as the other views do; a
   downloaded folder's could start any program.
+- Both clients: a moved submodule in a diff, a commit or what the message writer reads is told by its commits alone;
+  with diff.submodule set, git looked inside it and ran the programs its config names.
 - The TUI: a file opened in micro is in the theme's colors on the terminal's background, not on micro's own grey.
 - The TUI: a picture's preview closed the moment it opens no longer leaves an empty folder in the temporary files.
 - The TUI: in a narrow Agent view a long name with its brand's mark is no longer cut for its tag's sake.

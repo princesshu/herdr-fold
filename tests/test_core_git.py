@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from support import PACKAGE, set_attrs, set_env, sign_head, stubs, trap
+from support import PACKAGE, set_attrs, set_env, sign_head, stubs, trap, trapped_submodule
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
 import git  # noqa: E402
@@ -201,6 +201,16 @@ class ForeignConfig(Repo):
         self.touch("sub/b.txt")
         marks = [trap(inner, key, self.folder()) for key in ("filter.evil.clean", "core.fsmonitor")]
         self.assertIsNone(git.diff(self.root, "sub")[1])
+        self.assertEqual([os.path.basename(m) for m in marks if os.path.exists(m)], [])
+
+    def test_a_moved_submodule_is_told_by_its_commits_alone(self):
+        """diff.submodule = diff would run git inside it, by its own config's programs: in a diff and in a commit."""
+        self.write("a.txt")
+        self.commit_all()
+        marks = trapped_submodule(self.root, self.folder())
+        self.assertIn("+Subproject commit", git.diff(self.root, "sub")[0])
+        self.run_git("commit", "-q", "-am", "moved")
+        self.assertIn("+Subproject commit", git.show(self.root, self.run_git("rev-parse", "HEAD").strip())[0])
         self.assertEqual([os.path.basename(m) for m in marks if os.path.exists(m)], [])
 
     def test_a_signed_commit_does_not_start_the_repositorys_signature_check(self):

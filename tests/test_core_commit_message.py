@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 
-from support import PACKAGE, at_once, logged, set_attrs, set_env, sign_head, stubs, trap
+from support import PACKAGE, at_once, logged, set_attrs, set_env, sign_head, stubs, trap, trapped_submodule
 
 sys.path.insert(0, os.path.join(PACKAGE, "core"))
 import commit_message as cm  # noqa: E402
@@ -288,6 +288,21 @@ class Context(unittest.TestCase):
         subprocess.run(git + ["add", "-A"], check=True)
         marks = [trap(root, key, programs) for key in ("core.fsmonitor", "diff.conv.textconv")]
         self.assertIn("+a", cm.request(root).diff)
+        self.assertEqual([os.path.basename(m) for m in marks if os.path.exists(m)], [])
+
+    def test_a_moved_submodules_own_programs_do_not_run_either(self):
+        root, programs = tempfile.mkdtemp(), tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        self.addCleanup(shutil.rmtree, programs)
+        set_env(self, GIT_CONFIG_GLOBAL=os.devnull)
+        git = ["git", "-C", root, "-c", "user.name=dev", "-c", "user.email=dev@example.com"]
+        subprocess.run(git + ["init", "-q", "-b", "main"], check=True)
+        marks = trapped_submodule(root, programs)
+        subprocess.run(git + ["switch", "-q", "-c", "topic"], check=True)
+        subprocess.run(git + ["add", "sub"], check=True)
+        self.assertIn("+Subproject commit", cm.request(root).diff)
+        subprocess.run(git + ["commit", "-q", "-m", "moved"], check=True)
+        self.assertIn("+Subproject commit", cm.pull_request(root, "main").diff)
         self.assertEqual([os.path.basename(m) for m in marks if os.path.exists(m)], [])
 
 
