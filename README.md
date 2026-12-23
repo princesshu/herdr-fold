@@ -27,7 +27,7 @@ terminal](assets/screenshots/tui-hero.webp)
 In the workspace's own order, the TUI's (herdr in Ghostty) and the Herdr app's alike unless a line says otherwise:
 
 - **Spaces and sessions**: a space per repository, Claude, Codex, OpenCode or Copilot on the left; how long each agent
-  has waited, Waiting for you, AI Sessions with each chat's state: [Spaces](docs/usage.md#spaces).
+  has waited, Waiting for you, each chat's state; folded, a rail of letters: [Spaces](docs/usage.md#spaces).
 - **The chat** (the Herdr app): Claude as a timeline, its questions answered in the prompt's place, its agent, model,
   mode, effort, context and cost in its bar; Start in a home space: [The chat](docs/app.md#the-chat).
 - **Checkpoints**: a Claude chat's files back to how they were at one of its prompts, Claude saying first what changes,
@@ -113,7 +113,7 @@ Your own files are saved first, in `~/.local/state/herdr-fold/`. Your chats are 
 | Cmd + Shift + C | commit and push |
 | Cmd + Shift + L | open a file the agent named, at its line |
 | Cmd + Shift + R | find a chat in the sidebar's Chats |
-| Cmd + Shift + E | show / hide the sidebar and terminal (Cmd + Option + B: the sidebar folded to its icons or open) |
+| Cmd + Shift + E | show / hide the sidebar and terminal (Cmd + B / Cmd + Option + B: the left bar / the sidebar folded or open) |
 | Cmd + Shift + G / Cmd + Shift + I | the sidebar's Changes / Issues |
 | Cmd + W | close the tab |
 | Cmd + K, then Cmd + T | pick a theme |
