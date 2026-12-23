@@ -41,9 +41,9 @@ space, and Cmd + B folds the sidebar to a narrow bar, each space its state and i
 at its foot (Ctrl + B, then Option + B), makes a still narrower one, of numbers; while that is on, Cmd + B says so and
 changes nothing. A key's command runs where the space in front is: on a machine's space only herdr's own fold works.
 
-![The New space folder picker over the new space: Documents as a tree with its three repositories, each open already,
-the agent toggle (claude, codex, opencode, copilot) at its top right, Add machine…, Cancel and Open at the
-bottom](../assets/screenshots/tui-new-space.webp)
+![The New space folder picker over the new space, beside the left bar with its row, `New space…`: Documents as a tree
+with its three repositories, each open already, the agent toggle (claude, codex, opencode, copilot) at its top right,
+Add machine…, Cancel and Open under it](../assets/screenshots/tui-new-space.webp)
 
 The space's main tab is named after the folder (the home folder's is `home`, the root's `root`, a Windows drive's
 its letter, `C:`): the agent on the left, and on the right the sidebar above a terminal. The sidebar's views are
@@ -123,8 +123,8 @@ and on in the sidebar's Settings, Notifications). herdr's sounds stay off (`[ui.
 either way. In the Herdr app, Sound in [Settings](app.md#settings), off by default, turns its sounds on. The
 sidebar's Chats button has a dot while a chat there asks you something.
 
-![The Spaces list: lumen-api's Claude done and waiting 1 minute, tidepool's blocked and waiting 4 minutes, beside
-their names](../assets/screenshots/tui-waiting.webp)
+![The Spaces list: lumen-api's Claude done and waiting 3 minutes, tidepool's blocked and waiting 20 minutes, at the
+right of their names](../assets/screenshots/tui-waiting.webp)
 
 A chat goes by one name: in AI Sessions, on its pane's border, in the sidebar's Chats, and on its
 tab when it has the tab to itself (a reopened one's); the space's main tab keeps the space's name. To rename it:

@@ -36,39 +36,34 @@
   /* sketch of the work window as the TUI draws it, a character a cell (--row tall), in proportion: colors per card
      from CSS variables */
   .win { --row: 11px; font: 8px/var(--row) "herdr-fold Mono", var(--mono); background: var(--bg); color: var(--fg);
-         border-radius: 10px; overflow: hidden; display: grid; grid-template-columns: 22.5% 1px 1fr; height: 340px;
+         border-radius: 10px; overflow: hidden; display: grid; grid-template-rows: var(--row) 1fr; height: 340px;
          box-shadow: 0 6px 24px rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.06); }
   .win * { white-space: pre; overflow: hidden; text-overflow: clip; min-width: 0; }
   .gap { height: var(--row); flex: none; }
-  .edge { background: var(--h-dim); }
-  /* herdr's sidebar: Spaces, a space's wait beside its name and its branch under it, then the agents and sessions */
-  .hs { background: var(--h-sidebar); display: flex; flex-direction: column; padding: 0 1ch; }
-  .hs > div { height: var(--row); flex: none; display: flex; gap: 1ch; }
-  .hs > div > span { flex: none; }
-  .hs .q { color: var(--frame); }
-  .hs .name { color: var(--h-subtext); flex: 0 1 auto; text-overflow: ellipsis; }
-  .hs .sub { padding-left: 2ch; }
-  .hs .on { background: var(--h-activerow); margin: 0 -1ch; padding: 0 1ch; }
-  .hs .on.sub { padding-left: 3ch; }
-  .hs .on .name { color: var(--h-text); font-weight: 700; }
-  .hs .on .branch { color: var(--h-accent); }
-  .hs .branch { color: var(--frame); }
-  .hs .done { color: var(--h-teal); }
-  .hs .idle { color: var(--h-green); }
-  .hs .asks { color: var(--h-red); }
-  .hs .wait { color: var(--h-yellow); }
-  .hs .agent-name { color: var(--s-muted); }
-  .hs .tab { color: var(--h-accent); font-weight: 700; }
-  .hs .ends { justify-content: space-between; }
-  .hs .hs-fill { flex: 1 1 0; height: auto; }
-  .hs .split { margin: 0 -1ch; background: linear-gradient(var(--h-dim), var(--h-dim)) center / 100% 1px no-repeat; }
-  /* the tab bar, then the tab's panes in herdr's frames: Claude's in the accent (it has the focus), on the right the
-     sidebar over the terminal */
-  .main { display: grid; grid-template-rows: var(--row) 1fr; }
+  /* herdr-fold's left bar in its pane, in the sidebar's colors: Spaces, a space's wait at the right and its branch
+     under it, in the lower half this space's Sessions under a line, herdr's menu at the foot */
+  .hs .bar { flex: 1; display: grid; grid-template-rows: 1fr 1fr; min-height: 0; background: var(--s-bar); }
+  .hs .half { display: flex; flex-direction: column; min-height: 0; }
+  .hs .row { height: var(--row); flex: none; display: flex; gap: 1ch; padding: 0 2ch; }
+  .hs .row > span { flex: none; }
+  .hs .on { background: var(--s-selection); margin: 0 1ch; padding: 0 1ch; }
+  .hs .row > .name { color: var(--s-text); font-weight: 700; flex: 0 1 auto; text-overflow: ellipsis; }
+  .hs .sub { padding-left: 4ch; color: var(--s-muted); }
+  .hs .on.sub { padding-left: 3ch; color: var(--s-muted-row); }
+  .hs .end { margin-left: auto; }
+  .hs .glyph { color: var(--s-subtext); padding-left: 2ch; }
+  .hs .none { color: var(--s-guide); }
+  .hs .done { color: var(--s-done); }
+  .hs .idle { color: var(--s-added); }
+  .hs .wait { color: var(--s-modified); }
+  .hs .split { flex: none; height: 1px; margin: calc(var(--row) / 2) 0; background: var(--s-guide); }
+  .hs .foot-row { margin: auto 0 var(--row); }
+  /* the tab bar, then the tab's panes in herdr's frames: the left bar, Claude's in the accent (it has the focus), on
+     the right the sidebar over the terminal */
   .tabs { background: var(--h-panel); display: flex; gap: 1ch; }
   .tabs .on { background: var(--h-accent); color: var(--h-panel); font-weight: 700; padding: 0 1ch; }
   .tabs .plus { color: var(--h-overlay1); }
-  .panes { display: grid; grid-template-columns: 32fr 68fr; min-height: 0; }
+  .panes { display: grid; grid-template-columns: 25fr 24fr 51fr; min-height: 0; }
   .col { display: grid; grid-template-rows: 64fr 36fr; min-height: 0; }
   .pane { position: relative; margin: calc(var(--row) / 2) .5ch; border: 1px solid var(--frame); overflow: visible;
           padding: calc(var(--row) / 2 - 1px) calc(.5ch - 1px); display: flex; flex-direction: column; min-height: 0; }
@@ -144,9 +139,9 @@
 <body>
 <header>
   <h1>herdr-fold themes</h1>
-  <p>Each card is a sketch of the work window in the colors the package sets for that theme: herdr's sidebar on the
-     left (Spaces, then the agents and sessions), the tab bar on top, Claude in the middle with herdr-fold's status
-     line, on the right the sidebar (its row of views, Changes with a commit message, the Commit button, the staged
+  <p>Each card is a sketch of the work window in the colors the package sets for that theme: the tab bar on top,
+     on the left Spaces and this space's Sessions, Claude in the middle with herdr-fold's status line, on the right the
+     sidebar (its row of views, Changes with a commit message, the Commit button, the staged
      and the other changes) above the terminal, under the window the installer's loading sheep, and beside them the
      theme's app icon, herdr-fold's sheep. Claude Code's own colors (the diff's background, its mode line) are the
      same in every theme.</p>
@@ -174,9 +169,7 @@ function colors(t) {
   const c = t.colors, h = c.herdr;
   const v = {
     "--bg": c.background, "--fg": c.foreground, "--cursor": c.cursor,
-    "--h-sidebar": h.sidebar_bg, "--h-panel": h.panel_bg, "--h-activerow": h.active_row_bg, "--h-accent": h.accent,
-    "--h-text": h.text, "--h-subtext": h.subtext0, "--h-overlay1": h.overlay1, "--h-dim": h.surface_dim,
-    "--h-yellow": h.yellow, "--h-teal": h.teal, "--h-green": h.green, "--h-red": h.red,
+    "--h-panel": h.panel_bg, "--h-accent": h.accent, "--h-overlay1": h.overlay1,
     "--frame": PREVIEW.themes[t.id].frame, "--prompt": t.prompt.path,
     "--status": t.prompt.status,
   };
@@ -219,8 +212,8 @@ function sheep(t) {
 // The sidebar's chevron, open, as its codicon draws it (a right angle, its ends and corner round), never a font's ⌄
 const CHEVRON = '<svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg>';
 
-// The work window as the TUI draws it, in proportion, in the theme's colors, its spaces and work the story's: herdr's
-// sidebar, the tab bar, the tab's panes in herdr's frames: Claude's, with the focus, the sidebar on Changes over the
+// The work window as the TUI draws it, in proportion, in the theme's colors, its spaces and work the story's: the tab
+// bar, the tab's panes in herdr's frames: the left bar, Claude's, with the focus, the sidebar on Changes over the
 // terminal. The row of views is the TUI's (PREVIEW.views), More and » last; Changes' glyphs PREVIEW.marks
 function mock(t) {
   const mark = PREVIEW.marks;
@@ -230,99 +223,101 @@ function mock(t) {
       id === "changes" ? '<span class="mark">3</span>' : ""}</div><div class="label">${view.name}</div></div>`)
     .join("");
   return `<div class="win" style="${colors(t)}">
-    <div class="hs">
-      <div class="q">spaces</div>
-      <div></div>
-      <div><span class="q">·</span><span class="name">home</span></div>
-      <div class="on"><span class="done">●</span><span class="name">lumen-api</span><span class="q">·</span><span
-        class="wait">waiting 6m</span></div>
-      <div class="on sub"><span class="branch">main</span></div>
-      <div><span class="idle">○</span><span class="name">harbor-web</span></div>
-      <div class="sub"><span class="branch">main</span></div>
-      <div><span class="asks">●</span><span class="name">tidepool</span><span class="q">·</span><span
-        class="wait">waiting 4m</span></div>
-      <div class="sub"><span class="branch">main</span></div>
-      <div class="hs-fill"></div>
-      <div class="ends q"><span>new</span><span>menu</span></div>
-      <div class="split"></div>
-      <div class="ends"><span class="q">agents</span><span class="tab">sessions</span></div>
-      <div></div>
-      <div class="on"><span class="done">●</span><span class="name">Empty page past the last one</span></div>
-      <div class="on sub"><span class="done">done</span><span class="q">·</span><span
-        class="agent-name">lumen-api</span></div>
-      <div class="hs-fill"></div>
-      <div class="ends"><span></span><span class="q">«</span></div>
-    </div>
-    <div class="edge"></div>
-    <div class="main">
-      <div class="tabs"><span class="on">lumen-api</span><span class="plus">+</span></div>
-      <div class="panes">
-        <div class="pane focus agent"><span class="ttl">Empty page past the last one</span>
-          <div class="code"><span class="ln"> 8</span>    books = <span class="fn">sorted</span>(store.books, key=<span
-            class="kw">lambda</span> b: b[<span class="str">"title"</span>])</div>
-          <div class="del"><span class="ln"> 9 -</span>  page = <span class="fn">int</span>(query.get(<span
-            class="str">"page"</span>, <span class="nu">1</span>))</div>
-          <div class="add"><span class="ln"> 9 +</span>  last = <span class="fn">max</span>(<span
-            class="nu">1</span>, -(-<span class="fn">len</span>(books) // PAGE))</div>
-          <div class="add"><span class="ln">10 +</span>  page = <span class="fn">min</span>(<span
-            class="fn">max</span>(<span class="nu">1</span>, <span class="fn">int</span>(query.get(<span
-            class="str">"page"</span>, <span class="nu">1</span>))), last)</div>
-          <div class="code"><span class="ln">11</span>    start = (page - <span class="nu">1</span>) * PAGE</div>
-          <div class="code"><span class="ln">12</span>    <span class="kw">return</span> {<span
-            class="str">"books"</span>: books[start:start + PAGE], <span class="str">"page"</span>: page}</div>
-          <div class="gap"></div>
-          <div><span class="dot">●</span> Now the tests.</div>
-          <div class="gap"></div>
-          <div>  Ran <b>1</b> shell command</div>
-          <div class="gap"></div>
-          <div><span class="dot">●</span> Fixed. <span class="tick">GET /books</span> now</div>
-          <div>  clamps the page: past</div>
-          <div>  the last one it answers</div>
-          <div>  the last page, and</div>
-          <div>  <span class="tick">page=0</span> or below gives</div>
-          <div>  the first.</div>
-          <div class="gap"></div>
-          <div class="gray">✻ Sautéed for 7s</div>
-          <div class="rule bottom"></div>
-          <div><span class="gray">❯</span> <span class="cur"> </span></div>
-          <div class="rule"></div>
-          <div class="status">  <span class="model">Opus 5.5</span> (<span class="effort">high</span>) | ctx <span
-            class="ctx">2%</span></div>
-          <div class="mode">  ⏵⏵ accept edits on</div>
+    <div class="tabs"><span class="on">lumen-api</span><span class="plus">+</span></div>
+    <div class="panes">
+      <div class="pane hs"><span class="ttl">spaces</span>
+        <div class="bar">
+          <div class="half">
+            <div class="gap"></div>
+            <div class="row"><span class="name">Spaces</span><span class="glyph end">+</span><span
+              class="glyph">«</span></div>
+            <div class="gap"></div>
+            <div class="row"><span class="none">·</span><span class="name">home</span></div>
+            <div class="row on"><span class="done">●</span><span class="name">lumen-api</span><span
+              class="wait end">waiting 6m</span></div>
+            <div class="row on sub"><span>main</span></div>
+            <div class="row"><span class="idle">○</span><span class="name">harbor-web</span></div>
+            <div class="row sub"><span>main</span></div>
+            <div class="row"><span class="wait">●</span><span class="name">tidepool</span><span
+              class="wait end">waiting 4m</span></div>
+            <div class="row sub"><span>main</span></div>
+          </div>
+          <div class="half">
+            <div class="split"></div>
+            <div class="gap"></div>
+            <div class="row"><span class="name">Sessions</span></div>
+            <div class="gap"></div>
+            <div class="row on"><span class="done">●</span><span class="name">Empty page past the last one</span></div>
+            <div class="row on sub"><span class="done">done</span><span>·</span><span>claude</span></div>
+            <div class="row foot-row"><span class="glyph end">Menu</span></div>
+          </div>
         </div>
-        <div class="col">
-          <div class="pane sb"><span class="ttl">sidebar</span>
-            <div class="views">${views}<div class="fold">»</div></div>
-            <div class="gap"></div>
-            <div class="line"><span class="chev">${CHEVRON}</span><span class="title">Repositories</span></div>
-            <div class="line in"><span class="dim">${mark.repo}</span><span class="text">lumen-api</span><span
-              class="dim end">⎇ main*  ${mark.refresh} 0↓ 1↑  ⋯</span></div>
-            <div class="ctl"><span class="field">feat(books): paginate the book index</span><span
-              class="side">${PREVIEW.views.chats.glyph}</span></div>
-            <div class="gap"></div>
-            <div class="ctl"><span class="button">✓ Commit</span><span class="button turn">${CHEVRON}</span></div>
-            <div class="line"><span
-              class="issue">Fixes #42 Pagination returns an empty page past the last one</span><span
-              class="dim end">×</span></div>
-            <div class="gap"></div>
-            <div class="line"><span class="chev">${CHEVRON}</span><span class="title">Staged changes</span><span
-              class="badge end">1</span></div>
-            <div class="line in">${py}<span class="text">books.py</span><span
-              class="dim">src/lumen/routes</span><span class="modified end">M</span></div>
-            <div class="gap"></div>
-            <div class="line"><span class="chev">${CHEVRON}</span><span class="title">Changes</span><span
-              class="badge end">2</span></div>
-            <div class="line in">${py}<span class="text">app.py</span><span
-              class="dim">src/lumen</span><span class="modified end">M</span></div>
-            <div class="line in">${py}<span class="text">test_books.py</span><span
-              class="dim">tests</span><span class="modified end">M</span></div>
-          </div>
-          <div class="pane term"><span class="ttl">terminal</span>
-            <div class="gap"></div>
-            <div><span class="path">/src</span></div>
-            <div><span class="st">[!?]</span> <span class="char">❯</span> <span
-              class="cursor"> </span></div>
-          </div>
+      </div>
+      <div class="pane focus agent"><span class="ttl">Empty page past the last one</span>
+        <div class="code"><span class="ln"> 8</span>    books = <span class="fn">sorted</span>(store.books, key=<span
+          class="kw">lambda</span> b: b[<span class="str">"title"</span>])</div>
+        <div class="del"><span class="ln"> 9 -</span>  page = <span class="fn">int</span>(query.get(<span
+          class="str">"page"</span>, <span class="nu">1</span>))</div>
+        <div class="add"><span class="ln"> 9 +</span>  last = <span class="fn">max</span>(<span
+          class="nu">1</span>, -(-<span class="fn">len</span>(books) // PAGE))</div>
+        <div class="add"><span class="ln">10 +</span>  page = <span class="fn">min</span>(<span
+          class="fn">max</span>(<span class="nu">1</span>, <span class="fn">int</span>(query.get(<span
+          class="str">"page"</span>, <span class="nu">1</span>))), last)</div>
+        <div class="code"><span class="ln">11</span>    start = (page - <span class="nu">1</span>) * PAGE</div>
+        <div class="code"><span class="ln">12</span>    <span class="kw">return</span> {<span
+          class="str">"books"</span>: books[start:start + PAGE], <span class="str">"page"</span>: page}</div>
+        <div class="gap"></div>
+        <div><span class="dot">●</span> Now the tests.</div>
+        <div class="gap"></div>
+        <div>  Ran <b>1</b> shell command</div>
+        <div class="gap"></div>
+        <div><span class="dot">●</span> Fixed. <span class="tick">GET /books</span> now</div>
+        <div>  clamps the page: past</div>
+        <div>  the last one it answers</div>
+        <div>  the last page, and</div>
+        <div>  <span class="tick">page=0</span> or below gives</div>
+        <div>  the first.</div>
+        <div class="gap"></div>
+        <div class="gray">✻ Sautéed for 7s</div>
+        <div class="rule bottom"></div>
+        <div><span class="gray">❯</span> <span class="cur"> </span></div>
+        <div class="rule"></div>
+        <div class="status">  <span class="model">Opus 5.6</span> (<span class="effort">high</span>) | ctx <span
+          class="ctx">2%</span></div>
+        <div class="mode">  ⏵⏵ accept edits on</div>
+      </div>
+      <div class="col">
+        <div class="pane sb"><span class="ttl">sidebar</span>
+          <div class="views">${views}<div class="fold">»</div></div>
+          <div class="gap"></div>
+          <div class="line"><span class="chev">${CHEVRON}</span><span class="title">Repositories</span></div>
+          <div class="line in"><span class="dim">${mark.repo}</span><span class="text">lumen-api</span><span
+            class="dim end">⎇ main*  ${mark.refresh} 0↓ 1↑  ⋯</span></div>
+          <div class="ctl"><span class="field">feat(books): paginate the book index</span><span
+            class="side">${PREVIEW.views.chats.glyph}</span></div>
+          <div class="gap"></div>
+          <div class="ctl"><span class="button">✓ Commit</span><span class="button turn">${CHEVRON}</span></div>
+          <div class="line"><span
+            class="issue">Fixes #42 Pagination returns an empty page past the last one</span><span
+            class="dim end">×</span></div>
+          <div class="gap"></div>
+          <div class="line"><span class="chev">${CHEVRON}</span><span class="title">Staged changes</span><span
+            class="badge end">1</span></div>
+          <div class="line in">${py}<span class="text">books.py</span><span
+            class="dim">src/lumen/routes</span><span class="modified end">M</span></div>
+          <div class="gap"></div>
+          <div class="line"><span class="chev">${CHEVRON}</span><span class="title">Changes</span><span
+            class="badge end">2</span></div>
+          <div class="line in">${py}<span class="text">app.py</span><span
+            class="dim">src/lumen</span><span class="modified end">M</span></div>
+          <div class="line in">${py}<span class="text">test_books.py</span><span
+            class="dim">tests</span><span class="modified end">M</span></div>
+        </div>
+        <div class="pane term"><span class="ttl">terminal</span>
+          <div class="gap"></div>
+          <div><span class="path">/src</span></div>
+          <div><span class="st">[!?]</span> <span class="char">❯</span> <span
+            class="cursor"> </span></div>
         </div>
       </div>
     </div>

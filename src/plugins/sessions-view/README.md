@@ -3,8 +3,8 @@
 A herdr plugin that narrows herdr's Agents panel to AI sessions: only the current space's coding agents (Claude Code,
 Codex, OpenCode, Copilot) that have a chat, each under its name.
 
-![herdr-fold's window: at the bottom left, in herdr's sidebar under the spaces, AI Sessions with the
-space's one chat, its name and its state, idle](../../../assets/screenshots/tui-hero.webp)
+![herdr-fold's window: at the left, under the spaces in herdr-fold's own bar, Sessions with the space's
+one chat, its name and its state, done; lumen-api's wait beside its name](../../../assets/screenshots/tui-hero.webp)
 
 - A session shows once the agent is working, its chat holds a message (read from Claude's and Codex's files), or the
   chat has a title.

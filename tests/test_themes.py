@@ -536,12 +536,12 @@ class Preview(unittest.TestCase):
                     **{(2, col): "#f" for col in range(15)}}                            # the grass
         self.assertEqual(pixels, expected)
 
-    def test_its_sidebar_has_only_the_sidebars_colors(self):
+    def test_its_left_bar_and_its_sidebar_have_only_the_sidebars_colors(self):
         with open(os.path.join(SRC, "themes", "preview.html"), encoding="utf-8") as f:
             page = f.read()
-        rules = re.findall(r"^\s*\.sb[^{]*\{([^}]*)\}", page, re.M)
-        self.assertTrue(rules)
-        colors = [value.strip() for rule in rules
+        rules = [re.findall(rf"^\s*\.{part}\b[^{{]*\{{([^}}]*)\}}", page, re.M) for part in ("hs", "sb")]
+        self.assertTrue(all(rules))
+        colors = [value.strip() for rule in sum(rules, [])
                   for value in re.findall(r"(?:^|;)\s*(?:color|background)\s*:([^;]+)", rule)]
         self.assertEqual([value for value in colors if not value.startswith("var(--s-")], [])
 

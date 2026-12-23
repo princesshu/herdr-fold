@@ -6,6 +6,22 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-23
+
+The whole environment `herdr-fold 0.9.1` and its plugins `herdr-fold.sidebar 0.9.1`, `herdr-fold.sessions-view 0.9.1`
+and `herdr-fold.spaces 0.9.1`, with herdr-fold's mod for herdr's desktop app.
+
+### Changed
+
+- The TUI's pictures in the README and the docs, and the themes' preview page, show its left bar.
+
+### Fixed
+
+- The TUI: opening a file, a diff or a graph no longer widens the sidebar's column by itself now and then, in every tab,
+  the preview left narrow: a new tab is measured with its left bar in it.
+- The TUI: the left bar stays in sight while a new space's folder is chosen, and the folder picker, a little narrower,
+  stands beside it.
+
 ## [0.9.0] - 2026-12-22
 
 The whole environment `herdr-fold 0.9.0` and its plugins `herdr-fold.sidebar 0.9.0`, `herdr-fold.sessions-view 0.9.0`
@@ -1007,7 +1023,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.9.1
 [0.9.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.9.0
 [0.8.5]: https://github.com/princesshu/herdr-fold/releases/tag/v0.8.5
 [0.8.4]: https://github.com/princesshu/herdr-fold/releases/tag/v0.8.4
