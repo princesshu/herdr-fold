@@ -265,7 +265,7 @@ class Screen(unittest.TestCase):
         self.assertTrue(self.lines(filt="no")[1].startswith(" no"))
 
     def test_every_row_fits_a_narrow_window(self):
-        # the popup is 70% of the terminal: a half-screen Ghostty window gives it under 60 cells
+        # the popup is 60% of the terminal: a half-screen Ghostty window gives it under 60 cells
         lines = ANSI.sub("", new_workspace.screen(self.picker, {os.path.join(self.tmp, "projects", "app")}, 10, 50))
         self.assertLessEqual(max(len(line) for line in lines.split("\n")), 50)
         self.assertIn("git open", lines)

@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from support import set_attrs, set_env
 
@@ -37,6 +38,7 @@ class NewTab(unittest.TestCase):
             self.calls.append(args)
             return {}
         set_attrs(self, spaces, herdr=herdr, new_workspace=lambda ws: True)
+        set_attrs(self, spaces.dock, bring=lambda call, tab, kinds, state: self.calls.append(("bring", tab, kinds)))
         set_attrs(self, spaces.time, sleep=lambda s: None)
         set_attrs(self, os, name="posix")
         set_env(self, HERDR_PLUGIN_EVENT=None, HERDR_PLUGIN_STATE_DIR=None,
@@ -65,6 +67,21 @@ class NewTab(unittest.TestCase):
         spaces.main()
         opened = next(call for call in self.calls if call[:3] == ("plugin", "pane", "open"))
         self.assertIn("HERDR_CAME_FROM=w1", opened)
+
+    def test_the_left_bar_stays_in_sight_while_the_folder_is_chosen(self):
+        # herdr's own bar, now put away, stood there: the new space gets the left bar alone, before its picker opens,
+        # and the picker opens where the bar could not come
+        spaces.main()
+        opened = next(n for n, call in enumerate(self.calls) if call[:3] == ("plugin", "pane", "open"))
+        self.assertIn(("bring", "w2:t1", {"spaces"}), self.calls[:opened])
+
+        def refused(*args):
+            raise RuntimeError("no room")
+        for bring in (refused, mock.Mock(side_effect=OSError)):
+            self.calls.clear()
+            set_attrs(self, spaces.dock, bring=bring)
+            spaces.main()
+            self.assertEqual(self.calls[-1][:3], ("plugin", "pane", "open"))
 
     def test_any_other_new_tab_gets_nothing_from_it(self):
         # its column is the dock's (the sidebar's panes.py --new-tab)
@@ -104,10 +121,12 @@ class Leftovers(unittest.TestCase):
                       {"workspace_id": "w2", "label": spaces.PLACEHOLDER},
                       {"workspace_id": "w3", "label": spaces.PLACEHOLDER, "focused": True},           # its picker on
                       {"workspace_id": "w4", "label": spaces.PLACEHOLDER},                            # an agent in it
-                      {"workspace_id": "w5", "label": spaces.PLACEHOLDER}]                            # worked in
+                      {"workspace_id": "w5", "label": spaces.PLACEHOLDER},                            # worked in
+                      {"workspace_id": "w6", "label": spaces.PLACEHOLDER}]              # its shell and the left bar
         panes = [{"workspace_id": "w1"}, {"workspace_id": "w2"}, {"workspace_id": "w3"},
-                 {"workspace_id": "w4", "agent": "claude"}, {"workspace_id": "w5"}, {"workspace_id": "w5"}]
-        self.assertEqual(spaces.leftovers(workspaces, panes), ["w2"])
+                 {"workspace_id": "w4", "agent": "claude"}, {"workspace_id": "w5"}, {"workspace_id": "w5"},
+                 {"workspace_id": "w6", "label": "spaces"}, {"workspace_id": "w6"}]
+        self.assertEqual(spaces.leftovers(workspaces, panes), ["w2", "w6"])
 
     def test_a_space_of_a_folder_named_new_is_never_taken_for_it(self):
         workspaces = [{"workspace_id": "w1", "label": "lumen-api", "focused": True},

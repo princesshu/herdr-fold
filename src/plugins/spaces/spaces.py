@@ -21,8 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..")))
 # PLACEHOLDER: the "new" button's workspace while its folder is chosen (herdr names it after the folder it inherits:
 # ~, or the active workspace's own name a second time); the picker builds the chosen folder's and closes this one
-from herdrlib import (HOME_SPACE, PLACEHOLDER, add_column, free_label, herdr, own_name, project_folders,  # noqa: E402
-                      request, same_folder, space_labels)
+from herdrlib import (HOME_SPACE, PLACEHOLDER, PLUGIN_STATE, add_column, free_label, herdr, own_name,  # noqa: E402
+                      panes as dock, project_folders, request, same_folder, space_labels)
 
 # its own copy of core/git.py (tools/build.py's), by its path: herdrlib's sidebar modules bring the sidebar's as git
 SPEC = importlib.util.spec_from_file_location("spaces_git", os.path.join(HERE, "git.py"))
@@ -382,8 +382,8 @@ def came_from(placeholder):
 
 def leftovers(workspaces, panes):
     """The "new" button's empty workspaces left behind (its picker closed from outside, or left before it finished):
-    named PLACEHOLDER, not in front, a single pane with no agent in it."""
-    held = collections.Counter(p.get("workspace_id") for p in panes)
+    named PLACEHOLDER, not in front, a single pane beside the left bar with no agent in it."""
+    held = collections.Counter(p.get("workspace_id") for p in panes if p.get("label") != dock.column.LEFT)
     agents = {p.get("workspace_id") for p in panes if p.get("agent")}
     return [w["workspace_id"] for w in workspaces if w.get("label") == PLACEHOLDER and not w.get("focused")
             and held[w["workspace_id"]] <= 1 and w["workspace_id"] not in agents]
@@ -466,6 +466,8 @@ def main():
     if made_again(ws) or not new_workspace(ws):
         return
     herdr("workspace", "rename", ws, PLACEHOLDER, check=False)        # a name it keeps does not stop the picker
+    with contextlib.suppress(RuntimeError, OSError):                  # Spaces stay in sight beside the picker
+        dock.bring(herdr, tab, {dock.column.LEFT}, PLUGIN_STATE)
     came = came_from(ws)
     herdr("plugin", "pane", "open", "--plugin", "herdr-fold.spaces", "--entrypoint", "new-workspace", "--focus",
           "--env", f"HERDR_NEW_WORKSPACE={ws}", *(["--env", f"HERDR_CAME_FROM={came}"] if came else []))

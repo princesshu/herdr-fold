@@ -54,13 +54,13 @@ platforms = ["macos", "linux"]
 command = ["/usr/bin/python3", "spaces.py"]
 
 # The folder picker (new_workspace.py): spaces.py opens it in the "new" button's space, the sidebar's Files on a
-# folder (New Space)
+# folder (New Space); as wide as leaves the left bar in sight
 [[panes]]
 id = "new-workspace"
 platforms = ["macos", "linux"]
 title = "New space"
 placement = "popup"
-width = "70%"
+width = "60%"
 height = "70%"
 command = ["/bin/sh", "-c", "exec /usr/bin/python3 \"$HOME/.config/herdr-fold/new_workspace.py\""]
 
