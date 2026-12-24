@@ -169,15 +169,18 @@ def editable(path, root):
     return writable(path, root)
 
 
+CODE = "ansi"           # bat's and delta's colors for code: the terminal's own, so a preview follows the theme
+
+
 def file_spec(root, path, line, which=shutil.which):
-    """An image, a PDF, audio or a video as a picture; else bat with LINE marked (one row per line, so the pager's
-    line N is the file's), or the file itself: a pipe or a device too, which bat would wait on and the pager does not
+    """An image, a PDF, audio or a video as a picture; else bat (one row per line, so the pager's line N is the file's:
+    LINE, which it marks), or the file itself: a pipe or a device too, which bat would wait on and the pager does not
     read."""
     if filekinds.kind_of(path) in ("image", "pdf", "audio", "video"):
         return {"title": os.path.relpath(path, root), "line": None, "file": None, "pipeline": [], "picture": path}
     bat = which("bat") if not (os.path.exists(path) and not os.path.isfile(path)) else None
-    marked = ["--highlight-line", str(line)] if line else []
-    pipeline = [[bat, "--color=always", "--paging=never", "--wrap=never", "--style=numbers,changes", *marked, path]]
+    pipeline = [[bat, "--color=always", "--paging=never", "--wrap=never", "--style=numbers,changes",
+                 f"--theme={CODE}", path]]
     pipeline = pipeline if bat else []
     spec = {"title": os.path.relpath(path, root), "line": line, "file": None if bat else path, "pipeline": pipeline}
     if filekinds.kind_of(path) in ("svg", "html") and media.drawable(path):     # code and a picture beside it; e edits
@@ -196,7 +199,7 @@ def git_argv(git, root, command):
 
 # delta as the preview shows it: the lines numbered, a hunk headed by its function alone (delta's own header is a box
 # open on the left, its line number flush against the edge)
-DELTA = ["--paging=never", "--line-numbers", "--hunk-header-decoration-style=none"]
+DELTA = ["--paging=never", "--line-numbers", "--hunk-header-decoration-style=none", f"--syntax-theme={CODE}"]
 
 
 def git_spec(title, root, command, options, names, heads, which):

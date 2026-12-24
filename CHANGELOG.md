@@ -10,6 +10,8 @@ All notable changes to this project are listed here. The format follows
 
 - The TUI: Catppuccin Mocha is softer in the dark, every color of its characters 15% nearer to the background, the faint
   ones as the bright ones, in Ghostty, herdr, the sidebar, the prompt and the status line. The app keeps its colors.
+- The TUI: the code of a file or a diff in the preview is in the terminal's own colors, so it follows the theme; it was
+  in Monokai's, as bright in every theme. The line a search result opens at is filled as a field is.
 
 ## [0.10.0] - 2026-12-24
 

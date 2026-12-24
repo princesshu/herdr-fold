@@ -125,12 +125,14 @@ class Commands(unittest.TestCase):
         spec = preview.file_spec(folder, os.path.join(folder, "pipe"), None, which=tools("bat"))
         self.assertEqual((spec["pipeline"], spec["file"]), ([], os.path.join(folder, "pipe")))
 
-    def test_bat_marks_the_line_and_keeps_one_row_per_line(self):
+    def test_code_is_in_the_terminals_own_colors_one_row_per_line(self):
+        # bat's and delta's own theme is Monokai, as bright in every theme; the terminal's palette follows the theme
         argv = preview.file_spec("/repo", "/repo/a.py", 40, which=tools("bat"))["pipeline"][0]
-        self.assertEqual(argv[argv.index("--highlight-line") + 1], "40")
+        self.assertIn("--theme=ansi", argv)
         self.assertIn("--wrap=never", argv)
-        unmarked = preview.file_spec("/repo", "/repo/a.py", None, which=tools("bat"))
-        self.assertNotIn("--highlight-line", unmarked["pipeline"][0])
+        for spec in (preview.diff_spec("/repo", "a.py", staged=True, which=tools("git", "delta")),
+                     preview.commit_spec("/repo", "abc1234", which=tools("git", "delta"))):
+            self.assertIn("--syntax-theme=ansi", spec["pipeline"][1])
 
     def test_a_diff_with_delta_or_git_colors(self):
         spec = preview.diff_spec("/repo", "a.py", staged=True, which=tools("git", "delta"))
@@ -149,7 +151,7 @@ class Commands(unittest.TestCase):
                      preview.commit_spec("/repo", "abc1234", which=tools("git", "delta"))):
             self.assertEqual(spec["pipeline"][1][:4], ["/opt/bin/delta", "--paging=never", "--line-numbers",
                                                        "--hunk-header-decoration-style=none"])
-        self.assertEqual(spec["pipeline"][1][4:], ["--hunk-header-style=syntax"])       # a commit's hunks
+        self.assertEqual(spec["pipeline"][1][-1], "--hunk-header-style=syntax")       # a commit's hunks
 
     def test_a_changed_file_is_shown_whole_from_its_first_change_and_n_goes_to_the_next(self):
         root = tempfile.mkdtemp()
@@ -1865,6 +1867,18 @@ class PictureChanges(unittest.TestCase):
 
 
 class Pager(unittest.TestCase):
+    def test_the_line_a_file_was_opened_at_is_filled_to_the_edge_and_no_other(self):
+        lines = [f"{n} \x1b[35mdef\x1b[0m x" for n in range(1, 9)]
+        drawn = Written(30, 9)
+        pager.Pager(lines, "a.py", 3).draw(drawn)
+        rows = {int(row): text for row, text in re.findall(r"\x1b\[(\d+);1H(.*?)(?=\x1b\[\d+;1H|$)", drawn.out)}
+        on = "\x1b[0m" + pager.MARKED
+        self.assertEqual(rows[3], f"{on}3 \x1b[35mdef{on} x{on}\x1b[K")
+        self.assertEqual([row for row in range(1, 9) if pager.MARKED in rows[row]], [3])
+        plain = Written(30, 9)
+        pager.Pager(lines, "a.py", changed=(2,)).draw(plain)            # a diff opens at its first change: not filled
+        self.assertNotIn(pager.MARKED, plain.out.split("\x1b[9;1H")[0])
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)

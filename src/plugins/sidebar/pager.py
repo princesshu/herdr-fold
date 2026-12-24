@@ -171,16 +171,17 @@ NAME = 8                     # cells a status row keeps for its file's name befo
 
 
 def look(colors):
-    """The pager's colors from COLORS (a Theme), the sidebar's: its last row on the badge's fill, a chosen control a
-    chosen chip, a menu's lit row the default button, faint words muted, dividers guides, a waveform in the accent, the
-    right click's menu on the panel's fill (a picture lies under its own background) framed in the accent."""
+    """The pager's colors from COLORS (a Theme), the sidebar's: its last row a badge, a chosen control a chosen chip, a
+    menu's lit row the default button, faint words muted, dividers guides, a waveform and a menu's frame in the accent,
+    the menu on the panel's fill (a picture lies under its own), the line a file was opened at on an input's."""
     reset = "\x1b[0m"
     return (colors.sgr(Style(fg="badge_text", bg="badge")), colors.sgr(CHOSEN_CHIP), colors.sgr(MAIN_BUTTON),
             colors.sgr(Style(fg="muted")), colors.sgr(Style(fg="guide")), colors.sgr(Style(fg="accent")),
-            reset + colors.sgr(Style(fg="text", bg="panel")), reset + colors.sgr(Style(fg="accent", bg="panel")))
+            reset + colors.sgr(Style(fg="text", bg="panel")), reset + colors.sgr(Style(fg="accent", bg="panel")),
+            colors.sgr(Style(bg="input")))
 
 
-BAR, CHOSEN, LIT, FAINT, GUIDE, ACCENT, MENU, FRAME = look(Theme.load())
+BAR, CHOSEN, LIT, FAINT, GUIDE, ACCENT, MENU, FRAME, MARKED = look(Theme.load())
 
 
 def last_row(row, text):
@@ -367,6 +368,7 @@ class Pager:
     def __init__(self, lines, title, line=None, opens=None, changed=()):
         self.lines, self.title, self.opens = lines, title, opens      # opens: a page o opens in the browser
         self.changes, self.change = changed, 0                        # where each starts (changes()), the one gone to
+        self.marked = line and line - 1                               # the line it was opened at, its row filled
         line = changed[0] + 1 if changed else line
         self.wrap = False                                             # a long line goes on in the next rows
         self.top = max(0, (line or 1) - 1 - CONTEXT)
@@ -430,7 +432,11 @@ class Pager:
 
     def draw(self, term):
         cells, height = term.size()
-        out = [f"\x1b[{row + 1};1H\x1b[0m{text}\x1b[0m\x1b[K" for row, text in enumerate(self.rows(cells, height - 1))]
+        out = []
+        for row, text in enumerate(self.rows(cells, height - 1)):
+            start = "\x1b[0m" + (MARKED if self.top + row == self.marked and not self.wrap else "")
+            text = text.replace("\x1b[0m", start)                     # the fill goes on past the text's own resets
+            out.append(f"\x1b[{row + 1};1H{start}{text}{start}\x1b[K")
         out.append(last_row(height, bar(self.status(), cells, self.lead)))
         term.write("".join(out))
         term.flush()
