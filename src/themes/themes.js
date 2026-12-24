@@ -1,11 +1,12 @@
-// The themes: preview.html shows them; apply.py writes the Ghostty, herdr and starship settings from them.
-// Color sources: Ghostty's theme files, herdr 0.9.5's palettes (src/app/state.rs) and VS Code's Dark Modern theme.
+// The themes: preview.html shows them; apply.py writes the TUI's settings from them, its characters `soften` nearer to
+// the background. Sources: Ghostty's theme files, herdr 0.9.5's palettes (src/app/state.rs), VS Code's Dark Modern.
 // THEMES must stay plain JSON, except that a long string may be split into parts joined by + (apply.py joins them).
 const THEMES = [
  {
   "id": "catppuccin",
   "name": "Catppuccin Mocha",
   "tag": "purplish",
+  "soften": 0.15,
   "ghostty": {
    "theme": "Catppuccin Mocha",
    "set": [

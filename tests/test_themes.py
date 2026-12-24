@@ -23,7 +23,7 @@ sys.path.append(os.path.join(SRC, "plugins", "sidebar"))
 import apply  # noqa: E402
 import fold_spaces  # noqa: E402
 import parts  # noqa: E402
-from theme import PALETTE_BG, PALETTE_FG  # noqa: E402
+from theme import PALETTE_BG, PALETTE_FG, mix  # noqa: E402
 
 DRAWER = os.path.join(PACKAGE, "tools", "logo.swift")                     # herdr-fold's logo, its app icon
 # the maintainer's media folder beside the repository: its images are drawn by the same drawer (never published)
@@ -72,6 +72,12 @@ class Themes(unittest.TestCase):
             apply.replace_block(self.path, ["x"])
         with open(self.path, encoding="utf-8") as f:
             self.assertEqual(f.read(), "font-size = 13\n")
+
+
+def own_themes():
+    """Every theme in its own colors, none softened (apply.tui()): the floors of legibility are held in these; what
+    softening makes of them is Softened's."""
+    return [{key: value for key, value in theme.items() if key != "soften"} for theme in apply.load_themes()]
 
 
 class Themed(unittest.TestCase):
@@ -250,7 +256,7 @@ class PackageSettings(unittest.TestCase):
         # AI Sessions' $waiting beside the name in the theme's yellow; under the name Spaces' $repo (the repository's
         # name, where it differs) in the text color and $folder in red (it reports "deleted"); under that Spaces'
         # $repo_branch faint, $repo_ahead green and $repo_behind red as the app's. herdr drops a row with nothing in it
-        for theme in apply.load_themes():
+        for theme in own_themes():
             h = theme["colors"]["herdr"]
             body = "\n".join(apply.herdr_block(theme))
             rows = body.split("[ui.sidebar.spaces]\n", 1)[-1].split("\n]", 1)[0]
@@ -270,11 +276,12 @@ class PackageSettings(unittest.TestCase):
             self.assertLessEqual(apply.contrast(grey, h["sidebar_bg"]),
                                  apply.contrast(apply.faint(theme), h["sidebar_bg"]), theme["id"])
         self.assertIn('\n  ["state_icon", "workspace", { token = "$waiting", fg = "#', self.herdr)
-        self.assertIn('token = "$repo_branch", fg = "#6c7086"', self.herdr)      # Catppuccin's: the app's dim as it is
+        dim = mix("#6c7086", "#11111b", 0.15)                       # Catppuccin's: the app's dim, softened as the rest
+        self.assertIn(f'token = "$repo_branch", fg = "{dim}"', self.herdr)
 
     def test_a_sessions_agent_shows_on_the_active_row_and_stays_fainter_than_its_name(self):
         # the active row is mixed from the accent: herdr's own faint gray all but vanished on it
-        for theme in apply.load_themes():
+        for theme in own_themes():
             h = theme["colors"]["herdr"]
             found = re.search(r'\{ token = "agent", fg = "(#[0-9a-f]{6})" \}', "\n".join(apply.herdr_block(theme)))
             self.assertIsNotNone(found, theme["id"])
@@ -409,6 +416,56 @@ def contrast(one, other):
     return (light + 0.05) / (dark + 0.05)
 
 
+class Softened(unittest.TestCase):
+    """Catppuccin Mocha glared in the dark: in the TUI every color of its characters goes the same share toward the
+    background, the faint ones as the bright ones."""
+
+    def setUp(self):
+        self.theme = apply.find(apply.load_themes(), "catppuccin")
+        self.background = self.theme["colors"]["background"]
+
+    def test_every_color_of_a_character_is_softer_none_of_a_ground(self):
+        own, soft = self.theme["colors"], apply.tui(self.theme)["colors"]
+        pairs = [(own["foreground"], soft["foreground"]), *zip(own["palette"][1:], soft["palette"][1:]),
+                 *((own["herdr"][key], soft["herdr"][key]) for key in own["herdr"] if key not in apply.GROUNDS)]
+        self.assertEqual([one for one, other in pairs
+                          if contrast(other, self.background) >= contrast(one, self.background)], [])
+        self.assertEqual([own["herdr"][key] for key in apply.GROUNDS], [soft["herdr"][key] for key in apply.GROUNDS])
+        self.assertEqual((own["background"], own["palette"][0]), (soft["background"], soft["palette"][0]))
+
+    def test_the_faint_roles_go_as_far_as_the_bright_ones(self):
+        # made legible after the softening, a session's agent and a pane's frame came out lighter than before it
+        own = apply.sidebar_colors(apply.find(own_themes(), "catppuccin"))
+        grounds = {"hover", "input", "badge", "button_text", "panel", "bar"}
+        self.assertEqual(apply.sidebar_colors(self.theme),
+                         {role: color if role in grounds else mix(color, self.background, self.theme["soften"])
+                          for role, color in own.items()})
+        herdr = "\n".join(apply.herdr_block(self.theme))
+        for made in (apply.quiet_frames(self.theme), apply.faint_row(self.theme)):
+            self.assertIn(mix(made, self.background, self.theme["soften"]), herdr)
+            self.assertNotIn(made, herdr)
+
+    def test_what_one_reads_still_reads(self):
+        colors = apply.sidebar_colors(self.theme)
+        plain = contrast(apply.tui(self.theme)["colors"]["foreground"], self.background)
+        self.assertGreaterEqual(plain, 4.5)                                 # WCAG's floor for text
+        self.assertLess(contrast(colors["text"], self.background), 10)      # it was 13
+        self.assertGreater(contrast(colors["muted_row"], colors["selection"]), 2.7)       # faint, on the chosen row
+
+    def test_ghostty_and_herdr_get_every_softened_color(self):
+        soft = apply.tui(self.theme)
+        ghostty, herdr = "\n".join(apply.ghostty_block(self.theme)), "\n".join(apply.herdr_block(self.theme))
+        self.assertEqual(re.findall(r"^palette = (\d+)=(#\w+)$", ghostty, re.M),
+                         [(str(n), color) for n, color in enumerate(soft["colors"]["palette"]) if n])
+        self.assertIn(f"\nforeground = {soft['colors']['foreground']}\n", ghostty)
+        for key in ("text", "subtext0", "green", "yellow", "red", "accent"):
+            self.assertIn(f'\n{key} = "{soft["colors"]["herdr"][key]}"\n', herdr)
+
+    def test_a_theme_without_it_stays_as_it_is(self):
+        nord = apply.find(apply.load_themes(), "nord")
+        self.assertIs(apply.tui(nord), nord)
+
+
 class SidebarColors(Themed):
     def setUp(self):
         super().setUp()
@@ -433,7 +490,7 @@ class SidebarColors(Themed):
     def test_the_faintest_text_is_legible_and_fainter_than_the_faint_one(self):
         # Nord's overlay0, as faint as herdr makes its frames, stood out by only 1.7 against its background
         problems = []
-        for theme in apply.load_themes():
+        for theme in own_themes():
             colors, background = apply.sidebar_colors(theme), theme["colors"]["background"]
             guide, muted = contrast(colors["guide"], background), contrast(colors["muted"], background)
             if not apply.GUIDE <= guide < muted:
@@ -442,7 +499,7 @@ class SidebarColors(Themed):
 
     def test_an_archived_chat_is_a_legible_shade_between_the_faint_text_and_the_lines(self):
         problems = []
-        for theme in apply.load_themes():
+        for theme in own_themes():
             colors, background = apply.sidebar_colors(theme), theme["colors"]["background"]
             guide, archived, muted = (contrast(colors[role], background) for role in ("guide", "archived", "muted"))
             if not (apply.ARCHIVED <= archived < muted and guide <= archived):
@@ -451,7 +508,7 @@ class SidebarColors(Themed):
 
     def test_faint_text_on_a_chosen_or_hovered_row_reads_there_and_stays_fainter_than_the_text(self):
         low = []
-        for theme in apply.load_themes():
+        for theme in own_themes():
             colors = apply.sidebar_colors(theme)
             low += [f"{theme['id']}: on {bg}" for bg in ("selection", "hover")
                     if contrast(colors["muted_row"], colors[bg]) < apply.ON_ACTIVE_ROW
@@ -557,7 +614,7 @@ class LoadingColors(Themed):
 
     def test_applying_a_theme_writes_the_scenes_colors(self):
         apply.apply(apply.find(apply.load_themes(), "catppuccin"))
-        text, accent, faint = "2;205;214;244", "2;203;166;247", "2;127;132;156"
+        text, accent, faint = "2;177;184;211", "2;175;144;214", "2;110;115;137"      # softened, as the TUI
         with open(apply.LOADING_COLORS, encoding="utf-8") as f:   # wool, face, wool, face, fence, grass
             self.assertEqual(f.read(), " ".join((text, faint, accent, faint, accent, faint)) + "\n")
 

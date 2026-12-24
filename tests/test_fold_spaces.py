@@ -30,7 +30,7 @@ class Fold(unittest.TestCase):
         text = fold_spaces.put(PACKAGE, "fold")
         self.assertEqual([said(text, "ui", key) for key in ("sidebar_min_width", "sidebar_max_width", "sidebar_width")],
                          ["10  # bar folded", "10  # bar folded", "30"])        # the open width stays for opening it
-        self.assertIn('[["state_icon", { token = "$initial", fg = "#cdd6f4", bold = true }]]',
+        self.assertIn('[["state_icon", { token = "$initial", fg = "#b1b8d3", bold = true }]]',
                       said(text, "ui.sidebar.spaces", "rows"))
         self.assertIn('token = "pane"', said(text, "ui.sidebar.agents", "rows"))
         self.assertEqual(said(text, "ui.sidebar.agents", "row_gap"), "1")

@@ -55,6 +55,16 @@ def for_cards(svg):
     return svg
 
 
+def terminal(theme):
+    """THEME's colors in the sketch beside the sidebar's roles, as the TUI has them: the terminal's text, herdr's
+    accent, faint text and quieted frames, the prompt's."""
+    shown = apply.tui(theme)
+    colors, prompt = shown["colors"], shown["prompt"]
+    return {"fg": colors["foreground"], "h-accent": colors["herdr"]["accent"],
+            "h-overlay1": colors["herdr"]["overlay1"], "frame": apply.soft(theme, apply.quiet_frames(theme)),
+            "prompt": prompt["path"], "status": prompt["status"]}
+
+
 def content():
     views = glyphs(True)
     with open(apply.LOGO, encoding="utf-8") as f:
@@ -68,7 +78,7 @@ def content():
             "marks": {"repo": views["repo"], "refresh": views["refresh"],
                       "py": {"glyph": icon("books.py"), "role": file_role("books.py")}},
             "logo": for_cards(drawn).splitlines(),
-            "themes": {theme["id"]: {"sidebar": apply.sidebar_colors(theme), "frame": apply.quiet_frames(theme),
+            "themes": {theme["id"]: {"sidebar": apply.sidebar_colors(theme), "terminal": terminal(theme),
                                      "loading": apply.loading_colors(theme), "icon": apply.icon_colors(theme)}
                        for theme in apply.load_themes()}}
     return ("// What the theme preview shows beyond themes.js — written by tools/preview_colors.py, do not edit\n"

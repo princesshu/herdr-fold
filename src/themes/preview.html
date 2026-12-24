@@ -168,11 +168,9 @@ function esc(s) { return s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", 
 function colors(t) {
   const c = t.colors, h = c.herdr;
   const v = {
-    "--bg": c.background, "--fg": c.foreground, "--cursor": c.cursor,
-    "--h-panel": h.panel_bg, "--h-accent": h.accent, "--h-overlay1": h.overlay1,
-    "--frame": PREVIEW.themes[t.id].frame, "--prompt": t.prompt.path,
-    "--status": t.prompt.status,
+    "--bg": c.background, "--cursor": c.cursor, "--h-panel": h.panel_bg,
   };
+  Object.entries(PREVIEW.themes[t.id].terminal).forEach(([name, color]) => { v["--" + name] = color; });
   Object.entries(PREVIEW.themes[t.id].sidebar).forEach(([role, color]) => {
     v["--s-" + role.replace(/_/g, "-")] = color;
   });

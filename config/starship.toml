@@ -4,14 +4,14 @@
 format = "$directory$character"
 
 [directory]
-style = "bold #cba6f7"
-repo_root_style = "bold #cba6f7"
-before_repo_root_style = "bold #cba6f7"
+style = "bold #af90d6"
+repo_root_style = "bold #af90d6"
+before_repo_root_style = "bold #af90d6"
 truncate_to_repo = true
 truncation_length = 4
 format = "[$path]($style)[$read_only]($read_only_style)\n"
 repo_root_format = "([$path]($style)[$read_only]($read_only_style)\n)"
 
 [character]
-success_symbol = "[❯](bold #cba6f7)"
-error_symbol = "[❯](bold #f38ba8)"
+success_symbol = "[❯](bold #af90d6)"
+error_symbol = "[❯](bold #d17993)"

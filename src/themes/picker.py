@@ -39,12 +39,13 @@ def paint(background, segments, width):
 
 
 def swatch(theme):
-    c = theme["colors"]
+    c = apply.tui(theme)["colors"]
     dots = [(c["palette"][n], "●") for n in (1, 2, 3, 4, 5, 6)]
     return paint(c["background"], [(c["foreground"], " Aa "), *dots, (c["herdr"]["accent"], "  ▎files ")], 16)
 
 
 def sample(theme, width):
+    theme = apply.tui(theme)
     c, prompt = theme["colors"], theme["prompt"]
     p, h = c["palette"], c["herdr"]
     rows = [

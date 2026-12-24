@@ -6,6 +6,11 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The TUI: Catppuccin Mocha is softer in the dark, every color of its characters 15% nearer to the background, the faint
+  ones as the bright ones, in Ghostty, herdr, the sidebar, the prompt and the status line. The app keeps its colors.
+
 ## [0.10.0] - 2026-12-24
 
 The whole environment `herdr-fold 0.10.0` and its plugins `herdr-fold.sidebar 0.10.0`, `herdr-fold.sessions-view 0.10.0`

@@ -22,7 +22,8 @@ Changes over the terminal), with its loading sheep and its app icon](../assets/s
 
 ## What a theme sets
 
-- Ghostty's colors;
+- Ghostty's colors. In the TUI, Catppuccin Mocha's characters are 15% nearer to the background than its own palette, the
+  faint ones as the bright ones, as it glared in the dark; the Herdr app has the palette's own;
 - herdr's colors, the Spaces and Sessions highlight too, and the Spaces list's labels: `waiting 12m` in the theme's
   yellow, `deleted` in its red, the repository inside a folder that is not one in the text color under the space's
   name, and the branch under that in the theme's faint text color;

@@ -8,12 +8,21 @@ name = "catppuccin"
 # The active row mixed from the accent, the navigate-mode highlight from the text color, both 1.6:1 or
 # more against the sidebar; the frames of the panes out of focus faint, so the focused one's stands out
 [theme.custom]
-accent = "#cba6f7"
+accent = "#af90d6"
 panel_bg = "#1e1e2e"
 sidebar_bg = "#181825"
-active_row_bg = "#4a4060"
-selection_bg = "#434657"
-overlay0 = "#4f5164"
+active_row_bg = "#413956"
+selection_bg = "#3c3e4e"
+overlay0 = "#464759"
+overlay1 = "#6e7389"
+text = "#b1b8d3"
+subtext0 = "#9096ae"
+green = "#90c48d"
+yellow = "#d6c399"
+red = "#d17993"
+blue = "#779cd9"
+teal = "#80c3b9"
+peach = "#d79b77"
 
 # The Sessions rows: the session name (the pane name) in the theme's text color, bold; the state
 # and the agent below it, faint, the agent still legible on the active row; an empty row between two
@@ -21,8 +30,8 @@ overlay0 = "#4f5164"
 [ui.sidebar.agents]
 row_gap = 1
 rows = [
-  ["state_icon", { token = "pane", fg = "#cdd6f4", bold = true }],
-  ["state_text", { token = "agent", fg = "#8f94ae" }],
+  ["state_icon", { token = "pane", fg = "#b1b8d3", bold = true }],
+  ["state_text", { token = "agent", fg = "#7c8098" }],
 ]
 
 # The Spaces rows: the name (its folder's, Spaces'), an agent's wait beside it in yellow (AI Sessions');
@@ -30,10 +39,10 @@ rows = [
 # under that its branch, faint, commits to push in green, to pull in red (Spaces', as the app's)
 [ui.sidebar.spaces]
 rows = [
-  ["state_icon", "workspace", { token = "$waiting", fg = "#f9e2af" }],
-  [{ token = "$repo", fg = "#cdd6f4" }, { token = "$folder", fg = "#f38ba8" }],
-  [{ token = "$repo_branch", fg = "#6c7086" }, { token = "$repo_ahead", fg = "#a6e3a1" },
-   { token = "$repo_behind", fg = "#f38ba8" }],
+  ["state_icon", "workspace", { token = "$waiting", fg = "#d6c399" }],
+  [{ token = "$repo", fg = "#b1b8d3" }, { token = "$folder", fg = "#d17993" }],
+  [{ token = "$repo_branch", fg = "#5e6276" }, { token = "$repo_ahead", fg = "#90c48d" },
+   { token = "$repo_behind", fg = "#d17993" }],
 ]
 # --- end of theme ---
 

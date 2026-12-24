@@ -5,10 +5,23 @@ theme = Catppuccin Mocha
 # the sidebars
 background = #11111b
 # Plain text is a muted gray (Mocha overlay2) — this makes the colored elements look more vivid
-foreground = #9399b2
-# Magenta in program output is purple (mauve); faint secondary text is overlay0
-palette = 5=#cba6f7
-palette = 8=#6c7086
+foreground = #80859b
+# The theme's own colors, 15% nearer to the background: softer, the faint ones too
+palette = 1=#d17993
+palette = 2=#90c48d
+palette = 3=#d6c399
+palette = 4=#779cd9
+palette = 5=#af90d6
+palette = 6=#80c3b9
+palette = 7=#9096ae
+palette = 8=#5e6276
+palette = 9=#d16886
+palette = 10=#77ba7a
+palette = 11=#cab67f
+palette = 12=#6591da
+palette = 13=#d096c1
+palette = 14=#5eb9b0
+palette = 15=#a1a7c1
 # --- end of theme ---
 # herdr-fold Mono, herdr-fold's own font (in ~/Library/Fonts), the Herdr app layout's too: JetBrains Mono with Nerd
 # Fonts' icons at full size (the sidebar's; a "Mono" variant squeezes them into one cell), its lines 10% taller.

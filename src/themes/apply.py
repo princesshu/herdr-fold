@@ -52,6 +52,9 @@ FRAMES = 2.4
 ON_ACTIVE_ROW = 3.0
 # the sidebar's faintest text (a chat's agent, the tree lines) against the panes' background: still legible
 GUIDE = 2.2
+# herdr's colors that lie under characters, dark as they are: never softened (tui()), but for the chosen row's, so what
+# is on it still reads
+GROUNDS = ("panel_bg", "sidebar_bg", "surface0", "surface_dim")
 # a space's branch on the active row, under its name there: as faint as the app's on its own
 BRANCH = 1.9
 # an archived chat in the sidebar's Chats: a shade behind the faint text, still legible
@@ -138,7 +141,37 @@ def comment(text):
                          break_on_hyphens=False)
 
 
+def soft(theme, color):
+    """COLOR as the TUI shows it: THEME's `soften` share nearer to its background, a faint one as a bright one. A shade
+    made to be legible is made from the theme's own colors first, so the steps between them stay."""
+    share = theme.get("soften")
+    return mix(color, theme["colors"]["background"], share) if share else color
+
+
+def tui(theme):
+    """THEME with the terminal's, herdr's and the prompt's own colors as the TUI shows them (soft()), but for GROUNDS;
+    the Herdr app and the app icon keep the theme's."""
+    if not theme.get("soften"):
+        return theme
+    colors = theme["colors"]
+    herdr = {key: color if key in GROUNDS else soft(theme, color) for key, color in colors["herdr"].items()}
+    palette = colors["palette"][:1] + [soft(theme, color) for color in colors["palette"][1:]]  # the first is a ground
+    kept = [{**item, "value": soft(theme, item["value"])} if item["key"] == "foreground" else item
+            for item in theme["ghostty"]["set"] if item["key"] != "palette"]
+    note = f"The theme's own colors, {theme['soften']:.0%} nearer to the background: softer, the faint ones too"
+    custom = {key: color if key in GROUNDS else soft(theme, color) for key, color in theme["herdr"]["custom"].items()}
+    return {**{key: value for key, value in theme.items() if key != "soften"},
+            "colors": {**colors, "foreground": soft(theme, colors["foreground"]), "palette": palette, "herdr": herdr},
+            "prompt": {key: soft(theme, color) for key, color in theme["prompt"].items()},
+            "ghostty": {**theme["ghostty"], "set": kept + [
+                {"note": note if n == 1 else None, "key": "palette", "value": f"{n}={color}"}
+                for n, color in enumerate(palette) if n]},
+            "herdr": {**theme["herdr"], "custom": {**custom, **{
+                key: color for key, color in herdr.items() if key not in GROUNDS}}}}
+
+
 def ghostty_block(theme):
+    theme = tui(theme)
     body = [f"{BEGIN}{theme['id']} ({theme['name']}) — written by ~/.config/herdr-fold/themes/apply.py ---",
             f"theme = {theme['ghostty']['theme']}"]
     for item in theme["ghostty"]["set"]:
@@ -149,13 +182,14 @@ def ghostty_block(theme):
 
 
 def herdr_block(theme):
+    own, theme = theme, tui(theme)
     body = [f"{BEGIN}{theme['id']} — written by ~/.config/herdr-fold/themes/apply.py ---", "[theme]",
             f'name = "{theme["herdr"]["theme"]}"']
     body += [""] + comment(theme["herdr"].get("note", ""))
     body += ["# The active row mixed from the accent, the navigate-mode highlight from the text color, both 1.6:1 or",
              "# more against the sidebar; the frames of the panes out of focus faint, so the focused one's stands out",
              "[theme.custom]"]
-    custom = {**(theme["herdr"]["custom"] or {}), "overlay0": quiet_frames(theme)}
+    custom = {**(theme["herdr"]["custom"] or {}), "overlay0": soft(own, quiet_frames(own))}
     body += [f'{key} = "{value}"' for key, value in custom.items()]
     # The Sessions rows: on its own, herdr would draw the session name faint too. The name is the pane name, which the
     # sessions-view plugin sets to the session title until the user renames the pane
@@ -164,10 +198,11 @@ def herdr_block(theme):
              "# and the agent below it, faint, the agent still legible on the active row; an empty row between two",
              "# sessions", "[ui.sidebar.agents]", "row_gap = 1", "rows = [",
              f'  ["state_icon", {{ token = "pane", fg = "{h["text"]}", bold = true }}],',
-             f'  ["state_text", {{ token = "agent", fg = "{faint_row(theme)}" }}],', "]"]
+             f'  ["state_text", {{ token = "agent", fg = "{soft(own, faint_row(own))}" }}],', "]"]
     # a space's branch: the app's dim, toward the faint text as far as the active row needs; its arrows as herdr's own
     # git_status draws them
-    branch = readable(dim(theme, h["sidebar_bg"]), faint(theme), h["active_row_bg"], BRANCH)
+    frame = own["colors"]["herdr"]
+    branch = soft(own, readable(dim(own, frame["sidebar_bg"]), faint(own), frame["active_row_bg"], BRANCH))
     body += ["",
              "# The Spaces rows: the name (its folder's, Spaces'), an agent's wait beside it in yellow (AI Sessions');",
              "# under it the repository where named apart, in the text color, deleted in red when the folder is gone;",
@@ -271,14 +306,15 @@ def sidebar_colors(theme):
     faintest (the guide lines) as herdr's own (quiet_frames()), legible, an archived chat's a shade between the two."""
     h, background = theme["colors"]["herdr"], theme["colors"]["background"]
     muted = faint(theme)
-    return {"text": h["text"], "subtext": h["subtext0"], "muted": muted,
-            "muted_row": readable(faint_row(theme), h["text"], h["surface0"], ON_ACTIVE_ROW),
-            "guide": readable(quiet_frames(theme), h["text"], background, GUIDE),
-            "archived": readable(mix(muted, background, 0.4), muted, background, ARCHIVED),
-            "accent": h["accent"], "added": h["green"], "modified": h["yellow"], "deleted": h["red"],
-            "done": h["teal"], "conflict": h["peach"], "account": h["blue"],
-            "ignored": h["overlay0"], "selection": h["active_row_bg"], "hover": h["surface0"], "input": h["surface0"],
-            "badge": h["surface0"], "badge_text": h["text"], "button": h["accent"], "button_text": h["sidebar_bg"],
+    colors = {"text": h["text"], "subtext": h["subtext0"], "muted": muted,
+              "muted_row": readable(faint_row(theme), h["text"], h["surface0"], ON_ACTIVE_ROW),
+              "guide": readable(quiet_frames(theme), h["text"], background, GUIDE),
+              "archived": readable(mix(muted, background, 0.4), muted, background, ARCHIVED),
+              "accent": h["accent"], "added": h["green"], "modified": h["yellow"], "deleted": h["red"],
+              "done": h["teal"], "conflict": h["peach"], "account": h["blue"],
+              "ignored": h["overlay0"], "selection": h["active_row_bg"], "badge_text": h["text"], "button": h["accent"]}
+    return {**{role: soft(theme, color) for role, color in colors.items()},
+            "hover": h["surface0"], "input": h["surface0"], "badge": h["surface0"], "button_text": h["sidebar_bg"],
             "panel": h["panel_bg"], "bar": h["sidebar_bg"]}
 
 
@@ -519,7 +555,7 @@ def apply(theme, parts=None):
     if was:
         fold_spaces(was)
     if os.path.exists(STARSHIP):
-        set_starship(STARSHIP, theme["prompt"])
+        set_starship(STARSHIP, tui(theme)["prompt"])
     try:
         write_sidebar_colors(theme)
     except OSError:
