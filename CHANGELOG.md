@@ -6,6 +6,11 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-24
+
+The whole environment `herdr-fold 0.10.1` and its plugins `herdr-fold.sidebar 0.10.1`, `herdr-fold.sessions-view 0.10.1`
+and `herdr-fold.spaces 0.10.1`, with herdr-fold's mod for herdr's desktop app.
+
 ### Changed
 
 - The TUI: Catppuccin Mocha is softer in the dark, every color of its characters 15% nearer to the background, the faint
@@ -1040,7 +1045,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.10.1
 [0.10.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.10.0
 [0.9.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.9.1
 [0.9.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.9.0
