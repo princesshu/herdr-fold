@@ -31,7 +31,7 @@ SECTIONS = {"general": "General", "notifications": "Notifications", "about": "Ab
 LIST, ROOM = 17, 45           # the list's cells, its lit row a cell in from each side; the section's, past the rule
 INSET = LIST + 2              # the section's first column
 ICONS = {True: "Nerd Font", False: "Plain marks"}       # General's one setting: the option in use is the lit one
-ICONS_NOTE = ("Plain marks where the terminal's font has no", "Nerd Font icons; ", "i", " in Files switches it too.")
+ICONS_NOTE = ("Plain marks where the terminal's font has no", "Nerd Font icons")
 WAITS = "An agent waits on you"         # Notifications' one setting, a box: herdr's [ui.toast], "herdr" or "off"
 WAITS_NOTE = ("herdr's note at the bottom right,", "once per agent")
 TOAST = ("ui.toast", "delivery")
@@ -295,11 +295,10 @@ class Settings(Loop):
         self.draw_list(canvas)
         if self.section == "general":
             self.draw_options(canvas, "Icons", "icons", ICONS, self.icons)
-            self.draw_icons_note(canvas)
+            self.draw_note(canvas, STATE, ICONS_NOTE)
         elif self.section == "notifications":
             self.draw_box(canvas, NAME, WAITS, self.waits, "waits")
-            for y, words in zip((LEGAL + 1, LEGAL + 2), WAITS_NOTE):
-                canvas.put(y, INSET, words, Style(fg="muted"))
+            self.draw_note(canvas, LEGAL + 1, WAITS_NOTE)
         else:
             self.draw_about(canvas, self.found or {})
         if self.tip:                                  # under the button at its right edge, as the sidebar's tips
@@ -346,13 +345,10 @@ class Settings(Loop):
             canvas.region(LEGAL, x, end, target)
             x = end + 1
 
-    def draw_icons_note(self, canvas):
-        """What Icons is for, under its options, the key that switches it too in the text's color."""
-        first, before, key, after_ = ICONS_NOTE
-        canvas.put(STATE, INSET, first, Style(fg="muted"))
-        x = canvas.put(HOW, INSET, before, Style(fg="muted"))
-        x = canvas.put(HOW, x, key, Style(fg="text"))
-        canvas.put(HOW, x, after_, Style(fg="muted"))
+    def draw_note(self, canvas, top, lines):
+        """What a section's setting is for, its LINES from the row TOP."""
+        for y, words in enumerate(lines, top):
+            canvas.put(y, INSET, words, Style(fg="muted"))
 
     def draw_about(self, canvas, found):
         """About's rows, each on its own in every state: nothing moves when the check's state changes."""

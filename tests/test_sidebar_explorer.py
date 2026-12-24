@@ -382,7 +382,6 @@ class View(unittest.TestCase):
         self.draw()
         self.row_of(".hidden")
         self.assertEqual(self.press("R"), Action("refresh"))
-        self.assertEqual(self.press("i"), Action("icons", (True,)))
         self.press("down", "down", "enter")
         self.draw()
         targets = {target: (x0, y) for y, x0, _, target in self.canvas.regions if isinstance(target, str)}

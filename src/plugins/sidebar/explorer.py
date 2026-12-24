@@ -251,9 +251,8 @@ class Explorer:
         elif name == ".":
             self.tree.set_hidden(not self.tree.show_hidden)
             return Action("show_hidden", (self.tree.show_hidden,))
-        elif name == "i":
-            self.icons = not self.icons
-            return Action("icons", (self.icons,))
+        elif name == "i" and os.name == "nt":            # no Settings window there: the icons' only switch
+            return Action("icons", (not self.icons,))
         elif name == "R":
             return Action("refresh")
         return None

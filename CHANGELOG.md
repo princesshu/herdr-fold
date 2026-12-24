@@ -6,6 +6,16 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-24
+
+The whole environment `herdr-fold 0.10.0` and its plugins `herdr-fold.sidebar 0.10.0`, `herdr-fold.sessions-view 0.10.0`
+and `herdr-fold.spaces 0.10.0`, with herdr-fold's mod for herdr's desktop app.
+
+### Removed
+
+- **Breaking:** the TUI: `i` in Files no longer switches the icons to plain marks; a letter typed there by chance did,
+  in every tab. Settings' Icons, under General, does; on a Windows machine, which has no Settings window, the key stays.
+
 ## [0.9.1] - 2026-12-23
 
 The whole environment `herdr-fold 0.9.1` and its plugins `herdr-fold.sidebar 0.9.1`, `herdr-fold.sessions-view 0.9.1`
@@ -1023,7 +1033,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.10.0
 [0.9.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.9.1
 [0.9.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.9.0
 [0.8.5]: https://github.com/princesshu/herdr-fold/releases/tag/v0.8.5

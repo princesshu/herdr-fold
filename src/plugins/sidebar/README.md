@@ -6,12 +6,12 @@ its limits and costs, a Usage view, a Runs view, its graph as a tree), with File
 (GitHub). Every new empty tab gets it on the right, above a terminal, beside the tab's own shell, as wide as in every
 other tab; when herdr starts, it comes back in every tab, but where a pane was closed by hand.
 
-The views are buttons in one row at the top, each its icon over its name: Files, Search, Changes, Issues, Agent,
-then Chats and More. One view shows under the row, the whole height; a click on a button, or its key, shows its view,
-and each folder keeps the one it shows (`dock.json`). Changes has its count beside its icon, as short as its room needs
+The views are buttons in one row at the top, each its icon over its name: Files, Search, Changes, Issues, Agent, then
+Chats and More. One view shows under the row, the whole height; a click on a button, or its key, shows its view, and
+each folder keeps the one it shows (`dock.json`). Changes has its count beside its icon, as short as its room needs
 (`1k`, `12k`; a dot where none fits), Chats a dot while a chat waits on you, each number in the button's tip, and Agent
-a dot while its setup has a problem. Without a Nerd Font (Settings' Icons, or `i` in Files) the icons are plain marks:
-▤ ⌕ ⎇ # ◇ ✦ ⋯.
+a dot while its setup has a problem. Without a Nerd Font (Settings' Icons; on Windows `i` in Files) the icons are plain
+marks: ▤ ⌕ ⎇ # ◇ ✦ ⋯.
 
 - Chats, under the AI sparkle, opens the Chats list over the sidebar, with the keys; its lit button, Esc, a click
   outside it or another pane closes it.
@@ -156,7 +156,7 @@ a pane taller than wide, the status row's turn, `v` or the right click turning t
 | Where | Keys |
 |---|---|
 | Everywhere | `1` to `5` show the row's views, Files to Agent (on the rail, the dock opened), the keys going to the view shown; on the rail `6` raises or lowers the tab's terminal; `q` quits, unless a field, a menu or a question has the keys; F9 F10 F11 F12 show Files to Issues and Ctrl + C quits even then; F7 opens the Chats list, F6 folds or opens the dock (Cmd + Option + B sends it); Esc closes the list once its menu, a name being typed or a question has taken its own Esc, and in a preview tab's sidebar, with nothing of its own to close, closes that tab |
-| Files | ↑ ↓ ← → or `j` `k` `h` `l`, PgUp PgDn, Home End or `g` `G`, Enter or Space opens, `n` new file, `N` new folder, `r` rename, Delete to the Trash, `m` the menu, `.` or the head's eye hides or shows hidden files (shown by default), `i` plain icons, `R` refresh |
+| Files | ↑ ↓ ← → or `j` `k` `h` `l`, PgUp PgDn, Home End or `g` `G`, Enter or Space opens, `n` new file, `N` new folder, `r` rename, Delete to the Trash, `m` the menu, `.` or the head's eye hides or shows hidden files (shown by default), `i` plain icons (on Windows alone), `R` refresh |
 | Search | type to search; a click or Alt + C, Alt + W, Alt + R the switches; Esc or the field's × clears the text and the folder or file; Tab or ↓ to the hits (PgUp PgDn Home End too), Enter opens a hit or folds a file's, Esc, Tab or another letter goes back to the field |
 | Changes | `c` or typing writes the message (Enter a new line; Esc, then Enter commits; → on the commit button its modes: Commit, Commit & Push, Commit & Sync), `A` or the star beside the message has it written, Enter stages or unstages, Space shows the diff, `d` discards, `S` syncs, `P` the branch's pull request (its review, or with none the form: Tab and Shift + Tab its parts, ← → Into and Draft or Ready for review, Enter on the button opens it, `A` there writes it again, Esc gives it up) |
 | Issues | `p` switches to Pull requests and back (there: `/` `s` filter, `c` a new one in Changes, `o` or Enter its review, `t` to the agent, `b` the browser, `R`, ← →); GitHub's: `/` `s` or Ctrl + / search (Backspace in the empty field takes the last filter's chip off), `c` a new issue, `a` `u` `l` the filters' menu at Assigned to me, Created by me or the labels (Pull requests' too), `o` or Enter opens it; herdr-fold's: `t` hands it to the agent, `r` replies, `b` opens it in the browser, `x` closes or reopens it (asked first), `R` asks again; ↑ ↓ PgUp PgDn Home End, ← → Open and Closed; a right click: all of it, Assign to me too |

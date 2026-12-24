@@ -99,7 +99,7 @@ class General(Popup):
             line(" Nerd Font   Plain marks", " Notifications"),
             line(left=" About"),
             line("Plain marks where the terminal's font has no"),
-            line("Nerd Font icons; i in Files switches it too.")] + [line()] * 7)
+            line("Nerd Font icons")] + [line()] * 7)
 
     def test_the_chosen_section_and_option_are_lit(self):
         # the chosen section on the selection's background a cell in from the popup's side and the rule, bold; the
@@ -116,7 +116,6 @@ class General(Popup):
         self.assertEqual(rows[2][AT + 11][1].bg, None)                           # a cell between the two
         self.assertEqual({style for _ch, style in rows[2][AT + 13:AT + 24]}, {settings.Style(fg="muted")})
         self.assertEqual((rows[1][AT][1], rows[4][AT][1]), (settings.Style(fg="text"), settings.Style(fg="muted")))
-        self.assertEqual(rows[5][AT + len("Nerd Font icons; ")], ("i", settings.Style(fg="text")))
 
     def test_the_arrows_switch_the_icons_at_once_and_tab_never_flips_them(self):
         # no OK: the option chosen is the one in use, written to the sidebar's settings.json beside what it holds;

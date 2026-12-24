@@ -25,6 +25,7 @@ import actions  # noqa: E402
 import changes_panel  # noqa: E402
 import column  # noqa: E402
 import commit_message  # noqa: E402
+import explorer  # noqa: E402
 import loop  # noqa: E402
 import panels  # noqa: E402
 import panes  # noqa: E402
@@ -1519,10 +1520,16 @@ class Dock(unittest.TestCase):
         self.app.draw()
         self.assertEqual(text(self.app.canvas, ROW), row[:48] + " " + row[49:])          # gone: nothing moves
 
-    def test_i_in_files_switches_every_panels_icons(self):
-        # the keys start in Files; its view asks for the icons, which the dock keeps for every panel
+    def test_no_letter_typed_into_files_by_chance_switches_the_icons(self):
+        # the keys start in Files, where `i` once did, in every tab and unasked: Settings does; on Windows, which has no
+        # Settings window, the key stays
         self.app.draw()
         self.app.handle(Key("char", "i"))
+        self.assertTrue(self.app.settings["icons"])
+        self.assertTrue(self.app.views["files"].icons)
+        with mock.patch.object(explorer, "os", mock.Mock(path=os.path)) as system:
+            system.name = "nt"
+            self.app.handle(Key("char", "i"))
         self.assertFalse(self.app.settings["icons"])
         self.assertFalse(self.app.views["changes"].icons)
 
