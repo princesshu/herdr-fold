@@ -117,15 +117,21 @@ class LeftRail(unittest.TestCase):
         self.listed = [{"pane_id": "w1:p1", "tab_id": "w1:t1", "focused": True},
                        {"pane_id": "w2:p4", "tab_id": "w2:t1"}]
         self.asked, self.root = [], {"type": "pane", "pane_id": "w1:p1"}
-        answers = {"pane.list": lambda: {"panes": self.listed}, "pane.split": lambda: {"pane": {"pane_id": "new1"}},
+        answers = {"pane.list": lambda: {"panes": self.listed},
+                   "layout.apply": lambda: {"layout": {"tab_id": "w1:t9", "root": {"pane_id": "new1"}}},
+                   "pane.move": lambda: self.move(),
                    "layout.export": lambda: {"layout": {"tab_id": "w1:t1", "root": self.root}}}
+        self.move = dict
 
         def call(method, params):
-            if method in ("pane.split", "pane.swap", "pane.focus", "pane.rename"):
+            if method not in ("pane.list", "layout.export"):
                 self.asked.append((method, *params.values()))
             return answers.get(method, dict)()
         set_attrs(self, panels.column, call=call)
-        set_attrs(self, panels.leftbar, on=lambda: True, command=lambda: "rail.sh", share=lambda state_dir, pane: 0.125)
+        set_attrs(self, panels.leftbar, on=lambda: True, command=lambda: ["rail"], share=lambda state_dir, pane: 0.125)
+        self.made = [("layout.apply", "w1", {"type": "pane", "label": "spaces", "cwd": "/repo", "command": ["rail"]}),
+                     ("pane.move", "new1", {"type": "tab", "tab_id": "w1:t1", "target_pane_id": "w1:p1",
+                                            "split": "right", "ratio": 0.125})]
 
     def show(self, agent="w1:p1"):
         self.herdr = Herdr()
@@ -133,16 +139,23 @@ class LeftRail(unittest.TestCase):
 
     def test_it_goes_left_of_the_agent_noted_as_the_tabs(self):
         self.assertTrue(self.show())
-        self.assertEqual(self.asked, [("pane.split", "w1:p1", "right", "/repo", 0.125), ("pane.swap", "w1:p1", "new1"),
-                                      ("pane.rename", "new1", "spaces")])
-        self.assertEqual(self.herdr.calls, ["pane run new1 rail.sh"])
+        self.assertEqual(self.asked, [*self.made, ("pane.swap", "w1:p1", "new1")])
+        self.assertEqual(self.herdr.calls, [])                  # nothing typed into a shell: no line of code shows
         self.assertEqual(panels.load(self.state), {"w1:t1": {"spaces"}})
+
+    def test_with_no_room_for_it_no_tab_of_its_own_is_left(self):
+        def refused():
+            raise OSError("no room")
+        self.move = refused
+        self.assertFalse(self.show())
+        self.assertEqual(self.asked, [*self.made, ("pane.close", "new1")])
+        self.assertEqual(panels.load(self.state), {})
 
     def test_the_keys_stay_where_they_were(self):
         self.listed[0]["focused"] = False
         self.listed.append({"pane_id": "w1:p2", "tab_id": "w1:t1", "label": "sidebar", "focused": True})
         self.assertTrue(self.show())
-        self.assertEqual(self.asked[2], ("pane.focus", "w1:p2"))
+        self.assertEqual(self.asked[-1], ("pane.focus", "w1:p2"))
 
     def test_never_in_a_tab_behind_nor_twice_nor_while_herdrs_own_bar_is_open(self):
         self.assertFalse(self.show("w2:p4"))                    # herdr would bring its tab to the front
@@ -157,7 +170,7 @@ class LeftRail(unittest.TestCase):
         self.root = {"type": "split", "direction": "down", "ratio": 0.7, "first": self.root,
                      "second": {"type": "pane", "pane_id": "w1:p3", "label": "terminal"}}
         self.assertTrue(self.show())
-        self.assertEqual(self.herdr.calls, ["pane move w1:p3 --new-tab --no-focus", "pane run new1 rail.sh",
+        self.assertEqual(self.herdr.calls, ["pane move w1:p3 --new-tab --no-focus",
                                             "pane move w1:p3 --tab w1:t1 --target-pane w1:p1 --split down --ratio 0.7 "
                                             "--no-focus"])
 

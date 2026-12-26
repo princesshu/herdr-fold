@@ -355,7 +355,7 @@ class Cells(unittest.TestCase):
         with open(os.path.join(self.tmp, ".config", "herdr", "config.toml"), "w", encoding="utf-8") as f:
             f.write(f"[ui]\nsidebar_min_width = 0{leftbar.PUT_AWAY}\n")
         self.assertTrue(leftbar.on())
-        self.assertIn("spaces_view.py", leftbar.command())
+        self.assertEqual(os.path.basename(leftbar.command()[-1]), "spaces_view.py")
 
 
 if __name__ == "__main__":

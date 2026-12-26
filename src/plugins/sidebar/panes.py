@@ -1,6 +1,7 @@
 """The plugin's panes in a tab: the right column (the sidebar above a terminal; on the dock's rail that is under the
-agent) and the left bar. Usage: python3 panes.py --restore (panes closed by hand) | --closed (tips once) | --new-tab
-(laid out) | --shown (gets the left bar) | --moved (an agent's column follows it) | --startup (herdr's)"""
+agent) and the left bar. Usage: python3 panes.py --restore (panes closed by hand) | --closed (the agent's place filled)
+| --new-tab (laid out) | --shown (gets the left bar) | --moved (an agent's column follows it) | --startup (herdr's)"""
+import contextlib
 import glob
 import json
 import os
@@ -228,6 +229,7 @@ def moved(call, event, state_dir):
     came = (side or {}).get("cwd") or project_folders(found).get(source.split(":")[0])
     if (side or term) and all(p.get("label") in panels.ALL for p in left) \
             and (there is None or same_folder(there, came)):
+        panels.note(state_dir, {}, tabs={p["tab_id"] for p in found} - {source})        # it goes: never refill()ed
         if bar:                             # first, never the tab's last pane: herdr would end the workspace with it
             call("pane", "close", bar["pane_id"])
         panels.note(state_dir, {tab: follow(call, agent, tab, side, term, state_dir, bool(bar))})
@@ -325,6 +327,51 @@ def keep_terminal(state_dir, **changes):
     """CHANGES to kept_terminal() kept in column.json; what it keeps now."""
     column.change(state_dir, lambda found: {**found, "terminal": {**kept_terminal(state_dir, found), **changes}})
     return kept_terminal(state_dir)
+
+
+def refill(call, state_dir):
+    """An empty terminal, with the keys, in the agent's place of the tab in front once the agent closed: with only the
+    plugin's panes left there the left bar, or the right column, takes its room. Its pane id, or None."""
+    with statefile.locked(os.path.join(state_dir, panels.FILE)):                    # by one of herdr's events alone
+        found = call("pane", "list").get("panes") or []
+        tab = next((p["tab_id"] for p in found if p.get("focused")), None)
+        mine = {p.get("label"): p for p in found if p.get("tab_id") == tab}
+        if not mine or set(mine) - set(panels.ALL) or tab not in panels.load(state_dir):
+            return None                                 # not noted: a terminal on its way (panels.carry())
+        left, side, term = ((mine.get(kind) or {}).get("pane_id") for kind in panels.ALL)
+        cwd = next(mine[kind].get("cwd") for kind in (*panels.KINDS, column.LEFT) if kind in mine)
+        rail = column.railed(state_dir)
+        if left and not (rail and term):
+            made = panels.split(call, left, "right", leftbar.share(state_dir, left), cwd)
+        elif rail and term:
+            made = put_before(call, term, "down", 1 - low(state_dir), cwd)
+        else:
+            made = beside_column(call, tab, side, term, column.SPLIT[1] if rail else None, cwd, state_dir)
+        column.call("pane.focus", {"pane_id": made})
+        return made
+
+
+def put_before(call, pane, direction, share, cwd):
+    """A terminal left of PANE (DIRECTION "right") or above it ("down"), SHARE of their split its; its pane id."""
+    made = panels.split(call, pane, direction, share, cwd)
+    call("pane", "swap", "--source-pane", made, "--target-pane", pane)
+    return made
+
+
+def beside_column(call, tab, side, term, share, cwd, state_dir):
+    """A terminal left of the right column alone in TAB (SIDE, TERM: either None), SHARE of the width its (None: what
+    the column leaves); the column's terminal goes aside meanwhile, so it stays under the sidebar. Its pane id."""
+    beside, made = side or term, []
+
+    def put():
+        made.append(put_before(call, beside, "right", share or column.split_share(state_dir, beside), cwd))
+
+    if side and term:
+        root = (column.layout(side) or {}).get("root") or {}
+        panels.carry(call, term, tab, side, panels.rows(root, column.find(root, "terminal") or [True]), put)
+    else:
+        put()
+    return made[0]
 
 
 def restore(call, state_dir, sidebar_run=None):
@@ -470,8 +517,8 @@ def retire(call, workspaces, state_dir, local, say):
 
 
 def left_bars(call, state_dir, wait=time.sleep):
-    """The left bars where herdr's own is put away: one's program run again in its pane's empty shell (herdr's start;
-    no chat ever resumes there, so at once), the tab in front given its own; else each closed."""
+    """The left bars where herdr's own is put away: one's program again in the place of the empty shell herdr's start
+    leaves of it (no chat ever resumes there, so at once), the tab in front given its own; else each closed."""
     found = asked(call, "pane", "list").get("panes") or []
     mine = [pane for pane in found if pane.get("label") == column.LEFT]
     if not leftbar.on():
@@ -487,7 +534,9 @@ def left_bars(call, state_dir, wait=time.sleep):
                 break
             wait(NEW_SHELL[0])
         if state == "shell":
-            asked(call, "pane", "run", pane["pane_id"], leftbar.command())
+            with contextlib.suppress(OSError, KeyError):
+                panels.run_left(pane["pane_id"], pane["tab_id"], pane.get("cwd"), 0.5)
+                asked(call, "pane", "close", pane["pane_id"])
     shown(call, state_dir, focused=False)
 
 
@@ -573,10 +622,13 @@ if __name__ == "__main__":
         sys.exit(2)
     try:
         if sys.argv[1] == "--closed":                       # herdr runs it in the closed pane's workspace
-            tell(Herdr().call, state_folder(), os.environ.get("HERDR_WORKSPACE_ID"))
+            refill(Herdr().call, state_folder())
+            if sys.platform == "darwin":
+                tell(Herdr().call, state_folder(), os.environ.get("HERDR_WORKSPACE_ID"))
         elif sys.argv[1] == "--new-tab":                    # herdr's tab.created, the event in the environment
             new_tab(Herdr().call, json.loads(os.environ.get("HERDR_PLUGIN_EVENT_JSON") or "{}"), state_folder())
         elif sys.argv[1] == "--shown":                      # herdr's tab.focused
+            refill(Herdr().call, state_folder())
             shown(Herdr().call, state_folder())
         elif sys.argv[1] == "--moved":                      # herdr's pane.moved, the event in the environment
             moved(Herdr().call, json.loads(os.environ.get("HERDR_PLUGIN_EVENT_JSON") or "{}"), state_folder())

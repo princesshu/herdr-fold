@@ -496,6 +496,7 @@ class Moved(unittest.TestCase):
         self.assertEqual(panes.moved(fake.cli, event, self.state), "followed")
         self.assertEqual(labels(fake.tabs["w9:t1"][0]), ("right", wide, "codex", ("down", 0.7, "sidebar", "terminal")))
         self.assertNotIn("w1:t2", fake.tabs)                    # emptied, the tab goes
+        self.assertNotIn("w1:t2", panels.load(self.state))      # and its panes on their way are no closed agent's
 
     def test_from_the_command_line_herdrs_event_moves_the_column(self):
         # herdr's pane.moved runs panes.py --moved, the event in HERDR_PLUGIN_EVENT_JSON
@@ -609,8 +610,9 @@ class Shown(unittest.TestCase):
         self.known, self.brought, self.calls = {"w1:t1": {"sidebar"}}, [], []
         self.listed = [{"pane_id": "w1:p1", "tab_id": "w1:t1", "focused": True}]
         set_attrs(self, panes, bring=lambda call, tab, kinds, state_dir: self.brought.append((tab, kinds)))
-        set_attrs(self, panes.leftbar, on=lambda: True, command=lambda: "rail.sh")
+        set_attrs(self, panes.leftbar, on=lambda: True)
         set_attrs(self, panes.panels, load=lambda state_dir: self.known,
+                  run_left=lambda beside, tab, cwd, ratio: self.calls.append(f"left bar beside {beside} in {tab}"),
                   forget=lambda state_dir, kind: self.calls.append(f"forget {kind}"))
 
     def herdr(self, *args):
@@ -639,11 +641,64 @@ class Shown(unittest.TestCase):
         panes.left_bars(self.herdr, "/state")
         self.assertEqual(self.calls, ["pane list", "forget spaces", "pane close w1:p9", "pane close w2:p9"])
 
-    def test_at_herdrs_start_its_program_runs_again_in_the_empty_shell(self):
+    def test_at_herdrs_start_its_program_takes_the_place_of_the_empty_shell(self):
         self.known["w1:t1"].add("spaces")
         self.listed.append({"pane_id": "w1:p9", "tab_id": "w1:t1", "label": "spaces"})
         panes.left_bars(self.herdr, "/state")
-        self.assertEqual([call for call in self.calls if "run" in call], ["pane run w1:p9 rail.sh"])
+        self.assertEqual([call for call in self.calls if not call.startswith(("pane list", "pane process-info"))],
+                         ["left bar beside w1:p9 in w1:t1", "pane close w1:p9"])
+
+
+class Refill(unittest.TestCase):
+    """The agent's pane of the tab in front closed: an empty terminal in its place, so the left bar and the right column
+    stay as they are, wherever they stand."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(dir="/tmp")             # a short path: a socket's name has room for 104 bytes
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.state = os.path.join(self.tmp, "state")
+        set_env(self, HERDR_SOCKET_PATH=os.path.join(self.tmp, "h.sock"), HOME=self.tmp)
+        self.fake = FakeHerdrSocket(os.path.join(self.tmp, "h.sock"), {})
+        self.addCleanup(self.fake.server.close)
+        panels.note(self.state, {"w1:t1": set(panels.ALL)})
+
+    def refill(self, root, keys):
+        """ROOT the tab in front's, KEYS the pane its closed agent's keys went to; the tab then, the new terminal in it
+        as None, and whether that has the keys."""
+        self.fake.tabs, self.fake.keys = {"w1:t1": [root, False]}, keys
+        made = panes.refill(self.fake.cli, self.state)
+        return labels(self.fake.tabs["w1:t1"][0]), made is not None and self.fake.keys == made
+
+    def test_it_goes_between_the_left_bar_and_the_right_column(self):
+        pane, split = OnTheRail.pane, OnTheRail.split
+        side = split("down", 0.7, pane("w1:p2", "sidebar"), pane("w1:p3", "terminal"))
+        bar = panes.leftbar.wanted(panes.leftbar.kept(self.state), 120) / 120       # its cells of the 120 it stands in
+        self.assertEqual(self.refill(split("right", 0.6, pane("w1:p0", "spaces"), side), "w1:p0"), (
+            ("right", 0.6, ("right", round(bar, 4), "spaces", None), ("down", 0.7, "sidebar", "terminal")), True))
+
+    def test_on_the_docks_rail_it_goes_above_the_terminal(self):
+        column.keep(self.state, {"rail": True})
+        pane, split = OnTheRail.pane, OnTheRail.split
+        left = split("right", 0.2, pane("w1:p0", "spaces"), pane("w1:p3", "terminal"))
+        self.assertEqual(self.refill(split("right", 0.9, left, pane("w1:p2", "sidebar")), "w1:p3"),
+                         (("right", 0.9, ("right", 0.2, "spaces", ("down", 0.9, None, "terminal")), "sidebar"), True))
+
+    def test_with_no_left_bar_it_goes_left_of_the_whole_right_column(self):
+        pane, split = OnTheRail.pane, OnTheRail.split
+        alone = pane("w1:p2", "sidebar")
+        self.fake.tabs = {"w1:t1": [alone, False]}
+        wide = float(f"{column.split_share(self.state, 'w1:p2'):.4g}")          # as wide as a new tab's column
+        self.assertEqual(self.refill(dict(alone), "w1:p2"), (("right", wide, None, "sidebar"), True))
+        self.assertEqual(self.refill(split("down", 0.7, alone, pane("w1:p3", "terminal")), "w1:p2"),
+                         (("right", wide, None, ("down", 0.7, "sidebar", "terminal")), True))
+
+    def test_a_tab_with_another_pane_one_behind_and_one_not_noted_are_left_alone(self):
+        pane, split = OnTheRail.pane, OnTheRail.split
+        whole = split("right", 0.3, pane("w1:p0", "spaces"), pane("w1:p1", "claude"))
+        self.assertEqual(self.refill(whole, "w1:p0"), (labels(whole), False))
+        self.assertEqual(self.refill(pane("w1:p0", "spaces"), None), ("spaces", False))         # not in front
+        panels.note(self.state, {}, tabs=set())                                 # a terminal passing through a tab
+        self.assertEqual(self.refill(pane("w1:p3", "terminal"), "w1:p3"), ("terminal", False))
 
 
 class Steady(unittest.TestCase):

@@ -653,6 +653,7 @@ class FakeHerdrSocket:
         self.tabs, self.calls, self.width = {tab: list(value) for tab, value in tabs.items()}, [], 200
         self.moves, self.commands, self.lock = [], [], threading.Lock()
         self.back = set()                                   # the tabs not in front (tab.get's "focused")
+        self.keys = None                                    # the pane with the keys (pane.list's "focused")
         self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.server.bind(path)
         self.server.listen()
@@ -696,9 +697,9 @@ class FakeHerdrSocket:
         return node, tab
 
     def cli(self, *args):
-        """herdr's command line: pane list, get, split (a new pane nN second, the pane keeping --ratio), rename, run,
-        and move (into a new tab of its own, which goes by itself once the pane leaves it, or beside --target-pane in
-        --tab, split --split, the target keeping --ratio), its pane id kept; calls in .commands, a move in .moves."""
+        """herdr's command line: pane list, get, split (a new pane nN second, the pane keeping --ratio), swap, rename,
+        run, and move (into a new tab of its own, which goes by itself once the pane leaves it, or beside --target-pane
+        in --tab, split --split, the target keeping --ratio), its pane id kept; calls in .commands, a move in .moves."""
         self.commands.append(args)
         if args[:2] == ("pane", "list"):
             return self.answer("pane.list", {})
@@ -716,6 +717,13 @@ class FakeHerdrSocket:
                                  "ratio": float(options["--ratio"]), "first": beside, "second": made})
                     return {"pane": {"pane_id": made["pane_id"], "tab_id": tab}}
                 return {"pane": {"pane_id": args[2], "tab_id": tab}}
+        if args[:2] == ("pane", "swap"):
+            with self.lock:
+                one, other = (self.node(pane)[0] for pane in (args[3], args[5]))
+                was = dict(one), dict(other)
+                for node, now in ((one, was[1]), (other, was[0])):
+                    node.clear()
+                    node.update(now)
         if args[:2] != ("pane", "move"):
             return {}
         self.moves.append(args)
@@ -751,8 +759,12 @@ class FakeHerdrSocket:
 
     def answered(self, method, params):
         if method == "pane.list":
-            return {"panes": [{"pane_id": p["pane_id"], "label": p.get("label"), "tab_id": tab}
+            return {"panes": [{"pane_id": p["pane_id"], "label": p.get("label"), "tab_id": tab,
+                               "focused": p["pane_id"] == self.keys}
                               for tab, (root, _) in self.tabs.items() for p in self.panes(root)]}
+        if method == "pane.focus":
+            self.keys = params["pane_id"]
+            return {}
         tab = params.get("tab_id") or self.tab_of(params["pane_id"])
         if method == "tab.get":
             return {"tab": {"tab_id": tab, "focused": tab not in self.back}}

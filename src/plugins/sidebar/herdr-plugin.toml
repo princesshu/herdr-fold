@@ -8,11 +8,17 @@ description = """\
   princesshu"""
 platforms = ["macos", "linux", "windows"]
 
-# A pane of the plugin's closed by hand: the first time on this Mac, herdr says once how it comes back (Cmd+Shift+O)
+# A pane closed: the agent's of the tab in front, an empty terminal in its place, so the left bar and the right column
+# stay as they are; one of the plugin's by hand: the first time on a Mac, herdr says how it comes back (Cmd+Shift+O)
 [[events]]
 on = "pane.closed"
 command = ["/usr/bin/python3", "panes.py", "--closed"]
-platforms = ["macos"]
+platforms = ["macos", "linux"]
+
+[[events]]
+on = "pane.closed"
+command = ["python", "panes.py", "--closed"]
+platforms = ["windows"]
 
 # New tab (a new space's first tab too): one still an unnamed pane running a shell gets the right column, never the
 # "new" button's space while Spaces' folder picker is open in it (see panes.py)
@@ -21,7 +27,8 @@ on = "tab.created"
 platforms = ["macos", "linux"]
 command = ["/usr/bin/python3", "panes.py", "--new-tab"]
 
-# A tab come to the front where herdr's own bar is put away: the left bar (Spaces and Sessions) in it, where it has none
+# A tab come to the front where herdr's own bar is put away: the left bar (Spaces and Sessions) in it, where it has
+# none; an empty terminal in the place of an agent that closed while the tab was behind
 [[events]]
 on = "tab.focused"
 platforms = ["macos", "linux"]

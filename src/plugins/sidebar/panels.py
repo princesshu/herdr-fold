@@ -157,18 +157,29 @@ def lacks_left(agent):
     return front if agent in tab and LEFT not in tab.values() else None
 
 
+def run_left(beside, tab, cwd, ratio):
+    """The left bar's program in a pane right of BESIDE in TAB, which keeps RATIO of their split; its pane id. herdr
+    starts it itself, in a tab of its own on the way: typed into a pane's shell, its line would show first."""
+    made = column.call("layout.apply", {"workspace_id": tab.split(":")[0], "root": {
+        "type": "pane", "label": LEFT, "cwd": cwd, "command": leftbar.command()}})["layout"]["root"]["pane_id"]
+    try:
+        column.call("pane.move", {"pane_id": made, "destination": {
+            "type": "tab", "tab_id": tab, "target_pane_id": beside, "split": "right", "ratio": ratio}})
+    except OSError:                             # no room for it: never left in that tab
+        column.call("pane.close", {"pane_id": made})
+        raise
+    return made
+
+
 def show_left(call, agent, cwd, state_dir):
     """The left bar left of AGENT where it lacks_left(), noted as its tab's, by one builder at a time; a terminal under
     AGENT (the dock's rail) goes aside for it and back, so it has all of the tab's rows. Whether it came: herdr may have
     no room for it."""
-    def put():                      # on herdr's socket: split right of AGENT and swapped before a frame shows it so
-        left = column.call("pane.split", {"target_pane_id": agent, "direction": "right", "cwd": cwd,
-                                          "ratio": round(leftbar.share(state_dir, agent), 4)})["pane"]["pane_id"]
+    def put():                      # on herdr's socket: right of AGENT and swapped before a frame shows it so
+        left = run_left(agent, front["tab_id"], cwd, round(leftbar.share(state_dir, agent), 4))
         column.call("pane.swap", {"source_pane_id": agent, "target_pane_id": left})
         if front["pane_id"] != agent:                                   # the swap gave AGENT the keys
             column.call("pane.focus", {"pane_id": front["pane_id"]})
-        column.call("pane.rename", {"pane_id": left, "label": LEFT})
-        call("pane", "run", left, leftbar.command())
         note(state_dir, {front["tab_id"]: {LEFT}})
 
     if not leftbar.on():

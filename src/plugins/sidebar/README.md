@@ -311,8 +311,9 @@ beside the agent, on the folder of the tab's panes; a new tab after it gets them
 /path/to/sidebar`), or start it by hand in a herdr pane named `sidebar`
 (`python3 /path/to/sidebar/sidebar.py ~/my-project`).
 
-Its actions: the four that switch its view, the dock folded or opened, Chats: find, and Restore panels; and the
-one-time tip when a pane is closed by hand.
+Its actions: the four that switch its view, the dock folded or opened, Chats: find, and Restore panels. When the agent's
+pane of a tab closes and only the sidebar's own are left, an empty terminal takes its place; when one of those is closed
+by hand, a tip says once how it comes back.
 
 ## Requirements
 

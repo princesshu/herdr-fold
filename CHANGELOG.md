@@ -6,6 +6,13 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The TUI: when the agent's pane of a tab closes, an empty terminal takes its place at once, so the left bar and the
+  right column stay as they are; the left bar took all of its room, and Spaces no longer stood at the side. A tab left
+  so earlier is put right once it is shown.
+- The TUI: the left bar opens with its spaces; the command that starts it no longer shows in it first.
+
 ## [0.10.1] - 2026-12-24
 
 The whole environment `herdr-fold 0.10.1` and its plugins `herdr-fold.sidebar 0.10.1`, `herdr-fold.sessions-view 0.10.1`

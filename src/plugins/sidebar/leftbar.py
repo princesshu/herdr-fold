@@ -9,7 +9,6 @@ import time
 from dataclasses import dataclass
 
 import column
-from herdr_cli import typed
 from herdr_toml import STRING, parse
 
 KEY = "left"                # column.json's: {"open": its cells open, its frame too, as last dragged, "rail": folded}
@@ -59,8 +58,8 @@ def chord(name):
 
 
 def command():
-    """Its program, with this Python, as typed into its pane's shell (never Windows': there herdr's own bar stays)."""
-    return f"{typed(sys.executable, False)} -B {typed(VIEW, False)}"
+    """Its program, with this Python, as herdr starts it in a pane (never on Windows: there herdr's own bar stays)."""
+    return [sys.executable, "-B", VIEW]
 
 
 def kept(state_dir, found=None):
