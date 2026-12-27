@@ -232,8 +232,9 @@ def words_js(words):
 
 
 def module(name):
-    """core/NAME.py loaded, for its tables (the core modules it imports found beside it)."""
-    if os.path.join(ROOT, "core") not in sys.path:
+    """core/NAME.py loaded, for its tables (the core modules it imports found beside it, never the copies in src/ this
+    script is about to write: the themes' apply puts that folder first)."""
+    if sys.path[0] != os.path.join(ROOT, "core"):
         sys.path.insert(0, os.path.join(ROOT, "core"))
     spec = importlib.util.spec_from_file_location(f"core_{name}", os.path.join(ROOT, "core", f"{name}.py"))
     loaded = importlib.util.module_from_spec(spec)

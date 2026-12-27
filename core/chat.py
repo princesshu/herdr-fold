@@ -12,7 +12,7 @@ import plan  # noqa: E402
 import statefile  # noqa: E402
 from chat_index import NOT_A_PROMPT, texts_of          # noqa: E402
 from chats import session_files          # noqa: E402
-from jsonl import obj, open_regular, parse, text          # noqa: E402
+from jsonl import ESCAPES, obj, open_regular, parse, text          # noqa: E402
 
 READ = 4 << 20                  # bytes read at a time: a longer line is read whole, and the next call goes on
 OUTPUT = 4000                   # characters of a result's output kept
@@ -29,6 +29,12 @@ NEEDS = b'"needsAuthMcpServers"'   # in a line of Claude's that lists the server
 NAMED = 80                      # characters of a server's name a step keeps
 UUID = re.compile(rb'"uuid":"([^"\\]{1,64})"')      # a line's id in its bytes, as Claude writes it
 EDGE = 80                       # bytes of a block read again with the next: an id cut by the block's end is whole there
+# a command Claude answers itself, and a line for the shell ("!ls"), as it writes them: what was typed, the answer
+TYPED = re.compile(r"<(command-name|command-args|bash-input)>(.*?)</\1>", re.S)
+TOLD = re.compile(r"<((?:local-command|bash)-std(?:out|err))>(.*?)</\1>", re.S)
+UNKNOWN = re.compile(r"Unknown command: (/\S*[^\s.])")
+FILLER = ("<synthetic>", "No response requested.")   # Claude's own stand-in where no answer came: its model, words
+NOW = "now.json"                # in a chat's folder: the session its Claude went to
 SEEN = "seen.json"              # in a chat's folder: the ids of the lines read so far, the task list, where it stopped
 SESSION = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")   # as Claude and the app make one
 
@@ -102,6 +108,25 @@ def other(block):
     words = next((value.strip() for key, value in block.items()
                   if key not in ("type", "id") and isinstance(value, str) and value.strip()), "")
     return {"kind": "other", "type": text(block.get("type")) or "", "summary": words.split("\n")[0][:SUMMARY]}
+
+
+def own(entry, words):
+    """The steps of a command Claude runs itself, from ENTRY's WORDS: what was typed (a skill's too), what it answered
+    (no terminal's codes; ok False where it failed), both for one it does not know; none for anything else."""
+    if entry.get("subtype") == "informational":
+        unknown = UNKNOWN.match(words)
+        return [{"kind": "command", "text": unknown[1], "id": None},
+                {"kind": "answered", "output": words, "ok": False}] if unknown else []
+    typed, told = dict(TYPED.findall(words)), TOLD.findall(words)
+    if words.startswith(("<command-", "<bash-input>")) and typed:
+        line = f"!{typed['bash-input']}" if "bash-input" in typed \
+            else f"{typed.get('command-name', '')} {typed.get('command-args', '')}"
+        return [{"kind": "command", "text": line.strip(), "id": text(entry.get("uuid"))}]
+    if words.startswith(("<local-command-std", "<bash-std")) and told:
+        output = "\n".join(part for part in (ESCAPES.sub("", part).strip() for _, part in told) if part)
+        failed = any(name == "local-command-stderr" and part.strip() for name, part in told)
+        return [{"kind": "answered", "output": cut(output, OUTPUT), **({"ok": False} if failed else {})}]
+    return []
 
 
 def needing(entry):
@@ -182,9 +207,10 @@ def said(entry, seen):
     seen["mode"] = text(entry.get("permissionMode")) or seen["mode"]
     told = plan.claude(seen["plan"], entry)
     if kind == "user":
+        found = own(entry, "\n".join(texts_of(content)).lstrip())
         words = [part.strip() for part in texts_of(content)
                  if part.strip() and not part.lstrip().startswith(NOT_A_PROMPT)]
-        found = [{"kind": "user", "text": "\n\n".join(words), "id": text(entry.get("uuid"))}] if words else []
+        found += [{"kind": "user", "text": "\n\n".join(words), "id": text(entry.get("uuid"))}] if words else []
         found += [outcome(block, entry, told) for block in map(obj, content if isinstance(content, list) else [])
                   if block.get("type") == "tool_result"]
     elif kind == "assistant" and isinstance(content, list):
@@ -195,7 +221,8 @@ def said(entry, seen):
         ms = entry.get("thinkingDurationMs")
         for block in map(obj, content):
             if block.get("type") == "text":
-                found += [{"kind": "text", "text": block["text"]}] if (text(block.get("text")) or "").strip() else []
+                words = (text(block.get("text")) or "").strip()
+                found += [{"kind": "text", "text": block["text"]}] if words and (model, words) != FILLER else []
             elif block.get("type") in ("thinking", "redacted_thinking"):
                 found.append({"kind": "thought", "ms": ms if isinstance(ms, int) else None})
             elif block.get("type") == "tool_use" and block.get("name") in plan.TASKS:
@@ -208,6 +235,8 @@ def said(entry, seen):
         seen["needs"] = listed
     elif kind == "system" and entry.get("subtype") == "compact_boundary":
         found = [{"kind": "other", "type": "compact_boundary", "summary": text(entry.get("content")) or ""}]
+    elif kind == "system":
+        found = own(entry, (text(entry.get("content")) or "").lstrip())
     return [{**step, "at": text(entry.get("timestamp"))} for step in found]
 
 
@@ -269,6 +298,19 @@ def chat_dir(session):
     """The folder of the chat with SESSION: what Claude waits on (request.json), the app's answer (answer.json), the
     status line's numbers (status.json), the plan approved last (plan.md)."""
     return os.path.join(statefile.folder(), "chat", checked(session))
+
+
+def current(key, session):
+    """The session the Claude of the chat KEY is in: the one it went to (its /clear, /branch or /resume: follow()),
+    else SESSION, the one the chat knows it in."""
+    now = text((read(os.path.join(chat_dir(key), NOW)) or {}).get("session"))
+    return now if now and SESSION.fullmatch(now) else session
+
+
+def follow(key, session):
+    """SESSION, where the Claude of the chat KEY is now, kept for current(); written only once it is another."""
+    if current(key, key) != checked(session):
+        statefile.write(os.path.join(chat_dir(key), NOW), {"session": session})
 
 
 def status_path(session):
@@ -336,16 +378,18 @@ def status(session):
 
 
 def main(argv):
-    """herdr-fold's Herdr app mod runs this on the space's machine, answering in JSON: steps SESSION OFFSET (the chat's
-    steps from OFFSET, what Claude waits on, the status line's numbers: one read a poll, its lines' ids kept for the
-    next), answer SESSION REPLY ({"ok": whether it went to Claude}), plan SESSION (its approved plan's file or null)."""
+    """herdr-fold's Herdr app mod runs this on the space's machine, answering in JSON: steps SESSION OFFSET KEY (the
+    chat KEY's steps from OFFSET, or from the start of the session its Claude went to; what it waits on, its numbers:
+    one read a poll), answer SESSION REPLY ({"ok": whether it went to Claude}), plan SESSION (its file or null)."""
     command, args = (argv[1], argv[2:]) if len(argv) > 1 else ("", [])
     try:
-        if command == "steps" and len(args) == 2 and int(args[1]) >= 0:
-            asked = pending(args[0])
+        if command == "steps" and len(args) == 3 and int(args[1]) >= 0:
+            session = current(args[2], checked(args[0]))
+            asked = pending(session)
             change = asked_change(asked) if asked else None
-            kept = os.path.join(chat_dir(args[0]), SEEN)
-            found = {**steps(session_file(args[0]), int(args[1]), kept), "status": status(args[0]),
+            kept = os.path.join(chat_dir(session), SEEN)
+            found = {**steps(session_file(session), int(args[1]) if session == args[0] else 0, kept),
+                     "session": session, "status": status(session),
                      "pending": {**asked, "change": change} if change else asked}
         elif command == "plan" and len(args) == 1:
             path = session_file(args[0])
@@ -362,7 +406,7 @@ def main(argv):
         else:
             raise ValueError("unknown command")
     except (ValueError, RecursionError):
-        print("usage: chat.py steps SESSION OFFSET | answer SESSION REPLY | plan SESSION", file=sys.stderr)
+        print("usage: chat.py steps SESSION OFFSET KEY | answer SESSION REPLY | plan SESSION", file=sys.stderr)
         return 2
     print(json.dumps(found))
     return 0

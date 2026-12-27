@@ -117,15 +117,17 @@ def write_status(data):
 
 
 def main(argv):
-    """Claude runs this with its input on stdin: permission (prints Claude's decision, or nothing) or status (prints
-    the line). Anything wrong with the input prints nothing: Claude then goes on as without the hook."""
-    if len(argv) != 2 or argv[1] not in ("permission", "status"):
-        print("usage: chat_hook.py permission|status (Claude's JSON on stdin)", file=sys.stderr)
+    """Claude runs this with its input on stdin: permission (prints Claude's decision, or nothing) or status KEY (prints
+    the line; the chat KEY told the session it is in). Anything wrong with the input prints nothing: Claude then goes
+    on as without the hook."""
+    if argv[1:] != ["permission"] and (len(argv) != 3 or argv[1] != "status"):
+        print("usage: chat_hook.py permission | status KEY (Claude's JSON on stdin)", file=sys.stderr)
         return 2
     data = parse(sys.stdin.read())
     try:
         if argv[1] == "status":
             print(write_status(data))
+            chat.follow(argv[2], text(data.get("session_id")))
         elif data.get("tool_name") in DIALOG:
             post(data, "dialog")
         else:

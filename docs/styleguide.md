@@ -853,6 +853,8 @@ in `muted`) says `Restored 2 files to before 13:32`, `Undo` after it in the link
 command waiting](../assets/styleguide/chat-timeline-chat.webp)
 
 Each step's dot says how it went: done, failed (ansi1), running (accent), waiting on the person (ansi3, fading).
+A command's answer is a line in `muted`, a longer one (more lines, or over 80 characters) an output's box, 12 lines at
+first; its dot is dim, on the box's first line, in ansi1 where the command failed.
 One scale spaces the chat (`RHYTHM` in timeline.js), the timeline's from center-chat.html: a call's first line is 24
 high and Claude's words' lines 20, the 8 px dot on that line's middle, 8 over and under each step, so steps stand 16
 apart and a one-line step has as much line above its dot as below; a heading in Claude's words is bold on its line,

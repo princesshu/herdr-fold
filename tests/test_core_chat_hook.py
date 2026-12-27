@@ -180,7 +180,7 @@ class Status(unittest.TestCase):
                                 "seven_day": {"used_percentage": 40.6, "resets_at": 1763000000}}}
         out = io.StringIO()
         with mock.patch("sys.stdin", io.StringIO(json.dumps(data))), contextlib.redirect_stdout(out):
-            self.assertEqual(chat_hook.main(["chat_hook.py", "status"]), 0)
+            self.assertEqual(chat_hook.main(["chat_hook.py", "status", SESSION]), 0)
         self.assertEqual(out.getvalue(), "Opus · ctx 42%\n")
         kept = chat.status(SESSION)
         self.assertIsInstance(kept.pop("at"), int)
@@ -189,6 +189,16 @@ class Status(unittest.TestCase):
                                            "week": {"used": 41, "resets": 1763000000}, "models": []}})
         with open(chat.status_path(SESSION), encoding="utf-8") as f:
             self.assertNotIn("/repo", f.read())
+
+    def test_the_status_line_tells_the_chat_where_its_claude_is(self):
+        key = "6a1b7c2d-0e3f-4a5b-9c6d-7e8f9a0b1c2d"
+        with mock.patch("sys.stdin", io.StringIO(json.dumps({"session_id": SESSION}))), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(chat_hook.main(["chat_hook.py", "status", key]), 0)
+        self.assertEqual(chat.current(key, key), SESSION)
+        for bad in (["status"], ["permission", key], ["other", key], []):
+            with self.subTest(bad), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(chat_hook.main(["chat_hook.py", *bad]), 2)
 
     def test_a_status_without_numbers_keeps_them_empty(self):
         self.assertEqual(chat_hook.write_status({"session_id": SESSION}), "Claude")
@@ -222,7 +232,7 @@ class Status(unittest.TestCase):
                 "rate_limits": {"five_hour": {"used_percentage": 12, "resets_at": 1794581160}}}
         out = io.StringIO()
         with mock.patch("sys.stdin", io.StringIO(json.dumps(data))), contextlib.redirect_stdout(out):
-            self.assertEqual(chat_hook.main(["chat_hook.py", "status"]), 0)
+            self.assertEqual(chat_hook.main(["chat_hook.py", "status", SESSION]), 0)
         self.assertEqual(out.getvalue(), "Claude · ctx 42%\n")
         self.assertEqual(chat.status(SESSION)["limits"]["five_hour"], {"used": 12, "resets": 1794581160})
 

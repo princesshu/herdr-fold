@@ -28,7 +28,7 @@ const CHOICES = [{ key: "1", label: "Yes, and use auto mode" }, { key: "2", labe
 
 test("a new chat starts Claude with its session id, the settings, the mode and the effort chosen", () => {
   const argv = claudeArgv({ python: PYTHON, session: SESSION, mode: "plan", effort: "high" });
-  assert.deepEqual(argv, ["claude", "--session-id", SESSION, "--settings", claudeSettings(PYTHON),
+  assert.deepEqual(argv, ["claude", "--session-id", SESSION, "--settings", claudeSettings(PYTHON, SESSION),
     "--permission-mode", "plan", "--effort", "high"]);
 });
 
@@ -43,17 +43,18 @@ test("a model picked before the chat starts goes with --model; Default, Claude's
   const argv = claudeArgv({ python: PYTHON, session: SESSION, model: "claude-sonnet-5-6", effort: "low" });
   assert.deepEqual(argv.slice(5), ["--model", "claude-sonnet-5-6", "--effort", "low"]);
   assert.deepEqual(claudeArgv({ python: PYTHON, session: SESSION, model: "default" }),
-    ["claude", "--session-id", SESSION, "--settings", claudeSettings(PYTHON)]);
+    ["claude", "--session-id", SESSION, "--settings", claudeSettings(PYTHON, SESSION)]);
 });
 
 test("a reopened chat resumes its session, its mode and effort left as Claude kept them", () => {
   assert.deepEqual(claudeArgv({ python: PYTHON, session: SESSION, resume: true }),
-    ["claude", "--resume", SESSION, "--settings", claudeSettings(PYTHON)]);
+    ["claude", "--resume", SESSION, "--settings", claudeSettings(PYTHON, SESSION)]);
 });
 
 test("another account's chat runs Claude with its folder as CLAUDE_CONFIG_DIR", () => {
   assert.deepEqual(claudeArgv({ python: PYTHON, session: SESSION, resume: true, config: "/u/.claude-work" }),
-    ["env", "CLAUDE_CONFIG_DIR=/u/.claude-work", "claude", "--resume", SESSION, "--settings", claudeSettings(PYTHON)]);
+    ["env", "CLAUDE_CONFIG_DIR=/u/.claude-work", "claude", "--resume", SESSION, "--settings",
+      claudeSettings(PYTHON, SESSION)]);
 });
 
 test("a session id, a model, a mode and an effort Claude does not know are refused, never passed on", () => {
@@ -64,20 +65,36 @@ test("a session id, a model, a mode and an effort Claude does not know are refus
 });
 
 test("the settings bring the hook and the status line, each running the hook's source with Python", () => {
-  const settings = JSON.parse(claudeSettings(PYTHON));
+  const settings = JSON.parse(claudeSettings(PYTHON, SESSION));
   const [rule] = settings.hooks.PermissionRequest;
   assert.equal(rule.matcher, "*");
   assert.deepEqual(Object.keys(rule.hooks[0]).sort(), ["command", "timeout", "type"]);
   assert.equal(rule.hooks[0].timeout, 600);
   const python = `'${PYTHON}' '-X' 'utf8' '-I' '-c' ${shellQuote(CHAT_HOOK)}`;
   assert.equal(rule.hooks[0].command, `${python} permission`);
-  assert.deepEqual(settings.statusLine, { type: "command", command: `${python} status` });
+  assert.deepEqual(settings.statusLine, { type: "command", command: `${python} status ${SESSION}` });
+});
+
+test("the status line is told the chat's own id, whatever session it starts in", () => {
+  const chat = "6a1b7c2d-0e3f-4a5b-9c6d-7e8f9a0b1c2d";
+  const argv = claudeArgv({ python: PYTHON, session: SESSION, chat });
+  assert.equal(argv[argv.indexOf("--settings") + 1], claudeSettings(PYTHON, chat));
+  assert.throws(() => claudeArgv({ python: PYTHON, session: SESSION, chat: "$(x)" }), /not/);
+});
+
+test("the commands the chat shows in its own way are named, no other", () => {
+  const { shown } = ADAPTERS.claude;
+  for (const text of ["/model opus", "/model", "/effort max", "/compact", "/compact keep the API", "/mcp enable box",
+    "/mcp disable claude.ai Notion"]) assert.ok(shown.test(text), text);
+  for (const text of ["/mcp", "/models", "/context", "/api-route orders", "!ls", "Set the /model"]) {
+    assert.ok(!shown.test(text), text);
+  }
 });
 
 test("the status line's command runs through the shell and keeps the chat's numbers", () => {
   const home = mkdtempSync(join(tmpdir(), "herdr-fold-agents-"));
   try {
-    const done = spawnSync("/bin/sh", ["-c", JSON.parse(claudeSettings(PYTHON)).statusLine.command], {
+    const done = spawnSync("/bin/sh", ["-c", JSON.parse(claudeSettings(PYTHON, SESSION)).statusLine.command], {
       input: JSON.stringify({ session_id: SESSION, model: { display_name: "Opus" },
         context_window: { used_percentage: 7 } }),
       env: { HOME: home, PATH: "/usr/bin:/bin" }, encoding: "utf8" });

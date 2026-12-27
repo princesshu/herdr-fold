@@ -31,8 +31,8 @@ import { notesOn, soundsOn } from "./settings.js";
 import { tokens } from "./report.js";
 import { bottomLayout, callWords, CARD_HEAD, clock, connectorRow, planStrip, planWords, RHYTHM as R, setForms,
   signinRow, stepLayout, timeline, timelineMarkdown, userLayout } from "./timeline.js";
-import { CHAT_LABEL, CHAT_TAB, CHAT_TABS, CHAT_WAITS, chatTabOf, chatWait, fileIcon, homeAsked, keepChatTab,
-  keepWait, lastLine, said, spaceAt, tabToClose, waiting, WAY_OUT } from "./logic.js";
+import { CHAT_ID, CHAT_LABEL, CHAT_TAB, CHAT_TABS, CHAT_WAITS, chatIdOf, chatTabOf, chatWait, fileIcon, homeAsked,
+  keepChatTab, keepWait, lastLine, said, spaceAt, tabToClose, waiting, WAY_OUT } from "./logic.js";
 
 const WORKING = 500, IDLE = 2000;     // ms between two reads of the session file, while the agent works and not
 const COLUMN = 680;                   // px: the timeline's and the prompt's width at most, mid-tab (connectors.html's)
@@ -99,8 +99,9 @@ const chatName = (prompt) => {
  * (another Claude account's in its CONFIG, a Chat's); FIRST: the space's first tab. @param {NewChat} chat */
 export function openChat({ space, agent = DRAWABLE[0], session = randomUUID(), resume = false, prompt = "",
   name = "", folder = null, config = "", first = false }) {
-  command("tab.new", { name: name || chatName(prompt), mod: "herdr-fold",
-    props: { part: "chat", space, agent, session, resume, prompt, folder, ...(config ? { config } : {}) } });
+  const called = name || chatName(prompt);
+  command("tab.new", { name: called, mod: "herdr-fold", props: { part: "chat", id: randomUUID(), name: called, space,
+    agent, session, resume, prompt, folder, ...(config ? { config } : {}) } });
   if (first) command("tab.move", { index: 1 });            // the new tab, shown: first of its space
 }
 
@@ -197,7 +198,8 @@ export class Chat {
     this.props = props;
     this.core = core;
     this.pythonOn = pythonOn;
-    this.session = String(props.session);
+    this.session = String(props.session);         // the one its agent is in: a /clear or /branch there changes it
+    this.id = String(props.id ?? props.session);  // the chat's own (a tab of an older version's: its session)
     /** @type {string | null} the tab it is drawn in (ownTab's) */
     this.tab = null;
     /** @type {string | null} the agent's terminal */
@@ -418,15 +420,16 @@ export class Chat {
   }
 
   /** The agent found again (labelled with the chat's own tab, shown in no other; the keys left where they are, as the
-   * copy drawn anew may not be shown) or started with its first PROMPT (the empty chat's: its first message); true when
-   * started. A tab DRAWN anew whose session was started before (its agent ended since) resumes it. */
+   * copy drawn anew may not be shown) or started with its first PROMPT (the empty chat's, or one said after its agent
+   * ended: that message); true when started. A session started before, a tab DRAWN anew's too, is resumed. */
   async start(prompt = String(this.props.prompt ?? ""), drawn = true) {
     const space = this.space, folder = this.props.folder || space?.folder || (space?.machine === null ? home() : "");
     if (!folder) throw new Error("its space has no folder");
     if (space.machine) throw new Error("a chat runs on this Mac for now");
-    const kept = terminals().find((t) => t.labels?.[CHAT_LABEL] === this.session && t.state === "live");
+    const kept = terminals().find((t) => chatIdOf(t.labels) === this.id && t.state === "live");
     if (kept) {
       this.address = kept.address;
+      this.session = kept.labels?.[CHAT_LABEL] ?? this.session;
       this.labelTab(kept.address, kept.labels?.[CHAT_TAB]);
       if (panes().some((p) => p.terminal === kept.address && p.tab !== this.tab)) {
         command("terminal.park", { terminal: kept.address });    // shown in another tab (an older copy's tab)
@@ -435,19 +438,22 @@ export class Chat {
       this.fresh = false;
       return false;
     }
-    const before = drawn && !this.props.resume
-      && (await this.core(CHAT, ["steps", this.session, "0"], folder, null)).steps.length > 0;
-    if (this.fresh && !prompt && !before) return false;
-    const resume = Boolean(this.props.resume) || before;
+    const was = drawn ? await this.core(CHAT, ["steps", this.session, "0", this.id], folder, null) : null;
+    const before = (was ?? this).steps.length > 0, left = Boolean(was) && was.session !== this.session;
+    if (left) [this.session, this.fresh] = [was.session, !before];        // left empty there: the empty chat again
+    if (this.fresh && !before && (left || !prompt)) return false;
+    const resume = before || (Boolean(this.props.resume) && this.session === this.props.session);
     this.fresh = false;
-    const argv = claudeArgv({ python: await this.pythonOn(null), session: this.session, resume,
-      config: this.props.config, prompt: resume ? "" : prompt, model: this.firstModel ?? undefined,
+    const argv = claudeArgv({ python: await this.pythonOn(null), session: this.session, chat: this.id, resume,
+      config: this.props.config, prompt: resume && drawn ? "" : prompt, model: this.firstModel ?? undefined,
       mode: this.firstMode ?? undefined, effort: this.firstEffort ?? undefined, switches: this.switched() });
     // --rm: an agent ended (its tab closed, /exit) leaves nothing; it outlives the app quitting all the same
     const done = await hc(["run", "--bg", "--json", "--rm", "--no-parent", "--cwd", folder, "--label",
-      `${CHAT_LABEL}=${this.session}`, ...(this.tab ? ["--label", `${CHAT_TAB}=${this.tab}`] : []), "--", ...argv]);
+      `${CHAT_ID}=${this.id}`, "--label", `${CHAT_LABEL}=${this.session}`,
+      ...(this.tab ? ["--label", `${CHAT_TAB}=${this.tab}`] : []), "--", ...argv]);
     if (done.code !== 0) throw new Error(lastLine(done));
     this.address = JSON.parse(done.stdout).address;
+    this.recheck = 4;                             // the mode it starts in: its file names one with the first message
     usedAgent(this.agentKey);
     return true;
   }
@@ -560,11 +566,10 @@ export class Chat {
     }).catch(() => {});
   }
 
-  /** The empty chat's first message: its agent started with it, the tab named after it. @param {string} text */
+  /** The empty chat's first message, or one its agent ended before: the agent started with it, a new chat's tab named
+   * after it. @param {string} text */
   begin(text, cx) {
-    if (this.tab && spaces().flatMap((s) => s.tabs ?? []).find((c) => c.id === this.tab)?.name === NEW) {
-      command("tab.rename", { id: this.tab, name: chatName(text) });
-    }
+    this.nameTab(text);
     this.fresh = false;
     cx.spawn(async (cx) => {
       try {
@@ -574,6 +579,31 @@ export class Chat {
       }
       cx.notify();
     });
+  }
+
+  /** Its tab named after its first message, WORDS, while its name is one the app gave (GIVEN), never the person's.
+   * @param {string} words @param {string[]} [given] */
+  nameTab(words, given = [NEW]) {
+    const was = this.tab ? spaces().flatMap((s) => s.tabs ?? []).find((c) => c.id === this.tab)?.name : null;
+    if (was && given.includes(was) && was !== chatName(words)) {
+      command("tab.rename", { id: String(this.tab), name: chatName(words) });
+    }
+  }
+
+  /** The chat's first message, as its rows tell it; "" while there is none. */
+  firstWords() {
+    return String(this.rows.find((row) => row.kind === "user")?.text ?? "");
+  }
+
+  /** Its agent went to SESSION (a /clear, /branch or /resume there): the chat goes along, its steps read from that
+   * one's start, its agent found by it from now on (Chats, a preview, the Agent panel). @param {string} session */
+  goAlong(session) {
+    this.session = session;
+    hc(["label", String(this.address), `${CHAT_LABEL}=${session}`]);
+    [this.steps, this.rows, this.opened, this.shown, this.back] = [[], [], new Map(), SHOWN, 0];
+    this.costs = null;
+    this.recheck = 1;                             // its mode as its screen says it: the new file may not name it yet
+    this.checkpoints?.moved();
   }
 
   /** The empty chat's agent list, upward from its chip: every agent list's form (menus.js agentRows), core's rows
@@ -627,8 +657,10 @@ export class Chat {
     this.read = Date.now();
     cx.spawn(async (cx) => {
       try {
-        const got = await this.core(CHAT, ["steps", this.session, String(this.offset)], this.space?.folder ?? "/",
-          null);
+        const got = await this.core(CHAT, ["steps", this.session, String(this.offset), this.id],
+          this.space?.folder ?? "/", null);
+        const left = got.session !== this.session, given = [NEW, String(this.props.name), chatName(this.firstWords())];
+        if (left) this.goAlong(got.session);
         const before = JSON.stringify([this.status, this.pending, this.named, this.waits, this.terminalShown(),
           this.plan]);
         this.offset = got.offset;
@@ -649,10 +681,11 @@ export class Chat {
         await this.turn();
         if (got.steps.length) {
           this.steps.push(...got.steps);
-          this.rows = timeline(this.steps);
+          this.rows = timeline(this.steps, this.adapter.shown);
           if (got.steps.some((/** @type {any} */ step) => step.kind === "signin")) this.readSetup(cx);
         }
-        if (got.steps.length || before !== JSON.stringify([this.status, this.pending, this.named, this.waits,
+        if (got.steps.length || left) this.nameTab(this.firstWords(), left ? given : [NEW]);
+        if (got.steps.length || left || before !== JSON.stringify([this.status, this.pending, this.named, this.waits,
           this.terminalShown(), this.plan])) cx.notify();
       } catch (e) {
         this.note = said(e);
@@ -721,8 +754,8 @@ export class Chat {
   /** Its own tab (chatTabOf's), kept for a copy drawn anew (CHAT_TABS): never the tab merely in front then, so its
    * agent is never labelled with, nor shown in, a terminal's tab. */
   ownTab() {
-    const kept = shared(CHAT_TABS), tab = chatTabOf(this.session, kept, terminals(), focused()?.tab ?? null, panes());
-    const next = keepChatTab(kept, this.session, tab, spaces().flatMap((s) => (s.tabs ?? []).map((t) => t.id)));
+    const kept = shared(CHAT_TABS), tab = chatTabOf(this.id, kept, terminals(), focused()?.tab ?? null, panes());
+    const next = keepChatTab(kept, this.id, tab, spaces().flatMap((s) => (s.tabs ?? []).map((t) => t.id)));
     if (JSON.stringify(next) !== JSON.stringify(kept ?? {})) setShared(CHAT_TABS, next);
     return tab;
   }
@@ -832,17 +865,18 @@ export class Chat {
 
   /** TEXT typed to the agent and sent (a working one queues it). @param {string} text */
   tell(text) {
-    if (this.address) hc(["send", this.address, text]);
+    return this.address ? hc(["send", this.address, text]) : null;
   }
 
   /** TEXT, a message or a command, the agent's (its first starts it); one that leaves the conversation (moveOf's) is
    * the app's, the chat left as it is: Chats on its folder's, or a new chat like it (the empty chat is one already).
-   * @param {string} text */
+   * One whose agent has ended (/exit) resumes it with TEXT. @param {string} text */
   say(text, cx) {
     const move = moveOf(this.adapter, text), { space, folder = null, config = "" } = this.props;
     if (move?.to === "chats") return this.history(move.words);
-    if (!move) return this.fresh ? this.begin(text, cx) : this.tell(text);
-    if (!this.fresh) openChat({ space, agent: this.agentKey, folder, config });
+    if (move) return void (this.fresh || openChat({ space, agent: this.agentKey, folder, config }));
+    if (this.fresh) return this.begin(text, cx);
+    this.tell(text)?.then((/** @type {any} */ done) => done.code !== 0 && !this.agent && this.begin(text, cx));
   }
 
   /** The prompt's text said (say()), the prompt emptied. */
@@ -1043,7 +1077,7 @@ export class Chat {
 
   /** The chat's switches on, as kept for it (the agent reports none). @returns {Record<string, boolean>} */
   switched() {
-    return /** @type {any} */ (shared(SWITCHES) ?? {})[this.session] ?? {};
+    return /** @type {any} */ (shared(SWITCHES) ?? {})[this.id] ?? {};
   }
 
   /** Switch SW turned over: its command sent, kept for the chat (a chat started again starts with it), and the agent's
@@ -1053,10 +1087,10 @@ export class Chat {
     if (!command || (!this.address && !this.fresh)) return;
     if (this.address) this.tell(command);           // the empty chat's: on at its launch, through --settings
     const keep = (/** @type {boolean} */ value) => {
-      const live = new Set(terminals().filter((c) => c.state === "live").map((c) => c.labels?.[CHAT_LABEL]));
+      const live = new Set(terminals().filter((c) => c.state === "live").map((c) => chatIdOf(c.labels)));
       const kept = Object.fromEntries(Object.entries(/** @type {any} */ (shared(SWITCHES) ?? {}))
-        .filter(([session]) => live.has(session) && session !== this.session));
-      setShared(SWITCHES, { ...kept, [this.session]: { ...this.switched(), [sw.id]: value } });
+        .filter(([id]) => live.has(id) && id !== this.id));
+      setShared(SWITCHES, { ...kept, [this.id]: { ...this.switched(), [sw.id]: value } });
     };
     keep(on);
     if (on && this.address) {
@@ -2092,9 +2126,9 @@ export class Chat {
     return typeof row.plan !== "number" && Boolean(row.change || (row.output && ["tool", "agent"].includes(row.kind)));
   }
 
-  /** What a step says, its first line stepLayout's line high (its dot on its middle): a thought dim, a call's name
-   * bold with its main argument (a skill's source, a connector's logo, tool and first words), a chevron for more; a
-   * sign-in with Connect, tasks added, a step done ticked, a plan approved and its link, the agent's markdown timed */
+  /** What a step says, its first line stepLayout's line high: a thought dim, a call's name bold with its main argument
+   * (a skill's source, a connector's logo, tool and first words), a chevron for more; a sign-in with Connect, tasks
+   * added, a step done ticked, a plan approved and its link, a command's answer, the agent's markdown timed */
   body(t, code, row, index, step = stepLayout(row.kind)) {
     const line = () => h_flex().h(step.line).items_center();
     const head = (/** @type {string} */ name, /** @type {string | null | undefined} */ main,
@@ -2127,6 +2161,8 @@ export class Chat {
           .line_height(`${step.line}px`))
         .child(line().flex_none().text_size(11).text_color(t.dim).child(clock(row.at)));
     }
+    if (row.kind === "answered") return line().text_color(t.muted).child(row.output);
+    if (row.kind === "output") return this.output(t, code, row.output, index);
     if (row.kind === "other") return line().gap(R.gap).text_color(t.dim).child(row.summary || row.type);
     if (row.kind === "skill") {                   // its source matched from the setup: Project, Global, a plugin's
       const skill = skillOf(this.adapter, String(row.name ?? ""), this.setup?.skills ?? []);

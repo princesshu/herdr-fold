@@ -30,7 +30,7 @@ import { accountEnv, afterCommit, background, branchLabel, changeColor, changeNa
   sidebarRail, SIDEBAR_PX, sidebarFollow, sidebarToggle, floatStale, floating, floatX, floatTop, FLOAT_GAP, restAt,
   pressCloses, foldCommands, fitFloatPx,
   terminalsAt, bottomPx, bottomShown, placeTerminals, bottomToggle, terminalChoice, NO_TERMINAL, find, CHAT_LABEL,
-  chatWait, keepWait, WAY_OUT, chatTabOf, keepChatTab,
+  CHAT_ID, chatIdOf, chatWait, keepWait, WAY_OUT, chatTabOf, keepChatTab,
   waiting, chatAgents, updateNotice, ABOUT, aboutHeight, licenseOf, aboutTargets, agentsSaid, barStatuses, spaceAt,
   spaceStatus,
   updateReady, SETTINGS,
@@ -2516,7 +2516,18 @@ test("a chat drawn anew keeps its own tab, never the terminal tab in front (New 
   assert.equal(chatTabOf("s1", { s1: "tb-closed" }, [], "tb-new", panes), "tb-new");      // reopened in a new tab
 });
 
-test("each chat's tab is kept by its session, the closed tabs' dropped, none while no tab is listed yet", () => {
+test("a chat is known by its own id whatever session its agent is in, an older one by its session", () => {
+  const panes = [{ pane: "p1", tab: "tb-chat", mod: "herdr-fold", terminal: null }];
+  const gone = chatAgent("t9", "tb-chat", "s2");
+  gone.labels[CHAT_ID] = "c1";
+  assert.equal(chatIdOf(gone.labels), "c1");
+  assert.equal(chatIdOf(chatAgent("t9", "tb-chat", "s2").labels), "s2");
+  assert.equal(chatIdOf(undefined), null);
+  assert.equal(chatTabOf("c1", null, [gone], "tb-shell", panes), "tb-chat");
+  assert.equal(chatTabOf("s2", null, [gone], "tb-chat", panes), null);                  // s2 opened again: not its tab
+});
+
+test("each chat's tab is kept by its id, the closed tabs' dropped, none while no tab is listed yet", () => {
   assert.deepEqual(keepChatTab({ s1: "tb1", s2: "tb-closed" }, "s3", "tb3", ["tb1", "tb3"]), { s1: "tb1", s3: "tb3" });
   assert.deepEqual(keepChatTab({ s1: "tb1" }, "s1", "tb2", ["tb2"]), { s1: "tb2" });
   assert.deepEqual(keepChatTab({ s1: "tb1" }, "s1", null, ["tb1"]), {});

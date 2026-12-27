@@ -6,6 +6,16 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The app: a chat goes along when Claude goes to another one in there (`/branch`, or `/clear` and `/resume` typed in its
+  terminal): its timeline, its tab's name, Chats and Usage follow; it kept showing the chat Claude had left.
+- The app: what Claude answers to a command it runs itself (`/context`, `/mcp`, an unknown one) and to a shell line
+  (`!ls`) shows in the chat, under what was typed; only its terminal said it. A skill typed shows as your message.
+- The app: a message sent after Claude has ended (`/exit`) starts it again in the same chat; it was lost without a word.
+- The app: the mode's chip is right in a chat opened again with nothing said in it yet (it said `Manual`), and Claude's
+  own `No response requested.` is left out of the timeline.
+
 ## [0.10.4] - 2026-12-27
 
 The whole environment `herdr-fold 0.10.4` and its plugins `herdr-fold.sidebar 0.10.4`, `herdr-fold.sessions-view 0.10.4`

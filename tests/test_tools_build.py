@@ -210,9 +210,9 @@ class Runnable(unittest.TestCase):
         # usage.py, fileops.py and words.py (with its model_windows.py): each made once, before what imports it
         with tempfile.TemporaryDirectory() as home:
             session = "5f0c6d9e-1b2a-4c3d-8e9f-0a1b2c3d4e5f"
-            done = subprocess.run(["/usr/bin/python3", "-I", "-c", build.runnable("chat.py"), "steps", session, "0"],
-                                  env={"HOME": home, "PATH": "/usr/bin:/bin"}, capture_output=True, text=True,
-                                  timeout=30)
+            done = subprocess.run(["/usr/bin/python3", "-I", "-c", build.runnable("chat.py"), "steps", session, "0",
+                                   session], env={"HOME": home, "PATH": "/usr/bin:/bin"}, capture_output=True,
+                                  text=True, timeout=30)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout)["steps"], [])
         made = re.findall(r"^_sys\.modules\['(\w+)'\] =", build.runnable("chat.py"), re.M)

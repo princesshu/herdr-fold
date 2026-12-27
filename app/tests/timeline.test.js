@@ -60,6 +60,21 @@ test("a skill and a subagent take their results; a result with no call is left o
   assert.equal(rows[2].ok, null);
 });
 
+test("a command typed is the person's words, its answer a step; what the chat shows itself is left out", () => {
+  const shown = /^\/model\b/;
+  const said = (/** @type {string} */ text, /** @type {string} */ output, ok = true) => [
+    { kind: "command", text, id: null, at: at(1) }, { kind: "answered", output, ...(ok ? {} : { ok }), at: at(2) }];
+  const rows = timeline([...said("/add-dir /tmp", "Did not add /tmp."), ...said("/model opus", "Set model to Opus"),
+    ...said("/clear", ""), ...said("!touch x", ""), ...said("/foo", "Unknown command: /foo", false),
+    { kind: "command", text: "/api-route orders", id: "u1", at: at(3) }, { kind: "text", text: "Added.", at: at(4) },
+    { kind: "answered", output: "api.md\nerrors.md", at: at(5) }], shown);
+  assert.deepEqual(rows.map((r) => [r.kind, r.text ?? r.output]), [["user", "/add-dir /tmp"],
+    ["answered", "Did not add /tmp."], ["user", "!touch x"], ["user", "/foo"], ["answered", "Unknown command: /foo"],
+    ["user", "/api-route orders"], ["text", "Added."], ["output", "api.md\nerrors.md"]]);
+  assert.deepEqual([rows[1].ok, rows[4].ok, rows[5].id], [undefined, false, "u1"]);
+  assert.deepEqual(timeline(said("/model opus", "Set model to Opus")).length, 2);         // an agent with none of these
+});
+
 test("tasks added one after another are one row, a step done its own, an approved plan with its call", () => {
   const rows = timeline([
     { kind: "tool", id: "p1", name: "ExitPlanMode", main: null, input: {}, at: at(1) },
@@ -147,7 +162,7 @@ test("a pattern's letters are the time's parts, a quoted word as it is", () => {
 });
 
 // every kind of step the timeline draws with a dot on its line (the person's message has none: a turn starts there)
-const KINDS = ["thought", "tool", "skill", "agent", "tasks", "task", "text", "other"];
+const KINDS = ["thought", "tool", "skill", "agent", "tasks", "task", "text", "other", "answered"];
 
 test("every step's dot stands on the middle of its first line, whatever its kind", () => {
   for (const kind of KINDS) {
@@ -162,6 +177,11 @@ test("a one-line step has as much line above its dot as below it, the gap betwee
     const step = stepLayout(kind), high = step.pad + step.line + step.pad;             // the row of a one-line step
     assert.equal(step.dotTop, high - step.dotTop - step.dot, kind);
   }
+});
+
+test("an output in its box has its dot on the middle of its first line, under the box's edge and inside", () => {
+  const step = stepLayout("output");
+  assert.equal(step.dotTop + step.dot / 2, step.pad + 1 + RHYTHM.inner + RHYTHM.text / 2);
 });
 
 test("a call's line is 24 high, Claude's words' 20, as center-chat.html has them; each dot on its middle", () => {

@@ -9,6 +9,8 @@ import os
 import re
 import stat
 
+ESCAPES = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]")    # a terminal's codes
+
 
 def open_regular(path, *args, **kwargs):
     """open(PATH, *ARGS, **KWARGS) for reading, a regular file only (OSError otherwise): a pipe named like a

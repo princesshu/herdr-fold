@@ -2329,29 +2329,34 @@ export function strays(tree, labelled) {
 /** A chat's agent's label: its chat tab's id. A tab closing leaves it running (the app quitting closes tabs too, and
  * they come back), so it ends once its tab is gone. */
 export const CHAT_TAB = "herdr-fold.chat-tab";
-export const CHAT_LABEL = "herdr-fold.chat";       // its other label: its session, by which it is found again
-export const CHAT_TABS = "herdr-fold.chat-tabs";   // shared: each chat's tab by its session, kept from its first draw
+export const CHAT_LABEL = "herdr-fold.chat";       // the session it is in now
+export const CHAT_ID = "herdr-fold.chat-id";       // the chat's own id, by which it is found again: its session changes
+export const CHAT_TABS = "herdr-fold.chat-tabs";   // shared: each chat's tab by its id, kept from its first draw
 
-/** SESSION's chat tab, a copy drawn anew too (the mod reloaded): KEPT's (CHAT_TABS), its live agent's (TERMINALS'),
- * else FOCUSED (tab.new shows it); a tab with a herdr-fold view (PANES) no other chat holds. @param {string} session
+/** The id of the chat whose agent has LABELS (one an older version started: its session); null: no chat's.
+ * @param {Record<string, string> | undefined} labels @returns {string | null} */
+export const chatIdOf = (labels) => labels?.[CHAT_ID] ?? labels?.[CHAT_LABEL] ?? null;
+
+/** The chat ID's tab, a copy drawn anew too (the mod reloaded): KEPT's (CHAT_TABS), its live agent's (TERMINALS'),
+ * else FOCUSED (tab.new shows it); a tab with a herdr-fold view (PANES) no other chat holds. @param {string} id
  * @param {unknown} kept @param {any[]} terminals @param {string | null} focused @param {any[]} panes */
-export function chatTabOf(session, kept, terminals, focused, panes) {
+export function chatTabOf(id, kept, terminals, focused, panes) {
   const tabs = /** @type {Record<string, string>} */ (kept && typeof kept === "object" ? kept : {});
   const agents = terminals.filter((t) => t.state === "live" && t.labels?.[CHAT_TAB]);
-  const labelled = agents.find((t) => t.labels[CHAT_LABEL] === session)?.labels[CHAT_TAB];
-  const taken = new Set([...Object.entries(tabs).filter(([s]) => s !== session).map(([, tab]) => tab),
-    ...agents.filter((t) => t.labels[CHAT_LABEL] !== session).map((t) => t.labels[CHAT_TAB])]);
-  return [tabs[session], labelled, focused].find((tab) => holdsView(tab, panes)
-    && (tab === tabs[session] || !taken.has(tab))) ?? null;
+  const labelled = agents.find((t) => chatIdOf(t.labels) === id)?.labels[CHAT_TAB];
+  const taken = new Set([...Object.entries(tabs).filter(([chat]) => chat !== id).map(([, tab]) => tab),
+    ...agents.filter((t) => chatIdOf(t.labels) !== id).map((t) => t.labels[CHAT_TAB])]);
+  return [tabs[id], labelled, focused].find((tab) => holdsView(tab, panes)
+    && (tab === tabs[id] || !taken.has(tab))) ?? null;
 }
 
-/** KEPT (CHAT_TABS) with SESSION's TAB (null: none), the tabs no longer among TABS (ids) dropped; none listed (the
- * app starting) drops none. @param {unknown} kept @param {string} session @param {string | null} tab
+/** KEPT (CHAT_TABS) with the chat ID's TAB (null: none), the tabs no longer among TABS (ids) dropped; none listed (the
+ * app starting) drops none. @param {unknown} kept @param {string} id @param {string | null} tab
  * @param {string[]} tabs @returns {Record<string, string>} */
-export function keepChatTab(kept, session, tab, tabs) {
+export function keepChatTab(kept, id, tab, tabs) {
   const was = Object.entries(kept && typeof kept === "object" ? kept : {});
-  return Object.fromEntries([...was.filter(([s, t]) => s !== session && (!tabs.length || tabs.includes(t))),
-    ...(tab ? [[session, tab]] : [])]);
+  return Object.fromEntries([...was.filter(([chat, t]) => chat !== id && (!tabs.length || tabs.includes(t))),
+    ...(tab ? [[id, tab]] : [])]);
 }
 
 // a chat waiting on you, in herdr-fold's own signals: its tab, its space's row, the ✦'s count, Chats, sound, toast

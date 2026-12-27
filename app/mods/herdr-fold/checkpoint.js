@@ -37,6 +37,13 @@ export class Checkpoints {
     this.card = null;
   }
 
+  /** The chat's agent gone to another session: that one's points are read next, the one before's words gone. */
+  moved() {
+    this.points = new Map();
+    this.last = this.undo = this.told = this.card = null;
+    this.readAt = -1;
+  }
+
   /** The points read again once the chat is idle with steps (STEPS of them) not read yet. @param {number} steps */
   read(steps, cx) {
     if (steps === this.readAt) return;

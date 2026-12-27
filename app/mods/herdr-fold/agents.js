@@ -21,8 +21,9 @@ import { written } from "./timeline.js";
 /** FILES: what names a file in a message, before its path (null: none attached); CONNECTORS: switched from a chat
  * (core's toggle), their calls drawn by brand; CHECK: agent_state.py's word for its own look at a server (null: the
  * setup read again). @typedef {{ files: string | null, connectors: boolean, check: string | null }} Attaches */
-/** MOVES: an agent's commands that leave the conversation, and where the app goes for each (moveOf's).
- * @typedef {{ moves: Record<string, "chats" | "new"> }} Moves */
+/** MOVES: an agent's commands that leave the conversation, and where the app goes for each (moveOf's); SHOWN: those
+ * whose outcome the chat shows in its own way, never told again in its timeline.
+ * @typedef {{ moves: Record<string, "chats" | "new">, shown: RegExp }} Moves */
 /** MODELS: the first is the one the agent starts with unasked (its own default). @typedef {{ name: string,
  * models: Model[], modes: Mode[], efforts: { id: string, label: string }[], switches: Switch[],
  * commands: { name: string, description: string, words?: boolean }[] } & Reads & Moves} Adapter */
@@ -80,6 +81,7 @@ export const ADAPTERS = {
     ],
     // sent, they would take Claude to another session, its list in a terminal not shown, and leave the chat behind
     moves: { "/resume": "chats", "/continue": "chats", "/clear": "new", "/new": "new", "/reset": "new" },
+    shown: /^\/(?:model|effort|compact|mcp (?:enable|disable))(?:\s|$)/,     // its chips, its row, the Agent panel
     setup: "claude",
     skill: { command: "/", plugin: ":" },       // /api-routes, /code-review:code-review; the Skill tool's input as well
     compact: "/compact",
@@ -187,14 +189,14 @@ export const modeOf = (adapter, name) => adapter.modes.find((m) => m.id === name
 export const shellQuote = (text) => `'${text.split("'").join("'\\''")}'`;
 
 /** The JSON Claude takes with --settings for a chat: its PermissionRequest hook and its status line, both the hook's
- * source run with PYTHON (nothing installed; the user's own settings untouched), and the session's switches on (MORE).
- * @param {string} python @param {Record<string, boolean>} [more] */
-export function claudeSettings(python, more = {}) {
+ * source run with PYTHON (nothing installed; the user's own settings untouched), the status line told the CHAT's id;
+ * its switches on (MORE). @param {string} python @param {string} chat @param {Record<string, boolean>} [more] */
+export function claudeSettings(python, chat, more = {}) {
   const run = [...pythonCommand(python), CHAT_HOOK].map(shellQuote).join(" ");
   return JSON.stringify({
     hooks: { PermissionRequest: [{ matcher: "*", hooks: [{ type: "command", command: `${run} permission`,
       timeout: 600 }] }] },
-    statusLine: { type: "command", command: `${run} status` },
+    statusLine: { type: "command", command: `${run} status ${chat}` },
     ...more,
   });
 }
@@ -214,20 +216,22 @@ export const switchRefused = (adapter, id, screen) => {
   return said ? said[1].trim() : null;
 };
 
-/** What a chat's command line is made of (claudeArgv's). @typedef {{ python: string, session: string, resume?: boolean,
- * config?: string, model?: string, mode?: string, effort?: string, prompt?: string, switches?: any }} ClaudeChat */
-/** Claude's command line for a chat: a new SESSION or the one it resumes (another account's in its CONFIG), its
- * settings (SWITCHES on), a MODEL (none for Default), a MODE, an EFFORT, the first PROMPT; one Claude does not know
+/** What a chat's command line is made of (claudeArgv's). @typedef {{ python: string, session: string, chat?: string,
+ * resume?: boolean, config?: string, model?: string, mode?: string, effort?: string, prompt?: string,
+ * switches?: any }} ClaudeChat */
+/** Claude's command line for a CHAT (its id): a new SESSION or the one it resumes (another account's in its CONFIG),
+ * its settings (SWITCHES on), a MODEL (none for Default), a MODE, an EFFORT, the first PROMPT; one Claude does not know
  * throws. @param {ClaudeChat} chat */
-export function claudeArgv({ python, session, resume = false, config, model, mode, effort, prompt, switches = {} }) {
+export function claudeArgv({ python, session, chat = session, resume = false, config, model, mode, effort, prompt,
+  switches = {} }) {
   const claude = ADAPTERS.claude;
-  if (!SESSION.test(session)) throw new Error("not a session id");
+  if (![session, chat].every((id) => SESSION.test(id))) throw new Error("not a session id");
   if (model && !claude.models.some((m) => m.id === model)) throw new Error(`not a model: ${model}`);
   if (mode && !claude.modes.some((m) => m.id === mode)) throw new Error(`not a mode: ${mode}`);
   if (effort && !claude.efforts.some((e) => e.id === effort)) throw new Error(`not an effort: ${effort}`);
   const on = Object.fromEntries(claude.switches.filter((sw) => switches[sw.id]).map((sw) => [sw.setting, true]));
   return [...accountEnv(config), "claude", resume ? "--resume" : "--session-id", session, "--settings",
-    claudeSettings(python, on),
+    claudeSettings(python, chat, on),
     ...(model && model !== claude.models[0].id ? ["--model", model] : []),
     ...(mode ? ["--permission-mode", mode] : []), ...(effort ? ["--effort", effort] : []),
     ...(prompt ? ["--", prompt] : [])];

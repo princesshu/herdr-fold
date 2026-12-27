@@ -7,6 +7,9 @@ import re
 import sys
 import urllib.parse
 
+sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
+from jsonl import ESCAPES  # noqa: E402
+
 CLAUDE_AI = "https://claude.ai/settings/connectors"     # where a claude.ai connector is added, in the browser
 AGENTS = ("claude", "codex")    # the agents whose `mcp` commands these are
 SCOPES = ("local", "user")      # Claude's scope for an added server: this folder's (the user's alone), every folder's
@@ -15,7 +18,6 @@ ADDED = re.compile(r"[A-Za-z0-9_-]{1,80}")              # a new one's: what `cla
 LOCAL = ("localhost", "127.0.0.1", "::1")               # the hosts plain http is for
 LARGEST = 2048                  # characters of an added server's address
 ASKED_LARGEST = 8192            # and of the address a sign-in opens (its query carries the request)
-ESCAPES = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]")    # a link's target, a color
 # A known brand, a connector's service or an agent's maker (where the app's icon is no official mark): its name, its own
 # mark by referential use (SVG Logos' name, the mod's icons/logos/ file; None where none can be had: its letter),
 # whether that is one-color (in the text's color), and for the TUI its font glyph (None: its letter) and its color.

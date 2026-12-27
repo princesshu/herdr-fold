@@ -35,10 +35,12 @@ export const RHYTHM = {
 };
 export const CARD_HEAD = 44;   // px: a card's head, the mockup's (.rtop), its fold button in it
 
-/** How a step of KIND stands on the line: its padding, its first line's height (Claude's words their own line, calls
- * and statuses theirs), the dot and its top, on the middle of that line. @param {string} kind */
+/** How a step of KIND stands on the line: its padding, its first line's height (Claude's words their own line, an
+ * output in its box the box's edge and inside too, calls and statuses theirs), the dot and its top, on the middle of
+ * that line. @param {string} kind */
 export function stepLayout(kind) {
-  const line = kind === "text" ? RHYTHM.text : RHYTHM.line;
+  const line = kind === "text" ? RHYTHM.text : kind === "output" ? RHYTHM.text + 2 * (RHYTHM.inner + 1)
+    : RHYTHM.line;
   return { pad: RHYTHM.stepPad, line, dot: RHYTHM.dot, dotTop: RHYTHM.stepPad + (line - RHYTHM.dot) / 2 };
 }
 
@@ -90,15 +92,30 @@ function thought(ms) {
   return seconds < 60 ? `Thought for ${seconds}s` : `Thought for ${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
-/** STEPS (core/chat.py's, in order) as the timeline's rows: a call with its result (an approved plan's steps with
- * it), a result with no call left out, tasks added one after another one row. @param {any[]} steps
- * @returns {Moment[]} */
-export function timeline(steps) {
+/** STEPS (core/chat.py's) as the timeline's rows: a call with its result (an approved plan's steps with it), tasks
+ * added in a row one; a command typed the person's words, its answer a step, neither for one SHOWN (the adapter's) or
+ * a "/" one with none. @param {any[]} steps @param {RegExp | null} [shown] @returns {Moment[]} */
+export function timeline(steps, shown = null) {
   /** @type {Moment[]} */
   const rows = [];
   /** @type {Map<string, Moment>} */
   const calls = new Map();
+  /** @type {any} the command not answered yet, its row */
+  let typed = null;
   for (const step of steps) {
+    if (step.kind === "command") {
+      typed = { ...step, kind: "user" };
+      if (!shown?.test(step.text)) rows.push(typed);
+      continue;
+    }
+    if (step.kind === "answered") {
+      const asked = rows.lastIndexOf(typed);
+      const long = step.output.length > WORDS || step.output.includes("\n");
+      if (step.output && (!typed || asked >= 0)) rows.push({ ...step, kind: long ? "output" : "answered" });
+      else if (asked >= 0 && typed.text.startsWith("/")) rows.splice(asked, 1);
+      typed = null;
+      continue;
+    }
     if (step.kind === "result") {
       const call = calls.get(step.id);
       if (call) Object.assign(call, { ok: step.ok, output: step.output, change: step.change, plan: step.plan });
@@ -140,7 +157,7 @@ export function planStrip(plan, open, done) {
 }
 
 const MCP = "mcp__";                 // what a server's tool's name starts with, then the server's key, "__", the tool
-const WORDS = 80;                    // characters of a connector's call's first words
+const WORDS = 80;                    // characters of a connector's call's first words, of an answer on a line
 
 /** A server's NAME as its tools carry it (core's tool_key): every character but a letter, digit, _ or - as _.
  * @param {string} name */
