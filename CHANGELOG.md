@@ -17,7 +17,8 @@ and `herdr-fold.spaces 0.10.5`, with herdr-fold's mod for herdr's desktop app.
   terminal): its timeline, its tab's name, Chats and Usage follow; it kept showing the chat Claude had left.
 - The app: what Claude answers to a command it runs itself (`/context`, `/mcp`, an unknown one) and to a shell line
   (`!ls`) shows in the chat, under what was typed; only its terminal said it. A skill typed shows as your message.
-- The app: a message sent after Claude has ended (`/exit`) starts it again in the same chat; it was lost without a word.
+- The app: a message sent after Claude has ended (`/exit`) starts it again in the same chat, in the mode, model and
+  effort it was left in; it was lost without a word.
 - The app: the mode's chip is right in a chat opened again with nothing said in it yet (it said `Manual`), and Claude's
   own `No response requested.` is left out of the timeline.
 

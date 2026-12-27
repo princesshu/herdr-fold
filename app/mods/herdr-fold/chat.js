@@ -11,9 +11,9 @@ import { AGENT_SETUP, AGENT_STATE, CHAT, CHATS, CHECKPOINTS, CONNECTORS, COSTS, 
 import { ADAPTERS, agentChoices, AGENTS_OPEN, agentsOpen, atTyped, barFolds, budgetNotice, cardFor, claudeArgv,
   limitsOf,
   contextColor, contextLine, contextParts, costBlock, DRAWABLE, effortAt, effortLabel, exportName, limitNotice,
-  defaultRan, historyStep, mentionMenu, mentionPick, mentionQuery, menuSkills, modelName, modelOf, modelRows, modeOf,
-  modeRows, moveOf, nearEffort, newAgent, panelStep, promptText, readableOn, RECENT_AGENTS, rememberAgent, screenAsks,
-  screenChoices, screenMode, shellsOnly, skillCommand,
+  defaultRan, historyStep, launchOf, mentionMenu, mentionPick, mentionQuery, menuSkills, modelName, modelOf, modelRows,
+  modeOf, modeRows, moveOf, nearEffort, newAgent, panelStep, promptText, readableOn, RECENT_AGENTS, rememberAgent,
+  screenAsks, screenChoices, screenMode, shellsOnly, skillCommand,
   skillOf, slashMenu, slashQuery, SLIDER, switchCommand, switchRefused, terminalSpace, terminalTab, uploadPaths,
   withFiles } from "./agents.js";
 import { Answer } from "./card.js";
@@ -445,15 +445,15 @@ export class Chat {
     const resume = before || (Boolean(this.props.resume) && this.session === this.props.session);
     this.fresh = false;
     const argv = claudeArgv({ python: await this.pythonOn(null), session: this.session, chat: this.id, resume,
-      config: this.props.config, prompt: resume && drawn ? "" : prompt, model: this.firstModel ?? undefined,
-      mode: this.firstMode ?? undefined, effort: this.firstEffort ?? undefined, switches: this.switched() });
+      config: this.props.config, prompt: resume && drawn ? "" : prompt, switches: this.switched(),
+      ...launchOf({ wanted: this.wanted, mode: this.mode?.id, picked: this.picked,
+        first: { mode: this.firstMode, model: this.firstModel, effort: this.firstEffort } }) });
     // --rm: an agent ended (its tab closed, /exit) leaves nothing; it outlives the app quitting all the same
     const done = await hc(["run", "--bg", "--json", "--rm", "--no-parent", "--cwd", folder, "--label",
       `${CHAT_ID}=${this.id}`, "--label", `${CHAT_LABEL}=${this.session}`,
       ...(this.tab ? ["--label", `${CHAT_TAB}=${this.tab}`] : []), "--", ...argv]);
     if (done.code !== 0) throw new Error(lastLine(done));
     this.address = JSON.parse(done.stdout).address;
-    this.recheck = 4;                             // the mode it starts in: its file names one with the first message
     usedAgent(this.agentKey);
     return true;
   }
@@ -602,7 +602,6 @@ export class Chat {
     hc(["label", String(this.address), `${CHAT_LABEL}=${session}`]);
     [this.steps, this.rows, this.opened, this.shown, this.back] = [[], [], new Map(), SHOWN, 0];
     this.costs = null;
-    this.recheck = 1;                             // its mode as its screen says it: the new file may not name it yet
     this.checkpoints?.moved();
   }
 
@@ -706,8 +705,10 @@ export class Chat {
       else [this.since, this.told] = [kept.since, kept.told];         // the wait told already
     }
     const status = this.agent?.status, blocked = status === "blocked";
-    const asks = !this.pending && (blocked || (status !== "working"
-      && screenAsks((await hc(["read", String(this.address)])).stdout)));
+    const idle = !this.pending && !blocked && status !== "working";
+    const screen = idle ? (await hc(["read", String(this.address)])).stdout : "";
+    this.named.mode = screenMode(this.adapter, screen) ?? this.named.mode;         // shift+tab pressed there too
+    const asks = !this.pending && (blocked || (idle && screenAsks(screen)));
     this.blocked = asks ? this.blocked ?? Date.now() - (blocked ? 0 : WAY_OUT) : null;       // no card comes for these
     this.waits = chatWait(this.pending, this.blocked, Date.now());
     this.since = this.waits ? this.since ?? Date.now() : null;

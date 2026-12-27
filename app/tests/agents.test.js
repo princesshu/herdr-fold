@@ -10,7 +10,8 @@ import { join } from "node:path";
 import { budgetNotice, costBlock, limitsOf } from "../mods/herdr-fold/agents.js";
 import { ADAPTERS, agentChoices, agentsOpen, barFolds, cardFor, claudeArgv, claudeSettings, contextColor,
   contextLine, contextParts, DRAWABLE, effortAt, effortLabel, exportName, limitNotice, menuSkills, modelName,
-  defaultRan, historyStep, modelOf, modelRows, modeOf, modeRows, moveOf, nearEffort, newAgent, nextScope, opensAs,
+  defaultRan, historyStep, launchOf, modelOf, modelRows, modeOf, modeRows, moveOf, nearEffort, newAgent, nextScope,
+  opensAs,
   panelStep, promptText,
   rememberAgent, reopensAs, replyFor, ringArc, screenAsks, screenChoices, screenMode, shellQuote, skillCommand, skillOf,
   shellsOnly, slashMenu, slashQuery, slashRank, SLIDER, switchCommand, switchRefused, terminalSpace, terminalTab,
@@ -80,6 +81,20 @@ test("the status line is told the chat's own id, whatever session it starts in",
   const argv = claudeArgv({ python: PYTHON, session: SESSION, chat });
   assert.equal(argv[argv.indexOf("--settings") + 1], claudeSettings(PYTHON, chat));
   assert.throws(() => claudeArgv({ python: PYTHON, session: SESSION, chat: "$(x)" }), /not/);
+});
+
+test("an agent started again after it ended is in the mode it was left in, never its launch's looser one", () => {
+  const first = { mode: "auto", model: "claude-opus-5-6", effort: "high" };
+  const modeOfArgv = (/** @type {any} */ chat) => {
+    const argv = claudeArgv({ python: PYTHON, session: SESSION, resume: true, ...launchOf(chat) });
+    return argv.includes("--permission-mode") ? argv[argv.indexOf("--permission-mode") + 1] : null;
+  };
+  assert.equal(modeOfArgv({ first }), "auto");                                            // the first start
+  assert.equal(modeOfArgv({ first, mode: "manual" }), "manual");                          // turned to Manual since
+  assert.equal(modeOfArgv({ first, mode: "auto", wanted: "manual" }), "manual");          // asked for, not there yet
+  assert.equal(modeOfArgv({ first: { mode: null, model: null, effort: null } }), null);   // as Claude kept it
+  const picked = { model: "claude-sonnet-5-6", effort: "low" };
+  assert.deepEqual(launchOf({ first, picked }), { mode: "auto", model: "claude-sonnet-5-6", effort: "low" });
 });
 
 test("the commands the chat shows in its own way are named, no other", () => {

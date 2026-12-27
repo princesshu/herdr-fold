@@ -237,6 +237,12 @@ export function claudeArgv({ python, session, chat = session, resume = false, co
     ...(prompt ? ["--", prompt] : [])];
 }
 
+/** What a chat's agent starts with (claudeArgv's), again after it ended too: the mode asked for (WANTED), else the MODE
+ * it was in, else its launch's (FIRST), so never looser than it was left; the model and effort PICKED since, else
+ * FIRST's. @param {{ wanted?: string | null, mode?: string | null, picked?: any, first: any }} chat */
+export const launchOf = ({ wanted, mode, picked = {}, first }) => ({ mode: wanted ?? mode ?? first.mode ?? undefined,
+  model: picked.model ?? first.model ?? undefined, effort: picked.effort ?? first.effort ?? undefined });
+
 /** RAW, typed or pasted, as the text sent to the agent: no escape sequence or control code, new lines and tabs kept,
  * no spaces at its end. @param {string} raw */
 export const promptText = (raw) => raw.replace(ESCAPES, "").replace(/\r\n?/g, "\n").replace(CONTROLS, "").trimEnd();

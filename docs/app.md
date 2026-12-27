@@ -120,7 +120,7 @@ A command Claude answers itself (`/context`, `/mcp`, one it does not know) and a
 the timeline too, the answer a step under what you typed; what the chat shows elsewhere is not told twice (`/model`,
 `/effort`, `/compact`, a server turned on or off). When Claude goes to another chat in there (`/branch`, or `/clear` and
 `/resume` typed in its terminal), the tab goes along: that chat's timeline, and its name while the tab's is one the app
-gave. After an `/exit` the next message starts Claude again in the same chat.
+gave. After an `/exit` the next message starts Claude again in the same chat, in the mode it was left in.
 
 The prompt sits at the timeline's foot, `Message Claude` while it is empty; while Claude works, what you type waits for
 its turn (`Queue another message · esc to interrupt`). ↑ in an empty prompt brings back your last message in the chat,
