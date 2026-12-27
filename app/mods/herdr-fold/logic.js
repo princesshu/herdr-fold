@@ -273,11 +273,13 @@ export function chatRows(items, spaces, how) {
   });
 }
 
-/** The list's opening as KEPT (herdr-fold.chats-opened): when, and the group a chat's clock asked for (none: the
- * dock's ✦ or Cmd+Shift+R). @param {unknown} kept @returns {{ at: number | null, space: string | null }} */
+/** The list's opening as KEPT (herdr-fold.chats-opened): when, the group a chat's clock asked for and what to FIND (a
+ * chat's /resume; none: the dock's ✦ or Cmd+Shift+R).
+ * @param {unknown} kept @returns {{ at: number | null, space: string | null, find: string | null }} */
 export function chatsAsked(kept) {
   const one = /** @type {any} */ (kept && typeof kept === "object" ? kept : { at: kept });
-  return { at: typeof one.at === "number" ? one.at : null, space: typeof one.space === "string" ? one.space : null };
+  return { at: typeof one.at === "number" ? one.at : null, space: typeof one.space === "string" ? one.space : null,
+    find: typeof one.find === "string" ? one.find : null };
 }
 
 /** Where the group NAME stands among the list's children as drawn from ROWS (chatRows': a group is its head, then

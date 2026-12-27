@@ -21,9 +21,11 @@ import { written } from "./timeline.js";
 /** FILES: what names a file in a message, before its path (null: none attached); CONNECTORS: switched from a chat
  * (core's toggle), their calls drawn by brand; CHECK: agent_state.py's word for its own look at a server (null: the
  * setup read again). @typedef {{ files: string | null, connectors: boolean, check: string | null }} Attaches */
+/** MOVES: an agent's commands that leave the conversation, and where the app goes for each (moveOf's).
+ * @typedef {{ moves: Record<string, "chats" | "new"> }} Moves */
 /** MODELS: the first is the one the agent starts with unasked (its own default). @typedef {{ name: string,
  * models: Model[], modes: Mode[], efforts: { id: string, label: string }[], switches: Switch[],
- * commands: { name: string, description: string, words?: boolean }[] } & Reads} Adapter */
+ * commands: { name: string, description: string, words?: boolean }[] } & Reads & Moves} Adapter */
 
 const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // a terminal's escape sequence (CSI, OSC to its end, else ESC and one more), and every other control code but tab and
@@ -73,7 +75,11 @@ export const ADAPTERS = {
     commands: [
       { name: "/compact", description: "Free the context, keep a summary" },
       { name: "/review", description: "Review a pull request", words: true },
+      { name: "/resume", description: "Open an earlier chat" },
+      { name: "/clear", description: "Start a new chat" },
     ],
+    // sent, they would take Claude to another session, its list in a terminal not shown, and leave the chat behind
+    moves: { "/resume": "chats", "/continue": "chats", "/clear": "new", "/new": "new", "/reset": "new" },
     setup: "claude",
     skill: { command: "/", plugin: ":" },       // /api-routes, /code-review:code-review; the Skill tool's input as well
     compact: "/compact",
@@ -323,6 +329,14 @@ export function menuSkills(adapter, rows, skills) {
   const used = usedSkills(adapter, rows, skills).map(({ skill }) => skills.find((s) => s?.name === skill.name
     && s?.source === skill.source)).filter(Boolean);
   return [...used, ...skills.filter((s) => !used.includes(s))];
+}
+
+/** Where TEXT goes in the app in place of the agent, one of ADAPTER's moves: to the Chats list ("chats", its WORDS the
+ * filter's) or a new chat ("new"); null for anything else. @param {Adapter} adapter @param {string} text
+ * @returns {{ to: "chats" | "new", words: string } | null} */
+export function moveOf(adapter, text) {
+  const [name, ...words] = text.trim().split(/\s+/);
+  return Object.hasOwn(adapter.moves, name) ? { to: adapter.moves[name], words: words.join(" ") } : null;
 }
 
 /** What follows the "/" the prompt's text (VALUE) starts with while a command is typed there ("/rev": rev; "/": none
@@ -635,6 +649,14 @@ export function screenChoices(screen) {
   }
   return lines.length - end <= TAIL ? found.map(({ key, label }) => ({ key, label })) : [];   // at its foot alone
 }
+
+const BOX = /^\s*─{8,}.*\n\s*[❯>!]/m;      // the prompt Claude draws under a rule: no dialog is open while it is there
+const KEYS = /(?:\b(?:esc|enter|space)|[↑↓←→]) to (?!interrupt\b)\w/i;       // a dialog's keys, said at its foot
+
+/** Whether Claude asks on SCREEN (its terminal's text) what a chat does not show: a dialog of its own (a list to pick
+ * from, its settings, a folder's trust), by its choices or its keys at the screen's foot. @param {string} screen */
+export const screenAsks = (screen) => screenChoices(screen).length > 0 || (!BOX.test(screen)
+  && screen.split("\n").filter((line) => line.trim()).slice(-TAIL).some((line) => KEYS.test(line)));
 
 /** OPTIONS, each keyed by its place: the digit that picks it is the one drawn. @param {Omit<Option, "key">[]} options
  * @returns {Option[]} */

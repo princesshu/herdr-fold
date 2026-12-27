@@ -124,8 +124,9 @@ cursor. What Claude waits on (a command, a change, a question, its plan) takes t
 numbered, a digit or ⏎ picks one, Esc says no; No first asks for words to Claude (`Tell Claude what to do instead`,
 Enter sends them, Esc goes back), an answer that keeps a rule says where (`Kept for` this chat, this project or all
 projects, ← →), and ⌥ ↓ folds the card to its head. When Claude asks in its own terminal instead (a new folder's trust
-question), a card in the prompt's place says `Claude asks in its terminal`, and that terminal shows under the chat until
-it is answered (`Hide terminal` puts it away, `Show terminal` brings it back). The prompt's bar holds the + ([The +
+question, or a command that opens a screen of Claude's, as `/config` or `/permissions`), a card in the prompt's place
+says `Claude asks in its terminal`, and that terminal shows under the chat until it is answered or closed (`Hide
+terminal` puts it away, `Show terminal` brings it back). The prompt's bar holds the + ([The +
 menu](#the--menu-files-and-connectors)), the / ([The / menu](#the--menu-commands-and-skills)), Claude's own terminal
 shown or put away, the context meter ([Context and cost](#context-and-cost)), the clock, the model chip and the mode
 chip ([Model, mode and effort](#model-mode-and-effort)), then send or stop. The clock (`This folder's chats`) shows the
@@ -271,7 +272,9 @@ its source's tag), Claude's commands (`/compact` runs at once, `/review` waits i
 five of each and how many more there are. What is typed after the "/" filters it into one list, the best match first (a
 name's start, a word's, a name holding it, then a line), and lights it: Enter picks the lit row, ↑ ↓ step the rows, Esc
 closes the menu until the text changes, as do a space and a press beside it; with nothing found it goes, and Enter sends
-what is typed to Claude as it is (a command of Claude's the menu does not list, as `/init`). A skill goes into the
+what is typed to Claude as it is (a command of Claude's the menu does not list, as `/init`). `/resume` (or `/continue`)
+opens the dock's [Chats](#chats) list on this folder's chats, the words after it in the list's filter, and `/clear` (or
+`/new`, `/reset`) starts a new chat, this one left in its tab; an empty chat takes them too. A skill goes into the
 prompt as Claude takes it (`/api-routes`, a plugin's `/code-review:code-review`) for its words. The / button types the
 "/" into an empty prompt; over a message it opens the menu as it is, and a command picked goes before the message.
 Export the chat saves it as Markdown (Copy chat's, from Chats: its title, then each turn under who said it) where

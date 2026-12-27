@@ -833,9 +833,9 @@ be listed in the rows' place.
 Claude's own dialog, a question](../assets/styleguide/chat-cards.webp)
 
 A card takes the prompt's place while Claude waits; its answers are numbered, a digit or ⏎ picks one, esc says no.
-When Claude asks in its own terminal instead (a new folder's trust question), a card's head says so in the prompt's
-place, 48 high as a card's head, and the terminal shows under the chat, answered there; Hide terminal puts it away
-(Show terminal brings it back) and it goes by itself once answered.
+When Claude asks in its own terminal instead (a new folder's trust question, a screen a command opens), a card's head
+says so in the prompt's place, 48 high as a card's head, and the terminal shows under the chat, answered there; Hide
+terminal puts it away (Show terminal brings it back) and it goes by itself once answered.
 
 A prompt's checkpoint is quiet (checkpoints.html's): while Claude is idle, the prompt under the mouse shows `Restore
 files to here` at its time's line's start, 11 in `muted` (the text's color under the pointer), after Lucide's rotate-ccw

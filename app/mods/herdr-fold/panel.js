@@ -63,10 +63,10 @@ export const chatsShown = () => chatsListed(layout());
 
 /** The ✦ (the dock's row, its rail), Cmd+Shift+R, Esc in its list, a chat opened: the list in the view's place, the
  * dock opened; again, the view back, as the TUI's. SPACE (a chat's clock: its folder's group): shown, never put away,
- * that group open and scrolled to. @param {{ space?: string | null }} [to] */
-export function toggleChats({ space = null } = {}) {
+ * that group open and scrolled to, FIND in its filter. @param {{ space?: string | null, find?: string | null }} [to] */
+export function toggleChats({ space = null, find = null } = {}) {
   const shown = chatsShown();
-  if (!shown || space) setShared(OPENED, { at: Date.now(), space });
+  if (!shown || space) setShared(OPENED, { at: Date.now(), space, find });
   if (!shown || !space) runPanel(chatsToggle(layout(), tabsState().github, chosenView(), keptWidth(), bottomChoice()));
 }
 

@@ -6,6 +6,15 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The app: `/resume` in a chat opens the Chats list on the folder's chats (the words after it in the filter), and
+  `/clear` starts a new chat, in an empty chat too; both are in the / menu. Sent to Claude, they left the chat at
+  `Waiting for Claude…`, or showing nothing said after them.
+- The app: a screen Claude opens in its own terminal (`/config`, `/permissions`, `/login`, a new folder's trust question
+  as Claude Code 2.1.358 asks it) shows under the chat until it is closed; the chat said nothing of it.
+- The app: a chat with nothing said yet no longer says `Waiting for Claude…` while Claude waits for you.
+
 ## [0.10.3] - 2026-12-26
 
 The whole environment `herdr-fold 0.10.3` and its plugins `herdr-fold.sidebar 0.10.3`, `herdr-fold.sessions-view 0.10.3`

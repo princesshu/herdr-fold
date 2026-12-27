@@ -1783,7 +1783,7 @@ test("Esc in a float goes to its view first (a field, a name, a list), the keys 
     // Chats: a name or a question dropped, the filter's words cleared, else the list (the float) closed
     const from = chats.indexOf("  escape(e, cx) {"), escape = chats.slice(from, chats.indexOf("\n  }\n", from));
     assert.match(escape, /this\.naming = this\.asking = null;\s+this\.focus\(\);/);
-    assert.match(escape, /if \(this\.typed\) \{\s+this\.find\.set_value\(""\);/);
+    assert.match(escape, /if \(this\.typed\) \{\s+this\.filter\(""\);/);
   });
 
 test("a float's height dragged is kept for its panel, Spaces' too; it opens beside its rail at that height", () => {
@@ -2698,10 +2698,11 @@ test("the status bar is herdr-fold's, where the app's own was, and the one place
   });
 
 test("the list's opening as kept: when, and the group asked for; an older number is a when alone", () => {
-  assert.deepEqual(chatsAsked({ at: 1700, space: "api" }), { at: 1700, space: "api" });
-  assert.deepEqual(chatsAsked(1700), { at: 1700, space: null });
-  assert.deepEqual(chatsAsked({ at: 1700, space: 4 }), { at: 1700, space: null });
-  assert.deepEqual(chatsAsked(null), { at: null, space: null });
+  assert.deepEqual(chatsAsked({ at: 1700, space: "api" }), { at: 1700, space: "api", find: null });
+  assert.deepEqual(chatsAsked({ at: 1700, space: "api", find: "page" }), { at: 1700, space: "api", find: "page" });
+  assert.deepEqual(chatsAsked(1700), { at: 1700, space: null, find: null });
+  assert.deepEqual(chatsAsked({ at: 1700, space: 4, find: 4 }), { at: 1700, space: null, find: null });
+  assert.deepEqual(chatsAsked(null), { at: null, space: null, find: null });
 });
 
 test("the group the clock asked for is open, and scrolled to: from the list's end back to its head, so first", () => {

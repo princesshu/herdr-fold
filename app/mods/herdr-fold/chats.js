@@ -16,7 +16,7 @@ import { field, fold, footNote, GAP, keepNote, PAD, small, SPRING, stateMark } f
 
 // the archived ones shown or not, the reopened ones' terminals, and those reopened whose agent is not there yet
 const KEPT = "herdr-fold.chats";
-// when the list last opened, and the group a chat's clock asked for: { at, space } (panel.js's toggleChats)
+// when the list last opened, and the group and the words a chat asked for: { at, space, find } (panel.js's toggleChats)
 export const OPENED = "herdr-fold.chats-opened";
 export const FILTER = "Filter chats";   // the filter's words while empty, Usage's chats' too
 const PENDING = 120000;            // ms a reopened chat's agent may take to start before it is given up
@@ -333,6 +333,12 @@ export class ChatsView {
     this.find.focus();
   }
 
+  /** WORDS in the filter, as typed there. @param {string} words */
+  filter(words) {
+    this.find.set_value(words);
+    this.typed = words;
+  }
+
   /** Esc in the list or its filter: a name being typed or a Delete… asked about dropped, else the list closed, the
    * view back in the dock. */
   escape(e, cx) {
@@ -344,8 +350,7 @@ export class ChatsView {
       return void cx.notify();
     }
     if (this.typed) {
-      this.find.set_value("");                    // the filter's words first
-      this.typed = "";
+      this.filter("");                            // the filter's words first
       return void cx.notify();
     }
     this.close();
@@ -356,6 +361,7 @@ export class ChatsView {
     const asked = chatsAsked(shared(OPENED));     // the list opened again: the filter takes the keys again
     if (asked.at !== this.opening) {
       this.opening = asked.at;
+      if (asked.find !== null) this.filter(asked.find);
       cx.timer.after(0, () => this.focus());
       if (asked.space) this.reveal(asked.space, cx);
     }

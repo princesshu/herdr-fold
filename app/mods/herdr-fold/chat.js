@@ -12,8 +12,8 @@ import { ADAPTERS, agentChoices, AGENTS_OPEN, agentsOpen, atTyped, barFolds, bud
   limitsOf,
   contextColor, contextLine, contextParts, costBlock, DRAWABLE, effortAt, effortLabel, exportName, limitNotice,
   defaultRan, historyStep, mentionMenu, mentionPick, mentionQuery, menuSkills, modelName, modelOf, modelRows, modeOf,
-  modeRows, nearEffort, newAgent, panelStep, promptText, readableOn, RECENT_AGENTS, rememberAgent, screenChoices,
-  screenMode, shellsOnly, skillCommand,
+  modeRows, moveOf, nearEffort, newAgent, panelStep, promptText, readableOn, RECENT_AGENTS, rememberAgent, screenAsks,
+  screenChoices, screenMode, shellsOnly, skillCommand,
   skillOf, slashMenu, slashQuery, SLIDER, switchCommand, switchRefused, terminalSpace, terminalTab, uploadPaths,
   withFiles } from "./agents.js";
 import { Answer } from "./card.js";
@@ -32,7 +32,7 @@ import { tokens } from "./report.js";
 import { bottomLayout, callWords, CARD_HEAD, clock, connectorRow, planStrip, planWords, RHYTHM as R, setForms,
   signinRow, stepLayout, timeline, timelineMarkdown, userLayout } from "./timeline.js";
 import { CHAT_LABEL, CHAT_TAB, CHAT_TABS, CHAT_WAITS, chatTabOf, chatWait, fileIcon, homeAsked, keepChatTab,
-  keepWait, lastLine, said, spaceAt, tabToClose, waiting } from "./logic.js";
+  keepWait, lastLine, said, spaceAt, tabToClose, waiting, WAY_OUT } from "./logic.js";
 
 const WORKING = 500, IDLE = 2000;     // ms between two reads of the session file, while the agent works and not
 const COLUMN = 680;                   // px: the timeline's and the prompt's width at most, mid-tab (connectors.html's)
@@ -663,19 +663,19 @@ export class Chat {
     });
   }
 
-  /** How the chat waits on you after a look: its card, or its agent asking in its own terminal (blocked, or a dialog's
-   * choices at its foot: a trust question) for WAY_OUT ms, else done and not seen yet; kept for the tab bar, Spaces,
-   * Chats and Waiting for you, a question told once (alert's), the terminal shown for it in front. */
+  /** How the chat waits on you after a look: its card, or its agent asking in its own terminal (blocked for WAY_OUT ms,
+   * or not at work with a dialog on its screen: a folder's trust, its settings), else done and not seen yet; kept for
+   * the tab bar, Spaces, Chats and Waiting for you, a question told once (alert's), the terminal shown in front. */
   async asking() {
     const kept = /** @type {any} */ (shared(CHAT_WAITS) ?? {})[String(this.tab)];
     if (this.told === undefined && kept?.address === this.address) {           // a copy drawn anew: as kept
       if (kept.done) this.doneSince = kept.since;
       else [this.since, this.told] = [kept.since, kept.told];         // the wait told already
     }
-    const status = this.agent?.status, said = ["working", "blocked", "done", "idle"].includes(status);
-    const dialog = !this.pending && !said
-      && screenChoices((await hc(["read", String(this.address)])).stdout).length > 0;
-    this.blocked = !this.pending && (status === "blocked" || dialog) ? this.blocked ?? Date.now() : null;
+    const status = this.agent?.status, blocked = status === "blocked";
+    const asks = !this.pending && (blocked || (status !== "working"
+      && screenAsks((await hc(["read", String(this.address)])).stdout)));
+    this.blocked = asks ? this.blocked ?? Date.now() - (blocked ? 0 : WAY_OUT) : null;       // no card comes for these
     this.waits = chatWait(this.pending, this.blocked, Date.now());
     this.since = this.waits ? this.since ?? Date.now() : null;
     this.seen = status === "done" && (this.seen || (this.inFront() && Boolean(window()?.active)));   // as herdr's
@@ -835,7 +835,17 @@ export class Chat {
     if (this.address) hc(["send", this.address, text]);
   }
 
-  /** The prompt's text to the agent, the prompt emptied; the empty chat's first message starts it. */
+  /** TEXT, a message or a command, the agent's (its first starts it); one that leaves the conversation (moveOf's) is
+   * the app's, the chat left as it is: Chats on its folder's, or a new chat like it (the empty chat is one already).
+   * @param {string} text */
+  say(text, cx) {
+    const move = moveOf(this.adapter, text), { space, folder = null, config = "" } = this.props;
+    if (move?.to === "chats") return this.history(move.words);
+    if (!move) return this.fresh ? this.begin(text, cx) : this.tell(text);
+    if (!this.fresh) openChat({ space, agent: this.agentKey, folder, config });
+  }
+
+  /** The prompt's text said (say()), the prompt emptied. */
   send(cx) {
     const text = withFiles(promptText(this.input.value()), this.files, this.folder(), this.adapter.files ?? "@");
     if (!text || (!this.address && !this.fresh)) return;
@@ -843,8 +853,7 @@ export class Chat {
       this.tab = this.ownTab();
       if (this.address) this.labelTab(this.address, null);
     }
-    if (this.fresh) this.begin(text, cx);
-    else this.tell(text);
+    this.say(text, cx);
     this.files = [];
     this.recalled = ["", null];
     this.input.set_value("");
@@ -1286,7 +1295,7 @@ export class Chat {
       }
       if (row.kind === "export" || !row.words) {
         if (this.input.value() !== kept) this.input.set_value(kept);
-        return row.kind === "export" ? this.exportChat(cx) : this.tell(row.text);
+        return row.kind === "export" ? this.exportChat(cx) : this.say(row.text, cx);
       }
       this.input.set_value(`${row.text} ${kept}`);           // its words typed after it
       return this.input.focus();
@@ -1655,7 +1664,8 @@ export class Chat {
   render(t, code) {
     const frame = v_flex().id("chat").size_full().min_h(0).bg(t.surface).text_color(t.foreground).text_size(13);
     const name = this.adapter.name;
-    const line = this.note ?? (this.address ? `Waiting for ${name}…` : `Starting ${name}…`);
+    const ready = this.agent?.status === "idle" || this.waits !== null;      // nothing said yet, or it waits on you
+    const line = this.note ?? (!this.address ? `Starting ${name}…` : ready ? "" : `Waiting for ${name}…`);
     if (this.fresh && !this.note) return frame.child(this.welcome(t)).child(this.bottom(t, code));
     return frame.child(this.rows.length ? this.timeline(t, code)
       : div().flex_1().p(R.edge).text_size(12).text_color(this.note ? t.ansi1 : t.dim).child(line))
@@ -1873,10 +1883,10 @@ export class Chat {
         .on_mouse_down_out((/** @type {any} */ _e, /** @type {any} */ cx) => this.shutMenu(false, cx))));
   }
 
-  /** The clock: this folder's chats, in the dock's Chats list (their one home), its space's group open and scrolled
-   * to. */
-  history() {
-    toggleChats({ space: this.space?.name ?? null });
+  /** The clock, and /resume: this folder's chats, in the dock's Chats list (their one home), its space's group open and
+   * scrolled to, WORDS in its filter. @param {string} [words] */
+  history(words = "") {
+    toggleChats({ space: this.space?.name ?? null, find: words });
   }
 
   /** The files attached to the next message, chips over what is typed (the plan's Upload): each its type's icon,

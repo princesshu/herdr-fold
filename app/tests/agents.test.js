@@ -10,9 +10,9 @@ import { join } from "node:path";
 import { budgetNotice, costBlock, limitsOf } from "../mods/herdr-fold/agents.js";
 import { ADAPTERS, agentChoices, agentsOpen, barFolds, cardFor, claudeArgv, claudeSettings, contextColor,
   contextLine, contextParts, DRAWABLE, effortAt, effortLabel, exportName, limitNotice, menuSkills, modelName,
-  defaultRan, historyStep, modelOf, modelRows, modeOf, modeRows, nearEffort, newAgent, nextScope, opensAs, panelStep,
-  promptText,
-  rememberAgent, reopensAs, replyFor, ringArc, screenChoices, screenMode, shellQuote, skillCommand, skillOf,
+  defaultRan, historyStep, modelOf, modelRows, modeOf, modeRows, moveOf, nearEffort, newAgent, nextScope, opensAs,
+  panelStep, promptText,
+  rememberAgent, reopensAs, replyFor, ringArc, screenAsks, screenChoices, screenMode, shellQuote, skillCommand, skillOf,
   shellsOnly, slashMenu, slashQuery, slashRank, SLIDER, switchCommand, switchRefused, terminalSpace, terminalTab,
   usedSkills,
   atTyped, mentionMenu, mentionPick, mentionQuery, mentions, uploadPaths, withFiles }
@@ -103,7 +103,7 @@ test("every mode has a label, a line and an icon the mod has; every effort a lab
     assert.ok(existsSync(new URL(`../mods/herdr-fold/icons/lucide/${mode.icon}.svg`, import.meta.url)), mode.icon);
   }
   assert.deepEqual(claude.efforts.map((e) => e.label), ["Low", "Medium", "High", "Extra high", "Max"]);
-  assert.deepEqual(claude.commands.map((c) => c.name), ["/compact", "/review"]);
+  assert.deepEqual(claude.commands.map((c) => c.name), ["/compact", "/review", "/resume", "/clear"]);
   for (const command of claude.commands) assert.ok(command.description, command.name);
 });
 
@@ -269,6 +269,37 @@ test("Claude's own dialog's choices are read off its screen: the run of numbered
     "      shift+tab to approve with this feedback", " ctrl+g to edit in Vim · ~/.claude/plans/x.md"])), CHOICES);
   assert.deepEqual(screenChoices(screen(["  1. Cap the page", "  2. Test it", "> "])), []);   // a plan's steps alone
   assert.deepEqual(screenChoices(screen([" ❯ 1. Yes", "   2. No", ...Array(8).fill("Claude's words"), "> "])), []);
+});
+
+test("Claude asks in its terminal: its dialog's keys at the screen's foot, no prompt drawn", () => {
+  const rule = "─".repeat(40), head = " ▐▛███▛█   Claude Code v2.1.358", top = "▔".repeat(40);
+  const screen = (/** @type {string[]} */ ...lines) => [head, "", ...lines, "", ""].join("\n");
+  for (const dialog of [
+    [top, "  Resume session", "  ⌕ type to search", "  ❯ Cover the page clamp", "    14 seconds ago · main · 171.4KB",
+      "  ↑/↓ to navigate · space to preview · enter to resume · ctrl+a to show all projects · ctrl+b to only show",
+      "  current branch · ctrl+r to rename · esc to close"],                   // wrapped, as in a narrow pane
+    [rule, " Trust this folder?", " /repo/lumen-api", " ❯ No, exit", "   Yes, I trust this folder",
+      " enter to confirm · esc to cancel"],
+    ["    Theme      Auto (match terminal) ›", "  ↓ to navigate · ↑ to switch tabs · esc to go back"],
+    [" Security notes:", " Press Enter to continue"],
+    [" ❯ 1. Yes", "   2. No"]]) assert.equal(screenAsks(screen(...dialog)), true, dialog.at(-1));
+  const box = (/** @type {string} */ typed, /** @type {string[]} */ ...foot) =>
+    screen("⏺ Press esc to close it.", rule, `❯ ${typed}`, rule, ...foot);
+  for (const own of [box("", "  ⏵⏵ accept edits on (shift+tab to cycle)"),
+    box("", "  ⏵⏵ accept edits on · esc to interrupt"),
+    box("Press up", "  2 agents", "  ↑/↓ to select · enter to view"),
+    screen("⏺ Reading books.py", "  esc to interrupt"), screen(), ""]) assert.equal(screenAsks(own), false, own);
+});
+
+test("a command that leaves the conversation is the app's: Chats, its words the filter's, or a new chat", () => {
+  assert.deepEqual(["/resume", "/continue", "/resume page clamp ", "/clear", "/new", "/reset"]
+    .map((text) => moveOf(claude, text)), [{ to: "chats", words: "" }, { to: "chats", words: "" },
+    { to: "chats", words: "page clamp" }, { to: "new", words: "" }, { to: "new", words: "" },
+    { to: "new", words: "" }]);
+  for (const text of ["/compact", "/resumed", "/constructor", "resume", "What does /clear do?", ""]) {
+    assert.equal(moveOf(claude, text), null, text);
+  }
+  assert.deepEqual(claude.commands.filter((c) => moveOf(claude, c.name)).map((c) => c.name), ["/resume", "/clear"]);
 });
 
 test("a choice in Claude's own dialog is answered by its key there, its words after it", () => {
