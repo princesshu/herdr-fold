@@ -6,6 +6,11 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.10.4] - 2026-12-27
+
+The whole environment `herdr-fold 0.10.4` and its plugins `herdr-fold.sidebar 0.10.4`, `herdr-fold.sessions-view 0.10.4`
+and `herdr-fold.spaces 0.10.4`, with herdr-fold's mod for herdr's desktop app.
+
 ### Fixed
 
 - The app: `/resume` in a chat opens the Chats list on the folder's chats (the words after it in the filter), and
@@ -1078,7 +1083,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.10.3...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.10.4...HEAD
+[0.10.4]: https://github.com/princesshu/herdr-fold/releases/tag/v0.10.4
 [0.10.3]: https://github.com/princesshu/herdr-fold/releases/tag/v0.10.3
 [0.10.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.10.2
 [0.10.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.10.1
