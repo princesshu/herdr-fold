@@ -4,7 +4,6 @@ spaces). Its cells, open or folded to a rail of the spaces' marks, are the same 
 # A tab splits as [left bar | agent] | right column: the bar's split is inside the agent's side, so the right column's
 # width never hangs on it, and a tenth of it, the least herdr gives a pane, is as few cells as can be
 import os
-import sys
 import time
 from dataclasses import dataclass
 
@@ -21,7 +20,6 @@ PUT_AWAY = "  # bar put away"   # the mark at the end of each of fold_spaces.py'
 PLACEHOLDER = "New space…"
 HERDRS = {"settings": "prefix+s", "help": "prefix+?", "detach": "prefix+q"}      # herdr's own keys, unset in its config
 KEYCAPS = {"alt": "Option", "super": "Cmd", "cmd": "Cmd"}
-VIEW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "spaces_view.py")
 CONFIG = os.path.join("~", ".config", "herdr", "config.toml")
 
 
@@ -55,11 +53,6 @@ def chord(name):
         found = next((a or b for a, b in STRING.findall(keys.get(key, ""))), own)
         return "+".join(KEYCAPS.get(part, part.capitalize()) for part in found.lower().split("+"))
     return said(name, HERDRS[name]).replace("Prefix+", said("prefix", "ctrl+b") + ", ")
-
-
-def command():
-    """Its program, with this Python, as herdr starts it in a pane (never on Windows: there herdr's own bar stays)."""
-    return [sys.executable, "-B", VIEW]
 
 
 def kept(state_dir, found=None):

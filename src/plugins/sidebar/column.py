@@ -116,11 +116,15 @@ def agent(node):
     return agent(node.get("first") or {}) or agent(node.get("second") or {}) if node else None
 
 
-def find(node, label, path=()):
-    """The path to the pane named LABEL, or None."""
+def find(node, name, by="label", path=()):
+    """The path to the pane named NAME, or None; BY "pane_id", the one of that id."""
     if node.get("type") == "pane":
-        return list(path) if node.get("label") == label else None
-    return find(node.get("first") or {}, label, (*path, False)) or find(node.get("second") or {}, label, (*path, True))
+        return list(path) if node.get(by) == name else None
+    for side, second in (("first", False), ("second", True)):
+        found = find(node.get(side) or {}, name, by, (*path, second)) if node.get(side) else None
+        if found is not None:
+            return found
+    return None
 
 
 def columns(found, label=SIDEBAR):

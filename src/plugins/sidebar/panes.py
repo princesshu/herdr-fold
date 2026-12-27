@@ -48,6 +48,13 @@ def sidebar_command(windows=os.name == "nt"):
     return f"{typed(sys.executable, False)} -B {typed(SIDEBAR, False)}"
 
 
+def own_shell(scope=""):
+    """The user's shell, where herdr can start the sidebar through it (panels.open_sidebar()): zsh or bash; None for
+    another, on Windows and on a machine (SCOPE), whose shell this computer does not know."""
+    shell = os.environ.get("SHELL") or ""
+    return shell if not scope and os.name != "nt" and os.path.basename(shell) in ("zsh", "bash") else None
+
+
 def project_folders(found):
     """Each workspace's own folder in herdr's panes FOUND: its first sidebar's, as the right column starts in it and
     stays there whatever pane moves in (an agent's moved from home keeps home), else its first pane's (herdr's)."""
@@ -133,9 +140,9 @@ def build(call, pane, cwd, state_dir, sidebar_run=None, scope="", left=True):
             panels.show_left(call, pane, cwd, state_dir)
 
     if column.railed(state_dir) and not scope:                  # the sidebar then sets the rail's width to the cell
-        side = panels.show_rail(call, pane, cwd, run, column.SPLIT[1], low(state_dir), beside)
+        side = panels.show_rail(call, pane, cwd, run, column.SPLIT[1], low(state_dir), beside, own_shell())
     else:
-        side = panels.show_column(call, pane, cwd, run, column.split_share(state_dir, pane))
+        side = panels.show_column(call, pane, cwd, run, column.split_share(state_dir, pane), own_shell(scope))
         beside()
     tab = (call("pane", "get", side).get("pane") or {}).get("tab_id")
     if tab:
@@ -159,7 +166,7 @@ def bring(call, tab, kinds, state_dir, sidebar_run=None, scope=""):
         wanted, brought = wanted - {column.LEFT}, brought | set(panels.KINDS)
     if "sidebar" in wanted and not side and term:
         side = rail_beside(call, others[0], cwd, run) if rail and not held(term) else panels.show_sidebar(
-            call, term, cwd, run)
+            call, term, cwd, run, shell=own_shell(scope))
         brought.add("sidebar")
     if "terminal" in wanted and side and "terminal" not in brought and not term:
         panels.show_terminal(call, others[0] if rail else side, cwd, low(state_dir) if rail else 0.5)
@@ -171,19 +178,17 @@ def bring(call, tab, kinds, state_dir, sidebar_run=None, scope=""):
 
 
 def held(pane):
-    """Whether PANE, the terminal, stands in a right column, as the open dock has it; not when herdr cannot say."""
+    """Whether PANE, the terminal, stands in a right column, as the open dock has it, not under the agent right of the
+    left bar; not when herdr cannot say."""
     found = column.layout(pane)
-    return bool(found) and column.columns(found, "terminal") is not None
+    tab = column.columns(found, "terminal") if found else None
+    return tab is not None and column.agent(column.at(found["root"], tab.outer + [True])) == pane
 
 
 def rail_beside(call, agent, cwd, run):
-    """The sidebar back as the dock's rail right of AGENT, the terminal set under the agent before the sidebar runs:
-    nothing moves while it starts. Its pane id."""
-    side = panels.split(call, agent, "right", column.SPLIT[1], cwd)
-    call("pane", "rename", side, "sidebar")
-    place_terminal(call, side, True)
-    call("pane", "run", side, run)
-    return side
+    """The sidebar back as the dock's rail right of AGENT, the terminal set under the agent; its pane id."""
+    return panels.put_sidebar(call, agent, "right", column.SPLIT[1], cwd, run, own_shell(),
+                              lambda side: place_terminal(call, side, True))
 
 
 def place_terminal(call, pane, rail, share=None):
@@ -457,9 +462,9 @@ def shown(call, state_dir, focused=True):
 
 
 def when_steady(call, starting, look, act):
-    """ACT(pane, what) once on each (pane, what) LOOK() lists that runs only a shell; at herdr's start (STARTING) only
-    once its state has stayed the same over STEADY looks, POLL s apart, for at most STARTUP_LIMIT s. LOOK runs each
-    round."""
+    """ACT(pane, what) once on each (pane, what) LOOK() lists that runs only a shell, never on the pane it answers with
+    (in that one's place now); at herdr's start (STARTING) only once its state has stayed the same over STEADY looks,
+    POLL s apart, for at most STARTUP_LIMIT s. LOOK runs each round."""
     seen, done = {}, set()
     deadline = time.time() + (STARTUP_LIMIT if starting else 0)
     while True:
@@ -477,7 +482,7 @@ def when_steady(call, starting, look, act):
                 continue
             done.add(pane["pane_id"])
             if state == "shell":                                    # running already: left as it is
-                act(pane, what)
+                done.add(act(pane, what))
         if not waiting or time.time() > deadline:
             return
         time.sleep(POLL)
@@ -535,7 +540,7 @@ def left_bars(call, state_dir, wait=time.sleep):
             wait(NEW_SHELL[0])
         if state == "shell":
             with contextlib.suppress(OSError, KeyError):
-                panels.run_left(pane["pane_id"], pane["tab_id"], pane.get("cwd"), 0.5)
+                panels.open_beside(column.LEFT, pane["pane_id"], pane.get("cwd"))
                 asked(call, "pane", "close", pane["pane_id"])
     shown(call, state_dir, focused=False)
 
@@ -571,7 +576,7 @@ def restore_all(call, state_dir, sidebar_run=None, scope="", starting=False, say
                 if name == "terminal" and tab not in with_sidebar and "sidebar" not in had:
                     with_sidebar.add(tab)
                     try:
-                        panels.show_sidebar(call, pane["pane_id"], cwd, run(cwd))
+                        panels.show_sidebar(call, pane["pane_id"], cwd, run(cwd), shell=own_shell(scope))
                         say("ok", "sidebar_back", label)
                     except (RuntimeError, KeyError) as err:
                         say("warn", "sidebar_back_failed", label, err)
@@ -600,15 +605,17 @@ def restore_all(call, state_dir, sidebar_run=None, scope="", starting=False, say
 
     def act(pane, what):
         label, role = what
-        cwd = pane.get("cwd")
+        cwd, made = pane.get("cwd"), None
         try:
             if role == "column":
                 build(call, pane["pane_id"], cwd, state_dir, run(cwd), scope)
             else:
-                call("pane", "run", pane["pane_id"], run(cwd))
+                made = panels.open_sidebar(pane["pane_id"], cwd, run(cwd), own_shell(scope))
+                call("pane", *(("close", pane["pane_id"]) if made else ("run", pane["pane_id"], run(cwd))))
             say("ok", "done", label, role)
         except RuntimeError as err:
             say("warn", "start_failed", label, role, err)
+        return made
 
     when_steady(call, starting, look, act)
     # what each tab has now, kept: a pane closed by hand from here on stays closed

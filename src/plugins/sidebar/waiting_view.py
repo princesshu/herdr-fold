@@ -16,13 +16,14 @@ from icons import glyphs  # noqa: E402
 from loop import Loop  # noqa: E402
 from machine_graph import clean, listed  # noqa: E402
 from machines_view import kept  # noqa: E402
+from panels import PLUGIN  # noqa: E402
 from screen import BAND, Canvas, Style, icons_on, truncate, width  # noqa: E402
 from settings import CLOSE_CELLS, CLOSE_TIP, RIGHT, TIP_DELAY  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
 from words import WAIT, WAITING, wait_order, wait_since, waited, why_waits, why_words  # noqa: E402
 
 LINE = f"{WAITING['title']}…"  # the sidebar's More line that opens it, first of herdr-fold's windows (every machine)
-PANE = ("plugin", "pane", "open", "--plugin", "herdr-fold.sidebar", "--entrypoint", "waiting", "--focus")
+PANE = ("plugin", "pane", "open", "--plugin", PLUGIN, "--entrypoint", "waiting", "--focus")
 LOCAL, REMOTE = 5.0, 60.0     # seconds between two looks while open: this computer's herdr, the machines' (a login)
 TOP = 1                       # the first agent's row: the close button's row above it
 MARK, NAME = 2, 4             # an agent's state mark, its title (and under it why it waits, where, on which machine)

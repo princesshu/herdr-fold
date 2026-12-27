@@ -34,6 +34,8 @@ def painted_model(home, words="Opus 5.5"):
 # No test reaches the live herdr: its socket (the code's, and a real herdr command's a test may start) is looked for
 # where there is none, unless a test sets up a fake of its own (FakeHerdrSocket, set_env)
 os.environ["HERDR_SOCKET_PATH"] = os.path.join("/tmp", f"herdr-fold-tests-{os.getpid()}-none.sock")
+# no shell of the user's: the sidebar's line is typed into its pane (panels.py), unless a test names one
+os.environ.pop("SHELL", None)
 # git's own upkeep never runs in the background of a test's repository, as the test removes it
 os.environ.update(GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="maintenance.auto", GIT_CONFIG_VALUE_0="false",
                   GIT_CONFIG_KEY_1="gc.auto", GIT_CONFIG_VALUE_1="0")
@@ -765,6 +767,14 @@ class FakeHerdrSocket:
         if method == "pane.focus":
             self.keys = params["pane_id"]
             return {}
+        if method == "plugin.pane.open":                        # beside its target, half and half, named by its title
+            node, tab = self.node(params["target_pane_id"])
+            made = {"type": "pane", "pane_id": f"{tab.split(':')[0]}:o{len(self.calls)}", "label": params["entrypoint"]}
+            beside = dict(node)
+            node.clear()
+            node.update({"type": "split", "direction": params["direction"], "ratio": 0.5, "first": beside,
+                         "second": made})
+            return {"plugin_pane": {"pane": {"pane_id": made["pane_id"], "tab_id": tab}}}
         tab = params.get("tab_id") or self.tab_of(params["pane_id"])
         if method == "tab.get":
             return {"tab": {"tab_id": tab, "focused": tab not in self.back}}

@@ -6,6 +6,13 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The TUI: the sidebar opens with its view, as the left bar does; the command that starts it no longer shows in it
+  first. With a shell other than zsh or bash, on a connected machine and on Windows it still does for a moment.
+- The TUI: with the dock folded to its rail, Restore panels puts a closed sidebar back on the rail; beside the left bar
+  it came above the terminal, under the agent.
+
 ## [0.10.2] - 2026-12-26
 
 The whole environment `herdr-fold 0.10.2` and its plugins `herdr-fold.sidebar 0.10.2`, `herdr-fold.sessions-view 0.10.2`

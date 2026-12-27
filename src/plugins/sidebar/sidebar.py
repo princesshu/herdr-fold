@@ -783,7 +783,7 @@ class App(Loop):
             return None
         if choice in (MACHINES, SETTINGS):
             entry = "machines" if choice == MACHINES else "settings"
-            self.job(entry, lambda: self.herdr.call("plugin", "pane", "open", "--plugin", "herdr-fold.sidebar",
+            self.job(entry, lambda: self.herdr.call("plugin", "pane", "open", "--plugin", panels.PLUGIN,
                                                     "--entrypoint", entry, "--focus"))
             return None
         if choice == MACHINES_GRAPH:

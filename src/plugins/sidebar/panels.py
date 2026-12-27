@@ -1,7 +1,9 @@
 """The plugin's panes in a tab: the sidebar above a terminal (the right column), the left bar where herdr's own is put
 away. What a tab has had is kept in panels.json, so a pane closed by hand stays closed until the user brings it back;
 one it never had may be put in. A connected machine's tabs are kept apart under its name (SCOPE)."""
+import contextlib
 import os
+import shlex
 
 import column
 import leftbar
@@ -12,6 +14,10 @@ FILE = "panels.json"
 KINDS = ("sidebar", "terminal")               # the right column's, as on screen: top to bottom
 ALL = (LEFT, *KINDS)
 RESTORE = "Restore panels"
+PLUGIN = "herdr-fold.sidebar"
+# what open_beside() and herdr give a plugin's pane in its environment, taken from the sidebar and the shell after it
+GIVEN = ("RUN", *(f"HERDR_PLUGIN_{name}" for name in ("ID", "ROOT", "STATE_DIR", "CONFIG_DIR", "CONTEXT_JSON",
+                                                       "ENTRYPOINT_ID")))
 
 
 def here():
@@ -113,14 +119,49 @@ def split(call, pane, direction, ratio, cwd):
                 "--no-focus")["pane"]["pane_id"]
 
 
-def show_sidebar(call, terminal, cwd, run, height=0.5):
-    """The sidebar back above TERMINAL (split below it, then swapped: the terminal keeps what runs in it), HEIGHT of
-    the column; its pane id. RUN: its command."""
-    side = split(call, terminal, "down", height, cwd)
-    call("pane", "swap", "--source-pane", side, "--target-pane", terminal)
-    call("pane", "rename", side, "sidebar")
-    call("pane", "run", side, run)
+def open_beside(entry, beside, cwd, direction="right", ratio=0.5, **env):
+    """The plugin's pane ENTRY (herdr-plugin.toml) in DIRECTION of BESIDE, which keeps RATIO of their split, with ENV;
+    its pane id. herdr starts its program itself: typed into a pane's shell, the line would show first."""
+    tab = column.call("layout.export", {"pane_id": beside})["layout"]
+    made = column.call("plugin.pane.open", {
+        "plugin_id": PLUGIN, "entrypoint": entry, "placement": "split", "target_pane_id": beside,
+        "direction": direction, "cwd": cwd, "env": env, "focus": False})["plugin_pane"]["pane"]["pane_id"]
+    with contextlib.suppress(OSError):                                  # half and half until here
+        column.call("layout.set_split_ratio", {"tab_id": tab["tab_id"], "ratio": round(ratio, 4),
+                                               "path": column.find(tab["root"], beside, "pane_id")})
+    return made
+
+
+def open_sidebar(beside, cwd, run, shell, direction="right", ratio=0.5):
+    """The sidebar's pane beside BESIDE (open_beside()): the user's SHELL (panes.py's own_shell()) reads its files
+    (PATH), runs the command RUN and stays after it. None, for RUN to be typed: no SHELL (a machine's pane, Windows), or
+    herdr refused."""
+    if shell:
+        line = f"unset {' '.join(GIVEN)}; {run}; exec {shlex.quote(shell)} -l"
+        with contextlib.suppress(OSError, KeyError):
+            return open_beside("sidebar", beside, cwd, direction, ratio, SHELL=shell, RUN=line)
+    return None
+
+
+def put_sidebar(call, beside, direction, ratio, cwd, run, shell, settle):
+    """The sidebar in a new pane in DIRECTION of BESIDE, which keeps RATIO of their split; its pane id. SETTLE(its pane)
+    puts the panes in place around it, before RUN where that is typed. RUN, SHELL as open_sidebar()'s."""
+    side = open_sidebar(beside, cwd, run, shell, direction, ratio)
+    typed = side is None
+    if typed:
+        side = split(call, beside, direction, ratio, cwd)
+        call("pane", "rename", side, "sidebar")
+    settle(side)
+    if typed:
+        call("pane", "run", side, run)
     return side
+
+
+def show_sidebar(call, terminal, cwd, run, height=0.5, shell=None):
+    """The sidebar back above TERMINAL (put below it, then swapped: the terminal keeps what runs in it), HEIGHT of the
+    column; its pane id. RUN, SHELL as open_sidebar()'s."""
+    return put_sidebar(call, terminal, "down", height, cwd, run, shell, lambda side: call(
+        "pane", "swap", "--source-pane", side, "--target-pane", terminal))
 
 
 def carry(call, terminal, tab, above, tall, between=lambda: None):
@@ -157,26 +198,12 @@ def lacks_left(agent):
     return front if agent in tab and LEFT not in tab.values() else None
 
 
-def run_left(beside, tab, cwd, ratio):
-    """The left bar's program in a pane right of BESIDE in TAB, which keeps RATIO of their split; its pane id. herdr
-    starts it itself, in a tab of its own on the way: typed into a pane's shell, its line would show first."""
-    made = column.call("layout.apply", {"workspace_id": tab.split(":")[0], "root": {
-        "type": "pane", "label": LEFT, "cwd": cwd, "command": leftbar.command()}})["layout"]["root"]["pane_id"]
-    try:
-        column.call("pane.move", {"pane_id": made, "destination": {
-            "type": "tab", "tab_id": tab, "target_pane_id": beside, "split": "right", "ratio": ratio}})
-    except OSError:                             # no room for it: never left in that tab
-        column.call("pane.close", {"pane_id": made})
-        raise
-    return made
-
-
 def show_left(call, agent, cwd, state_dir):
     """The left bar left of AGENT where it lacks_left(), noted as its tab's, by one builder at a time; a terminal under
     AGENT (the dock's rail) goes aside for it and back, so it has all of the tab's rows. Whether it came: herdr may have
     no room for it."""
     def put():                      # on herdr's socket: right of AGENT and swapped before a frame shows it so
-        left = run_left(agent, front["tab_id"], cwd, round(leftbar.share(state_dir, agent), 4))
+        left = open_beside(LEFT, agent, cwd, ratio=leftbar.share(state_dir, agent))
         column.call("pane.swap", {"source_pane_id": agent, "target_pane_id": left})
         if front["pane_id"] != agent:                                   # the swap gave AGENT the keys
             column.call("pane.focus", {"pane_id": front["pane_id"]})
@@ -207,23 +234,17 @@ def show_terminal(call, above, cwd, tall=0.5):
     return term
 
 
-def show_rail(call, beside, cwd, run, share, tall=0.5, left=lambda: None):
+def show_rail(call, beside, cwd, run, share, tall=0.5, left=lambda: None, shell=None):
     """The right column as the dock's rail, right of BESIDE (the agent), SHARE of the split BESIDE's, and a terminal
-    under BESIDE, TALL of its rows; the sidebar's pane id. RUN: the sidebar's command. LEFT puts the left bar beside
+    under BESIDE, TALL of its rows; the sidebar's pane id. RUN, SHELL as open_sidebar()'s. LEFT puts the left bar beside
     BESIDE: before the terminal goes under it, so the rail has all of the tab's rows."""
-    side = split(call, beside, "right", share, cwd)
-    left()
-    show_terminal(call, beside, cwd, tall)
-    call("pane", "rename", side, "sidebar")
-    call("pane", "run", side, run)
-    return side
+    def settle(_):
+        left()
+        show_terminal(call, beside, cwd, tall)
+    return put_sidebar(call, beside, "right", share, cwd, run, shell, settle)
 
 
-def show_column(call, beside, cwd, run, share):
+def show_column(call, beside, cwd, run, share, shell=None):
     """The right column back, right of BESIDE (the agent): the sidebar above a terminal, SHARE of the split BESIDE's;
-    the sidebar's pane id. RUN: the sidebar's command."""
-    side = split(call, beside, "right", share, cwd)
-    show_terminal(call, side, cwd)
-    call("pane", "rename", side, "sidebar")
-    call("pane", "run", side, run)
-    return side
+    the sidebar's pane id. RUN, SHELL as open_sidebar()'s."""
+    return put_sidebar(call, beside, "right", share, cwd, run, shell, lambda side: show_terminal(call, side, cwd))

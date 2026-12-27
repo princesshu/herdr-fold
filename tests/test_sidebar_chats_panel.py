@@ -349,9 +349,9 @@ class Panel(AppScreen, unittest.TestCase):
             "pane rename w1:p9 claude",
             # the right column off the agent (the fake names every new pane w1:p10)
             "pane split --pane w1:p9 --direction right --ratio 0.75 --cwd /repo/app --no-focus",
+            "pane rename w1:p10 sidebar",
             "pane split --pane w1:p10 --direction down --ratio 0.5 --cwd /repo/app --no-focus",
             "pane rename w1:p10 terminal",
-            "pane rename w1:p10 sidebar",
             f"pane run w1:p10 {panes.sidebar_command()}",
             "pane get w1:p10",
             "agent start claude-s2 --kind claude --pane w1:p9 --timeout 60000 -- --resume s2",

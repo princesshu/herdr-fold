@@ -28,13 +28,13 @@ from family import Family
 from fileops import system_clipboard
 from harness_edit import place
 from layers import MONTH, RULES, SERVER, Layers, tree_rows
+from panels import PLUGIN
 from screen import SPIN, SPINNER
 from usage_view import ACCOUNT, OPENS, figures
 
 POLL = 30.0                   # seconds between two reads while shown, as the Herdr app's panel reads
 AWAY = 300.0                  # the same behind another view: the row's dot alone needs it
 COSTS = 60.0                  # seconds between two reads of the API-key agents' months, while shown
-PLUGIN = "herdr-fold.sidebar"
 SIGNING = 5.0                 # seconds between two looks at the agents while one signs in in its tab
 SIGNING_FOR = 600.0           # seconds a sign-in is waited for at most
 WATCH = 2.0                   # seconds between two looks at the sign-ins' tabs: one gone is asked about again

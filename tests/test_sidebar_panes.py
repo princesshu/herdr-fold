@@ -82,8 +82,9 @@ class Panes(unittest.TestCase):
         self.assertEqual(panes.build(herdr, "w1:p1", "/repo/app", self.state), "new1")
         self.assertEqual(herdr.changes(), [
             "pane split --pane w1:p1 --direction right --ratio 0.75 --cwd /repo/app --no-focus",
+            "pane rename new1 sidebar",
             "pane split --pane new1 --direction down --ratio 0.5 --cwd /repo/app --no-focus",
-            "pane rename new2 terminal", "pane rename new1 sidebar", f"pane run new1 {panes.sidebar_command()}"])
+            "pane rename new2 terminal", f"pane run new1 {panes.sidebar_command()}"])
         self.write({"ratio": 0.8}, "column.json")                     # an older version's share: read no more
         herdr = Herdr()
         panes.build(herdr, "w1:p1", None, self.state, sidebar_run="launcher")
@@ -110,8 +111,9 @@ class Panes(unittest.TestCase):
         self.assertEqual(panes.bring(herdr, "w1:t1", {"sidebar"}, self.state), {"sidebar"})
         self.assertEqual(herdr.changes(), [
             "pane split --pane w1:p3 --direction down --ratio 0.5 --cwd /repo/1 --no-focus",
+            "pane rename new1 sidebar",
             "pane swap --source-pane new1 --target-pane w1:p3",              # the terminal keeps what runs in it
-            "pane rename new1 sidebar", f"pane run new1 {panes.sidebar_command()}"])
+            f"pane run new1 {panes.sidebar_command()}"])
 
     def test_a_tab_with_neither_gets_the_whole_column(self):
         herdr = Herdr()
@@ -229,6 +231,14 @@ class Panes(unittest.TestCase):
         self.assertTrue(panes.sidebar_command(windows=True).startswith("& '"))
         self.assertTrue(panes.sidebar_command(windows=True).endswith("sidebar.py'"))
 
+    def test_herdr_starts_it_through_a_shell_it_is_known_to_start_in_never_on_a_machine_or_windows(self):
+        for shell, own in (("/bin/zsh", True), ("/opt/homebrew/bin/bash", True), ("/usr/local/bin/fish", False)):
+            set_env(self, SHELL=shell)
+            self.assertEqual((panes.own_shell(), panes.own_shell("box")), (shell if own else None, None))
+        set_env(self, SHELL="/bin/zsh")
+        set_attrs(self, os, name="nt")
+        self.assertIsNone(panes.own_shell())
+
     def test_its_command_names_no_account(self):
         # typed into a pane's shell, the line stays in its history: a path from the home folder goes as ~ ($HOME)
         self.assertNotIn(os.path.expanduser("~") + os.sep, panes.sidebar_command(windows=False))
@@ -314,6 +324,18 @@ class OnTheRail(unittest.TestCase):
         ran = [n for n, args in enumerate(fake.commands) if args[:2] == ("pane", "run")]
         moved = [n for n, args in enumerate(fake.commands) if args[:2] == ("pane", "move")]
         self.assertTrue(ran and moved and max(moved) < ran[0])     # it starts with everything in place: never moves
+
+    def test_beside_the_left_bar_too_the_sidebar_comes_back_in_the_rails_column(self):
+        under = self.split("down", 0.9, self.pane("w1:p1", "claude"), self.pane("w1:p3", "terminal"))
+        fake = self.herdr(self.split("right", 0.17, self.pane("w1:p0", "spaces"), under))
+        for shell in ("", "/bin/zsh"):                          # its line typed, or opened with its program in it
+            set_env(self, SHELL=shell)
+            panes.bring(fake.cli, "w1:t1", {"sidebar"}, self.state)
+            self.assertEqual(labels(fake.tabs["w1:t1"][0]), ("right", 0.17, "spaces", (
+                "right", 0.9, ("down", 0.9, "claude", "terminal"), "sidebar")))
+            fake.tabs["w1:t1"][0] = self.split("right", 0.17, self.pane("w1:p0", "spaces"), self.split(
+                "down", 0.9, self.pane("w1:p1", "claude"), self.pane("w1:p3", "terminal")))
+        self.assertEqual(sum(args[:2] == ("pane", "run") for args in fake.commands), 1)
 
     def test_a_tab_with_neither_gets_the_rails_column_at_once(self):
         fake = self.herdr(self.pane("w1:p1", "claude"))
@@ -612,7 +634,7 @@ class Shown(unittest.TestCase):
         set_attrs(self, panes, bring=lambda call, tab, kinds, state_dir: self.brought.append((tab, kinds)))
         set_attrs(self, panes.leftbar, on=lambda: True)
         set_attrs(self, panes.panels, load=lambda state_dir: self.known,
-                  run_left=lambda beside, tab, cwd, ratio: self.calls.append(f"left bar beside {beside} in {tab}"),
+                  open_beside=lambda entry, beside, cwd: self.calls.append(f"{entry} beside {beside}"),
                   forget=lambda state_dir, kind: self.calls.append(f"forget {kind}"))
 
     def herdr(self, *args):
@@ -646,7 +668,7 @@ class Shown(unittest.TestCase):
         self.listed.append({"pane_id": "w1:p9", "tab_id": "w1:t1", "label": "spaces"})
         panes.left_bars(self.herdr, "/state")
         self.assertEqual([call for call in self.calls if not call.startswith(("pane list", "pane process-info"))],
-                         ["left bar beside w1:p9 in w1:t1", "pane close w1:p9"])
+                         ["spaces beside w1:p9", "pane close w1:p9"])
 
 
 class Refill(unittest.TestCase):
@@ -725,6 +747,19 @@ class Steady(unittest.TestCase):
     def test_at_herdrs_start_a_pane_is_acted_on_once_steady(self):
         self.assertEqual(len(self.watch(["", "claude", "zsh", "zsh", "zsh"], True)), 1)
         self.assertEqual(self.watch(["zsh", "Python"], True), [])              # the sidebar came back by itself
+
+    def test_the_pane_that_took_ones_place_is_not_acted_on_again_while_its_shell_starts(self):
+        listed, acted = ["w1:p1"], []
+
+        def act(pane, what):
+            acted.append(pane["pane_id"])
+            listed[:] = ["w1:p9"]
+            return "w1:p9"
+        look = lambda: [({"pane_id": one}, "sidebar") for one in [*listed, "w1:p5"]]  # noqa: E731
+        busy = iter(["zsh", "claude"] * 4 + ["zsh"] * 40)               # p5 keeps herdr's start going meanwhile
+        panes.when_steady(lambda *args: {"process_info": {"foreground_processes": [
+            {"name": next(busy) if args[3] == "w1:p5" else "zsh"}]}}, True, look, act)
+        self.assertEqual(acted[:1] + sorted(set(acted[1:])), ["w1:p1", "w1:p5"])
 
     def test_a_pane_herdr_may_still_resume_a_chat_in_is_waited_for(self):
         set_attrs(self, panes, STARTUP_LIMIT=0)

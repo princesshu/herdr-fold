@@ -92,8 +92,8 @@ class Bring(unittest.TestCase):
         herdr = Herdr()
         self.assertEqual(panels.show_sidebar(herdr, "w1:p3", "/repo", "sidebar.sh"), "new1")
         self.assertEqual(herdr.calls, ["pane split --pane w1:p3 --direction down --ratio 0.5 --cwd /repo --no-focus",
-                                       "pane swap --source-pane new1 --target-pane w1:p3",
-                                       "pane rename new1 sidebar", "pane run new1 sidebar.sh"])
+                                       "pane rename new1 sidebar", "pane swap --source-pane new1 --target-pane w1:p3",
+                                       "pane run new1 sidebar.sh"])
 
     def test_a_terminal_back_under_the_sidebar(self):
         herdr = Herdr()
@@ -107,7 +107,52 @@ class Bring(unittest.TestCase):
         self.assertEqual(herdr.calls[0], "pane split --pane w1:p4 --direction right --ratio 0.4737 --cwd /repo "
                                          "--no-focus")
         self.assertIn("pane rename new2 terminal", herdr.calls)
-        self.assertEqual(herdr.calls[-2:], ["pane rename new1 sidebar", "pane run new1 sidebar.sh"])
+        self.assertEqual(herdr.calls[-1], "pane run new1 sidebar.sh")               # once all is in place
+
+
+class Started(unittest.TestCase):
+    """The sidebar's pane opened by herdr with its program in it, through the user's own shell: no line typed."""
+
+    def put(self, refused=(), shell="/bin/zsh"):
+        """put_sidebar() left of nothing yet, REFUSED the methods herdr refuses: what was asked on its socket, and by
+        its command line with SETTLE's own mark; the pane."""
+        asked, herdr = [], Herdr()
+        answers = {"layout.export": {"layout": {"tab_id": "w1:t1", "root": {
+                       "type": "split", "direction": "right", "first": {"type": "pane", "pane_id": "w1:p0"},
+                       "second": {"type": "pane", "pane_id": "w1:p1"}}}},
+                   "plugin.pane.open": {"plugin_pane": {"pane": {"pane_id": "w1:p9"}}}}
+
+        def call(method, params):
+            asked.append((method, params))
+            if method in refused:
+                raise OSError("refused")
+            return answers.get(method, {})
+        set_attrs(self, panels.column, call=call)
+        made = panels.put_sidebar(herdr, "w1:p1", "right", 0.75, "/repo", "bash ~/sidebar.sh", shell,
+                                  lambda side: herdr("settled", side))
+        return asked, herdr.calls, made
+
+    def test_the_users_shell_reads_its_files_runs_it_and_stays_after_it(self):
+        asked, typed, made = self.put()
+        self.assertEqual((typed, made), (["settled w1:p9"], "w1:p9"))
+        self.assertEqual([method for method, _ in asked], ["layout.export", "plugin.pane.open",
+                                                           "layout.set_split_ratio"])
+        opened = asked[1][1]
+        self.assertEqual((opened["entrypoint"], opened["target_pane_id"], opened["direction"], opened["cwd"],
+                          opened["focus"], opened["env"]["SHELL"]),
+                         ("sidebar", "w1:p1", "right", "/repo", False, "/bin/zsh"))
+        first, *then = opened["env"]["RUN"].split("; ")
+        self.assertEqual(then, ["bash ~/sidebar.sh", "exec /bin/zsh -l"])
+        self.assertEqual(first.split()[0], "unset")                     # a plugin's own: not the sidebar's, nor the
+        self.assertLessEqual({"RUN", "HERDR_PLUGIN_ROOT", "HERDR_PLUGIN_STATE_DIR"}, set(first.split()))    # shell's
+        self.assertEqual(asked[2][1], {"tab_id": "w1:t1", "path": [True], "ratio": 0.75})
+
+    def test_with_no_shell_known_or_where_herdr_refuses_its_line_is_typed_once_all_is_in_place(self):
+        typed = ["pane split --pane w1:p1 --direction right --ratio 0.75 --cwd /repo --no-focus",
+                 "pane rename new1 sidebar", "settled new1", "pane run new1 bash ~/sidebar.sh"]
+        self.assertEqual(self.put(shell=None), ([], typed, "new1"))
+        self.assertEqual(self.put({"plugin.pane.open"})[1:], (typed, "new1"))
+        self.assertEqual(self.put({"layout.set_split_ratio"})[1:], (["settled w1:p9"], "w1:p9"))    # never a second
 
 
 class LeftRail(unittest.TestCase):
@@ -116,22 +161,21 @@ class LeftRail(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.state)
         self.listed = [{"pane_id": "w1:p1", "tab_id": "w1:t1", "focused": True},
                        {"pane_id": "w2:p4", "tab_id": "w2:t1"}]
-        self.asked, self.root = [], {"type": "pane", "pane_id": "w1:p1"}
+        self.asked, self.root, self.refused = [], {"type": "pane", "pane_id": "w1:p1"}, None
         answers = {"pane.list": lambda: {"panes": self.listed},
-                   "layout.apply": lambda: {"layout": {"tab_id": "w1:t9", "root": {"pane_id": "new1"}}},
-                   "pane.move": lambda: self.move(),
+                   "plugin.pane.open": lambda: {"plugin_pane": {"pane": {"pane_id": "new1"}}},
                    "layout.export": lambda: {"layout": {"tab_id": "w1:t1", "root": self.root}}}
-        self.move = dict
 
         def call(method, params):
             if method not in ("pane.list", "layout.export"):
                 self.asked.append((method, *params.values()))
+            if method == self.refused:
+                raise OSError("no room")
             return answers.get(method, dict)()
         set_attrs(self, panels.column, call=call)
-        set_attrs(self, panels.leftbar, on=lambda: True, command=lambda: ["rail"], share=lambda state_dir, pane: 0.125)
-        self.made = [("layout.apply", "w1", {"type": "pane", "label": "spaces", "cwd": "/repo", "command": ["rail"]}),
-                     ("pane.move", "new1", {"type": "tab", "tab_id": "w1:t1", "target_pane_id": "w1:p1",
-                                            "split": "right", "ratio": 0.125})]
+        set_attrs(self, panels.leftbar, on=lambda: True, share=lambda state_dir, pane: 0.125)
+        self.made = [("plugin.pane.open", panels.PLUGIN, "spaces", "split", "w1:p1", "right", "/repo", {}, False),
+                     ("layout.set_split_ratio", "w1:t1", 0.125, [])]
 
     def show(self, agent="w1:p1"):
         self.herdr = Herdr()
@@ -143,13 +187,10 @@ class LeftRail(unittest.TestCase):
         self.assertEqual(self.herdr.calls, [])                  # nothing typed into a shell: no line of code shows
         self.assertEqual(panels.load(self.state), {"w1:t1": {"spaces"}})
 
-    def test_with_no_room_for_it_no_tab_of_its_own_is_left(self):
-        def refused():
-            raise OSError("no room")
-        self.move = refused
+    def test_with_no_room_for_it_the_tab_stays_as_it_is(self):
+        self.refused = "plugin.pane.open"
         self.assertFalse(self.show())
-        self.assertEqual(self.asked, [*self.made, ("pane.close", "new1")])
-        self.assertEqual(panels.load(self.state), {})
+        self.assertEqual((self.asked, panels.load(self.state)), (self.made[:1], {}))
 
     def test_the_keys_stay_where_they_were(self):
         self.listed[0]["focused"] = False

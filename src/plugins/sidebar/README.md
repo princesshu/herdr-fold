@@ -311,6 +311,9 @@ beside the agent, on the folder of the tab's panes; a new tab after it gets them
 /path/to/sidebar`), or start it by hand in a herdr pane named `sidebar`
 (`python3 /path/to/sidebar/sidebar.py ~/my-project`).
 
+herdr starts the sidebar in its place through your own zsh or bash, so it finds the tools your shell does, and a shell
+stays there once it quits; with another shell, and on Windows, its command is typed into a new pane.
+
 Its actions: the four that switch its view, the dock folded or opened, Chats: find, and Restore panels. When the agent's
 pane of a tab closes and only the sidebar's own are left, an empty terminal takes its place; when one of those is closed
 by hand, a tip says once how it comes back.

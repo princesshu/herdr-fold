@@ -63,6 +63,24 @@ command = ["/usr/bin/python3", "panes.py", "--startup"]
 platforms = ["windows"]
 command = ["python", "panes.py", "--startup"]
 
+# The left bar (spaces_view.py), which panels.py opens beside a tab's agent, named by its title; $HERDR_PLUGIN_ROOT:
+# the pane is on the space's folder
+[[panes]]
+id = "spaces"
+platforms = ["macos", "linux"]
+title = "spaces"
+placement = "split"
+command = ["/bin/sh", "-c", "exec /usr/bin/python3 -B \"$HERDR_PLUGIN_ROOT/spaces_view.py\""]
+
+# The sidebar, opened the same way: the line RUN in the user's own SHELL, which reads its files first, for the agents',
+# git's and gh's place (PATH)
+[[panes]]
+id = "sidebar"
+platforms = ["macos", "linux"]
+title = "sidebar"
+placement = "split"
+command = ["/bin/sh", "-c", "exec \"$SHELL\" -lic \"$RUN\""]
+
 # herdr-fold's Settings, More's last line (settings.py): General (the sidebar's icons), Notifications (herdr's toast)
 # and About (the version, the update check and its switch, What's new); herdr's popup, its 13 rows and 64 cells inside
 # herdr's frame (2 rows, 3 cells), closed by its ×, Esc or a click outside it
