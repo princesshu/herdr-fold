@@ -6,6 +6,11 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.10.6] - 2026-12-28
+
+The whole environment `herdr-fold 0.10.6` and its plugins `herdr-fold.sidebar 0.10.6`, `herdr-fold.sessions-view 0.10.6`
+and `herdr-fold.spaces 0.10.6`, with herdr-fold's mod for herdr's desktop app.
+
 ### Fixed
 
 - The TUI: a file opened in your editor keeps the sidebar and the terminal beside it, on the view it was opened from, as
@@ -1109,7 +1114,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.10.5...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.10.6...HEAD
+[0.10.6]: https://github.com/princesshu/herdr-fold/releases/tag/v0.10.6
 [0.10.5]: https://github.com/princesshu/herdr-fold/releases/tag/v0.10.5
 [0.10.4]: https://github.com/princesshu/herdr-fold/releases/tag/v0.10.4
 [0.10.3]: https://github.com/princesshu/herdr-fold/releases/tag/v0.10.3
