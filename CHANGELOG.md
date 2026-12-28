@@ -6,6 +6,16 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The TUI: a file opened in your editor keeps the sidebar and the terminal beside it, on the view it was opened from, as
+  the preview's tab does; its tab had the left bar alone. A dock folded to its rail stays folded there.
+- The TUI: the editor's tab closes with the editor again; the left bar stayed behind in it, alone over the whole width.
+  With a pane of your own in it, the tab stays.
+- The TUI: an agent's pane whose shell ends by itself (`exit`) gives its place to an empty terminal at once, not only
+  after a change of tabs.
+- The TUI: a file whose editor herdr's restart ended opens again; its tab showed an empty shell.
+
 ## [0.10.5] - 2026-12-27
 
 The whole environment `herdr-fold 0.10.5` and its plugins `herdr-fold.sidebar 0.10.5`, `herdr-fold.sessions-view 0.10.5`

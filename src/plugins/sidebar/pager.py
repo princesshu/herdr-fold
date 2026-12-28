@@ -23,11 +23,12 @@ import connectors  # noqa: E402
 import filekinds  # noqa: E402
 import git  # noqa: E402
 import media  # noqa: E402
+import panes  # noqa: E402
 import preview  # noqa: E402
 import runs  # noqa: E402
 from preview import Herdr  # noqa: E402
 from screen import CHOSEN_CHIP, MAIN_BUTTON, Style, char_width, width  # noqa: E402
-from theme import Theme  # noqa: E402
+from theme import Theme, plugin_state  # noqa: E402
 from vt import WHEEL, Key, Mouse  # noqa: E402
 
 # any escape sequence: CSI, OSC (ended by BEL or ST, or by the line), DCS SOS PM APC (ended by ST), or ESC and one more
@@ -271,13 +272,15 @@ def controls(groups, cells):
 
 
 def edit(path):
-    """e: PATH in the user's editor, in a tab of its own (preview.open_editor(); on a thread, as herdr's calls take a
-    moment); once saved, the preview draws it again (main())."""
+    """e: PATH in the user's editor, in a tab of its own laid out as this one (preview.open_editor(); on a thread, as
+    herdr's calls take a moment); once saved, the preview draws it again (main())."""
     workspace, argv = os.environ.get("HERDR_WORKSPACE_ID"), preview.editor()
 
     def work():
+        herdr, root, state = Herdr(), os.getcwd(), plugin_state()
         try:
-            preview.open_editor(Herdr(), workspace, os.getcwd(), path, argv)
+            preview.open_editor(herdr, workspace, root, path, argv, state, preview.as_tab(
+                herdr, preview.this_tab(herdr), root, path, state, panes.bring))
         except RuntimeError:
             pass                                    # herdr said no: the preview stays as it is
     if workspace and argv:

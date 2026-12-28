@@ -8,15 +8,26 @@ description = """\
   princesshu"""
 platforms = ["macos", "linux", "windows"]
 
-# A pane closed: the agent's of the tab in front, an empty terminal in its place, so the left bar and the right column
-# stay as they are; one of the plugin's by hand: the first time on a Mac, herdr says how it comes back (Cmd+Shift+O)
+# A pane closed, or its shell ended by itself (exited): the agent's of the tab in front, an empty terminal in its place,
+# so the left bar and the right column stay as they are; one of the plugin's by hand: the first time on a Mac, herdr
+# says how it comes back (Cmd+Shift+O)
 [[events]]
 on = "pane.closed"
 command = ["/usr/bin/python3", "panes.py", "--closed"]
 platforms = ["macos", "linux"]
 
 [[events]]
+on = "pane.exited"
+command = ["/usr/bin/python3", "panes.py", "--closed"]
+platforms = ["macos", "linux"]
+
+[[events]]
 on = "pane.closed"
+command = ["python", "panes.py", "--closed"]
+platforms = ["windows"]
+
+[[events]]
+on = "pane.exited"
 command = ["python", "panes.py", "--closed"]
 platforms = ["windows"]
 

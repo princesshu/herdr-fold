@@ -133,12 +133,13 @@ def output(pane):
 
 def open_found(h, found, root, pane, state_dir=PLUGIN_STATE):
     """FOUND at its line: text in the user's editor (H: preview.Herdr), else in PANE's workspace's preview tab
-    (preview.show_file())."""
+    (preview.show_file()); a new tab laid out as PANE's."""
     info = h.call("pane", "get", pane)["pane"]
     place = root if found.path.startswith(root.rstrip(os.sep) + os.sep) else os.path.dirname(found.path)
     argv = preview.editable(found.path, place) and preview.editor(found.line)
     if argv:
-        return preview.open_editor(h, info["workspace_id"], place, found.path, argv)
+        return preview.open_editor(h, info["workspace_id"], place, found.path, argv, state_dir, preview.as_tab(
+            h, info["tab_id"], place, found.path, state_dir, panes.bring))
     return preview.show_file(h, info["workspace_id"], info["tab_id"], place, found.path, found.line, state_dir,
                              panes.bring)
 

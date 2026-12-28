@@ -183,9 +183,10 @@ class Hooks(unittest.TestCase):
                           (["python", "panes.py", "--new-tab"], ["windows"])])
 
     def test_a_closed_agents_place_is_filled(self):
-        self.assertEqual(hooks("sidebar", "events", "pane.closed"),
-                         [(["/usr/bin/python3", "panes.py", "--closed"], ["macos", "linux"]),
-                          (["python", "panes.py", "--closed"], ["windows"])])
+        for event in ("pane.closed", "pane.exited"):                    # by herdr, or its shell ended by itself
+            self.assertEqual(hooks("sidebar", "events", event),
+                             [(["/usr/bin/python3", "panes.py", "--closed"], ["macos", "linux"]),
+                              (["python", "panes.py", "--closed"], ["windows"])], event)
 
     def test_the_dock_follows_a_moved_agent(self):
         self.assertEqual(hooks("sidebar", "events", "pane.moved"),

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from support import SRC, FakeHerdrSocket, set_attrs, set_env, stubs
 
@@ -721,6 +722,41 @@ class Refill(unittest.TestCase):
         self.assertEqual(self.refill(pane("w1:p0", "spaces"), None), ("spaces", False))         # not in front
         panels.note(self.state, {}, tabs=set())                                 # a terminal passing through a tab
         self.assertEqual(self.refill(pane("w1:p3", "terminal"), "w1:p3"), ("terminal", False))
+
+
+class Leave(unittest.TestCase):
+    """A tab opened for one program (an editor, gh's prompts, a sign-in): it closes with it, the plugin's panes too, so
+    no empty terminal is put in its place."""
+
+    def leave(self, *found, pane="w1:p9"):
+        """Whether the tab closed, with herdr's panes FOUND ((id, tab, label)); what was asked of herdr after them."""
+        calls = []
+
+        def call(*args):
+            calls.append(" ".join(args))
+            return {"panes": [{"pane_id": one, "tab_id": tab, "workspace_id": tab.split(":")[0], "label": label}
+                              for one, tab, label in found]} if args[:2] == ("pane", "list") else {}
+        return panes.leave(call, pane), [one for one in calls if one != "pane list"]
+
+    MAIN = ("w1:p1", "w1:t1", "claude")
+    EDITOR = ("w1:p9", "w1:t3", "edit")
+    PLUGINS = (("w1:p5", "w1:t3", "spaces"), ("w1:p6", "w1:t3", "sidebar"), ("w1:p7", "w1:t3", "terminal"))
+
+    def test_the_tab_closes_with_its_program_whichever_of_the_plugins_panes_are_there(self):
+        for beside in ((), self.PLUGINS[:1], self.PLUGINS):
+            self.assertEqual(self.leave(self.MAIN, self.EDITOR, *beside), (True, ["tab close w1:t3"]), beside)
+
+    def test_a_pane_of_the_users_own_keeps_the_tab(self):
+        for label in ("build", None):
+            found = (self.MAIN, self.EDITOR, *self.PLUGINS, ("w1:p8", "w1:t3", label))
+            self.assertEqual(self.leave(*found), (False, []))
+
+    def test_the_spaces_last_tab_stays_as_herdr_ends_a_space_with_it(self):
+        self.assertEqual(self.leave(("w2:p1", "w2:t1", "claude"), self.EDITOR, *self.PLUGINS), (False, []))
+
+    def test_a_pane_herdr_no_longer_knows_and_a_herdr_that_refuses_close_nothing(self):
+        self.assertEqual(self.leave(self.MAIN, self.EDITOR, pane="w1:p0"), (False, []))
+        self.assertFalse(panes.leave(mock.Mock(side_effect=RuntimeError("no")), "w1:p9"))
 
 
 class Steady(unittest.TestCase):

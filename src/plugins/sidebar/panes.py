@@ -1,6 +1,6 @@
 """The plugin's panes in a tab: the right column (the sidebar above a terminal; on the dock's rail that is under the
-agent) and the left bar. Usage: python3 panes.py --restore (panes closed by hand) | --closed (the agent's place filled)
-| --new-tab (laid out) | --shown (gets the left bar) | --moved (an agent's column follows it) | --startup (herdr's)"""
+agent), the left bar. Usage: panes.py --restore (closed by hand) | --closed (the agent's place filled) | --new-tab (laid
+out) | --shown (gets the left bar) | --moved (its column follows) | --startup (herdr's) | --leave (closes the tab)"""
 import contextlib
 import glob
 import json
@@ -356,6 +356,24 @@ def refill(call, state_dir):
         return made
 
 
+def leave(call, pane):
+    """The tab of PANE, opened for the one program that ended there (preview.interactive()), closed with the plugin's
+    panes in it; whether it was: not with a pane of the user's own beside it, nor the space's last tab, which herdr
+    ends the space with (the shell's exit then closes PANE alone)."""
+    try:
+        found = call("pane", "list").get("panes") or []
+        mine = next((p for p in found if p.get("pane_id") == pane), {})
+        tab, space = mine.get("tab_id"), mine.get("workspace_id")
+        beside = {p.get("label") for p in found if p.get("tab_id") == tab and p is not mine}
+        others = [p for p in found if p.get("workspace_id") == space and p.get("tab_id") != tab]
+        if not others or beside - set(panels.ALL):
+            return False
+        call("tab", "close", tab)
+    except RuntimeError:
+        return False
+    return True
+
+
 def put_before(call, pane, direction, share, cwd):
     """A terminal left of PANE (DIRECTION "right") or above it ("down"), SHARE of their split its; its pane id."""
     made = panels.split(call, pane, direction, share, cwd)
@@ -624,7 +642,8 @@ def restore_all(call, state_dir, sidebar_run=None, scope="", starting=False, say
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] not in (["--restore"], ["--closed"], ["--new-tab"], ["--shown"], ["--moved"], ["--startup"]):
+    if sys.argv[1:] not in (["--restore"], ["--closed"], ["--new-tab"], ["--shown"], ["--moved"], ["--startup"],
+                            ["--leave"]):
         print(__doc__.strip(), file=sys.stderr)
         sys.exit(2)
     try:
@@ -641,6 +660,8 @@ if __name__ == "__main__":
             moved(Herdr().call, json.loads(os.environ.get("HERDR_PLUGIN_EVENT_JSON") or "{}"), state_folder())
         elif sys.argv[1] == "--startup":                    # herdr's [[startup]], the session restored
             restore_all(Herdr().call, state_folder(), starting=True)
+        elif sys.argv[1] == "--leave":                      # typed after the program, in its pane
+            leave(Herdr().call, os.environ.get("HERDR_PANE_ID"))
         else:
             restore(Herdr().call, state_folder())
     except (RuntimeError, OSError, ValueError) as err:

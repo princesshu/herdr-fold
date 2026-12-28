@@ -1,5 +1,6 @@
 """Tests for the sidebar's file view (src/plugins/sidebar/explorer.py) at 45 and 24 columns: the header, git's marks,
 ignored and long names, and what keys and the mouse do (preview, new, rename, Trash, copy path, open, scroll)."""
+import json
 import os
 import shutil
 import sys
@@ -406,10 +407,13 @@ class Opening(unittest.TestCase):
                 f.write(data)
         self.app = sidebar.App(self.folder, FakeTerminal(60, 40), mock.Mock(call=lambda *args: {}),
                                os.path.join(self.tmp, "state"))
-        self.edited, self.previewed = [], []
-        set_attrs(self, sidebar.preview, open_editor=lambda herdr, workspace, root, path, argv, name=None:
-                  self.edited.append((root, path, argv, name)) or ("w1:p9", "w1:t3"),
-                  gone_at_once=lambda herdr, pane: self.gone)
+        self.edited, self.previewed, self.laid = [], [], []
+
+        def open_editor(herdr, workspace, root, path, argv, state_dir, lay_out, name=None):
+            self.edited.append((root, path, argv, name))
+            self.laid.append(lay_out)
+            return "w1:p9", "w1:t3"
+        set_attrs(self, sidebar.preview, open_editor=open_editor, gone_at_once=lambda herdr, pane: self.gone)
         self.app.open_preview = lambda spec, root: self.previewed.append(spec["title"])
         self.gone = False
 
@@ -423,6 +427,21 @@ class Opening(unittest.TestCase):
         self.assertEqual(self.edited, [(self.folder, os.path.join(self.folder, "config/limits.json"), ["code", "-w"],
                                         None)])
         self.assertEqual(self.previewed, [])
+
+    def test_its_tab_gets_this_ones_panes_and_a_sidebar_where_this_one_is(self):
+        """The right column stays on screen when a file opens; one closed by hand here stays closed there."""
+        set_env(self, HERDR_PANE_ID="w1:p2")
+        listed = [{"pane_id": "w1:p1", "tab_id": "w1:t1", "label": "claude"},
+                  {"pane_id": "w1:p2", "tab_id": "w1:t1", "label": "sidebar"},
+                  {"pane_id": "w1:p8", "tab_id": "w1:t3", "label": "sidebar"}]
+        self.app.herdr = mock.Mock(call=lambda *args: {"pane": listed[1], "panes": listed})
+        self.open("config/limits.json")
+        with mock.patch.object(sidebar.panes, "bring") as bring, mock.patch.object(sidebar.column, "copy") as copy:
+            self.laid[0]("w1:t3")
+        self.assertEqual(bring.call_args.args[1:], ("w1:t3", {"sidebar"}, self.app.state_dir))
+        copy.assert_called_once_with("w1:p2", "w1:p8")
+        with open(sidebar.preview.seed_file(self.app.state_dir, "w1:t3")) as f:
+            self.assertEqual(json.load(f)["show"], "files")
 
     def test_an_editor_that_opened_its_own_window_says_so(self):
         os.environ["EDITOR"] = "code"

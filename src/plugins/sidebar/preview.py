@@ -8,6 +8,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 
@@ -15,6 +16,7 @@ import column
 import filekinds
 import media
 import panels
+import panes as tab_panes
 import statefile
 from git import NO_DIFF, WHOLE, no_filters
 from herdr_cli import Herdr, quote_powershell  # noqa: F401  Herdr: the views' too, as every program's caller
@@ -22,7 +24,8 @@ from locate import READ_ENV, READ_ONLY
 from screen import Style
 from theme import PALETTE_BG, PALETTE_FG, Theme, plugin_state
 
-PAGER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pager.py")
+HERE = os.path.dirname(os.path.abspath(__file__))
+PAGER, PANES = (os.path.join(HERE, name) for name in ("pager.py", "panes.py"))
 LABEL = "preview: "
 PANE = "preview"              # the preview tab's pane the pager runs in
 EDIT = "edit"                 # an editor tab's pane, the user's editor in it
@@ -51,6 +54,8 @@ GROUPS = {"default": "text", "comment": "muted", "identifier": "account", "const
 TINTS = {"cursor-line": "hover", "color-column": "hover"}
 READY = 1.5                   # seconds a new tab's sidebar may take to start before the tab is shown all the same
 QUICK = 2                     # seconds within which an editor that ends opened its own window
+STARTING = 1.5                # seconds a shell alone in an editor's pane may still be starting it
+OPENING = threading.Lock()    # a file asked for twice in a row: the first one's tab is up by the second's look
 
 
 def editor(line=None, env=os.environ, which=shutil.which, mac=sys.platform == "darwin"):
@@ -274,14 +279,17 @@ class Launch:
 
 
 def interactive(argv, file=None, windows=os.name == "nt"):
-    """What runs ARGV with the keyboard (FILE after its words), the program's and the file's paths in the environment:
-    when it ends well, so does the shell, and the tab closes; after an error it stays open."""
-    env = {"HERDR_FOLD_PROGRAM": argv[0], **({"HERDR_FOLD_FILE": file} if file else {})}
+    """What runs ARGV with the keyboard (FILE after its words), the paths in the environment: when it ends well, its tab
+    closes (panes.leave()), else the shell alone; after an error it stays open."""
+    env = {"HERDR_FOLD_PROGRAM": argv[0], **({"HERDR_FOLD_FILE": file} if file else {}),
+           "HERDR_FOLD_PYTHON": sys.executable, "HERDR_FOLD_PANES": PANES}
     if windows:
         words = [quote_powershell(arg) for arg in argv[1:]] + (["$env:HERDR_FOLD_FILE"] if file else [])
-        return Launch(" ".join(["& $env:HERDR_FOLD_PROGRAM", *words]) + "; if ($?) { exit }", env)
+        return Launch(" ".join(["& $env:HERDR_FOLD_PROGRAM", *words])
+                      + "; if ($?) { & $env:HERDR_FOLD_PYTHON -B $env:HERDR_FOLD_PANES --leave; exit }", env)
     words = ([shlex.join(argv[1:])] if argv[1:] else []) + (['"$HERDR_FOLD_FILE"'] if file else [])
-    return Launch(" ".join(['"$HERDR_FOLD_PROGRAM"', *words]) + " && exit", env)
+    return Launch(" ".join(['"$HERDR_FOLD_PROGRAM"', *words])
+                  + ' && "$HERDR_FOLD_PYTHON" -B "$HERDR_FOLD_PANES" --leave && exit', env)
 
 
 def command(path, windows=os.name == "nt"):
@@ -342,29 +350,34 @@ def open_preview(herdr, workspace, root, spec, state_dir, lay_out=None, here=Non
             lay_out(tab)
 
     try:
-        open_tab(herdr, workspace, root, name, command(path), PANE, laid,
-                 lambda: not made or seeded(state_dir, made[0]))
+        open_tab(herdr, workspace, root, name, command(path), PANE, laid, state_dir)
     finally:
         for tab in sorted(stale, key=lambda tab: tab == here) if made else ():   # only once a new one is there
             herdr.call("tab", "close", tab)
 
 
-def show_file(herdr, workspace, tab, root, path, line, state_dir, bring):
-    """PATH at LINE in WORKSPACE's preview tab (file_spec()'s), asked from a pane of its own in TAB (open_file's popup,
-    the Usage view): a new tab gets TAB's panes of the plugin's by BRING (panes.bring(), which imports this module),
-    its sidebar's Files view on PATH, its folders from ROOT open."""
-    kinds = panels.present(herdr.call("pane", "list").get("panes") or []).get(tab) or set(panels.here())
+def as_tab(herdr, tab, root, path, state_dir, bring):
+    """LAY_OUT for PATH's new tab asked from a pane of its own in TAB (open_file's popup, the Usage view, the pager): it
+    gets TAB's panes of the plugin's by BRING (panes.bring()), its sidebar's Files view on PATH, its folders from ROOT
+    open; a dock on its rail stays folded (a view named there opens it)."""
     opened, up = [], os.path.dirname(path)
     while up != root and up.startswith(root):
         opened.insert(0, up)
         up = os.path.dirname(up)
-    seed = {"show": "files", "selected": path, "expanded": opened}
+    seed = {**({} if column.railed(state_dir) else {"show": "files"}), "selected": path, "expanded": opened}
 
     def lay_out(made):
+        kinds = panels.present(herdr.call("pane", "list").get("panes") or []).get(tab) or set(panels.here())
         statefile.write(seed_file(state_dir, made), seed)
         bring(herdr.call, made, kinds, state_dir)
 
-    open_preview(herdr, workspace, root, file_spec(root, path, line), state_dir, lay_out, tab)
+    return lay_out
+
+
+def show_file(herdr, workspace, tab, root, path, line, state_dir, bring):
+    """PATH at LINE in WORKSPACE's preview tab (file_spec()'s), a new one laid out as_tab()."""
+    open_preview(herdr, workspace, root, file_spec(root, path, line), state_dir,
+                 as_tab(herdr, tab, root, path, state_dir, bring), tab)
 
 
 def close_preview(herdr, workspace):
@@ -384,20 +397,39 @@ def paging(herdr, pane):
     return any(name.replace("\\", "/").split("/")[-1].lower().startswith("python") for name in names)
 
 
-def open_editor(herdr, workspace, root, path, argv, name=None):
-    """PATH in the user's editor (ARGV, editor()'s) in a tab of its own, named NAME (else its path from ROOT, or from
-    home), or the tab already editing it shown: no second editor on one file (vim's swap file). Its (pane, tab)."""
+def open_editor(herdr, workspace, root, path, argv, state_dir, lay_out, name=None):
+    """PATH in the user's editor (ARGV, editor()'s) in a tab of its own, laid out by LAY_OUT(tab), named NAME (else its
+    path from ROOT, or from home), or the tab already editing it shown: no second editor on one file (vim's swap file);
+    one whose editor is gone() closes after, as with it. Its (pane, tab)."""
     home = os.path.expanduser("~")
     inside = path.startswith(root.rstrip(os.sep) + os.sep)
     name = label(name or (os.path.relpath(path, root) if inside else path.replace(home, "~", 1)))
-    panes = [p for p in herdr.call("pane", "list", "--workspace", workspace).get("panes") or [] if isinstance(p, dict)]
-    for tab in herdr.call("tab", "list", "--workspace", workspace).get("tabs") or []:
-        pane = next((p.get("pane_id") for p in panes if isinstance(tab, dict) and tab.get("label") == name
-                     and p.get("tab_id") == tab.get("tab_id") and p.get("label") == EDIT), None)
-        if pane:
-            herdr.call("tab", "focus", tab["tab_id"])
-            return pane, tab["tab_id"]
-    return open_tab(herdr, workspace, root, name, interactive(argv, path), EDIT)
+    stale = []
+    with OPENING:
+        panes = [p for p in herdr.call("pane", "list", "--workspace", workspace).get("panes") or []
+                 if isinstance(p, dict)]
+        for tab in herdr.call("tab", "list", "--workspace", workspace).get("tabs") or []:
+            pane = next((p for p in panes if isinstance(tab, dict) and tab.get("label") == name
+                         and p.get("tab_id") == tab.get("tab_id") and p.get("label") == EDIT), None)
+            if pane and not gone(herdr, pane, state_dir):
+                herdr.call("tab", "focus", tab["tab_id"])
+                return pane["pane_id"], tab["tab_id"]
+            stale += [pane["pane_id"]] if pane else []
+        made = open_tab(herdr, workspace, root, name, interactive(argv, path), EDIT, lay_out, state_dir)
+    for pane in stale:
+        tab_panes.leave(herdr.call, pane)
+    return made
+
+
+def gone(herdr, pane, state_dir):
+    """Whether PANE's editor is gone, its shell alone left there (herdr started again, or the editor failed), its tab
+    not one still laid out; not known on Windows, where herdr names only the shell for a program that is no agent."""
+    end = time.monotonic() + STARTING
+    while os.name != "nt" and tab_panes.state_of(herdr.call, pane) == "shell" and seeded(state_dir, pane["tab_id"]):
+        if time.monotonic() >= end:
+            return True
+        time.sleep(0.1)
+    return False
 
 
 def gone_at_once(herdr, pane, wait=QUICK):
@@ -420,10 +452,10 @@ def label(text):
     return "".join(ch for ch in text if ch.isprintable()).lstrip("- ")
 
 
-def open_tab(herdr, workspace, root, name, launch, pane_name="issue", lay_out=None, ready=lambda: True):
-    """A new tab in ROOT labeled NAME, LAUNCH running in it once LAY_OUT(tab) has laid it out, shown once READY() says
-    what started there draws; other tabs stay. Its pane is named first: the dock (panes.py --new-tab) leaves a new
-    tab alone once its pane has a name. Its (pane, tab)."""
+def open_tab(herdr, workspace, root, name, launch, pane_name="issue", lay_out=None, state_dir=None):
+    """A new tab in ROOT labeled NAME, LAUNCH running in it once LAY_OUT(tab) has laid it out, shown once the sidebar
+    that put there draws (seeded() in STATE_DIR); other tabs stay. Its pane is named first: the dock (panes.py
+    --new-tab) leaves a new tab alone once its pane has a name. Its (pane, tab)."""
     env = [arg for key, value in launch.env.items() for arg in ("--env", f"{key}={value}")]
     created = herdr.call("tab", "create", "--workspace", workspace, "--cwd", root, "--label", label(name), *env,
                          "--no-focus")
@@ -435,7 +467,7 @@ def open_tab(herdr, workspace, root, name, launch, pane_name="issue", lay_out=No
     finally:
         herdr.call("pane", "run", pane, launch.line)
         end = time.monotonic() + READY                 # no half-drawn tab, no column starting empty, on screen
-        while not ready() and time.monotonic() < end:
+        while lay_out and not seeded(state_dir, tab) and time.monotonic() < end:
             time.sleep(0.05)
         herdr.call("tab", "focus", tab)
         panels.show_left(herdr.call, pane, root, plugin_state())        # with it, not once herdr's word of it came

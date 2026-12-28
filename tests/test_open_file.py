@@ -12,6 +12,7 @@ import select
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import termios
 import time
@@ -166,46 +167,62 @@ class Picker(Root):
 
 
 class Open(Root):
-    def test_text_opens_at_its_line_in_the_users_editor(self):
+    def setUp(self):
+        super().setUp()
+        self.state = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.state)
+        self.brought = []
+        set_attrs(self, open_file.panes, bring=lambda call, tab, kinds, state_dir: self.brought.append(
+            (tab, set(kinds), state_dir)))
+
+    class Herdr:
+        def call(self, *args):
+            if args[:2] == ("pane", "get"):
+                return {"pane": {"pane_id": "w1:p1", "workspace_id": "w1", "tab_id": "w1:t1"}}
+            if args[:2] == ("pane", "list"):
+                return {"panes": [{"pane_id": "w1:p1", "tab_id": "w1:t1", "label": "claude"},
+                                  {"pane_id": "w1:p2", "tab_id": "w1:t1", "label": "sidebar"}]}
+            return {}
+
+    def seed(self):
+        with open(open_file.preview.seed_file(self.state, "w1:t5")) as f:
+            return json.load(f)
+
+    def test_text_opens_at_its_line_in_the_users_editor_laid_out_as_the_panes_and_files_on_it(self):
         edited = []
 
-        class Herdr:
-            def call(self, *args):
-                return {"pane": {"pane_id": "w1:p1", "workspace_id": "w1", "tab_id": "w1:t1"}}
-
+        def open_editor(herdr, workspace, root, path, argv, state_dir, lay_out):
+            edited.append((workspace, root, path, argv, state_dir))
+            lay_out("w1:t5")
         set_env(self, VISUAL=None, EDITOR="vim")
-        set_attrs(self, open_file.preview, open_editor=lambda herdr, workspace, root, path, argv: edited.append(
-            (workspace, root, path, argv)))
-        open_file.open_found(Herdr(), named_files.Found(self.path("src/web/page.tsx"), 12), self.root, "w1:p1")
-        self.assertEqual(edited, [("w1", self.root, self.path("src/web/page.tsx"), ["vim", "+12"])])
+        set_attrs(self, open_file.preview, open_editor=open_editor)
+        page = self.path("src/web/page.tsx")
+        open_file.open_found(self.Herdr(), named_files.Found(page, 12), self.root, "w1:p1", self.state)
+        self.assertEqual(edited, [("w1", self.root, page, ["vim", "+12"], self.state)])
+        self.assertEqual(self.brought, [("w1:t5", {"sidebar"}, self.state)])
+        self.assertEqual(self.seed(), {"show": "files", "selected": page,
+                                       "expanded": [self.path("src"), self.path("src/web")]})
+
+    def test_a_dock_folded_to_its_rail_stays_folded(self):
+        """A view named in the seed would open the dock, in every tab."""
+        self.assertTrue(open_file.preview.column.keep(self.state, {"rail": True}))
+        lay_out = open_file.preview.as_tab(self.Herdr(), "w1:t1", self.root, self.path("docs/shot.png"), self.state,
+                                           open_file.panes.bring)
+        lay_out("w1:t5")
+        self.assertEqual(self.seed(), {"selected": self.path("docs/shot.png"), "expanded": [self.path("docs")]})
 
     def test_a_picture_shows_in_the_preview_tab_laid_out_as_the_panes_and_files_on_it(self):
-        state = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, state)
-        opened, brought = [], []
-
-        class Herdr:
-            def call(self, *args):
-                if args[:2] == ("pane", "get"):
-                    return {"pane": {"pane_id": "w1:p1", "workspace_id": "w1", "tab_id": "w1:t1"}}
-                if args[:2] == ("pane", "list"):
-                    return {"panes": [{"pane_id": "w1:p1", "tab_id": "w1:t1", "label": "claude"},
-                                      {"pane_id": "w1:p2", "tab_id": "w1:t1", "label": "sidebar"}]}
-                return {}
+        opened = []
 
         def open_preview(herdr, workspace, root, spec, state_dir, lay_out=None, here=None):
             opened.append((workspace, root, spec["title"], spec["line"], state_dir, here))
             lay_out("w1:t5")
         set_attrs(self, open_file.preview, open_preview=open_preview)
-        set_attrs(self, open_file.panes, bring=lambda call, tab, kinds, state_dir: brought.append(
-            (tab, set(kinds), state_dir)))
-        open_file.open_found(Herdr(), named_files.Found(self.path("docs/shot.png"), None), self.root, "w1:p1", state)
-        self.assertEqual(opened, [("w1", self.root, os.path.join("docs", "shot.png"), None, state, "w1:t1")])
-        self.assertEqual(brought, [("w1:t5", {"sidebar"}, state)])
-        with open(open_file.preview.seed_file(state, "w1:t5")) as f:
-            seed = json.load(f)
-        self.assertEqual(seed, {"show": "files", "selected": self.path("docs/shot.png"),
-                                "expanded": [self.path("docs")]})
+        shot = self.path("docs/shot.png")
+        open_file.open_found(self.Herdr(), named_files.Found(shot, None), self.root, "w1:p1", self.state)
+        self.assertEqual(opened, [("w1", self.root, os.path.join("docs", "shot.png"), None, self.state, "w1:t1")])
+        self.assertEqual(self.brought, [("w1:t5", {"sidebar"}, self.state)])
+        self.assertEqual(self.seed(), {"show": "files", "selected": shot, "expanded": [self.path("docs")]})
 
 
 FAKE_HERDR = r'''#!/usr/bin/python3
@@ -303,9 +320,12 @@ class Popup(Root):
         created = next(call for call in calls if call[:2] == ["tab", "create"])
         self.assertEqual(created[2:], ["--workspace", "w1", "--cwd", self.root, "--label",
                                        os.path.join("src", "app.py"), "--env", "HERDR_FOLD_PROGRAM=vim", "--env",
-                                       f"HERDR_FOLD_FILE={self.path('src/app.py')}", "--no-focus"])
+                                       f"HERDR_FOLD_FILE={self.path('src/app.py')}", "--env",
+                                       f"HERDR_FOLD_PYTHON={sys.executable}", "--env",
+                                       f"HERDR_FOLD_PANES={open_file.preview.PANES}", "--no-focus"])
         self.assertIn(["pane", "rename", "w1:p9", "edit"], calls)
-        self.assertIn(["pane", "run", "w1:p9", '"$HERDR_FOLD_PROGRAM" +42 "$HERDR_FOLD_FILE" && exit'], calls)
+        typed = next(call for call in calls if call[:3] == ["pane", "run", "w1:p9"])[3]
+        self.assertTrue(typed.startswith('"$HERDR_FOLD_PROGRAM" +42 "$HERDR_FOLD_FILE" && '), typed)
 
 
 if __name__ == "__main__":

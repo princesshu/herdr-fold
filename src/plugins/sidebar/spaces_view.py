@@ -39,7 +39,7 @@ CHAT = "has_session"          # the token AI Sessions gives an agent's pane that
 # what changes what is shown, as herdr's socket names it; a pane.updated is an agent's state or its chat's name
 EVENTS = ("workspace.created", "workspace.closed", "workspace.renamed", "workspace.moved", "workspace.reordered",
           "workspace.updated", "workspace.metadata_updated", "workspace.focused", "tab.focused", "pane.focused",
-          "pane.updated", "pane.agent_detected", "pane.closed", "pane.moved")
+          "pane.updated", "pane.agent_detected", "pane.closed", "pane.exited", "pane.moved")
 GAP = (0.2, 2.0)              # seconds between two looks at most, while herdr tells of changes: in front, behind
 IDLE, AGAIN = 30.0, 2.0       # seconds to a look nothing asked for; to a new line to herdr once one broke
 GROUND = "bar"                # its background: herdr's own bar's

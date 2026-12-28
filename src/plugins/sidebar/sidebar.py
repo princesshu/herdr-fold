@@ -993,29 +993,30 @@ class App(Loop):
     # --- what every family asks for: the preview tab, a tab of its own, the browser, the icons
 
     def open_preview(self, spec, cwd):
-        """SPEC in the workspace's preview tab; a new one gets this sidebar's tab's panes of the plugin's, and its
-        sidebar this one's place (a message being written stays here)."""
+        """SPEC in the workspace's preview tab, a new one laid out as_here()."""
         workspace = os.environ.get("HERDR_WORKSPACE_ID")
         if not workspace:
             self.error = "A preview opens in a herdr tab: run the sidebar in herdr"
             return
+        lay_out = self.as_here()
+        self.job("preview", lambda: preview.open_preview(self.herdr, workspace, cwd, spec, self.state_dir, lay_out,
+                                                         preview.this_tab(self.herdr)))
+
+    def as_here(self):
+        """LAY_OUT(tab) for a file's new tab, on a job's thread: it gets this sidebar's tab's panes of the plugin's, and
+        its sidebar this one's place now (a message being written stays here)."""
         seed = {key: value for key, value in self.left().items() if key != "message"}
 
-        def work():
+        def lay_out(tab):
             here = preview.this_tab(self.herdr)
-
-            def lay_out(tab):
-                kinds = panels.present(self.herdr.call("pane", "list").get("panes") or []).get(here)
-                statefile.write(preview.seed_file(self.state_dir, tab), seed)
-                panes.bring(self.herdr.call, tab, kinds or set(panels.here()), self.state_dir)
-                made = next((p.get("pane_id") for p in self.herdr.call("pane", "list").get("panes") or []
-                             if p.get("tab_id") == tab and p.get("label") == column.SIDEBAR), None)
-                if made:                                    # this tab's widths, before anything there draws
-                    column.copy(os.environ.get("HERDR_PANE_ID"), made)
-
-            preview.open_preview(self.herdr, workspace, cwd, spec, self.state_dir, lay_out, here)
-
-        self.job("preview", work)
+            kinds = panels.present(self.herdr.call("pane", "list").get("panes") or []).get(here)
+            statefile.write(preview.seed_file(self.state_dir, tab), seed)
+            panes.bring(self.herdr.call, tab, kinds or set(panels.here()), self.state_dir)
+            made = next((p.get("pane_id") for p in self.herdr.call("pane", "list").get("panes") or []
+                         if p.get("tab_id") == tab and p.get("label") == column.SIDEBAR), None)
+            if made:                                        # this tab's widths, before anything there draws
+                column.copy(os.environ.get("HERDR_PANE_ID"), made)
+        return lay_out
 
     def open_file(self, path, line=None, root=None, name=None):
         """PATH where it is worked on: text in the user's editor, in a tab of its own named NAME (else for its path,
@@ -1028,9 +1029,10 @@ class App(Loop):
             if text:
                 self.note = "No editor found: set $EDITOR"
             return self.open_preview(preview.file_spec(root, path, line), root)
+        lay_out = self.as_here()
 
         def work():
-            pane, _ = preview.open_editor(self.herdr, workspace, root, path, argv, name)
+            pane, _ = preview.open_editor(self.herdr, workspace, root, path, argv, self.state_dir, lay_out, name)
             return preview.gone_at_once(self.herdr, pane)
 
         def then(outside):

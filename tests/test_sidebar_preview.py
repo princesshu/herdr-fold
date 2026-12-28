@@ -43,7 +43,7 @@ case "$1 $2" in
                    '{"tab_id": "w1:t5", "label": "config/limits.json"}]}}' ;;
   "pane list") echo '{"result": {"panes": [{"pane_id": "w1:p1", "tab_id": "w1:t1", "label": "sidebar"},'\
                     '{"pane_id": "w1:p4", "tab_id": "w1:t2", "label": "preview"},'\
-                    '{"pane_id": "w1:p5", "tab_id": "w1:t5", "label": "'"${EDITING:-shell}"'"}]}}' ;;
+                    '{"pane_id": "w1:p5", "tab_id": "w1:t5", "label": "'"${EDITING:-shell}"'"}'"$OWN"']}}' ;;
   "pane process-info") if [ "$PAGING" = 1 ]; then name=Python; else name=-zsh; fi
                        echo '{"result": {"process_info": {"foreground_processes": [{"name": "'$name'"}]}}}' ;;
   "tab create") [ "$CREATE" = fails ] && { echo "herdr said no" >&2; exit 2; }
@@ -210,19 +210,24 @@ class Commands(unittest.TestCase):
         for windows in (False, True):
             self.assertIn(" -B ", preview.command("/state/preview-w1.json", windows=windows).line)
 
+    LEAVE = '"$HERDR_FOLD_PYTHON" -B "$HERDR_FOLD_PANES" --leave && exit'
+    LEAVE_WINDOWS = "if ($?) { & $env:HERDR_FOLD_PYTHON -B $env:HERDR_FOLD_PANES --leave; exit }"
+
     def test_an_interactive_command_closes_its_tab_only_when_it_ends_well(self):
         unix = preview.interactive(["/srv/someone/bin/gh", "issue", "comment", "42"], windows=False)
-        self.assertEqual(unix.line, '"$HERDR_FOLD_PROGRAM" issue comment 42 && exit')
-        self.assertEqual(unix.env, {"HERDR_FOLD_PROGRAM": "/srv/someone/bin/gh"})
+        self.assertEqual(unix.line, f'"$HERDR_FOLD_PROGRAM" issue comment 42 && {self.LEAVE}')
+        self.assertEqual(unix.env, {"HERDR_FOLD_PROGRAM": "/srv/someone/bin/gh", "HERDR_FOLD_PYTHON": sys.executable,
+                                    "HERDR_FOLD_PANES": preview.PANES})
+        self.assertTrue(os.path.isfile(preview.PANES))
         windows = preview.interactive(["D:\\tools\\gh.exe", "issue", "create"], windows=True)
-        self.assertEqual(windows.line, "& $env:HERDR_FOLD_PROGRAM 'issue' 'create'; if ($?) { exit }")
+        self.assertEqual(windows.line, f"& $env:HERDR_FOLD_PROGRAM 'issue' 'create'; {self.LEAVE_WINDOWS}")
 
     def test_the_editors_line_names_its_file_by_the_environment(self):
         unix = preview.interactive(["/opt/bin/code", "-w"], "/srv/someone/notes.md", windows=False)
-        self.assertEqual(unix.line, '"$HERDR_FOLD_PROGRAM" -w "$HERDR_FOLD_FILE" && exit')
+        self.assertEqual(unix.line, f'"$HERDR_FOLD_PROGRAM" -w "$HERDR_FOLD_FILE" && {self.LEAVE}')
         self.assertEqual(unix.env["HERDR_FOLD_FILE"], "/srv/someone/notes.md")
         windows = preview.interactive(["notepad.exe"], "D:\\notes.md", windows=True)
-        self.assertEqual(windows.line, "& $env:HERDR_FOLD_PROGRAM $env:HERDR_FOLD_FILE; if ($?) { exit }")
+        self.assertEqual(windows.line, f"& $env:HERDR_FOLD_PROGRAM $env:HERDR_FOLD_FILE; {self.LEAVE_WINDOWS}")
 
     def test_the_users_editor_visual_then_editor_then_micro_nano_vim(self):
         found = tools("nano", "vim")
@@ -597,22 +602,50 @@ class Tabs(unittest.TestCase):
         self.assertEqual(calls[1:3], ["pane rename w1:p9 issue", "pane run w1:p9 gh issue create"])
         self.assertEqual(calls[-1], "tab focus w1:t3")
 
+    def edit(self, path, argv, root="/repo", lay_out=None):
+        return preview.open_editor(self.herdr, "w1", root, path, argv, self.tmp, lay_out or self.seeded(0))
+
+    def test_an_editors_tab_is_laid_out_before_it_starts_and_shown_once_its_sidebar_has(self):
+        """As a preview's: the sidebar the file was opened from does not go away with the tab it was in."""
+        self.edit("/repo/config/limits.json", ["/opt/bin/micro"], lay_out=self.seeded(0.3))
+        calls = logged(self.log)
+        run = next(n for n, call in enumerate(calls) if call.startswith("pane run w1:p9"))
+        self.assertLess(run, calls.index("sidebar took its seed"), calls)
+        self.assertLess(calls.index("sidebar took its seed"), calls.index("tab focus w1:t3"), calls)
+
     def test_a_text_file_opens_in_the_users_editor_in_a_tab_named_for_it(self):
-        pane, tab = preview.open_editor(self.herdr, "w1", "/repo", "/repo/config/limits.json", ["/opt/bin/micro"])
+        pane, tab = self.edit("/repo/config/limits.json", ["/opt/bin/micro"])
         calls = logged(self.log)
         create = next(call for call in calls if call.startswith("tab create"))
         self.assertIn("--cwd /repo --label config/limits.json --env HERDR_FOLD_PROGRAM=/opt/bin/micro "
                       "--env HERDR_FOLD_FILE=/repo/config/limits.json", create)
         self.assertIn("pane rename w1:p9 edit", calls)
-        self.assertIn('pane run w1:p9 "$HERDR_FOLD_PROGRAM" "$HERDR_FOLD_FILE" && exit', calls)
+        self.assertIn(f'pane run w1:p9 "$HERDR_FOLD_PROGRAM" "$HERDR_FOLD_FILE" && {Commands.LEAVE}', calls)
         self.assertEqual((pane, tab), ("w1:p9", "w1:t3"))
+
+    def test_a_tab_its_editor_is_gone_from_gives_way_to_a_new_one(self):
+        """herdr started again brings a tab back, a shell alone in it: the file opens anew, that tab closes after."""
+        os.environ["EDITING"] = "edit"
+        self.addCleanup(os.environ.pop, "EDITING")
+        with mock.patch.object(preview, "STARTING", 0):
+            on_its_way = preview.seed_file(self.tmp, "w1:t5")
+            with open(on_its_way, "w", encoding="utf-8") as f:
+                f.write("{}")                                               # not yet taken by its sidebar
+            self.assertEqual(self.edit("/repo/config/limits.json", ["vim"]), ("w1:p5", "w1:t5"))
+            os.remove(on_its_way)
+            self.assertEqual(self.edit("/repo/config/limits.json", ["vim"]), ("w1:p9", "w1:t3"))
+            self.assertEqual(logged(self.log)[-1], "tab close w1:t5")
+            os.environ["OWN"] = ',{"pane_id": "w1:p6", "tab_id": "w1:t5"}'  # a pane of the user's own there: it stays
+            self.addCleanup(os.environ.pop, "OWN")
+            self.assertEqual(self.edit("/repo/config/limits.json", ["vim"]), ("w1:p9", "w1:t3"))
+        self.assertEqual(logged(self.log).count("tab close w1:t5"), 1)
 
     def test_the_same_file_again_shows_its_editors_tab(self):
         # a second vim on one file would warn of its swap file
-        os.environ["EDITING"] = "edit"
+        os.environ.update(EDITING="edit", PAGING="1")                       # a program runs in its pane
         self.addCleanup(os.environ.pop, "EDITING")
-        self.assertEqual(preview.open_editor(self.herdr, "w1", "/repo", "/repo/config/limits.json", ["vim"]),
-                         ("w1:p5", "w1:t5"))
+        self.assertEqual(self.edit("/repo/config/limits.json", ["vim"], lay_out=self.laid.append), ("w1:p5", "w1:t5"))
+        self.assertEqual(self.laid, [])
         self.assertFalse([call for call in logged(self.log) if call.startswith("tab create")])
         self.assertEqual(logged(self.log)[-1], "tab focus w1:t5")
 
@@ -622,7 +655,7 @@ class Tabs(unittest.TestCase):
 
     def test_a_file_outside_the_folder_is_named_from_home(self):
         set_env(self, HOME="/Users/dev")
-        preview.open_editor(self.herdr, "w1", "/Users/dev/lumen-api", "/Users/dev/.claude/settings.json", ["nano"])
+        self.edit("/Users/dev/.claude/settings.json", ["nano"], "/Users/dev/lumen-api")
         self.assertIn("--label ~/.claude/settings.json --env", next(call for call in logged(self.log)
                                                                      if call.startswith("tab create")))
 
@@ -1421,13 +1454,14 @@ class Pictures(unittest.TestCase):
     def test_e_finds_the_users_editor_and_opens_a_tab_beside_the_preview(self):
         set_env(self, HERDR_WORKSPACE_ID="w1")
         opened = []
-        with mock.patch.object(pager.preview, "editor", return_value=["micro"]), \
+        with mock.patch.object(pager, "Herdr"), mock.patch.object(pager.preview, "editor", return_value=["micro"]), \
                 mock.patch.object(pager.preview, "open_editor", side_effect=lambda *args: opened.append(args[1:])):
             pager.edit("/repo/logo.svg")
             for thread in [one for one in threading.enumerate() if one is not threading.current_thread()
                            and one.daemon]:
                 thread.join(2)
-        self.assertEqual(opened, [("w1", os.getcwd(), "/repo/logo.svg", ["micro"])])
+        self.assertEqual([args[:4] for args in opened], [("w1", os.getcwd(), "/repo/logo.svg", ["micro"])])
+        self.assertTrue(callable(opened[0][5]))                              # laid out as the preview's tab
 
     def scrolled(self, sizes):
         """A PDF of pages SIZES, each made a 400 x 517 PNG, in an 80 x 24 pane: at Fit a letter page is its own size

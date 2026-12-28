@@ -379,19 +379,20 @@ only files that are on the Mac.
 
 Enter or a click on a text file in Files, a search hit, the Agent panel's Open, a saved file's name and Cmd + Shift + L
 open the file in your own editor, in a terminal tab named for its path: `$VISUAL`, else `$EDITOR` (`code -w` too), else
-the first of micro, nano and vim found, at the line asked where the editor takes `+N`. Opened again, its tab shows
-(never a second editor on one file). There the Cmd keys are the editor's own, as in VS Code: Cmd + S saves, Cmd + F
-finds (never the chat search), Cmd + Z and Cmd + Shift + Z undo and redo, Cmd + A, C, X and V select all, copy, cut and
-paste, and Cmd + W quits the editor, never the tab under it ([each editor's keys](keybindings.md#the-editor-tab)); in
-vim only the paste works. A line longer than the tab is broken in micro, at a space (your own `softwrap` and `wordwrap`
-in its `settings.json` win), and it wears the theme's colors on the terminal's own background (your own `colorscheme`
-wins). micro's bottom line names the file, a + while it is unsaved, the line and column, and those
-keys; nano's help lines, of other keys, are hidden. When the editor quits, the tab closes and Files, Changes and the
-preview show the file as saved. A desktop editor without `-w` opens its own window: the sidebar says so. A page or an
-SVG stays in the preview, drawn, and `e` (Edit in its status row) opens the same editor tab; once saved, the picture is
-drawn again. A binary file or one over 1 MiB stays in the read-only preview. With an agent's settings file chosen in
-Files (`.claude/settings*.json`, `.codex/config.toml`), Files' last row says the Agent panel's forms are its checked
-way, with Show in Agent.
+the first of micro, nano and vim found, at the line asked where the editor takes `+N`. That tab has the panels of the
+tab it was opened from (the left bar, the sidebar, the terminal), the sidebar on the same view. Opened again, its tab
+shows (never a second editor on one file). There the Cmd keys are the editor's own, as in VS Code: Cmd + S saves, Cmd +
+F finds (never the chat search), Cmd + Z and Cmd + Shift + Z undo and redo, Cmd + A, C, X and V select all, copy, cut
+and paste, and Cmd + W quits the editor, never the tab under it ([each editor's keys](keybindings.md#the-editor-tab));
+in vim only the paste works. A line longer than the tab is broken in micro, at a space (your own `softwrap` and
+`wordwrap` in its `settings.json` win), and it wears the theme's colors on the terminal's own background (your own
+`colorscheme` wins). micro's bottom line names the file, a + while it is unsaved, the line and column, and those keys;
+nano's help lines, of other keys, are hidden. When the editor quits, the tab closes (it stays with a pane of your own in
+it) and Files, Changes and the preview show the file as saved. A desktop editor without `-w` opens its own window: the
+sidebar says so. A page or an SVG stays in the preview, drawn, and `e` (Edit in its status row) opens the same editor
+tab; once saved, the picture is drawn again. A binary file or one over 1 MiB stays in the read-only preview. With an
+agent's settings file chosen in Files (`.claude/settings*.json`, `.codex/config.toml`), Files' last row says the Agent
+panel's forms are its checked way, with Show in Agent.
 
 ## Pictures, audio and video an agent made
 
