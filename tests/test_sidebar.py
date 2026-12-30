@@ -886,6 +886,11 @@ class IssuesTab(Harness):
         self.until(lambda s: "#42 Login fails on Safari" in s and lists() == 1)
         other = sidebar.App(self.root, FakeTerminal(), preview.Herdr(), self.state)
         other.github = "acme/app"
+        [path] = [os.path.join(self.state, name) for name in os.listdir(self.state) if name.startswith("issues-")]
+        with open(path, encoding="utf-8") as f:
+            answer = json.load(f)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({**answer, "at": answer["at"] - 40}, f)
         other.work["issues"].fresh_issues(changes_panel.STALE)
         for thread in threading.enumerate():
             if thread.name.startswith("sidebar-") and thread is not threading.current_thread():
@@ -893,6 +898,8 @@ class IssuesTab(Harness):
         other.collect()
         self.assertEqual(lists(), 1)
         self.assertEqual([issue.number for issue in other.views["issues"].listing.issues], [42])
+        [asked] = other.work["issues"].issues_asked.values()       # as old as it is: due again a minute after GitHub's
+        self.assertGreaterEqual(other.clock() - asked, 40)
         self.term.type(Key("char", "R"))
         self.until(lambda s: lists() == 2)
 

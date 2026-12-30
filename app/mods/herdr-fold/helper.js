@@ -16772,6 +16772,7 @@ export const GITHUB = [
   "def issues(repo, query):",
   "",
   "",
+  "",
   " def ask(*search):",
   "  return gh(\"issue\", \"list\", \"-R\", repo, \"--state\", query.state, \"--limit\", str(LIMIT), " +
     "\"--search\",",
@@ -16790,7 +16791,8 @@ export const GITHUB = [
   "  return Listing(error=\"gh gave an answer that could not be read\")",
   " given, settable, me, totals = fields(repo, sorted({issue.number for issue in found + (narrowed or ())}))",
   " def ranked_in(rows):",
-  "  return tuple(replace(issue, priority=given.get(issue.number, \"\")) for issue in rows)",
+  "  return tuple(replace(issue, priority=given.get(issue.number, \"\")) for issue in rows",
+  " if issue.state.lower() == query.state)",
   " return Listing(ranked_in(found), None, None if narrowed is None else ranked_in(narrowed), settable, me, " +
     "totals)",
   "",

@@ -718,7 +718,9 @@ class Shared(unittest.TestCase):
 
     def test_an_answer_kept_comes_back_while_fresh(self):
         issue_work.keep(self.state, "acme/app", Query(), self.listing)
-        self.assertEqual(issue_work.kept(self.state, "acme/app", Query(), 60), self.listing)
+        listing, age = issue_work.kept(self.state, "acme/app", Query(), 60)
+        self.assertEqual(listing, self.listing)
+        self.assertLess(age, 5)
 
     def test_nothing_kept_where_the_state_folder_is_gone(self):
         # removed with herdr-fold while a sidebar still asked: not brought back

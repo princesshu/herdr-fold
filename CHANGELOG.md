@@ -6,6 +6,13 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Both clients: an issue closed or reopened a moment ago leaves the list it was in at its next look, where GitHub's
+  search still finds it as it was.
+- The TUI: Issues in several tabs asks GitHub again a minute after its last answer in each; a tab that took another
+  tab's answer could show a closed issue for up to two minutes.
+
 ## [0.11.0] - 2026-12-30
 
 The whole environment `herdr-fold 0.11.0` and its plugins `herdr-fold.sidebar 0.11.0`, `herdr-fold.sessions-view 0.11.0`

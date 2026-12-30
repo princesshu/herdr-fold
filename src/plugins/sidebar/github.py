@@ -306,7 +306,8 @@ def issue_rows(stdout):
 
 def issues(repo, query):
     """REPO's issues as QUERY asks for them, the latest change first; its search asked as well once they fill LIMIT
-    (fewer: the list holds every one already); each one's Priority field, and what the user may set (fields())."""
+    (fewer: the list holds every one already); each one's Priority field, and what the user may set (fields()). One
+    closed or reopened just now is left out: GitHub's search still finds it as it was, its state told as it is."""
     def ask(*search):
         return gh("issue", "list", "-R", repo, "--state", query.state, "--limit", str(LIMIT), "--search",
                   " ".join((*search, "sort:updated-desc")), "--json", FIELDS)
@@ -324,7 +325,8 @@ def issues(repo, query):
         return Listing(error="gh gave an answer that could not be read")
     given, settable, me, totals = fields(repo, sorted({issue.number for issue in found + (narrowed or ())}))
     def ranked_in(rows):
-        return tuple(replace(issue, priority=given.get(issue.number, "")) for issue in rows)
+        return tuple(replace(issue, priority=given.get(issue.number, "")) for issue in rows
+                     if issue.state.lower() == query.state)
     return Listing(ranked_in(found), None, None if narrowed is None else ranked_in(narrowed), settable, me, totals)
 
 

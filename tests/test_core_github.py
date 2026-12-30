@@ -150,6 +150,8 @@ class CLI(unittest.TestCase):
     def test_closed_ones_take_their_fields_too(self):
         # what may be set is the same on a closed one (a type set after the fact)
         self.fields(FIELDS)
+        with open(self.answer, "w") as f:
+            json.dump([{**issue, "state": "CLOSED"} for issue in ISSUES], f)
         listing = github.issues("acme/app", Query("closed"))
         self.assertEqual(listing.issues[0].priority, "High")
         self.assertEqual(listing.settable["field"], "PF_1")
@@ -166,6 +168,14 @@ class CLI(unittest.TestCase):
             self.assertIsNone(listing.error, answer)
             self.assertEqual([issue.priority for issue in listing.issues], ["", ""], answer)
             self.assertIsNone(listing.settable, answer)
+
+    def test_an_issue_closed_or_reopened_just_now_is_not_among_the_others(self):
+        # GitHub's search finds it as it was for a while yet, its state in the answer told as it is
+        with open(self.answer, "w") as f:
+            json.dump([{**ISSUES[0], "state": "CLOSED"}, ISSUES[1]], f)
+        for state, left in (("open", [38]), ("closed", [42])):
+            listing = github.issues("acme/app", Query(state))
+            self.assertEqual(([issue.number for issue in listing.issues], listing.error), (left, None), state)
 
     def test_the_login_is_asked_alone_where_the_fields_query_fails_so_assigned_to_me_still_holds(self):
         self.fields({"errors": [{"message": "Field 'issueFields' doesn't exist"}]})        # an Enterprise Server's

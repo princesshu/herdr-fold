@@ -36,12 +36,13 @@ def keep(state_dir, repo, query, listing):
 
 
 def kept(state_dir, repo, query, fresh):
-    """The answer to QUERY about REPO a sidebar kept less than FRESH seconds ago; None without one, or with one not as
-    keep() writes it (another version's, or edited by hand): GitHub is asked instead."""
+    """The answer to QUERY about REPO a sidebar kept less than FRESH seconds ago, and its age; None without one, or with
+    one not as keep() writes it (another version's, or edited by hand): GitHub is asked instead."""
     try:
         with open(shared_path(state_dir, repo, query), encoding="utf-8") as f:
             data = json.load(f)
-        if not 0 <= time.time() - float(data["at"]) < fresh:
+        age = time.time() - float(data["at"])
+        if not 0 <= age < fresh:
             return None
         found, error = tuple(kept_issue(row) for row in data["issues"]), data["error"]
         narrowed = None if data["narrowed"] is None else tuple(kept_issue(row) for row in data["narrowed"])
@@ -50,7 +51,9 @@ def kept(state_dir, repo, query, fresh):
             return None
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None
-    return Listing(found, error, narrowed, settable, me, totals) if error is None or isinstance(error, str) else None
+    if error is not None and not isinstance(error, str):
+        return None
+    return Listing(found, error, narrowed, settable, me, totals), age
 
 
 TEXTS = ("title", "updated", "state", "url", "priority", "issue_type", "node", "author")      # an Issue's, as kept

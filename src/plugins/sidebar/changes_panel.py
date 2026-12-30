@@ -287,17 +287,18 @@ class Changes(Family):
             return
 
         def work():
-            listing = issue_work.kept(state_dir, name, query, STALE) if shared else None
+            listing, age = shared and issue_work.kept(state_dir, name, query, STALE) or (None, 0.0)
             if listing is None:
                 listing = github.issues(name, query)
                 issue_work.keep(state_dir, name, query, listing)
             self.keep_count(name, listing.totals)
-            return listing
+            return listing, age
 
-        def then(listing):
+        def then(answer):
+            listing, age = answer                         # another sidebar's is as old as it is: due again by that
             if name != self.host.github:                  # another repository's meanwhile (took_status())
                 return
-            self.issues_asked[query] = self.host.clock()
+            self.issues_asked[query] = self.host.clock() - age
             self.host.act(self.views["issues"].show(listing, query), "issues")      # its search, once it is full
 
         self.host.job("issues", work, then)
