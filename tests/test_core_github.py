@@ -118,6 +118,18 @@ class CLI(unittest.TestCase):
         self.assertEqual((github.issues("acme/app", Query()).totals, github.issues("acme/app", Query()).me),
                          (None, ""))
 
+    def test_the_counts_alone_in_one_small_request(self):
+        # the number by Issues' icon: no list asked for it
+        self.fields({"data": {"repository": {"open": {"totalCount": 12}, "closed": {"totalCount": 30}}}})
+        self.assertEqual(github.issue_totals("acme/app"), {"open": 12, "closed": 30})
+        [asked] = logged(self.log)
+        for part in ("api graphql", "owner=acme", "name=app", "open: issues(states: OPEN) { totalCount }"):
+            self.assertIn(part, asked)
+        self.fields({"data": {"repository": None}})                             # gone, or not the user's to see
+        self.assertIsNone(github.issue_totals("acme/app"))
+        set_env(self, GH_FIELDS=None)                                           # gh failed
+        self.assertIsNone(github.issue_totals("acme/app"))
+
     def test_each_issues_type_its_id_and_author(self):
         rows = [{**ISSUES[0], "id": "I_42", "issueType": {"name": "Bug"}, "author": {"login": "ada"}},
                 {**ISSUES[1], "issueType": None}]

@@ -1,6 +1,6 @@
 """The dock's layout in a pane's cells (core/dock.py's GROUPS): the row of buttons at its top, each icon over its short
 name, the view shown under it, or, folded, the rail of the panels' icons; and what each folder keeps of it in dock.json:
-the view shown."""
+the view shown, its issues' number."""
 import os
 
 import statefile
@@ -141,23 +141,33 @@ def rail(canvas, top, rows, groups, marks=None, icons=True, pointed=None, termin
 
 
 def state(state_dir, folder):
-    """What FOLDER keeps: {"shown": the view shown, or None}."""
+    """What FOLDER keeps: {"shown": the view shown, or None}, and once its issues were shown, "issues": {"repo":
+    OWNER/NAME, "totals": the open and closed ones, "at": when GitHub told them}."""
     return parsed(statefile.read(os.path.join(state_dir, FILE)).get(folder))
 
 
 def parsed(kept):
     """state() of a folder's entry KEPT in FILE; what cannot be read is None."""
-    shown = kept.get("shown") if isinstance(kept, dict) else None
-    return {"shown": shown if isinstance(shown, str) else None}
+    kept = kept if isinstance(kept, dict) else {}
+    shown, issues = kept.get("shown"), kept.get("issues")
+    return {"shown": shown if isinstance(shown, str) else None, **({"issues": issues} if told(issues) else {})}
 
 
-def keep(state_dir, folder, shown):
-    """FOLDER's view SHOWN kept, on what FILE holds then (statefile.update: another sidebar on this folder, a preview
-    tab's, writes it too); every entry rewritten as parsed() reads it, so a folder gone goes on the way. OSError when
-    it cannot be written."""
+def told(issues):
+    """Whether ISSUES is as state() has it."""
+    totals = issues.get("totals") if isinstance(issues, dict) else None
+    return (isinstance(totals, dict) and all(type(totals.get(state_)) is int for state_ in ("open", "closed"))
+            and isinstance(issues.get("repo"), str) and type(issues.get("at")) in (int, float))
+
+
+def keep(state_dir, folder, shown=None, issues=None):
+    """FOLDER's view SHOWN or its ISSUES' number kept, on what FILE holds then (statefile.update: another sidebar on
+    this folder, a preview tab's, writes it too); every entry rewritten as parsed() reads it, so a folder gone goes on
+    the way. OSError when it cannot be written."""
     def changed(data):
         kept = {name: parsed(entry) for name, entry in data.items() if os.path.isdir(name)}
-        kept[folder] = {"shown": shown}
-        return {name: entry for name, entry in kept.items() if entry["shown"]}
+        kept[folder] = {**kept.get(folder, {"shown": None}), **({"shown": shown} if shown else {}),
+                        **({"issues": issues} if issues else {})}
+        return {name: entry for name, entry in kept.items() if entry["shown"] or "issues" in entry}
 
     statefile.update(os.path.join(state_dir, FILE), changed, indent=2)

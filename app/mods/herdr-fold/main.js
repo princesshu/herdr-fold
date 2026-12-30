@@ -5,7 +5,7 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle, Scrollbar, v_virtual_list } from "gpui-base";
 import { spaces, panes, focused, exec, hc, home, nextCommand, theme, layout, props, closeOverlay,
   shared, setShared, readTextFile, run as command } from "herdr";
-import { COMMIT_MESSAGE, FILEOPS, GIT, SEARCH } from "./helper.js";
+import { COMMIT_MESSAGE, FILEOPS, GIT, GITHUB, SEARCH } from "./helper.js";
 import { activeTerminal, afterCommit, background, branchLabel, changeColor, changeName, commitMode, excerpt, fileIcon,
   floatStale, foldedSections, hovering, lastLine, launcher, letter, marked, MODES, PANEL_NAMES, panelPx,
   panelsFollow, pushOffer, pythonCommand, railed, railFollow, rowActions, said, searchRows, searchSummary,
@@ -151,13 +151,15 @@ async function git(command, root, on, rest = []) {
 }
 
 /** What the tab bar's look at the focused folder (panel.js's RepoLook) and Changes ask there: its repository's root
- * (its own, else the one inside it, as the Spaces row names it), its status, its GitHub name. */
+ * (its own, else the one inside it, as the Spaces row names it), its status, its GitHub name, its issues' number. */
 const ASK = {
   top: async (/** @type {string} */ cwd, /** @type {string | null} */ on) =>
     (await python(GIT, ["top", cwd], cwd, on)).root,
   status: (/** @type {string} */ root, /** @type {string | null} */ on) => python(GIT, ["status", root], root, on),
   github: async (/** @type {string} */ root, /** @type {string | null} */ on) =>
     (await python(GIT, ["github", root], root, on)).name,
+  count: async (/** @type {string} */ repo, /** @type {string} */ root, /** @type {string | null} */ on) =>
+    (await python(GITHUB, ["count", repo], root, on)).totals,
 };
 
 /** With nothing staged, every change staged, as a commit takes them (core/git.py's stage_all).
@@ -438,7 +440,7 @@ export default class HerdrFold extends View {
   /** What the row and the rail (panel.js) show of its repository once looked at: Issues or not, the changed files'
    * count, at once after a commit or a stage (the tab bar's look tells them for any view, this one shown or not). */
   publish() {
-    if (this.view !== "search" && this.root) tell({ github: Boolean(this.github), changed: this.changed });
+    if (this.view !== "search" && this.root) tell({ github: this.github || null, changed: this.changed });
   }
 
   /** The command waiting for the view's first look (a key's, the rail's), run once, now: without a repository, none. */

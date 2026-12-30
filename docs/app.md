@@ -310,7 +310,9 @@ text's color, the others muted, and fills the card; each space keeps which one i
 Issues, given way to Files outside GitHub, comes back in a repository on GitHub. After them, as the TUI's row has it
 after its views, Chats: the four-point star, its tip `Chats`, which shows [the Chats list](#chats) in the view's place,
 raised meanwhile. Changes shows its count on its icon in a small round accent badge, as the rail does, short when large
-(1.2k, 18k, 1.3m), whichever view shows, the count in its tip too (`Changes · 6`). All six fit from 192 px; at the
+(1.2k, 18k, 1.3m), whichever view shows, the count in its tip too (`Changes · 6`). Issues shows the repository's open
+ones the same way (`Issues · 6`), whatever its filters: from the first time you show them, asked of GitHub again every 5
+minutes and with the list. All six fit from 192 px; at the
 dock's narrowest the last ones leave the row, never the one shown nor Chats. More and » stand at the tab bar's right
 end, over the dock, open or folded, each an icon, its tip opening to its left. More lists the views by name, then Chats,
 each with a check while it shows, as Adobe's Window menu: one unchecked leaves the tabs and the rail (Chats its list

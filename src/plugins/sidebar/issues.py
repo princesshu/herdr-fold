@@ -86,6 +86,14 @@ class Issues(Filtered):
 
     # --- asking and answers
 
+    def reset(self):
+        """Another repository's from now on: nothing of the last one's issues or pull requests shown (the filters
+        stay)."""
+        for board in (self, self.pulls):
+            board.asked = board.listing = board.answered = board.totals = None
+            board.items = []
+            board.rebuild()
+
     def ask(self, query=None):
         """The issues of QUERY (the current one by default), asked for again; another query's no longer shown meanwhile
         (the first issue's row says so), the same query's staying where they are (its search's too)."""

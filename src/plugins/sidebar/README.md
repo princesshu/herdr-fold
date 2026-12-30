@@ -8,10 +8,10 @@ other tab; when herdr starts, it comes back in every tab, but where a pane was c
 
 The views are buttons in one row at the top, each its icon over its name: Files, Search, Changes, Issues, Agent, then
 Chats and More. One view shows under the row, the whole height; a click on a button, or its key, shows its view, and
-each folder keeps the one it shows (`dock.json`). Changes has its count beside its icon, as short as its room needs
-(`1k`, `12k`; a dot where none fits), Chats a dot while a chat waits on you, each number in the button's tip, and Agent
-a dot while its setup has a problem. Without a Nerd Font (Settings' Icons; on Windows `i` in Files) the icons are plain
-marks: ▤ ⌕ ⎇ # ◇ ✦ ⋯.
+each folder keeps the one it shows (`dock.json`). Changes and Issues (the open ones) have their count beside their icon,
+as short as its room needs (`1k`, `12k`; a dot where none fits), Chats a dot while a chat waits on you, each number in
+the button's tip, and Agent a dot while its setup has a problem. Without a Nerd Font (Settings' Icons; on Windows `i` in
+Files) the icons are plain marks: ▤ ⌕ ⎇ # ◇ ✦ ⋯.
 
 - Chats, under the AI sparkle, opens the Chats list over the sidebar, with the keys; its lit button, Esc, a click
   outside it or another pane closes it.

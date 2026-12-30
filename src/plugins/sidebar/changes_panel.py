@@ -2,6 +2,7 @@
 written by Claude or Codex, the commit, push and sync, a diff or a commit in the preview tab; the repository's issues
 and pull requests, handed to the agent, answered, closed, a new one opened; done through the sidebar hosting them."""
 import os
+import time
 
 import commit_message
 import git
@@ -9,11 +10,12 @@ import github
 import issue_work
 import panes
 import preview
+import stack
 from family import Family
 from fileops import Ops
 from issues import Issues
 from pulls import PullForm
-from github import STALE
+from github import COUNTED, STALE
 from scm import Scm
 from screen import DONE, SPIN, SPINNER
 
@@ -31,6 +33,7 @@ class Changes(Family):
         self.views = {"changes": Scm(settings["commit_mode"], icons, settings["folded"]), "issues": Issues(icons)}
         self.repo_ops = Ops(host.repo) if host.repo else None
         self.issues_asked = {}                            # when each query's issues (or state's pulls) were last asked
+        self.next_count = 0.0                             # when their number by the icon is looked at next
         self.branch_asked = (None, float("-inf"))         # what the branch's pull request was asked for, and when
         self.suggesting = None                            # the message as it was when ✦ asked; None: no answer wanted
         self.writing, self.spun = "", 0.0                 # who writes it (commit_message.writing()), its last frame
@@ -41,6 +44,8 @@ class Changes(Family):
         listing = self.views["issues"].listing            # asked on screen; behind it only while it lists any
         if self.host.github and (self.host.showing("issues") or listing and listing.issues):
             self.fresh_issues(STALE)
+        if self.host.github and now >= self.next_count:
+            self.fresh_count(now)
         if self.spinning() and now >= self.spun + SPIN:
             self.spun = now
             return True
@@ -69,6 +74,9 @@ class Changes(Family):
     def took_status(self, answer):
         self.repo_ops = Ops(answer.repo) if answer.repo else None
         scm = self.views["changes"]
+        if scm.github and answer.github != scm.github:    # a folder of several: another one chosen in Files
+            self.views["issues"].reset()
+            self.issues_asked, self.next_count = {}, 0.0
         scm.linked, scm.repo, scm.github, scm.status = answer.issue, answer.repo, answer.github, answer.status
         if answer.graph is not None:
             scm.graph = answer.graph
@@ -108,6 +116,36 @@ class Changes(Family):
         elif self.host.clock() - self.issues_asked.get(issues.query, float("-inf")) > after and not issues.asked:
             issues.ask()
             self.do_load_issues(issues.query, shared=True)
+
+    def fresh_count(self, now):
+        """The number by Issues' icon, asked of GitHub again once COUNTED seconds old, by one of the folder's sidebars
+        for all (stack.state()); nothing where they were never shown, a stranger's clone (SECURITY.md)."""
+        self.next_count = now + STALE
+        name, state_dir, root = self.host.github, self.host.state_dir, self.host.root
+
+        def work():
+            kept = stack.state(state_dir, root).get("issues")
+            if not kept or kept["repo"] != name:
+                return None
+            fresh = 0 <= time.time() - kept["at"] < COUNTED
+            return kept["totals"] if fresh else self.keep_count(name, github.issue_totals(name)) or kept["totals"]
+
+        def then(totals):
+            if totals and name == self.host.github:
+                self.views["issues"].totals = totals
+
+        self.host.job("issue_count", work, then)
+
+    def keep_count(self, name, totals):
+        """TOTALS, NAME's open and closed issues as GitHub just told them (None: it did not), kept for the folder, never
+        into a state folder that is gone (herdr-fold removed); TOTALS."""
+        if totals and os.path.isdir(self.host.state_dir):
+            try:
+                stack.keep(self.host.state_dir, self.host.root,
+                           issues={"repo": name, "totals": totals, "at": time.time()})
+            except OSError:
+                pass                                      # each sidebar of the folder asks on its own
+        return totals
 
     # --- the changes
 
@@ -253,9 +291,12 @@ class Changes(Family):
             if listing is None:
                 listing = github.issues(name, query)
                 issue_work.keep(state_dir, name, query, listing)
+            self.keep_count(name, listing.totals)
             return listing
 
         def then(listing):
+            if name != self.host.github:                  # another repository's meanwhile (took_status())
+                return
             self.issues_asked[query] = self.host.clock()
             self.host.act(self.views["issues"].show(listing, query), "issues")      # its search, once it is full
 
@@ -372,6 +413,8 @@ class Changes(Family):
             return
 
         def then(found):
+            if name != self.host.github:
+                return
             self.issues_asked[("pulls", query)] = self.host.clock()
             self.host.act(self.views["issues"].pulls.show(found, query), "issues")
 

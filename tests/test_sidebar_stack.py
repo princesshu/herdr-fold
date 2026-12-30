@@ -223,6 +223,17 @@ class Kept(unittest.TestCase):
                          [{"shown": "issues"}, {"shown": "search"}])
         self.assertEqual(stack.state(self.state, os.path.join(self.state, "three")), {"shown": None})
 
+    def test_a_folder_keeps_its_issues_count_beside_its_view(self):
+        told = {"repo": "acme/app", "at": 1000.0, "totals": {"open": 6, "closed": 4}}
+        stack.keep(self.state, self.one, issues=told)                           # no view chosen there yet
+        self.assertEqual(stack.state(self.state, self.one), {"shown": None, "issues": told})
+        stack.keep(self.state, self.one, "search")
+        stack.keep(self.state, self.two, "files")
+        self.assertEqual(self.kept(), {self.one: {"shown": "search", "issues": told}, self.two: {"shown": "files"}})
+        for wrong in ("6", {**told, "repo": None}, {**told, "at": "now"}, {**told, "totals": {"open": 6}},
+                      {**told, "totals": {"open": True, "closed": 4}}):
+            self.assertEqual(stack.parsed({"shown": "files", "issues": wrong}), {"shown": "files"}, wrong)
+
     def test_a_gone_folder_is_forgotten(self):
         stack.keep(self.state, self.one, "changes")
         os.rmdir(self.one)

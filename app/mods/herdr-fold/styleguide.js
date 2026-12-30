@@ -2451,8 +2451,8 @@ function sections(g, t) {
   // the dock's tabs as its stack's header draws them atop the card (a specimen's stage is the card), a view under them
   const head = ({ shown, opened = false, waiting = 0, views = VIEWS_APP, count = CHANGED, px = PANEL, hovered = null,
     agent = KNOWN_AGENTS[0], problems = null }) =>
-    div().h(TABS_H).flex_none().child(dockTabs(t, { shown, views, changed: count, opened, waiting, px, hovered, agent,
-      problems }, INERT_TABS));
+    div().h(TABS_H).flex_none().child(dockTabs(t, { shown, views, changed: count, issues: TOTALS.open, opened,
+      waiting, px, hovered, agent, problems }, INERT_TABS));
   const framed = (h, content) => fixed(h, v_flex().size_full().rounded(10).overflow_hidden().border_1()
     .border_color(t.border).bg(t.surface).child(content));
   const stack = (shown, view) => fixed(TABS_H + 560, v_flex().size_full().child(head({ shown }))
@@ -2541,8 +2541,8 @@ function sections(g, t) {
             + "color, or a count, on its icon's corner, as the rail's · the ✦ last, never left out" }))),
       group(t, "Search field", g.query.map(([name, state], i) => specimen(t, `query-${i}`, name, state.query(t))))]],
     ["rail", () => [group(t, "The panel folded to its rail", [
-        specimen(t, "rail-github", "On GitHub, with changes, a chat waiting, the terminal shown under the tab",
-          onRail(t, rail(t, { github: true, changed: 6, waiting: 1 }, "t1", null, true)),
+        specimen(t, "rail-github", "On GitHub, changes, open issues, a chat waiting, the terminal shown under the tab",
+          onRail(t, rail(t, { github: true, changed: 6, issues: TOTALS.open, waiting: 1 }, "t1", null, true)),
         { width: 120, spec: `w ${RAIL} · chrome, rounded 10: as the left sidebar folded · its first icon 8 in, level `
           + "with the left's · Chats after the views, a press opening the dock on its list · Terminal lit while "
           + "shown" }),

@@ -24,7 +24,8 @@ import { accountEnv, afterCommit, background, branchLabel, changeColor, changeNa
   CHATS_BLOCK, BADGE, badgeSpot, DOCK, TAB_GAP, TAB_H, TAB_ICON, TAB_IN, TABS_H, TABS_IN, TABS_PAD, TABS_SIDE,
   RAIL_BELOW, shownPanels, panelsFollow, pickCommands, panelChoices, hideCommands, PAD, waitingChats, shortCount,
   stuckSection, starShown,
-  chosenFor, keepChosen, chatsListed, chatsToggle, tabFit, repoTold, issuesParts, NOTE_MS, CENTER, BOTTOM_PX,
+  chosenFor, keepChosen, chatsListed, chatsToggle, tabFit, repoTold, openIssues, countDue, issuesParts, NOTE_MS, CENTER,
+  BOTTOM_PX,
   TERMINALS_WEIGHT, floatMin, floatMax, railFloatPx, keepFloat, dragPx, FLOAT_GRIP, restWidth, UNFOLD, SETTLE, dockRest,
   sidebarRest,
   sidebarRail, SIDEBAR_PX, sidebarFollow, sidebarToggle, floatStale, floating, floatX, floatTop, FLOAT_GAP, restAt,
@@ -1108,9 +1109,9 @@ test("a dock tab: a 28 square, radius 8, its icon 16 alone, 6 in, its name in it
   assert.match(dock, /MARKS\.filter\(\(\[id\]\) => tabs\.includes\(id\)\)\.map\(\(\[id, name, word\]\)/);
   assert.match(dock, /mark: icon\(name, TAB_ICON\)/);                    // Agent too: the TUI's robot, no brand mark
   assert.match(dock, /\$\{word\} · \$\{agent\.name\}/);                       // its tip names the agent
-  assert.match(dock, /\.\.\.signals\(t, id, id === "agent"[^]*?: word, \{ changed, waiting, problems \}\)/);
+  assert.match(dock, /\.\.\.signals\(t, id, id === "agent"[^]*?: word, \{ changed, issues, waiting, problems \}\)/);
   const rail = panel.slice(panel.indexOf("export function rail("), panel.indexOf("export const liveRail"));
-  assert.match(rail, /signals\(t, panel, word, \{ changed, waiting, problems \}\)/);
+  assert.match(rail, /signals\(t, panel, word, \{ changed, issues, waiting, problems \}\)/);
   const at2 = panel.indexOf("function signals("), signals = panel.slice(at2, panel.indexOf("\n}\n", at2));
   assert.match(signals, /return \{ dot, count, tip: said \? `\$\{name\} · \$\{said\}` : name \};/);
 });
@@ -1285,15 +1286,39 @@ test("the row's counts and Issues come from the focused folder's repository, no 
   };
   const known = new Map();
   assert.deepEqual(await repoTold({ cwd: "/repo/src", on: null }, ask, known),
-    { root: "/repo", github: true, changed: 3 });
+    { root: "/repo", github: "lumenworks/lumen-api", changed: 3 });
   assert.deepEqual(await repoTold({ cwd: "/repo", on: null }, ask, known),
-    { root: "/repo", github: true, changed: 3 });
+    { root: "/repo", github: "lumenworks/lumen-api", changed: 3 });
   assert.equal(asked.filter((a) => a === "github").length, 1);              // a repository's GitHub asked once
-  assert.deepEqual(await repoTold({ cwd: "/tmp", on: null }, ask, known), { root: null, github: false, changed: 0 });
-  assert.deepEqual(await repoTold({ cwd: null, on: null }, ask, known), { root: null, github: false, changed: 0 });
+  assert.deepEqual(await repoTold({ cwd: "/tmp", on: null }, ask, known), { root: null, github: null, changed: 0 });
+  assert.deepEqual(await repoTold({ cwd: null, on: null }, ask, known), { root: null, github: null, changed: 0 });
   const main = readFileSync(new URL("../mods/herdr-fold/main.js", import.meta.url), "utf8");
   const bar = main.slice(main.indexOf('if (part === "tabs")'), main.indexOf('if (part === "preview")'));
   assert.match(bar, /new RepoLook\(/, "the tab bar, which always shows, looks at the repository");
+});
+
+test("the open issues' number by Issues' icon: the repository's once they were shown, asked again 5 minutes on", () => {
+  const core = readFileSync(new URL("../../core/github.py", import.meta.url), "utf8");
+  assert.equal(ISSUES_COUNTED, Number(/^COUNTED = (\d+)/m.exec(core)?.[1]));
+  const kept = { "lumenworks/lumen-api": { totals: { open: 6, closed: 4 }, at: 1000 } };
+  assert.equal(openIssues(kept, "lumenworks/lumen-api"), 6);
+  for (const repo of ["lumenworks/harbor-web", null]) assert.equal(openIssues(kept, repo), 0);
+  assert.equal(openIssues(null, "lumenworks/lumen-api"), 0);
+  const later = 1000 + ISSUES_COUNTED * 1000;
+  assert.equal(countDue(kept, "lumenworks/lumen-api", later, ISSUES_COUNTED), true);
+  assert.equal(countDue(kept, "lumenworks/lumen-api", later - 1, ISSUES_COUNTED), false);
+  // never shown (a stranger's clone): GitHub is not asked about it (SECURITY.md)
+  assert.equal(countDue(kept, "lumenworks/harbor-web", later, ISSUES_COUNTED), false);
+  assert.equal(countDue(null, "lumenworks/lumen-api", later, ISSUES_COUNTED), false);
+  const issues = readFileSync(new URL("../mods/herdr-fold/issues.js", import.meta.url), "utf8");
+  assert.match(issues, /if \(answer\.totals\) keepCount\(github, answer\.totals\);/, "kept as the list is shown");
+  const panel = readFileSync(new URL("../mods/herdr-fold/panel.js", import.meta.url), "utf8");
+  const at = panel.indexOf("function signals("), signals = panel.slice(at, panel.indexOf("\n}\n", at));
+  assert.match(signals, /panel === "changes" \? changed : panel === "issues" \? issues : 0/);
+  assert.match(panel, /recount\(told\.github, \(repo\) => this\.ask\.count\(repo, told\.root, here\.on\)\)/);
+  const main = readFileSync(new URL("../mods/herdr-fold/main.js", import.meta.url), "utf8");
+  assert.match(main, /import \{[^}]*\bGITHUB\b[^}]*\} from "\.\/helper\.js"/, "a missing name would fail unseen");
+  assert.match(main, /python\(GITHUB, \["count", repo\], root, on\)\)\.totals/);
 });
 
 test("the layout with a terminal stays within the host's 16 levels for layout.set", () => {
@@ -2825,7 +2850,7 @@ test("the Start tab offers the chats' projects, newest first, never the home or 
 import { CENTRED, chipGroups, counted, filterGroups, ISSUE_GROUPS, issueFacets, issueKind, issueSearch, issueSet,
   listStale, menuAt, offered, ordered, passes, PULL_GROUPS, pullFacets, pullSearch, toggled, TOP_LABELS }
   from "../mods/herdr-fold/logic.js";
-import { ISSUES_STALE } from "../mods/herdr-fold/helper.js";
+import { ISSUES_COUNTED, ISSUES_STALE } from "../mods/herdr-fold/helper.js";
 
 // issue-types.html's list as core/github.py's listed gives it: #42 Urgent Bug, #47 High Feature (its enhancement
 // label), #39 Medium Task, #51 Low Bug (its bug label), #53 none

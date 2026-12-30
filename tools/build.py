@@ -178,7 +178,7 @@ def js_note():
     return ["// @ts-check",
             "// Generated from core/ by tools/build.py (change them there): each module's source, run with "
             "Python's -c; its tables:",
-            "// MEDIA_*, AGENT_*, CHATS_*, RUN_*, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, GITHUB_FILTERS, "
+            "// MEDIA_*, AGENT_*, CHATS_*, RUN_*, OUTPUT_LINES, ISSUES_*, REVIEW_WORDS, GITHUB_FILTERS, "
             "words.py's, MACHINE_*"]
 
 
@@ -385,6 +385,7 @@ def outputs():
         lines.append(f"export const RUN_NOTES = {words_js(module('runs').NOTES)};")
         lines.append(f"export const OUTPUT_LINES = {module('named_files').LINES};")
         lines.append(f"export const ISSUES_STALE = {module('github').STALE};")       # seconds: a list asked again
+        lines.append(f"export const ISSUES_COUNTED = {module('github').COUNTED};")   # and their number by the icon
         lines.append(f"export const REVIEW_WORDS = {json.dumps(module('github').REVIEW_WORDS, indent=2)};")
         lines.append(f"export const GITHUB_FILTERS = {json.dumps(module('github').FILTERS, indent=2)};")
         lines.append(f"export const WAIT = {json.dumps(module('words').WAIT)};")

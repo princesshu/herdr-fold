@@ -1,6 +1,6 @@
 // @ts-check
 // Generated from core/ by tools/build.py (change them there): each module's source, run with Python's -c; its tables:
-// MEDIA_*, AGENT_*, CHATS_*, RUN_*, OUTPUT_LINES, ISSUES_STALE, REVIEW_WORDS, GITHUB_FILTERS, words.py's, MACHINE_*
+// MEDIA_*, AGENT_*, CHATS_*, RUN_*, OUTPUT_LINES, ISSUES_*, REVIEW_WORDS, GITHUB_FILTERS, words.py's, MACHINE_*
 export const AGENT_LAYERS = [
   "import sys as _sys, types as _types",
   "_sys.modules['model_windows'] = _types.ModuleType('model_windows')",
@@ -16476,6 +16476,7 @@ export const GITHUB = [
   "STATES = {\"open\": \"Open\", \"closed\": \"Closed\"}",
   "LIMIT = 100",
   "STALE = 60",
+  "COUNTED = 300",
   "",
   "",
   "REVIEW_WORDS = {\"draft\": \"Draft\", \"yours\": \"your review\", \"changes\": \"changes requested\", " +
@@ -16797,11 +16798,11 @@ export const GITHUB = [
   "",
   "OPTION = \"... on IssueFieldSingleSelectValue { name field { ... on IssueFieldSingleSelect { name } } }\"",
   "",
+  "ISSUE_COUNTS = \"open: issues(states: OPEN) { totalCount } closed: issues(states: CLOSED) { totalCount }\"",
   "",
   "SETTABLE = (\"viewerPermission issueTypes(first: 25) { nodes { id name isEnabled } } issueFields(first: 25) " +
     "{ nodes \"",
-  " \"{ ... on IssueFieldSingleSelect { id name options { id name } } } } open: issues(states: OPEN) { \"",
-  " \"totalCount } closed: issues(states: CLOSED) { totalCount }\")",
+  " \"{ ... on IssueFieldSingleSelect { id name options { id name } } } } \" + ISSUE_COUNTS)",
   "WRITERS = {\"ADMIN\", \"MAINTAIN\", \"WRITE\", \"TRIAGE\"}",
   "",
   "",
@@ -16809,14 +16810,9 @@ export const GITHUB = [
   "",
   "",
   "",
-  " owner, _, name = repo.partition(\"/\")",
   " asked = \" \".join(f\"i{number}: issue(number: {int(number)}) \"",
   " f\"{{ issueFieldValues(first: 20) {{ nodes {{ {OPTION} }} }} }}\" for number in numbers)",
-  " query = (f\"query($owner: String!, $name: String!) {{ viewer {{ login }} repository(owner: $owner, name: " +
-    "$name) \"",
-  " f\"{{ {SETTABLE} {asked} }} }}\")",
-  " done = gh(\"api\", \"graphql\", \"-f\", f\"query={query}\", \"-f\", f\"owner={owner}\", \"-f\", " +
-    "f\"name={name}\")",
+  " done = asked_of(repo, f\"{SETTABLE} {asked}\", \"viewer { login }\")",
   " if done is None:",
   "  return {}, None, viewer(), None",
   " try:",
@@ -16831,6 +16827,24 @@ export const GITHUB = [
   "  return given, settable_of(repository), login_of(data) or viewer(), totals_of(repository)",
   " except (ValueError, TypeError, KeyError, AttributeError):",
   "  return {}, None, viewer(), None",
+  "",
+  "",
+  "def asked_of(repo, fields_, more=\"\"):",
+  "",
+  " owner, _, name = repo.partition(\"/\")",
+  " query = (f\"query($owner: String!, $name: String!) {{ {more} repository(owner: $owner, name: $name) \"",
+  " f\"{{ {fields_} }} }}\")",
+  " return gh(\"api\", \"graphql\", \"-f\", f\"query={query}\", \"-f\", f\"owner={owner}\", \"-f\", " +
+    "f\"name={name}\")",
+  "",
+  "",
+  "def issue_totals(repo):",
+  "",
+  " done = asked_of(repo, ISSUE_COUNTS)",
+  " try:",
+  "  return totals_of(json.loads(done.stdout)[\"data\"][\"repository\"]) if done is not None else None",
+  " except (ValueError, TypeError, KeyError, AttributeError):",
+  "  return None",
   "",
   "",
   "def viewer():",
@@ -17095,18 +17109,15 @@ export const GITHUB = [
   "",
   "",
   "",
-  "PULL_COUNTS = (\"query($owner: String!, $name: String!) { viewer { login } repository(owner: $owner, name: " +
-    "$name) { \"",
-  " \"open: pullRequests(states: OPEN) { totalCount } closed: pullRequests(states: [CLOSED, MERGED]) { \"",
-  " \"totalCount } } }\")",
+  "PULL_COUNTS = (\"open: pullRequests(states: OPEN) { totalCount } closed: pullRequests(states: [CLOSED, " +
+    "MERGED]) { \"",
+  " \"totalCount }\")",
   "",
   "",
   "def pull_counts(repo):",
   "",
   "",
-  " owner, _, name = repo.partition(\"/\")",
-  " done = gh(\"api\", \"graphql\", \"-f\", f\"query={PULL_COUNTS}\", \"-f\", f\"owner={owner}\", \"-f\", " +
-    "f\"name={name}\")",
+  " done = asked_of(repo, PULL_COUNTS, \"viewer { login }\")",
   " try:",
   "  data = json.loads(done.stdout)[\"data\"] if done is not None else {}",
   "  return login_of(data), totals_of(data.get(\"repository\") or {})",
@@ -17360,6 +17371,8 @@ export const GITHUB = [
   "   error = set_field(asked[\"issue\"], asked[\"what\"], asked.get(\"value\") or None, " +
     "str(asked.get(\"field\") or \"\"))",
   "   answer = {\"ok\": error is None, \"advice\": error}",
+  "  elif command == \"count\" and len(args) == 1:",
+  "   answer = {\"totals\": issue_totals(args[0])}",
   "  elif command == \"change\" and len(args) == 3 and args[2] in (\"close\", \"reopen\", \"assign\"):",
   "   error = change(args[0], number, args[2])",
   "   answer = {\"ok\": error is None, \"advice\": error}",
@@ -17408,7 +17421,8 @@ export const GITHUB = [
   "  else:",
   "   raise ValueError(\"unknown command\")",
   " except (ValueError, TypeError, AttributeError, KeyError):",
-  "  print(\"usage: github.py issues REPO QUERY | change REPO NUMBER close|reopen|assign | set JSON | \"",
+  "  print(\"usage: github.py issues REPO QUERY | count REPO | change REPO NUMBER close|reopen|assign | set " +
+    "JSON | \"",
   " \"prompt|view|reply REPO NUMBER | create REPO | pulls REPO open|closed|QUERY | branch REPO BRANCH | \"",
   " \"open-pull REPO JSON | review REPO NUMBER | submit REPO NUMBER JSON | answer REPO NUMBER COMMENT BODY \"",
   " \"| resolve THREAD | pull-prompt REPO NUMBER | address REPO NUMBER JSON\", file=sys.stderr)",
@@ -35322,6 +35336,7 @@ export const RUN_NOTES = {
 };
 export const OUTPUT_LINES = 400;
 export const ISSUES_STALE = 60;
+export const ISSUES_COUNTED = 300;
 export const REVIEW_WORDS = {
   "draft": "Draft",
   "yours": "your review",

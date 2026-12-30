@@ -5,8 +5,8 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState } from "gpui-base";
 import { agents, focused, hc, setShared, shared, spaces, terminals, theme, run as command } from "herdr";
 import { newAgentIn } from "./chat.js";
-import { COMMIT_MESSAGE, GITHUB, ISSUES_STALE } from "./helper.js";
-import { CENTRED, chipGroups, counted, filterGroups, hovering, issueAgent, issueFacets, issueSearch, issueSet,
+import { COMMIT_MESSAGE, GITHUB, ISSUES_COUNTED, ISSUES_STALE } from "./helper.js";
+import { CENTRED, chipGroups, countDue, counted, filterGroups, hovering, issueAgent, issueFacets, issueSearch, issueSet,
   ISSUE_GROUPS, issuesParts, LEVELS, listStale, ME, passes, priorityBar, priorityColor, said, toggled, TYPE_ICON,
   TYPES } from "./logic.js";
 import { BUTTON, button, choices, field, footNote, GAP, icon, iconButton, keepNote, PAD, small, SPINNER }
@@ -32,6 +32,24 @@ const failed = (/** @type {string} */ text) => ({ text, error: true });         
  * type: string, typed_by: string | null, shown: string[], said: string, ago: string }} Listed */
 /** @typedef {{ issues: Listed[], error: string | null, narrowed?: Listed[] | null, settable?: any, me?: string,
  * limit?: number }} Listing */
+
+export const ISSUE_COUNTS = "herdr-fold.issue-counts";    // logic.js's Counts: the number by Issues' icon
+
+/** REPO's TOTALS, as GitHub told them now, kept for the row and the rail of every window.
+ * @param {string} repo @param {{ open: number, closed: number }} totals */
+export const keepCount = (repo, totals) => setShared(ISSUE_COUNTS, { .../** @type {any} */ (shared(ISSUE_COUNTS) ?? {}),
+  [repo]: { totals, at: Date.now() } });
+
+/** REPO's number asked again (ASK) once due (countDue), by one window: the others see it asked, the last one staying
+ * till the answer, and where none came. @param {string} repo
+ * @param {(repo: string) => Promise<{ open: number, closed: number } | null>} ask */
+export async function recount(repo, ask) {
+  const counts = /** @type {import("./logic.js").Counts} */ (shared(ISSUE_COUNTS));
+  if (!counts || !countDue(counts, repo, Date.now(), ISSUES_COUNTED)) return;
+  keepCount(repo, counts[repo].totals);
+  const totals = await ask(repo).catch(() => null);
+  if (totals) keepCount(repo, totals);
+}
 
 /** A list's filters as they were kept (LIST: issues or pulls), its GROUPS each a list. @param {string} list
  * @param {string[]} groups */
@@ -128,6 +146,7 @@ export class IssuesView {
     cx.spawn(async (cx) => {
       try {
         const answer = await this.host.core(GITHUB, ["issues", github, JSON.stringify(query)], root, on);
+        if (answer.totals) keepCount(github, answer.totals);
         if (this.asked === key) Object.assign(this, { listing: answer, answered: query.search,
           totals: answer.totals ?? this.totals });
       } catch (e) {

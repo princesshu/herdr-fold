@@ -241,24 +241,24 @@ The right panel is a dock as the TUI sidebar: one card, its top level with the t
 (center-chat.html's: 8 over and under them and 6 at the sides, then a hairline: 45 high, the views' stack's header) over
 one view at a time. A tab is an icon alone, as the TUI's row has its views: a 28 square, rounded 8 as a control, its
 icon 16 in its middle, so the first one stands 12 in as the views' words under it, the rail's icon for the view
-(`files`, `search`, `git-branch`, `circle-dot`; Agent, the fifth, Lucide's `bot`, the TUI's robot, its tip naming
-the agent), in the muted color; the shown one on `raised` in the text's color, the one under the pointer on `hover`; its
+(`files`, `search`, `git-branch`, `circle-dot`; Agent, the fifth, Lucide's `bot`, the TUI's robot, its tip naming the
+agent), in the muted color; the shown one on `raised` in the text's color, the one under the pointer on `hover`; its
 name in its tip; the tabs stand 2 apart, one control (two separate hover backgrounds keep 4, `GAP`). Their signals are
-the rail's, from one definition: Changes' count in the accent badge on its icon, its tip `Changes · 6`; while Agent's
-setup has a problem a dot on its icon's top-right corner, where a count sits (9, ringed 2 in the card's `surface`, as a
-folded side's state dot): `ansi1` for a failed server, else `ansi3` for one to sign in, the problems in its tip (`Agent
-· 1 failed, 1 sign in`); a count is short when large, as the TUI's: as it is to 999, then 1.2k, 18k, 1.3m, four
-characters at most (`shortCount`). After the views, as the TUI's row has its ✦, Chats: Lucide's `sparkle` in a tab of
-the same square, its tip `Chats`; while chats wait on you its dot in `ansi3` on its icon's corner, their number in its
-tip (`Chats · 2 waiting`); while its list shows in the view's place it is the one raised, no view's tab with it. All six
-fit from 192 px; at the open dock's narrowest the last views' tabs leave, never the shown one nor Chats (`tabFit`). The
-tab bar's » folds the dock to its rail, and the dock is open or a rail, never hidden. On the rail and in the row a count
-sits in a small badge on its icon, as VS Code's activity bar has it (`countBadge`): 14 high, its number 10, a digit's
-centre on the icon's top-right corner, a longer count growing to the left over its own icon, never into the next tab;
-out of the flow, so a count coming, going or growing moves no icon. More, at the tab bar's end, opens its menu under it:
-the views with their checks (their names in words), then Chats with its check while the ✦ is on the row (unchecked, it
-leaves the row and the rail), a rule, Close terminal while the tab's terminal shows (else Show terminal), as the TUI's
-More has it, no check, a rule, About herdr-fold.
+the rail's, from one definition: Changes' count and Issues' open ones in the accent badge on their icons, their tips
+`Changes · 6`, `Issues · 5`; while Agent's setup has a problem a dot on its icon's top-right corner, where a count sits
+(9, ringed 2 in the card's `surface`, as a folded side's state dot): `ansi1` for a failed server, else `ansi3` for one
+to sign in, the problems in its tip (`Agent · 1 failed, 1 sign in`); a count is short when large, as the TUI's: as it is
+to 999, then 1.2k, 18k, 1.3m, four characters at most (`shortCount`). After the views, as the TUI's row has its ✦,
+Chats: Lucide's `sparkle` in a tab of the same square, its tip `Chats`; while chats wait on you its dot in `ansi3` on
+its icon's corner, their number in its tip (`Chats · 2 waiting`); while its list shows in the view's place it is the one
+raised, no view's tab with it. All six fit from 192 px; at the open dock's narrowest the last views' tabs leave, never
+the shown one nor Chats (`tabFit`). The tab bar's » folds the dock to its rail, and the dock is open or a rail, never
+hidden. On the rail and in the row a count sits in a small badge on its icon, as VS Code's activity bar has it
+(`countBadge`): 14 high, its number 10, a digit's centre on the icon's top-right corner, a longer count growing to the
+left over its own icon, never into the next tab; out of the flow, so a count coming, going or growing moves no icon.
+More, at the tab bar's end, opens its menu under it: the views with their checks (their names in words), then Chats with
+its check while the ✦ is on the row (unchecked, it leaves the row and the rail), a rule, Close terminal while the tab's
+terminal shows (else Show terminal), as the TUI's More has it, no check, a rule, About herdr-fold.
 
 ### The panel folded to its rail
 

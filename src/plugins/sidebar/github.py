@@ -20,6 +20,7 @@ from words import since  # noqa: E402
 STATES = {"open": "Open", "closed": "Closed"}         # GitHub's own: is:open, is:closed
 LIMIT = 100
 STALE = 60                    # seconds: a list shown (or held) asked for again, both clients' (a new one shows up)
+COUNTED = 300                 # and the number by Issues' icon, where the list was shown once
 # review_state()'s words on a pull request's row, both clients'; each gives them its color, the filters' menu a
 # capital first letter
 REVIEW_WORDS = {"draft": "Draft", "yours": "your review", "changes": "changes requested", "approved": "approved",
@@ -329,11 +330,11 @@ def issues(repo, query):
 
 # The value of an option of a single select issue field, with the field's name (GitHub's GraphQL)
 OPTION = "... on IssueFieldSingleSelectValue { name field { ... on IssueFieldSingleSelect { name } } }"
-# what the user may set on a repository's issues: the organization's Priority field and its options, its issue types;
-# and how many issues it has open and closed, as GitHub's list counts them
+# how many issues a repository has open and closed, as GitHub's list counts them
+ISSUE_COUNTS = "open: issues(states: OPEN) { totalCount } closed: issues(states: CLOSED) { totalCount }"
+# what the user may set on them: the organization's Priority field and its options, its issue types; and the counts
 SETTABLE = ("viewerPermission issueTypes(first: 25) { nodes { id name isEnabled } } issueFields(first: 25) { nodes "
-            "{ ... on IssueFieldSingleSelect { id name options { id name } } } } open: issues(states: OPEN) { "
-            "totalCount } closed: issues(states: CLOSED) { totalCount }")
+            "{ ... on IssueFieldSingleSelect { id name options { id name } } } } " + ISSUE_COUNTS)
 WRITERS = {"ADMIN", "MAINTAIN", "WRITE", "TRIAGE"}      # the roles that set an issue's fields and type
 
 
@@ -341,12 +342,9 @@ def fields(repo, numbers):
     """({number: its Priority} for REPO's issues NUMBERS, what may be set (settable_of()), the user's login, the open
     and closed counts (totals_of())) in one GraphQL request (gh's list lacks them); ({}, None, "", None) where it fails,
     so the labels rank; gh's exit code 1 on a partly failed answer (an issue moved away) still counts the rest."""
-    owner, _, name = repo.partition("/")
     asked = " ".join(f"i{number}: issue(number: {int(number)}) "
                      f"{{ issueFieldValues(first: 20) {{ nodes {{ {OPTION} }} }} }}" for number in numbers)
-    query = (f"query($owner: String!, $name: String!) {{ viewer {{ login }} repository(owner: $owner, name: $name) "
-             f"{{ {SETTABLE} {asked} }} }}")
-    done = gh("api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"name={name}")
+    done = asked_of(repo, f"{SETTABLE} {asked}", "viewer { login }")
     if done is None:
         return {}, None, viewer(), None
     try:
@@ -360,6 +358,23 @@ def fields(repo, numbers):
         return given, settable_of(repository), login_of(data) or viewer(), totals_of(repository)
     except (ValueError, TypeError, KeyError, AttributeError):
         return {}, None, viewer(), None
+
+
+def asked_of(repo, fields_, more=""):
+    """gh's run of one GraphQL request for REPO's FIELDS_, MORE asked beside it."""
+    owner, _, name = repo.partition("/")
+    query = (f"query($owner: String!, $name: String!) {{ {more} repository(owner: $owner, name: $name) "
+             f"{{ {fields_} }} }}")
+    return gh("api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"name={name}")
+
+
+def issue_totals(repo):
+    """REPO's open and closed issues (totals_of()), without their list; None where gh cannot tell."""
+    done = asked_of(repo, ISSUE_COUNTS)
+    try:
+        return totals_of(json.loads(done.stdout)["data"]["repository"]) if done is not None else None
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return None
 
 
 def viewer():
@@ -609,17 +624,15 @@ def pulls(repo, query=Query()):
     return Pulls(found, me, None, narrowed, totals)
 
 
-# the signed-in user, and how many pull requests a repository has open and closed (merged too, as gh's closed counts)
-PULL_COUNTS = ("query($owner: String!, $name: String!) { viewer { login } repository(owner: $owner, name: $name) { "
-               "open: pullRequests(states: OPEN) { totalCount } closed: pullRequests(states: [CLOSED, MERGED]) { "
-               "totalCount } } }")
+# how many pull requests a repository has open and closed (merged too, as gh's closed counts)
+PULL_COUNTS = ("open: pullRequests(states: OPEN) { totalCount } closed: pullRequests(states: [CLOSED, MERGED]) { "
+               "totalCount }")
 
 
 def pull_counts(repo):
     """(The signed-in user's login, REPO's open and closed pull requests (totals_of())) in one GraphQL request; ("",
     None) where it fails."""
-    owner, _, name = repo.partition("/")
-    done = gh("api", "graphql", "-f", f"query={PULL_COUNTS}", "-f", f"owner={owner}", "-f", f"name={name}")
+    done = asked_of(repo, PULL_COUNTS, "viewer { login }")
     try:
         data = json.loads(done.stdout)["data"] if done is not None else {}
         return login_of(data), totals_of(data.get("repository") or {})
@@ -838,9 +851,9 @@ def query_of(text):
 
 
 def main(argv):
-    """herdr-fold's Herdr app mod runs this on the space's machine, answering in JSON: issues, change, set, prompt,
-    view, reply and create for issues; pulls, branch, open-pull, review, submit, answer, resolve, pull-prompt and
-    address for pull requests (the usage line names each one's arguments; a JSON object where it says JSON)."""
+    """herdr-fold's Herdr app mod runs this on the space's machine, answering in JSON: issues, count, change, set,
+    prompt, view, reply and create for issues; pulls, branch, open-pull, review, submit, answer, resolve, pull-prompt
+    and address for pull requests (the usage line names each one's arguments; a JSON object where it says JSON)."""
     command, args = (argv[1], argv[2:]) if len(argv) > 1 else ("", [])
     try:
         numbered = ("change", "prompt", "view", "reply", "review", "submit", "answer", "address", "pull-prompt")
@@ -860,6 +873,8 @@ def main(argv):
                 raise ValueError("not a change")
             error = set_field(asked["issue"], asked["what"], asked.get("value") or None, str(asked.get("field") or ""))
             answer = {"ok": error is None, "advice": error}
+        elif command == "count" and len(args) == 1:
+            answer = {"totals": issue_totals(args[0])}
         elif command == "change" and len(args) == 3 and args[2] in ("close", "reopen", "assign"):
             error = change(args[0], number, args[2])
             answer = {"ok": error is None, "advice": error}
@@ -907,7 +922,7 @@ def main(argv):
         else:
             raise ValueError("unknown command")
     except (ValueError, TypeError, AttributeError, KeyError):
-        print("usage: github.py issues REPO QUERY | change REPO NUMBER close|reopen|assign | set JSON | "
+        print("usage: github.py issues REPO QUERY | count REPO | change REPO NUMBER close|reopen|assign | set JSON | "
               "prompt|view|reply REPO NUMBER | create REPO | pulls REPO open|closed|QUERY | branch REPO BRANCH | "
               "open-pull REPO JSON | review REPO NUMBER | submit REPO NUMBER JSON | answer REPO NUMBER COMMENT BODY "
               "| resolve THREAD | pull-prompt REPO NUMBER | address REPO NUMBER JSON", file=sys.stderr)

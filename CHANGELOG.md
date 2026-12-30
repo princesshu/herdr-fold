@@ -6,6 +6,17 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Both clients: the number of the repository's open issues by Issues' icon, as Changes has its count, in the row, on the
+  rail (the TUI's: a dot) and in the tip. It is there from the first time you show the issues, and asked of GitHub again
+  every 5 minutes; about a repository whose issues you never showed, GitHub is still not asked.
+
+### Fixed
+
+- The TUI: in a folder of several repositories, choosing another one in Files no longer leaves the last one's issues and
+  pull requests in Issues for up to a minute.
+
 ## [0.10.6] - 2026-12-28
 
 The whole environment `herdr-fold 0.10.6` and its plugins `herdr-fold.sidebar 0.10.6`, `herdr-fold.sessions-view 0.10.6`

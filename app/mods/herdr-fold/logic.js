@@ -1145,6 +1145,18 @@ export const counted = (totals) => [["open", "Open"], ["closed", "Closed"]].map(
  * @param {number} stale */
 export const listStale = (at, now, asked, stale) => !asked && at !== null && now - at >= stale * 1000;
 
+/** @typedef {Record<string, { totals: { open: number, closed: number }, at: number }> | null | undefined} Counts each
+ * repository's issues as GitHub last told their number, AT ms: only one whose issues were shown is in it */
+
+/** REPO's open issues in COUNTS, the number by Issues' icon; 0 where they were never shown.
+ * @param {Counts} counts @param {string | null} repo */
+export const openIssues = (counts, repo) => (repo && counts?.[repo]?.totals.open) || 0;
+
+/** Whether REPO's number is asked of GitHub again at NOW, COUNTED seconds after the last; never for one whose issues
+ * were never shown, a stranger's clone (SECURITY.md).
+ * @param {Counts} counts @param {string} repo @param {number} now @param {number} counted */
+export const countDue = (counts, repo, now, counted) => listStale(counts?.[repo]?.at ?? null, now, false, counted);
+
 /** Where a menu HIGH and WIDE opens, its corner at POINT (a right click's, window px; a chained one's, the first's):
  * there where it fits, else above, kept inside ROOM. @param {{ x: number, y: number }} point @param {number} high
  * @param {{ width: number, height: number }} room @param {number} wide */
@@ -2046,17 +2058,17 @@ export function tabFit(px, ids, kept) {
   return ids.filter((id) => !gone.has(id));
 }
 
-/** @typedef {{ root: string | null, github: boolean, changed: number }} Told */
+/** @typedef {{ root: string | null, github: string | null, changed: number }} Told */
 
-/** The repository at HERE ({cwd, on}) as the row and the rail show it: its root, on GitHub or not, its changed files;
+/** The repository at HERE ({cwd, on}) as the row and the rail show it: its root, its name on GitHub, its changed files;
  * ASK's top, status, github look there (git, core/git.py), KNOWN keeps each one's GitHub answer.
- * @param {any} here @param {any} ask @param {Map<string, boolean>} known @returns {Promise<Told>} */
+ * @param {any} here @param {any} ask @param {Map<string, string | null>} known @returns {Promise<Told>} */
 export async function repoTold(here, ask, known) {
   const root = here.cwd ? await ask.top(here.cwd, here.on) : null;
-  if (!root) return { root: null, github: false, changed: 0 };
+  if (!root) return { root: null, github: null, changed: 0 };
   const status = await ask.status(root, here.on), key = `${here.on ?? ""}:${root}`;
-  if (!known.has(key)) known.set(key, Boolean(await ask.github(root, here.on)));
-  return { root, github: Boolean(known.get(key)),
+  if (!known.has(key)) known.set(key, (await ask.github(root, here.on)) || null);
+  return { root, github: known.get(key) ?? null,
     changed: (status?.staged?.length ?? 0) + (status?.changes?.length ?? 0) };
 }
 

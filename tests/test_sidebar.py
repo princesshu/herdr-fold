@@ -64,6 +64,9 @@ case "$1 $2" in
                 printf '%s' '[{"number": 42, "title": "Login fails on Safari", "state": "OPEN", "labels": [],'\\
                             ' "assignees": [], "updatedAt": "2026-10-22T10:00:00Z",'\\
                             ' "url": "https://github.com/acme/app/issues/42"}]' ;;
+  "api graphql") [ -n "$GH_OPEN" ] || exit 1
+                 printf '{"data": {"repository": {"open": {"totalCount": %s}, "closed": {"totalCount": 3}}}}' \\
+                        "$GH_OPEN" ;;
 esac
 """
 # gh's answer once a second issue is made on GitHub
@@ -774,13 +777,79 @@ class IssuesTab(Harness):
             self.stop()                                         # its last question done while it is still this quick
 
     def test_never_looked_at_they_are_never_asked_for(self):
-        # a repository whose issues were never shown here (a stranger's clone): gh is not run for its remote
+        # a repository whose issues were never shown here (a stranger's clone): gh is not run for its remote, not for
+        # their number either (SECURITY.md)
         self.on_github()
-        with mock.patch.object(changes_panel, "STALE", 0.3):
+        set_env(self, GH_OPEN="6")
+        with mock.patch.object(changes_panel, "STALE", 0.3), mock.patch.object(changes_panel, "COUNTED", 0.3):
             self.start()
             self.until(lambda s: "project" in s and "Issues" in self.tabs())
             time.sleep(1.5)
-            self.assertEqual([call for call in self.gh_calls() if call.startswith("issue")], [])
+            self.assertEqual([call for call in self.gh_calls() if call.startswith(("issue", "api"))], [])
+            self.assertNotIn("issues", self.app.marks())
+
+    def beside_issues(self):
+        """What stands right of Issues' icon on the row, once drawn."""
+        _, _, after = (text(self.app.canvas, ROW) if self.app.canvas else "").partition(glyphs(True)["issues"])
+        return after.split("  ")[0].strip()
+
+    def test_the_open_issues_number_stands_by_the_icon_as_changes_does(self):
+        self.on_github()
+        set_env(self, GH_OPEN="6")
+        self.start()
+        self.until(lambda s: "project" in s and "Issues" in self.tabs())
+        self.assertEqual(self.beside_issues(), "")
+        self.term.type(Key("f12"))
+        self.until(lambda s: self.beside_issues() == "6")
+        self.assertEqual((self.app.marks()["issues"], self.app.marks(rail=True)["issues"]),
+                         ((6, "accent", sidebar.DOT), (sidebar.DOT, "accent")))
+        x = text(self.app.canvas, ROW).index(glyphs(True)["issues"])
+        self.term.type(Key("f9"), Mouse("move", x, ROW, 3))
+        self.until(lambda s: "Issues · 6" in s)
+
+    def test_once_shown_the_number_is_there_from_the_start_and_asked_again_in_the_background(self):
+        # its own small question, once every COUNTED seconds for all the folder's sidebars; the list not asked for
+        self.on_github()
+        set_env(self, GH_OPEN="6")
+        self.start()
+        self.until(lambda s: "project" in s and "Issues" in self.tabs())
+        self.term.type(Key("f12"))
+        self.until(lambda s: self.beside_issues() == "6")
+        self.term.type(Key("f9"))
+        self.until(lambda s: self.app.shown() == "files")
+        self.stop()
+        before = self.gh_calls()
+        self.start()                                            # another tab's, or herdr started again
+        self.until(lambda s: self.beside_issues() == "6")
+        self.assertEqual(self.gh_calls(), before)               # as kept: GitHub not asked again yet
+        self.stop()
+        set_env(self, GH_OPEN="7")                              # one made on GitHub
+        with mock.patch.object(changes_panel, "COUNTED", 0):
+            self.start()
+            self.until(lambda s: self.beside_issues() == "7")
+            self.stop()
+        self.assertTrue(all(call.startswith("api graphql") for call in self.gh_calls()[len(before):]))
+        set_env(self, GH_OPEN=None)                             # offline: the last one known stays
+        with mock.patch.object(changes_panel, "COUNTED", 0):
+            self.start()
+            self.until(lambda s: self.beside_issues() == "7")
+            self.stop()
+
+    def test_another_repositorys_issues_and_number_never_stay(self):
+        # a folder of several repositories: the one chosen in Files is another now
+        self.on_github()
+        set_env(self, GH_OPEN="6")
+        self.start()
+        self.until(lambda s: "project" in s and "Issues" in self.tabs())
+        self.term.type(Key("f12"))
+        self.until(lambda s: self.beside_issues() == "6" and "#42 Login fails on Safari" in s)
+        set_env(self, GH_OPEN="1", GH_ISSUES=TWO_ISSUES)
+        subprocess.run(["git", "-C", self.root, "remote", "set-url", "origin", "git@github.com:acme/web.git"],
+                       check=True)
+        with open(os.path.join(self.root, "more.txt"), "w") as f:
+            f.write("a change git is asked about\n")
+        self.until(lambda s: self.beside_issues() == "1" and "#43 Search skips hidden files" in s)
+        self.assertTrue(any(call.startswith("issue list -R acme/web") for call in self.gh_calls()))
 
     def test_an_empty_list_is_asked_for_only_on_screen(self):
         # a repository with no issues: gh runs while the view is shown, never behind it; the first one made shows up,

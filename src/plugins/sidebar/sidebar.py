@@ -975,17 +975,18 @@ class App(Loop):
         return len(self.status.staged) + len(self.status.changes) if self.status else 0
 
     def counts(self):
-        """{panel: its count}: the ✦'s, the chats waiting for an answer; Changes', the changes."""
-        return {CHATS: self.work[CHATS].waiting(), "changes": self.count()}
+        """{panel: its count}: the ✦'s, the chats waiting for an answer; the changes; the repository's open issues."""
+        issues = (self.views["issues"].totals or {}).get("open", 0) if self.github else 0
+        return {CHATS: self.work[CHATS].waiting(), "changes": self.count(), "issues": issues}
 
     def marks(self, rail=False):
         """The marks by the icons, in the row and on the RAIL (the count or the words in the tip): the chats waiting a
-        dot in their color; Changes' count in the accent, as the app's (a dot where it has no room); Agent's while its
+        dot in their color; Changes' and Issues' counts in the accent (a dot where one has no room); Agent's while its
         setup has a problem, the worst one's (red over yellow); More's in the accent while a newer herdr-fold is out."""
         counts = self.counts()
         marks = {CHATS: (DOT, theme.STATE_ROLE["blocked"])} if counts[CHATS] else {}
-        if counts["changes"]:
-            marks["changes"] = (DOT, "accent") if rail else (counts["changes"], "accent", DOT)
+        marks.update({panel: (DOT, "accent") if rail else (counts[panel], "accent", DOT)
+                      for panel in ("changes", "issues") if counts[panel]})
         tone = self.work[AGENT].tone()
         marks.update({AGENT: (DOT, LAYER_ROLE[tone])} if tone else {})
         return {**marks, "panels": (DOT, "accent")} if (self.update or {}).get("newer") else marks
