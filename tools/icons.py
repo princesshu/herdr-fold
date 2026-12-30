@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from xml.sax.saxutils import quoteattr
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "core"))          # its files import one another by name
 ICONS = os.path.join(ROOT, "app", "mods", "herdr-fold", "icons")
 API = "https://api.iconify.design"
 AGENT = "herdr-fold-tools"    # the request's User-Agent (the API turns away Python's own): the tool, nothing else
@@ -22,10 +23,10 @@ UI = ("arrow-up", "arrow-up-from-line", "at-sign", "audio-lines", "book-marked",
       "chevron-right", "chevron-up", "chevrons-down-up", "chevrons-left", "chevrons-right", "circle-dot",
       "clipboard-list", "clock", "code", "columns-2", "command", "copy", "corner-down-right", "download", "ellipsis",
       "external-link", "eye", "eye-off", "file", "file-plus", "files", "folder-plus", "git-branch", "git-pull-request",
-      "hand", "layers", "leaf", "lightbulb", "link", "list", "list-filter", "loader-circle", "minus", "monitor",
+      "hand", "layers", "leaf", "lightbulb", "link", "list", "list-filter", "loader-circle", "lock", "minus", "monitor",
       "notebook", "panel-left", "play", "plug", "plus", "refresh-cw", "rotate-ccw", "rows-2", "scroll-text", "search",
-      "server", "settings", "share-2", "sparkle", "sparkles", "square", "square-slash", "square-terminal", "terminal",
-      "undo-2", "waypoints", "wrench", "x", "zap")
+      "server", "settings", "share-2", "sparkle", "sparkles", "square", "square-pen", "square-slash", "square-terminal",
+      "terminal", "undo-2", "waypoints", "wrench", "x", "zap")
 # a logo SVG Logos lacks: Simple Icons' (CC0 1.0; Iconify's prefix:name), else its maker's own file, at a release
 ELSEWHERE = {"zerotier": "simple-icons:zerotier", "wireguard": "simple-icons:wireguard",
              "gemini-cli": "https://geminicli.com/brandassets/gemini-cli-icon_full-color.svg",     # its brand kit's

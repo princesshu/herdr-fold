@@ -21,11 +21,11 @@ from layers import SWATCH, figures as meters  # noqa: E402
 from loop import Loop  # noqa: E402
 from prices import money  # noqa: E402
 from screen import CHOSEN_CHIP, CHOSEN_ROW, INSET, SPIN, SPINNER, Canvas, Style, icons_on, truncate, width  # noqa: E402
-from settings import CLOSE_CELLS, CLOSE_TIP, TIP_DELAY  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
 from words import tokens as short  # noqa: E402
 from chat_list import FILTER  # noqa: E402
 from widgets import TextInput, wrap  # noqa: E402
+from window import CLOSE_CELLS, CLOSE_TIP, TIP_DELAY  # noqa: E402
 
 POLL = 60.0                   # seconds between two reads while open
 ALL = "All agents"            # the first account chip's words before core's report tells them

@@ -15,9 +15,11 @@ from support import SRC, FakeHerdrSocket, FakeTerminal, end_jobs, set_attrs, set
 sys.path.insert(0, os.path.join(SRC, "plugins", "sidebar"))
 import column  # noqa: E402
 import leftbar  # noqa: E402
+import locks  # noqa: E402
+import paste  # noqa: E402
 import spaces_view  # noqa: E402
 import theme  # noqa: E402
-from icons import MARKS  # noqa: E402
+from icons import MARKS, glyphs  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
 
 
@@ -39,6 +41,7 @@ PANES = [{"pane_id": "w2:p0", "tab_id": "w2:t1", "workspace_id": "w2", "label": 
          {"pane_id": "w3:p1", "tab_id": "w3:t1", "workspace_id": "w3", "agent": "codex", "agent_status": "working",
           "tokens": {}}]
 
+LOCK = glyphs(True)["lock"]
 BACK = ("pane.focus", {"pane_id": "w2:p1"})                 # the keys to the agent again, before the bar's own call
 
 
@@ -254,6 +257,86 @@ class View(unittest.TestCase):
         app.open_menu(("space", "w2"), Mouse("press", 4, 7, button=2))
         self.assertIsNone(app.menu)                                 # nowhere to go
 
+    def guarded(self, *shut):
+        """Cmd+V herdr's key in a home of its own, a folder for each space, those of SHUT locked."""
+        set_env(self, HOME=self.state)
+        os.makedirs(os.path.join(self.state, ".config", "ghostty"))
+        with open(os.path.expanduser(paste.KEYS), "w", encoding="utf-8"):
+            pass
+        folder = lambda name: os.path.join(self.state, name)            # noqa: E731
+        set_attrs(self, spaces_view.wire, project_folders=lambda _panes: {
+            one["workspace_id"]: folder(one["label"]) for one in SPACES})
+        for name in shut:
+            locks.lock(None, folder(name), True)
+
+    def test_a_right_click_locks_a_space_and_unlocks_it_home_too(self):
+        self.guarded()
+        app = self.bar()
+
+        def choices(y):
+            app.menu = None
+            app.handle(Mouse("press", 6, y, button=2))
+            return app.menu[0].choices
+        self.assertEqual(choices(3), ["Lock"])
+        self.assertEqual(choices(8), ["Move up", None, "Lock", "Close space…"])
+        app.choose("Lock")
+        self.settle(app)
+        self.assertEqual(self.rows(app)[8], f"  {LOCK} gone")
+        self.assertEqual(choices(8), ["Move up", None, "Unlock", "Close space…"])
+        app.choose("Unlock")
+        self.settle(app)
+        self.assertEqual((locks.kept()["locked"], self.calls), ([], [BACK, BACK]))
+        rail = self.bar(cols=9, rail=True)
+        rail.handle(Mouse("press", 4, 10, button=2))
+        self.assertEqual(rail.menu[0].choices, ["Up", "Down", None, "Lock"])
+
+    def test_a_locked_space_is_gray_its_lock_in_the_states_place_its_wait_still_shown(self):
+        self.guarded("lumen-api", "tidepool")
+        app = self.bar()
+        self.assertEqual(self.rows(app)[4:7:2], [f"  {LOCK} lumen-api    waiting 12m", f"  {LOCK} tidepool"])
+        name = lambda y: app.canvas.rows[y][4][1].fg                    # noqa: E731
+        self.assertEqual((name(4), name(6)), ("text", "muted"))         # the space in front keeps its own
+        rail = self.bar(cols=9, rail=True)
+        cells = [rail.canvas.rows[y][x] for y in (7, 10) for x in (3, 5)]
+        self.assertEqual([ch for ch, _style in cells], ["L", LOCK, "T", LOCK])
+        self.assertEqual([style.bg for _ch, style in cells], [MARKS[rail.marks["lumen-api"]]] * 2 + ["input"] * 2)
+        self.assertEqual(rail.tip_for(("space", "w3")), "tidepool · locked")
+
+    def test_without_the_guards_key_nothing_locks_and_a_lock_kept_does_not_show(self):
+        self.guarded("tidepool")
+        os.remove(os.path.expanduser(paste.KEYS))
+        app = self.bar()
+        self.assertNotIn(LOCK, "".join(self.rows(app)))
+        app.handle(Mouse("press", 6, 3, button=2))
+        self.assertIsNone(app.menu)
+
+    def test_a_lock_set_elsewhere_shows_at_the_next_poll(self):
+        self.guarded()
+        app = self.bar()
+        app.look = lambda: None
+        locks.lock(None, os.path.join(self.state, "gone"), True)
+        self.now += spaces_view.POLL
+        self.assertTrue(app.tick())
+        app.draw()
+        self.assertEqual(self.rows(app)[8], f"  {LOCK} gone")
+
+    def test_an_agent_gone_to_work_in_front_was_written_to(self):
+        self.guarded()
+        app, last = self.bar(), lambda: column.statefile.read(os.path.join(self.state, paste.WRITTEN)).get("pane")
+
+        def look(status, front="w2"):
+            app.got(([{**one, "focused": one["workspace_id"] == front} for one in SPACES],
+                     [{**one, "agent_status": status} if one["pane_id"] == "w2:p1" else one for one in PANES]))
+            return last()
+        self.assertIsNone(last())                                       # tidepool's works, but is not in front
+        self.assertEqual(look("working"), "w2:p1")
+        os.remove(os.path.join(self.state, paste.WRITTEN))
+        self.assertIsNone(look("working"))                              # at it still
+        look("done")
+        self.assertIsNone(look("working", front="w3"))                  # by itself, another space in front
+        look("done", front="w3")
+        self.assertIsNone(look("working"))                              # and so while you were coming back
+
     def test_a_space_keeps_its_color_and_a_new_one_takes_the_fewest_used(self):
         own, first, second, *_ = MARKS
         self.assertEqual(spaces_view.colored(["home", "a", "b"], {}), {"home": own, "a": first, "b": second})
@@ -281,7 +364,7 @@ class View(unittest.TestCase):
             self.now = app.machines_at
             app.look_machines()
             self.settle(app)
-            self.assertEqual(started, [["-B", spaces_view.SETTLER, "settle"]] * settles)
+            self.assertEqual(started, [["-B", leftbar.SETTLER, "settle"]] * settles)
         self.assertTrue(os.path.isfile(os.path.join(SRC, "fold_spaces.py")))
 
 

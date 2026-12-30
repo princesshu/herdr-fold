@@ -29,10 +29,11 @@ import { addMachine, forgetFloat, forgetFloats, liveDock, restSide, sidebarFoot,
   toggleSidebar } from "./sidebar.js";
 import { IssuesView, fixesChip } from "./issues.js";
 import { BranchPull, PullsView } from "./pulls.js";
-import { isHome, keepHome, markUnread, pickSpace, SpacesView } from "./spaces.js";
+import { isHome, keepHome, markUnread, pickSpace, spaceFace, SpacesView } from "./spaces.js";
 import { liveStatus, watchNetworks, watchRuns } from "./status.js";
 import { TabsView } from "./tabs.js";
 import { Palette, pickTheme, TitleView, togglePalette } from "./title.js";
+import { followLocks, followWork, pasteAnswer, pasteAsked, PasteQuestion } from "./paste.js";
 import { forgetWaiting, toggleWaiting, WaitingList } from "./waiting.js";
 import { openNamed, Preview, showPreview } from "./preview.js";
 import { EditorTab, sweepDrafts } from "./editor.js";
@@ -74,9 +75,14 @@ function place() {
  * @param {string} id */
 const shown = (kind, id) => `${kind}:${id}`;
 
-/** ARGV run in ROOT on machine ON. @param {string[]} argv @param {string} root @param {string | null} on */
+/** MENUS' choices (a right click's) run as they come back to the copy that opened them. @param {Menus} menus */
+const menuChoices = (menus, cx) => void cx.spawn(async (cx) => {
+  for (;;) menus.answer(await nextCommand(), cx);
+});
+
 const TICK = 20000;               // ms: a wait's label redrawn this often, as the TUI's
 const UPDATES_EVERY = 3600000;     // ms between two looks at core/update.py's check (GitHub itself once a day at most)
+/** ARGV run in ROOT on machine ON. @param {string[]} argv @param {string} root @param {string | null} on */
 const run = (argv, root, on) => exec(argv[0], argv.slice(1), { cwd: root, on });
 
 /** The Python core/'s code runs with on each machine (null: this one), asked once; an unreachable one is asked again.
@@ -204,13 +210,14 @@ export default class HerdrFold extends View {
       forgetMenus();
       forgetWaiting();
       cx.timer.every(REFRESH, (cx) => (this.repo.look(place(), cx), this.setup.follow(cx)));
-      cx.timer.every(EMPTY, () => keepHome(python));
+      followLocks(python, cx);
+      cx.timer.every(EMPTY, () => (keepHome(python), followWork()));
       cx.timer.after(0, () => void checkUpdates(python).then(() => sweepDrafts(python)));
       followNotes().catch(() => {});              // the layout's toast as Notifications has it: an install rewrote it
       cx.spawn(async (cx) => {
         for (;;) {
           const asked = await nextCommand();
-          if (!bar.menus.answer(asked, cx)) this.route(asked);
+          if (!bar.menus.answer(asked, cx)) this.route(asked, cx);
         }
       });
       return void cx.timer.every(UPDATES_EVERY, () => void checkUpdates(python));
@@ -250,6 +257,7 @@ export default class HerdrFold extends View {
     }
     if (part === "title") return void (this.titleRow = new TitleView());    // the window's own title row
     if (part === "waiting") return void (this.waiting = new WaitingList(props().overlay, props(), cx));  // over the bar
+    if (part === "paste") return void (this.paste = new PasteQuestion(props().overlay, spaceFace, cx));  // Cmd+V's
     if (part === "palette") {                     // the command palette, opened onto the title row's field
       const { overlay, wide, most, shade } = props();
       const palette = (this.palette = new Palette(overlay, { wide, most, shade }));
@@ -264,30 +272,20 @@ export default class HerdrFold extends View {
       cx.timer.after(0, () => this.floatFocus.focus());
       this.floatSize = new FloatSize(panel, { fit: props().fit, most: props().most });   // as dragged, kept for it
       if (panel === "spaces") {                   // the open sidebar's list itself, its machines' heads too
-        this.spaces = new SpacesView(python, cx);
-        return void cx.timer.every(TICK, (cx) => cx.notify());                    // its waits, a minute on
+        cx.timer.every(TICK, (cx) => cx.notify());                                // its waits, a minute on
+        return menuChoices((this.spaces = new SpacesView(python, cx)).menus, cx);
       }
-      if (panel === "files") {
-        const files = (this.files = new FilesView(python, cx));
-        return void cx.spawn(async (cx) => {
-          for (;;) files.menus.answer(await nextCommand(), cx);                   // its right click's choices
-        });
-      }                                           // Agent, Search, Changes or Issues: the view below, that one only
-    }
+      if (panel === "files") return menuChoices((this.files = new FilesView(python, cx)).menus, cx);
+    }                                             // Agent, Search, Changes or Issues: the view below, that one only
     if (part === "chats") {                       // the list in the dock, in the view's place, the ✦ raised
       const chats = (this.chats = new ChatsView(python, cx, { back: () => toggleChats() }));
       chats.focus();
-      return void cx.spawn(async (cx) => {
-        for (;;) chats.menus.answer(await nextCommand(), cx);                // its right click's choices
-      });
+      return menuChoices(chats.menus, cx);
     }
-    if (part === "spaces") return void (this.spaces = new SpacesView(python, cx));    // the sidebar's: folded, its dock
-    if (part === "files") {                       // the right panel's Files, where the app's own was
-      this.files = new FilesView(python, cx);
-      return void cx.spawn(async (cx) => {
-        for (;;) this.files.menus.answer(await nextCommand(), cx);              // its right click's choices
-      });
-    }
+    // the sidebar's: folded, its dock
+    if (part === "spaces") return menuChoices((this.spaces = new SpacesView(python, cx)).menus, cx);
+    // the right panel's Files, where the app's own was
+    if (part === "files") return menuChoices((this.files = new FilesView(python, cx)).menus, cx);
     if (part === "styleguide") {                  // all of it, or its section props().section names (a picture of it)
       this.only = props()?.section ?? null;
       this.from = Number(props()?.from) || 0;     // a tall section's picture, a screen of it: drawn from px FROM down
@@ -347,7 +345,7 @@ export default class HerdrFold extends View {
   /** A key's command handed on (VIEWS) by the tab bar, which always shows, once: the view shown, its copy running it;
    * Chats in the dock (opened from its rail, as the ✦ there); the focused agent unread; Cmd+N's new agent, as +
    * starts it. */
-  route(asked) {
+  route(asked, cx) {
     if (Object.hasOwn(VIEWS, asked)) summon(VIEWS[asked], asked);
     else if (asked === "new-agent") {
       const space = spaces().find((s) => s.active);
@@ -360,6 +358,8 @@ export default class HerdrFold extends View {
     else if (asked === "agents") openAgents();                      // the palette's Agents: the space's Agents tab
     else if (asked === "usage") openAgents({ view: "usage" });      // the palette's Usage: that tab's Usage
     else if (asked === "runs") openAgents({ view: "runs" });        // the palette's Runs: that tab's Runs
+    else if (asked === "paste") pasteAsked(cx);                     // Cmd+V, where the app's own paste would be
+    else if (asked.startsWith("paste-")) pasteAnswer(asked.slice(6), cx);       // its question's keys and buttons
     else if (asked === "unread") markUnread();
     else if (asked === "waiting") toggleWaiting();                  // Cmd+Shift+A and the palette: Waiting for you
     else if (asked === "settings") openSettings();                  // Cmd+, and the palette: the one Settings
@@ -711,6 +711,7 @@ export default class HerdrFold extends View {
     this.palette?.closed();
     this.settings?.closed();
     this.waiting?.closed();
+    this.paste?.closed();
     if (this.float) forgetFloat(this.float.overlay);
     if (this.popup) menuGone(this.popup.overlay);
   }
@@ -768,6 +769,7 @@ export default class HerdrFold extends View {
     if (this.titleRow) return this.titleRow.render(t);
     if (this.palette) return this.palette.render(t);
     if (this.waiting) return this.waiting.render(t);
+    if (this.paste) return this.paste.render(t);
     if (this.view !== "search" && JSON.stringify(place()) !== this.key) this.refresh(cx);
     if (float) return sizedFloat(t, this.floatSize, PANEL_NAMES[this.view], float.overlay, this.panel(t), own);
     this.answer(cx);

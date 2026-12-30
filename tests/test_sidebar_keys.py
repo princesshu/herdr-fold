@@ -42,6 +42,15 @@ class Keys(unittest.TestCase):
         self.assertEqual(decoder.feed(b"\x1b"), [])
         self.assertEqual(decoder.flush(), [Key("esc")])
 
+    def test_cmd_v_as_a_popup_gets_it_and_a_ctrl_b_alone(self):
+        self.assertEqual(decode(b"\x02\x1bv\x02\x1bv"), [Key("cmd+v"), Key("cmd+v")])
+        decoder = Decoder()
+        self.assertEqual([decoder.feed(part) for part in (b"\x02", b"\x1b", b"v")], [[], [], [Key("cmd+v")]])
+        ctrl_b = Key("char", "b", ctrl=True)
+        self.assertEqual(decode(b"\x02"), [ctrl_b])
+        self.assertEqual(decode(b"\x02\x1b"), [ctrl_b, Key("esc")])
+        self.assertEqual(decode(b"\x02q\x1bv"), [ctrl_b, Key("char", "q"), Key("char", "v", alt=True)])
+
     def test_a_sequence_split_across_reads(self):
         decoder = Decoder()
         self.assertEqual(decoder.feed(b"\x1b["), [])

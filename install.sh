@@ -579,6 +579,7 @@ if of_parts tui $parts; then
   # the running herdr takes config.toml as this run left it (the Spaces rows, the keys), then every space's rows as
   # this version draws them, as a pane's focus would (herdr's own Python for it): an update shows without a click
   herdr server reload-config >/dev/null 2>&1
+  python3 "$HOME/.config/herdr-fold/fold_spaces.py" settle >/dev/null 2>&1      # and Ghostty the paste's key, after it
   if grep -qxF herdr-fold.spaces "$plugins.new" 2>/dev/null; then
     HERDR_PLUGIN_EVENT=pane.focused /usr/bin/python3 "$HOME/.config/herdr-fold/plugins/spaces/spaces.py" \
       </dev/null >/dev/null 2>&1

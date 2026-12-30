@@ -3,18 +3,16 @@ dragged, kept across herdr's restarts; so is the dock folded to its rail. A tab 
 through herdr's socket API (its command line cannot set a split): a first side is round(width x ratio)."""
 import json
 import os
-import socket
 import time
 from dataclasses import dataclass
 
 import stack
 import statefile
 from dock import GROUPS
+from wire import LEFT, SIDEBAR, call
 
 FILE = "column.json"
 WIDTH = "open"              # FILE's key for the cells last dragged, frame and all
-SIDEBAR = "sidebar"         # the right column's top pane, by its name
-LEFT = "spaces"             # the left bar's (leftbar.py)
 RIGHT = 0.75                # the share before the right column where the tab's width cannot be read
 TOLERANCE = 0.002           # shares this close are the same width (a cell is about 0.007 of a wide window)
 # the share before a dragged column: outside this nobody chose it (a tab too small); the agent keeps the first, so the
@@ -32,57 +30,6 @@ FRAME = 2                   # herdr's frame round a pane, in cells, where it is 
 SLACK = 1                   # a cell more than the row's names take: herdr's rounding of a split never hides them
 SNAP = 3                    # cells short of the names' width a column snaps up from, as a panel to an edge
 RAIL = 5                    # the rail: an icon's five cells (stack.ICON_BUTTON) and the margins, each on the middle
-
-
-def socket_path():
-    return os.environ.get("HERDR_SOCKET_PATH") or os.path.join(os.path.expanduser("~"), ".config", "herdr",
-                                                               "herdr.sock")
-
-
-def call(method, params):
-    """herdr's answer to METHOD; any failure (no herdr, an error answer) raises OSError."""
-    request = (json.dumps({"id": method, "method": method, "params": params}) + "\n").encode()
-    if os.name == "nt":                     # herdr listens on a named pipe called after its socket path
-        with open("\\\\.\\pipe\\" + socket_path(), "r+b", buffering=0) as pipe:
-            pipe.write(request)
-            reply = read_line(pipe.read)
-    else:
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
-            conn.settimeout(5)
-            conn.connect(socket_path())
-            conn.sendall(request)
-            reply = read_line(conn.recv)
-    try:
-        answer = json.loads(reply)
-    except ValueError as err:
-        raise OSError("herdr gave no answer") from err
-    if not isinstance(answer, dict) or not isinstance(answer.get("result"), dict):
-        raise OSError(refusal(answer) or "herdr refused")
-    return answer["result"]
-
-
-def refusal(answer):
-    """herdr's error answer as the foot says it: its own message as a sentence ("A popup pane is already open"), never
-    its JSON. ANSWER: the answer, or a line of it as text; None where it holds no message."""
-    if isinstance(answer, str):
-        try:
-            answer = json.loads(answer) if answer.lstrip().startswith("{") else None
-        except ValueError:
-            return None
-    error = answer.get("error") if isinstance(answer, dict) else None
-    message = error.get("message") if isinstance(error, dict) else error
-    message = " ".join(message.split()) if isinstance(message, str) else ""
-    return message[:1].upper() + message[1:] if message else None
-
-
-def read_line(read):
-    reply = b""
-    while not reply.endswith(b"\n"):
-        chunk = read(65536)
-        if not chunk:
-            break
-        reply += chunk
-    return reply
 
 
 @dataclass

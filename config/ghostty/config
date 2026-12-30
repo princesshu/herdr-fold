@@ -52,6 +52,10 @@ keybind = shift+enter=text:\x1b\r
 # The app icon in the theme's colors, on a Mac: the theme setter draws it and writes where it is into this file;
 # without it, Ghostty's own icon
 config-file = ?herdr-fold-icon
+# Cmd+V → herdr's paste that asks first in another space than the one last written in (herdr: Ctrl+B, Alt+V), and
+# Cmd+Shift+V → Ghostty's own paste: herdr-fold writes both into this file while Settings has it ask and no machine is
+# saved; without it, Cmd+V is Ghostty's own
+config-file = ?herdr-fold-paste
 
 # Cmd keys for herdr. Option is left alone: many keyboard layouts type @ [ ] { } | \ ~ with it.
 # Cmd+1…9 → herdr's space 1…9, on the tab last used there (Option+digit; in herdr switch_workspace = "alt+1..9")

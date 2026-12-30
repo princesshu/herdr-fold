@@ -12,14 +12,11 @@ import preview  # noqa: E402
 import theme  # noqa: E402
 from agent_setup import KNOWN  # noqa: E402
 from herdr_cli import title_of  # noqa: E402
-from icons import glyphs  # noqa: E402
-from loop import Loop  # noqa: E402
 from machine_graph import clean, listed  # noqa: E402
 from machines_view import kept  # noqa: E402
 from panels import PLUGIN  # noqa: E402
-from screen import BAND, Canvas, Style, icons_on, truncate, width  # noqa: E402
-from settings import CLOSE_CELLS, CLOSE_TIP, RIGHT, TIP_DELAY  # noqa: E402
-from vt import Focus, Key, Mouse  # noqa: E402
+from screen import BAND, Style, truncate, width  # noqa: E402
+from window import Window  # noqa: E402
 from words import WAIT, WAITING, wait_order, wait_since, waited, why_waits, why_words  # noqa: E402
 
 LINE = f"{WAITING['title']}…"  # the sidebar's More line that opens it, first of herdr-fold's windows (every machine)
@@ -27,7 +24,7 @@ PANE = ("plugin", "pane", "open", "--plugin", PLUGIN, "--entrypoint", "waiting",
 LOCAL, REMOTE = 5.0, 60.0     # seconds between two looks while open: this computer's herdr, the machines' (a login)
 TOP = 1                       # the first agent's row: the close button's row above it
 MARK, NAME = 2, 4             # an agent's state mark, its title (and under it why it waits, where, on which machine)
-GO = ("Enter", "Go to agent")  # its foot: the key and its word, a click doing it; then Esc
+GO = ("Enter", "Go to agent")  # its foot: the key and its word; then Esc
 
 
 def open_popup(call):
@@ -69,19 +66,16 @@ def agent_name(one):
     return KNOWN.get(one["agent"], {}).get("name") or one["agent"]
 
 
-class WaitingView(Loop):
+class WaitingView(Window):
     def __init__(self, terminal, herdr, state_dir, clock=time.monotonic, now=time.time):
         super().__init__(terminal, herdr, state_dir, clock)
         self.now = now
-        self.icons = icons_on(state_dir)
         self.found = {}                   # each machine's agents waiting on you (None: this computer), as last told
         self.asked = {"here": False, "machines": False}       # whether each has answered once
         self.here_at = self.machines_at = clock()
         self.at = 0                       # the agent the keys are on, its place in the list
-        self.key = None                   # (machine, pane) of it: the keys stay on their agent, gone the next
+        self.agent = None                 # (machine, pane) of it: the keys stay on their agent, gone the next
         self.top = 0                      # the first agent in sight
-        self.pointed = None
-        self.over, self.tip = None, False     # since when the mouse rests on the close button; its tip drawn
         self.look_here()
         self.look_machines()
 
@@ -125,33 +119,20 @@ class WaitingView(Loop):
     def keep_keys(self):
         shown = self.rows()
         keys = [(one["machine"], one["pane"]) for one in shown]
-        self.at = keys.index(self.key) if self.key in keys else min(self.at, max(0, len(shown) - 1))
-        self.key = keys[self.at] if shown else None
+        self.at = keys.index(self.agent) if self.agent in keys else min(self.at, max(0, len(shown) - 1))
+        self.agent = keys[self.at] if shown else None
 
     def rows(self):
         return ordered(self.found)
 
     # --- what it does
 
-    def handle(self, event):
-        if isinstance(event, Focus):
-            self.quit = self.quit or not event.gained          # a click outside: the pane clicked has the keys now
-        elif isinstance(event, Key):
-            self.key_pressed(event)
-        elif isinstance(event, Mouse):
-            target = self.canvas.hit(event.x, event.y) if self.canvas else None
-            if event.kind == "move":
-                if (target == "close") != (self.pointed == "close"):
-                    self.over, self.tip = (self.clock() if target == "close" else None), False
-                self.pointed = target
-            elif event.rows:
-                self.top = max(0, self.top + event.rows)
-            elif event.kind == "press" and event.button == 0 and target:
-                self.press(target)
+    def wheel(self, rows):
+        self.top = max(0, self.top + rows)
 
-    def key_pressed(self, key):
+    def key(self, key):
         shown = self.rows()
-        if key.name == "esc" or (key.name == "char" and (key.char == "q" or key.ctrl and key.char == "c")):
+        if key.name == "char" and key.char == "q":
             self.quit = True
         elif key.name in ("up", "down") and shown:          # the list's ends hold
             self.choose(max(0, min(len(shown) - 1, self.at + (1 if key.name == "down" else -1))))
@@ -160,13 +141,11 @@ class WaitingView(Loop):
 
     def choose(self, n):
         shown = self.rows()
-        self.at, self.key = n, (shown[n]["machine"], shown[n]["pane"])
+        self.at, self.agent = n, (shown[n]["machine"], shown[n]["pane"])
 
     def press(self, target):
         shown = self.rows()
-        if target in ("close", ("hint", "esc")):
-            self.quit = True
-        elif target == ("hint", "enter") and shown:
+        if target == ("key", GO[0]):
             self.go(shown[self.at])
         elif isinstance(target, tuple) and target[0] == "row" and target[1] < len(shown):
             self.go(shown[target[1]])
@@ -187,23 +166,16 @@ class WaitingView(Loop):
             self.look_here()
         if now >= self.machines_at + REMOTE:
             self.look_machines()
-        due = self.over is not None and not self.tip and now >= self.over + TIP_DELAY
-        self.tip = self.tip or due
-        return due
+        return super().tick()
 
     def deadlines(self):
-        tip = [self.over + TIP_DELAY] if self.over is not None and not self.tip else []
-        return tip + [self.here_at + LOCAL, self.machines_at + REMOTE]
+        return super().deadlines() + [self.here_at + LOCAL, self.machines_at + REMOTE]
 
     # --- drawing
 
     def draw(self):
-        cells, rows = self.term.size()
-        canvas, corner = Canvas(cells, rows), cells - RIGHT - CLOSE_CELLS
-        lit = self.pointed == "close"
-        canvas.put(0, corner, f" {glyphs(self.icons)['close']} ", Style(fg="text" if lit else "subtext",
-                                                                        bg="hover" if lit else None))
-        canvas.region(0, corner, corner + CLOSE_CELLS, "close")
+        canvas = self.blank()
+        cells, rows = canvas.width, canvas.height
         shown, now = self.rows(), self.now()
         seen = max(1, (rows - TOP - 1) // 2)               # agents in sight, two rows each, over the foot
         self.top = max(0, min(self.top, len(shown) - seen))
@@ -211,7 +183,7 @@ class WaitingView(Loop):
             self.top = max(0, min(self.at, len(shown) - seen))
         if not shown:
             said = self.error or (WAITING["none"] if self.asked["here"] else "")
-            canvas.put(TOP, MARK, truncate(said, cells - MARK - BAND - RIGHT), Style(fg="muted"))
+            canvas.put(TOP, MARK, truncate(said, cells - MARK - BAND), Style(fg="muted"))
         names = [agent_name(one) for one in shown if one["title"]]
         columns = (max(map(width, names), default=0), max((width(self.wait(one, now)) for one in shown), default=0))
         for n, one in enumerate(shown[self.top:self.top + seen]):
@@ -219,13 +191,8 @@ class WaitingView(Loop):
         if self.error and shown:                      # going to one failed: herdr's words where its keys were
             canvas.put(rows - 1, BAND, truncate(self.error, cells - 2 * BAND), Style(fg="deleted"))
         else:
-            self.foot(canvas, rows - 1, bool(shown))
-        if self.tip:                                  # under the button at its right edge, as Settings' tip
-            words = f" {CLOSE_TIP} "
-            canvas.put(TOP, corner + CLOSE_CELLS - len(words), words, Style(fg="text", bg="selection"))
-        self.canvas = canvas
-        self.term.write(self.renderer.frame(canvas))
-        self.term.flush()
+            self.foot(canvas, rows - 1, BAND, [(*GO, bool(shown)), ("Esc", "", True)])
+        self.put_up(canvas)
 
     @staticmethod
     def wait(one, now):
@@ -241,11 +208,11 @@ class WaitingView(Loop):
         faint = "muted_row" if bg else "muted"
         for row in (y, y + 1):
             if bg:
-                canvas.put(row, BAND, " " * (cells - BAND - RIGHT), Style(bg=bg))
+                canvas.put(row, BAND, " " * (cells - BAND), Style(bg=bg))
             canvas.region(row, 0, cells, ("row", index))
         glyph, role = theme.mark(one["state"])
         canvas.put(y, MARK, glyph, Style(fg=role, bg=bg))
-        wait, end = self.wait(one, now), cells - BAND - RIGHT
+        wait, end = self.wait(one, now), cells - BAND
         canvas.put(y, end - width(wait), wait, Style(fg="modified", bg=bg))
         start = end - longest - 2 - agent
         if one["title"]:
@@ -255,20 +222,6 @@ class WaitingView(Loop):
         canvas.put(y, NAME, truncate(title, max(1, start - 2 - NAME)), Style(fg="text", bg=bg))
         where = why_words(one["why"], one["space"], one["machine"])
         canvas.put(y + 1, NAME, truncate(where, max(1, end - NAME)), Style(fg=faint, bg=bg))
-
-    def foot(self, canvas, y, able):
-        """Its keys at its foot, each the key bold and its word, a click doing it: Enter Go to agent (muted with none
-        waiting), Esc."""
-        x = BAND
-        for key, words in (GO, ("Esc", "")):
-            on, start = able or key == "Esc", x
-            lit = on and self.pointed == ("hint", key.lower())
-            x = canvas.put(y, x, key, Style(fg="text" if on else "muted", bold=on))
-            if words:
-                x = canvas.put(y, x + 1, words, Style(fg="text" if lit else "subtext" if on else "muted"))
-            if on:
-                canvas.region(y, start, x, ("hint", key.lower()))
-            x += 3
 
 
 def main():

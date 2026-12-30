@@ -1,15 +1,16 @@
 // @ts-check
 // The one Settings, the window the sidebar's Settings and Cmd+, open (settings.html), one size: General, how agents
-// open; Notifications; About in the TUI's words; under Application the app's own sections, each opening them there.
+// open and whether a paste asks; Notifications; About in the TUI's words; under Application the app's own sections.
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { appHome, closeOverlay, home, openOverlay, props, readTextFile, setShared, shared, writeTextFile,
+import { appHome, closeOverlay, home, notify, openOverlay, props, readTextFile, setShared, shared, writeTextFile,
   run as command } from "herdr";
 import { AGENTS_OPEN, agentsOpen } from "./agents.js";
 import { UPDATE } from "./helper.js";
-import { ABOUT, aboutState, APP_SECTIONS, layoutToast, licenseOf, NOTE_SWITCHES, SECTIONS, sectionStep, SETTINGS,
-  settingsSection, settingsTargets, soundsFor, switchOn } from "./logic.js";
+import { ABOUT, aboutState, APP_SECTIONS, layoutToast, licenseOf, NOTE_SWITCHES, said, SECTIONS, sectionStep,
+  SETTINGS, settingsSection, settingsTargets, soundsFor, switchOn } from "./logic.js";
 import { button, choices, icon, iconButton, SPINNER } from "./parts.js";
+import { askFirst, guard } from "./paste.js";
 import { showPreview } from "./preview.js";
 
 export const UPDATES = "herdr-fold.updates";      // core/update.py's last check: About, the status bar's item (shared)
@@ -20,6 +21,9 @@ const SWITCH = "Check for updates automatically";
 const OPENS = /** @type {[string, string][]} */ ([["chat", "Chat"], ["terminal", "Terminal"]]);
 const OPENS_NOTE = "+, Chats, Issues' To the agent and the agent list open agents this way, and a space starts on one. "
   + "Codex, OpenCode and Copilot have no chat yet and always open in a terminal.";
+const ASKS = "Ask before pasting into another space";        // its second, a yes or no, the TUI's words
+const ASKS_NOTE = "⌘V asks once when you last wrote somewhere else, and Lock in a space's menu refuses every paste. "
+  + "⌘⇧V never asks. The terminal's herdr-fold follows this too.";
 const SOUNDS_KEPT = "herdr-fold.sounds-kept";     // shared: the app's sounds as herdr-fold found them, given back on
 /** @type {Promise<any> | null} the mod's own LICENSE, read once: its holder's name and page for the version line */
 let license = null;
@@ -101,6 +105,8 @@ export class SettingsView {
     this.found = undefined;
     /** @type {string | undefined} how agents open, as the styleguide gives it; undefined: as kept */
     this.opens = undefined;
+    /** @type {boolean | undefined} whether a paste asks, as the styleguide gives it; undefined: as kept */
+    this.asks = undefined;
     /** @type {Record<string, boolean> | undefined} Notifications' switches, as the styleguide gives them; undefined: as
      * kept */
     this.switches = undefined;
@@ -171,10 +177,23 @@ export class SettingsView {
     cx.notify();
   }
 
-  /** TARGET (settingsTargets') pressed, by the pointer or Enter and Space: General's choice (the other one), About's
-   * author's page, its buttons, the box, the notices. @param {string} target */
+  /** Whether a paste into another space asks now: the styleguide's, else as kept. */
+  asking() {
+    return this.asks ?? guard().ask;
+  }
+
+  /** The other way from now on, in both clients (a styleguide's copy: its own picture's). */
+  turnAsking(cx) {
+    if (this.asks !== undefined) this.asks = !this.asks;
+    else askFirst(!this.asking()).catch((e) => notify({ title: "Couldn't change it", body: said(e), level: "error" }));
+    cx.notify();
+  }
+
+  /** TARGET (settingsTargets') pressed, by the pointer or Enter and Space: General's choice (the other one) and its
+   * box, About's author's page, its buttons, the box, the notices. @param {string} target */
   act(target, cx) {
     if (target === "opens") return this.open(this.opening() === "chat" ? "terminal" : "chat", cx);
+    if (target === "asks") return this.turnAsking(cx);
     if (Object.hasOwn(NOTE_SWITCHES, target)) return this.turn(target, !this.switched(target), cx);
     if (target === "alerts") return this.appSection("alerts");
     if (!this.core) return;                       // the styleguide's copies: About's presses go nowhere
@@ -314,10 +333,18 @@ export class SettingsView {
       .child(this.ringed(t, id, choices(t, `settings-${id}`, options, value, act))), this.hint(t, note)];
   }
 
-  /** General: how agents open. */
+  /** General: how agents open, and whether a paste into another space asks. */
   general(t) {
-    return this.setting(t, "opens", "Open agents in", OPENS, this.opening(), (value, cx) => this.open(value, cx),
-      OPENS_NOTE);
+    return [...this.setting(t, "opens", "Open agents in", OPENS, this.opening(), (value, cx) => this.open(value, cx),
+      OPENS_NOTE), ...this.box(t, "asks", ASKS, this.asking(), (cx) => this.turnAsking(cx), ASKS_NOTE, 16)];
+  }
+
+  /** A yes or no setting's row, Tab's ID, UNDER px below what is above it: its box (checkbox's), NOTE under it.
+   * @param {string} id @param {string} label @param {boolean} on @param {(cx: any) => void} act @param {string} note
+   * @param {number} under */
+  box(t, id, label, on, act, note, under) {
+    return [h_flex().h(28).flex_none().items_center().mt(under).child(this.ringed(t, id, this.checkbox(t,
+      `settings-${id}`, label, on, act))), this.hint(t, note)];
   }
 
   /** A yes or no setting, every one's form (the TUI's [✓] too): its box, the accent's while ON, then its LABEL; a
@@ -333,9 +360,8 @@ export class SettingsView {
   /** Notifications: its switches (An agent waits on you, Sound), each a yes or no (checkbox's) with its note under it,
    * 16 apart, then the app's own alerts (its sounds), a quiet row 16 under them. */
   notifications(t) {
-    return [...Object.entries(NOTE_SWITCHES).flatMap(([id, { label, note }], n) => [h_flex().h(28).flex_none()
-      .items_center().when(n > 0, (e) => e.mt(16)).child(this.ringed(t, id, this.checkbox(t, `settings-${id}`, label,
-        this.switched(id), (cx) => this.turn(id, !this.switched(id), cx)))), this.hint(t, note)]),
+    return [...Object.entries(NOTE_SWITCHES).flatMap(([id, { label, note }], n) => this.box(t, id, label,
+      this.switched(id), (cx) => this.turn(id, !this.switched(id), cx), note, n && 16)),
     div().mt(16).mx(-8).flex_none().child(this.ringed(t, "alerts",
       this.row(t, "app-alerts", "Herdr app alerts", false, () => this.appSection("alerts"), true)))];
   }

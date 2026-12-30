@@ -1,0 +1,10 @@
+[
+  {"case": "the space last written in", "here": "w1", "last": "w1", "locked": false, "ask": true, "is": "paste"},
+  {"case": "another space", "here": "w2", "last": "w1", "locked": false, "ask": true, "is": "ask"},
+  {"case": "none written in yet", "here": "w2", "last": null, "locked": false, "ask": true, "is": "paste"},
+  {"case": "a locked space", "here": "w2", "last": "w1", "locked": true, "ask": true, "is": "locked"},
+  {"case": "locked, the last written in", "here": "w1", "last": "w1", "locked": true, "ask": true, "is": "locked"},
+  {"case": "locked, none written in yet", "here": "w1", "last": null, "locked": true, "ask": true, "is": "locked"},
+  {"case": "the setting off", "here": "w2", "last": "w1", "locked": false, "ask": false, "is": "paste"},
+  {"case": "the setting off, a lock kept", "here": "w2", "last": "w1", "locked": true, "ask": false, "is": "paste"}
+]

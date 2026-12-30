@@ -20,6 +20,7 @@ from chat_index import state_folder          # noqa: E402
 from chats import archive, archived_in, change, keep, setting          # noqa: E402
 from leftbar import PLACEHOLDER  # noqa: E402
 from herdr_cli import Herdr, typed  # noqa: E402
+from wire import project_folders, same_folder  # noqa: E402
 
 SETTLE = 2.0                  # seconds a pane the plugin closes itself on the way takes to be back
 SIDEBAR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sidebar.py")
@@ -53,18 +54,6 @@ def own_shell(scope=""):
     another, on Windows and on a machine (SCOPE), whose shell this computer does not know."""
     shell = os.environ.get("SHELL") or ""
     return shell if not scope and os.name != "nt" and os.path.basename(shell) in ("zsh", "bash") else None
-
-
-def project_folders(found):
-    """Each workspace's own folder in herdr's panes FOUND: its first sidebar's, as the right column starts in it and
-    stays there whatever pane moves in (an agent's moved from home keeps home), else its first pane's (herdr's)."""
-    folders = {}
-    for pane in found:
-        if pane.get("label") == panels.KINDS[0] and pane.get("cwd"):
-            folders.setdefault(pane.get("workspace_id"), pane["cwd"])
-    for pane in found:
-        folders.setdefault(pane.get("workspace_id"), pane.get("cwd"))
-    return folders
 
 
 def program_names(processes):
@@ -208,10 +197,6 @@ def place_terminal(call, pane, rail, share=None):
         return False
     panels.carry(call, column.at(root, path).get("pane_id"), tab.tab, beside, tall)
     return True
-
-
-def same_folder(one, other):
-    return bool(one and other) and os.path.realpath(one) == os.path.realpath(other)
 
 
 def moved(call, event, state_dir):

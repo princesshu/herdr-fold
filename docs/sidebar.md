@@ -219,7 +219,8 @@ you](#waiting-for-you); on this Mac, Machines… opens [the Machines view](#the-
 the preview tab; and Settings… herdr-fold's own Settings in herdr's popup, as the Herdr app's: its sections in a list at
 the left, General, Notifications and About (↑ ↓ or a click), the chosen one beside it, in a window of one size; it opens
 where it was last (at About while a newer version is out). General has Icons, Nerd Font or Plain marks (← → or a click):
-the one lit is in use, within a second in every tab's sidebar (on Windows, which has no Settings, `i` in Files).
+the one lit is in use, within a second in every tab's sidebar (on Windows, which has no Settings, `i` in Files);
+under it Ask before pasting into another space, a box, the Herdr app's too ([Pasting](usage.md#pasting)).
 Notifications has "An agent waits on you", a box as every yes or no (Space, Enter or a click): herdr's own note at the
 bottom right, once per agent (`[ui.toast] delivery` in `~/.config/herdr/config.toml`, `herdr` or `off`, which herdr then
 reads again). About has herdr-fold's version and license, its author's name a link to their GitHub page, Up to date and

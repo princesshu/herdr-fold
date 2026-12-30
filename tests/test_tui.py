@@ -1,5 +1,6 @@
 """Tests for tui.py, the small windows' key handling: the terminal's cursor is hidden while a window reads keys (it
 draws its own caret, so none is left after its last line) and comes back when the window ends."""
+import ast
 import os
 import pty
 import re
@@ -30,6 +31,39 @@ def read_until(fd, done):
                 break
             shown += chunk
     return shown
+
+
+class Keys(unittest.TestCase):
+    """getkey() in a terminal of its own, with a clipboard of the test's."""
+
+    def read(self, sent, count):
+        """The COUNT keys read of the bytes SENT."""
+        code = (f"import sys; sys.path.insert(0, {SRC!r}); import tui; tui.clipboard.read = lambda: 'two\\nlines'; "
+                f"tui.key_mode(); print('go'); print('=', [tui.getkey(1) for _ in range({count})])")
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execv(sys.executable, [sys.executable, "-B", "-c", code])
+        try:
+            read_until(fd, lambda out: b"go" in out)
+            os.write(fd, sent)
+            shown = read_until(fd, lambda out: b"]" in out.partition(b"= ")[2])
+        finally:
+            end_child(pid, fd)
+        return ast.literal_eval(shown.partition(b"= ")[2].partition(b"]")[0].decode() + "]")
+
+    def test_cmd_v_is_one_key_with_the_clipboards_text(self):
+        self.assertEqual(self.read(b"a\x02\x1bvb", 3), ["a", "\x1b[200~two\nlines", "b"])
+
+    def test_a_ctrl_b_alone_and_what_follows_it(self):
+        self.assertEqual(self.read(b"\x02q\x1b[A", 3), ["\x02", "q", "\x1b[A"])
+        self.assertEqual(self.read(b"\x02\x1b", 3), ["\x02", "\x1b", None])
+
+    def test_what_a_key_types_into_a_field(self):
+        sys.path.insert(0, SRC)
+        import tui
+        for key, words in (("é", "é"), ("\r", ""), ("\x1b[A", ""), ("\x1b", ""),
+                           (tui.PASTED + "two\r\n  lines\n", "two lines"), (tui.PASTED, "")):
+            self.assertEqual(tui.typed(key), words, repr(key))
 
 
 class Cursor(unittest.TestCase):

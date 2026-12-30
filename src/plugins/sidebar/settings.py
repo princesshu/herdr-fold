@@ -1,28 +1,31 @@
-"""herdr-fold's Settings in herdr's popup (the sidebar's More: Settings…), as settings.html's TUI box: its sections in a
-list (↑ ↓). General: the sidebar's icons (settings.json's `icons`). Notifications: herdr's own toast for an agent that
-waits (its config.toml, reloaded). About: the version, license, update check and its switch, the notices. Esc closes."""
+"""herdr-fold's Settings in herdr's popup (the sidebar's More: Settings…), its sections in a list (↑ ↓). General: the
+icons (settings.json's `icons`), whether a paste into another space asks (locks.py). Notifications: herdr's own toast
+(its config.toml, reloaded). About: the version, license, update check and its switch, the notices. Esc closes."""
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import herdr_toml  # noqa: E402
+import leftbar  # noqa: E402
+import locks  # noqa: E402
 import media  # noqa: E402
 import panels  # noqa: E402
 import panes  # noqa: E402
+import paste  # noqa: E402
 import preview  # noqa: E402
 import statefile  # noqa: E402
 import theme  # noqa: E402
 import update  # noqa: E402
-from icons import glyphs  # noqa: E402
-from loop import Loop  # noqa: E402
-from screen import CHOSEN_CHIP, CHOSEN_ROW, MAIN_BUTTON, SPIN, SPINNER, Canvas, Style, icons_on, truncate  # noqa: E402
-from vt import Focus, Key, Mouse  # noqa: E402
+from screen import CHOSEN_CHIP, MAIN_BUTTON, SPIN, SPINNER, Style, truncate  # noqa: E402
+from window import Window  # noqa: E402
 
-LICENSE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "LICENSE")     # the plugin's own: a fork's its own
+LICENSE = os.path.join(HERE, "LICENSE")     # the plugin's own: a fork's its own
 COPYRIGHT = re.compile(r"Copyright \(c\) (\S+) (.+?)(?: \((https://\S+)\))?")
 SWITCH = "Check for updates automatically"
 NOTICES = "Third-party notices"
@@ -30,15 +33,17 @@ NOTICES = "Third-party notices"
 SECTIONS = {"general": "General", "notifications": "Notifications", "about": "About"}
 LIST, ROOM = 17, 45           # the list's cells, its lit row a cell in from each side; the section's, past the rule
 INSET = LIST + 2              # the section's first column
-ICONS = {True: "Nerd Font", False: "Plain marks"}       # General's one setting: the option in use is the lit one
+ICONS = {True: "Nerd Font", False: "Plain marks"}       # General's first setting: the option in use is the lit one
 ICONS_NOTE = ("Plain marks where the terminal's font has no", "Nerd Font icons")
+ASKS = "Ask before pasting into another space"          # its second, a box
+ASKS_NOTE = ("Cmd+V asks, Cmd+Shift+V never does",)
+ASKS_LATE = ("Press Cmd+Shift+, for Ghostty to take it in",)
+ASKS_APART = ("In the Herdr app alone: a machine is saved,", "or the config of Ghostty or herdr is your own")
 WAITS = "An agent waits on you"         # Notifications' one setting, a box: herdr's [ui.toast], "herdr" or "off"
 WAITS_NOTE = ("herdr's note at the bottom right,", "once per agent")
 TOAST = ("ui.toast", "delivery")
-CLOSE, NAME, LEGAL, STATE, HOW, BOX, LINK, BUTTONS = 0, 1, 2, 4, 5, 7, 9, 11    # each one's row, in every state
+NAME, LEGAL, STATE, HOW, BOX, LINK, BUTTONS = 1, 2, 4, 5, 7, 9, 11    # each one's row, in every state; 0: Close's
 CHOICES = ("first", "check", "author", "notices")   # Tab's way: What's new (or the notes), Check now, then the links
-RIGHT = 0                     # the right inset: herdr's popup keeps a blank column of its own inside its right edge
-CLOSE_CELLS, CLOSE_TIP, TIP_DELAY = 3, "Close (Esc)", 0.5     # air, the glyph, air; its tip, after the sidebar's wait
 
 
 def legal():
@@ -71,7 +76,7 @@ def newer_out():
         return False
 
 
-class Settings(Loop):
+class Settings(Window):
     def __init__(self, terminal, herdr, state_dir, clock=time.monotonic, context=None):
         super().__init__(terminal, herdr, state_dir, clock)
         self.context = context or {}      # where it was opened: herdr's workspace, tab, pane and folder then
@@ -81,11 +86,9 @@ class Settings(Loop):
         self.on = None                    # the switch as last pressed, until the look after it answers
         self.legal = legal()
         self.section = "about" if newer_out() else self.kept_section()        # the app's: the last one looked at
-        self.icons = icons_on(state_dir)  # the sidebar's icons, as its settings.json has them
         self.waits = self.toast() != "off"     # herdr's toast for an agent that waits: on unless its file says off
+        self.asks, self.late = locks.kept()["ask"], False       # LATE: Ghostty has yet to read its config again
         self.chosen = "first"             # About's control Tab is on
-        self.pointed = None
-        self.over, self.tip = None, False      # since when the mouse rests on the close button; its tip drawn
         self.look()
 
     # --- the update check
@@ -118,22 +121,8 @@ class Settings(Loop):
 
     # --- what it does
 
-    def handle(self, event):
-        if isinstance(event, Focus):
-            self.quit = self.quit or not event.gained    # a click outside: the pane clicked has the keys now
-        elif isinstance(event, Key):
-            self.key(event)
-        elif isinstance(event, Mouse):
-            target = self.canvas.hit(event.x, event.y) if self.canvas else None
-            if event.kind == "move":
-                if (target == "close") != (self.pointed == "close"):
-                    self.over, self.tip = (self.clock() if target == "close" else None), False
-                self.pointed = target
-            elif event.kind == "press" and event.button == 0 and target:
-                self.press(target)
-
     def key(self, key):
-        if key.name == "esc" or (key.name == "char" and (key.char == "q" or key.ctrl and key.char == "c")):
+        if key.name == "char" and key.char == "q":
             self.quit = True
         elif key.name in ("up", "down"):                  # the list's ends hold: two keys, two ways
             names = list(SECTIONS)
@@ -142,6 +131,8 @@ class Settings(Loop):
         elif self.section == "general":
             if key.name in ("right", "left"):           # two options, as the app's choice: a step is the other one
                 self.set_icons(not self.icons)
+            elif key.name == "enter" or key.name == "char" and key.char == " ":
+                self.press("asks")
         elif self.section == "notifications":
             if key.name == "enter" or key.name == "char" and key.char == " ":       # a box, as About's and the app's
                 self.set_waits(not self.waits)
@@ -181,6 +172,25 @@ class Settings(Loop):
         except OSError:
             return
         self.icons = on
+
+    @staticmethod
+    def asks_here():
+        """Whether this is the Mac Ghostty and the app run on, the package on it, never a machine reached from it."""
+        return sys.platform == "darwin" and os.path.exists(leftbar.SETTLER)
+
+    def set_asks(self, on):
+        """A paste into another space asks from now on (ON), in both clients, or not; Ghostty's Cmd+V by it."""
+        try:
+            locks.ask(on)
+        except OSError:
+            return
+        self.asks = on
+
+        def work():
+            return subprocess.run([sys.executable, "-B", leftbar.SETTLER, "settle"], stdin=subprocess.DEVNULL,
+                                  capture_output=True, text=True).stdout.strip() == "late"
+
+        self.job("asks", work, lambda late: setattr(self, "late", late))
 
     @staticmethod
     def config():
@@ -229,13 +239,13 @@ class Settings(Loop):
 
     def press(self, target):
         found = self.found or {}
-        if target == "close":
-            self.quit = True
-        elif isinstance(target, tuple) and target[0] == "section":
+        if isinstance(target, tuple) and target[0] == "section":
             self.show(target[1])
         elif isinstance(target, tuple) and target[0] == "icons":
             if target[1] != self.icons:
                 self.set_icons(target[1])
+        elif target == "asks" and self.asks_here():
+            self.set_asks(not self.asks)
         elif target == "waits":
             self.set_waits(not self.waits)
         elif target == "author" and self.legal and self.legal[2]:
@@ -275,38 +285,29 @@ class Settings(Loop):
 
     def tick(self):
         """The spinner's next frame, the close button's tip come due."""
-        due = self.over is not None and not self.tip and self.clock() >= self.over + TIP_DELAY
-        self.tip = self.tip or due
-        return self.checking is not None or due
+        return super().tick() or self.checking is not None
 
     def deadlines(self):
-        tip = [self.over + TIP_DELAY] if self.over is not None and not self.tip else []
-        return tip + ([self.clock() + SPIN] if self.checking is not None else [self.clock() + 3600])
+        return super().deadlines() + ([self.clock() + SPIN] if self.checking is not None else [])
 
     # --- drawing
 
     def draw(self):
-        cells, rows = self.term.size()
-        canvas, corner = Canvas(cells, rows), cells - RIGHT - CLOSE_CELLS
-        lit = self.pointed == "close"                 # as the row's icons alone: the hover color, the glyph lit
-        close = glyphs(self.icons)["close"]           # Codicons' close, or × with the icons off
-        canvas.put(CLOSE, corner, f" {close} ", Style(fg="text" if lit else "subtext", bg="hover" if lit else None))
-        canvas.region(CLOSE, corner, corner + CLOSE_CELLS, "close")
+        canvas = self.blank()
         self.draw_list(canvas)
         if self.section == "general":
             self.draw_options(canvas, "Icons", "icons", ICONS, self.icons)
             self.draw_note(canvas, STATE, ICONS_NOTE)
+            if self.asks_here():
+                self.draw_box(canvas, BOX, ASKS, self.asks, "asks")
+                apart = self.asks and not paste.guards() and "asks" not in self.running
+                self.draw_note(canvas, BOX + 2, ASKS_LATE if self.late else ASKS_APART if apart else ASKS_NOTE)
         elif self.section == "notifications":
             self.draw_box(canvas, NAME, WAITS, self.waits, "waits")
             self.draw_note(canvas, LEGAL + 1, WAITS_NOTE)
         else:
             self.draw_about(canvas, self.found or {})
-        if self.tip:                                  # under the button at its right edge, as the sidebar's tips
-            words = f" {CLOSE_TIP} "
-            canvas.put(NAME, corner + CLOSE_CELLS - len(words), words, CHOSEN_ROW)
-        self.canvas = canvas
-        self.term.write(self.renderer.frame(canvas))
-        self.term.flush()
+        self.put_up(canvas)
 
     def draw_list(self, canvas):
         """The sections, a row each a cell in from the popup's side and the rule: the chosen one on the selection's

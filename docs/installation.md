@@ -210,15 +210,17 @@ For the TUI:
 - In `~/.local/state/herdr/plugins/herdr-fold.spaces/`: the spaces named after their folder (`spaces.json`),
   so a renamed folder renames its space, and the space in front with the one before it (`focus.json`), so Esc
   in the folder picker goes back there.
+- `~/.config/ghostty/herdr-fold-paste`: Cmd + V as the paste that asks first in another space and Cmd + Shift + V as
+  Ghostty's own ([Pasting](usage.md#pasting)); there while Settings has it ask and no remote machine is saved.
 - `~/.config/ghostty/herdr-fold-icon`: which app icon Ghostty shows (the theme's), a PNG written into
   `~/.local/state/herdr-fold/ghostty-icon/`.
 
 For the Herdr app, in its home (`~/.config/herdr-app`, or `HERDR_APP_HOME`): herdr-fold's mod (`mods/herdr-fold`), its
 layout (`layouts/herdr-fold.json`), its themes (`themes/herdr-fold*.json`: the layout's own and the TUI's twelve), its
-keys (the `layout:herdr-fold` section of `keys.json`), and the preview tab's pictures of images and PDFs
-(`herdr-fold-pictures/`, a day at most). Your own mods, layouts, themes and keys stay. An update takes off what an
-earlier version put there and this one no longer brings: a theme, a key, and, with the app closed, a setting the mod
-no longer keeps.
+keys (the `layout:herdr-fold` section of `keys.json`; the app's own Cmd + V moves from `terminal` to `global`, and back
+with the uninstaller), and the preview tab's pictures of images and PDFs (`herdr-fold-pictures/`, a day at most). Your
+own mods, layouts, themes and keys stay. An update takes off what an earlier version put there and this one no longer
+brings: a theme, a key, and, with the app closed, a setting the mod no longer keeps.
 
 The first install shows herdr-fold's layout: in a running app at once, else at the app's next start, when the app's
 own welcome stays shut too (its Choose your panels is about the app's own layout's two panels; every panel stays on,

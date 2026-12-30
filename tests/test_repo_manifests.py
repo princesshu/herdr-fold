@@ -231,7 +231,8 @@ class Panes(unittest.TestCase):
                                  "add-machine": (["/usr/bin/python3", "../../add_machine.py"], ["macos", "linux"]),
                                  "usage": (["/usr/bin/python3", "usage_view.py"], ["macos", "linux"]),
                                  "runs": (["/usr/bin/python3", "runs_view.py"], ["macos", "linux"]),
-                                 "machines": (["/usr/bin/python3", "machines_view.py"], ["macos", "linux"])})
+                                 "machines": (["/usr/bin/python3", "machines_view.py"], ["macos", "linux"]),
+                                 "paste": (["/usr/bin/python3", "paste_view.py"], ["macos"])})   # Cmd+V is a Mac's
         for command, _ in found.values():
             self.assertTrue(os.path.isfile(os.path.join(PACKAGE, "src", "plugins", "sidebar", command[1])), command)
         self.assertTrue(os.path.isfile(os.path.join(PACKAGE, "src", "plugins", "sidebar", "spaces_view.py")))

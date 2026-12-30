@@ -67,10 +67,10 @@ an agent in a space waits on you, as the TUI's Space rows do:
 
 | Part | What it does |
 |---|---|
-| A space | its avatar in the color every app mod gives it (a worktree's, the branch icon, under its checkout's space), its name, its own folder's (where it was made: a name given by hand gives way, as the TUI's space takes its folder's; a machine's home and a root keep `home`, `root`, `C:`); beside it `waiting 12m` in yellow while an agent there waits on you, blocked or done and not seen yet, or a chat tab there asks you something or is done and not seen yet (until it is in front), the longest wait when several do; at its end its most urgent agent's state, as the TUI's Spaces marks it (working, blocked, done, a ring when idle). Under the name, smaller and dim, as the TUI shows it: its active branch, main too, ↑ the commits to push and ↓ to pull, after the repository's name only where it is not the space's folder's (a folder that only holds repositories: the active pane's among several). A tab moved in from home changes nothing. A row with nothing under its name (root, `C:`) is one line. The window's title row names the space so too. A click shows it, a drag puts it elsewhere among its machine's spaces, a right click opens the app's own menu for it |
+| A space | its avatar in the color every app mod gives it (a worktree's, the branch icon, under its checkout's space), its name, its own folder's (where it was made: a name given by hand gives way, as the TUI's space takes its folder's; a machine's home and a root keep `home`, `root`, `C:`); beside it `waiting 12m` in yellow while an agent there waits on you, blocked or done and not seen yet, or a chat tab there asks you something or is done and not seen yet (until it is in front), the longest wait when several do; at its end its most urgent agent's state, as the TUI's Spaces marks it (working, blocked, done, a ring when idle). Under the name, smaller and dim, as the TUI shows it: its active branch, main too, ↑ the commits to push and ↓ to pull, after the repository's name only where it is not the space's folder's (a folder that only holds repositories: the active pane's among several). A tab moved in from home changes nothing. A row with nothing under its name (root, `C:`) is one line. The window's title row names the space so too. A click shows it, a drag puts it elsewhere among its machine's spaces, a right click opens its menu: Rename…, New worktree…, Open worktree… and in one Remove worktree…, Lock or Unlock, Close space…, the app's own but Lock. A locked one ([Pasting](usage.md#pasting)) has a grey avatar, a faint name and a lock in its state's place; what waits on you still shows |
 | Home | each machine's home folder is always a row, `home` (its avatar `~`), first among its machine's spaces: this computer's, and each connected machine's. The app ends a space with its last tab, so the tab bar's ×, Cmd + W and the palette's Close tab first put a fresh tab in the last one's place (New chat; in a home, Start; a shell where agents open in terminals): the space, its row and the dock stay. A space closed itself (its right click's menu), or by the app's own menu on its last tab, goes, and with none left at all this computer's home opens. With no space in a home its row stays as a stand-in with nothing open: its avatar an outline, its name dim, no branch. A click opens a terminal there, the space the app calls `~`, on another machine in the home folder that machine tells (`core/tree.py`'s `home`), never where its core started (a core started at `/` would open it at its root); the stand-in has no menu, and it is never dragged, nor anything dropped above it. Folded to its dock, the floating list shows the same rows |
 | A root | a space on a machine's root, which the app names by its path (`/`, `C:\`), is named by a word, as in the TUI: `root`, or the drive, `C:`. Its avatar is home's kind: a glyph tile in home's color, `/` or the drive's letter |
-| A machine | once another machine is known, a head for each: this computer first, then the others by name, each 8 under the one above it and wearing its network's mark ([Remote machines](remote-machines.md#networks)) while they stand under no network's head (below), how each is (asleep, unreachable…), `restart` in red while it waits for one ([A machine's restart and updates](remote-machines.md#a-machines-restart-and-updates): its properties in the Machines tab say why), + for a new space there on its hover (in the folder of the shown space's focused terminal where that is on the same machine, else in its home folder as that machine tells it, as the home row's), its dot green while connected; a click folds its spaces away, and folded, it says their longest wait. A machine with no space yet shows `Loading…` while its layout loads, then `New space there`, a click making one, in its home folder too. A machine rebuilt or replaced says so, and Connect adds it again the way it was added. One behind another stands under it, a step further in, its tip the way to it (`Through lumen-api (198.51.100.30)`); one on several routes is one head under the route in use, its tip naming the others |
+| A machine | once another machine is known, a head for each: this computer first, then the others by name, each 8 under the one above it and wearing its network's mark ([Remote machines](remote-machines.md#networks)) while they stand under no network's head (below), how each is (asleep, unreachable…), `restart` in red while it waits for one ([A machine's restart and updates](remote-machines.md#a-machines-restart-and-updates): its properties in the Machines tab say why), + for a new space there on its hover (in the folder of the shown space's focused terminal where that is on the same machine, else in its home folder as that machine tells it, as the home row's), its dot green while connected; a click folds its spaces away, and folded, it says their longest wait; a right click locks the whole machine, its head with a lock and all its spaces grey (this computer is locked space by space). A machine with no space yet shows `Loading…` while its layout loads, then `New space there`, a click making one, in its home folder too. A machine rebuilt or replaced says so, and Connect adds it again the way it was added. One behind another stands under it, a step further in, its tip the way to it (`Through lumen-api (198.51.100.30)`); one on several routes is one head under the route in use, its tip naming the others |
 | A network | once five remote machines or more are on two networks or more, they stand under their network's head (its mark, its name, its machines' count, none while it has none of its own), in the routes' order: the local network, Tailscale, NetBird, ZeroTier, WireGuard, another tunnel, Cloudflare, public; those no network tells last, as before. While its client on this Mac is not on, its head says so (`off`, `signed out`…) and its tip says why and what to do, in `./machines.sh`'s words (`NetBird is not running on this computer.`, `Start it: netbird up`). A click folds its machines away, and folded, it says their longest wait. A network on with none of its machines added yet shows its head all the same, with `Add 3 machines…` (its tip names them): a click asks about each in a terminal tab on this Mac (`./machines.sh new netbird`, from the package's folder the installer kept), then sets up the ones you took |
 | + | a new space, its agent started as + after the last tab starts one ([New chats](#new-chats)) |
 | The foot | Settings…, which opens [Settings](#settings), and Add machine…, as the app's own foot has them |
@@ -78,21 +78,21 @@ an agent in a space waits on you, as the TUI's Space rows do:
 Cmd + Shift + U marks the focused agent unread, as in the TUI: its space says `waiting` again, from then, until you come
 back to it after leaving it; again, it takes the mark off. The app keeps its own waits, apart from the TUI's.
 
-Folded, by its toggle, by Cmd + B or dragged narrower than 160 px and let go, the sidebar is a dock as wide as the right
-dock's rail, as Illustrator's and Photoshop's panels collapse to icons: Spaces, its icon and name, level with the right
-rail's first icon; under it each space's mark, its name's first letter as in the open list, its state's dot at the
-corner, the space in front on the chosen fill, its name, branch and wait its tip; a click goes to it, a right click
-opens its menu; with machines, each one's spaces under its name, which folds them as its head in the list does. At its
-foot are Settings… and Add machine…, centered, as the open sidebar's foot has them, Settings opening
-[Settings](#settings). Dragged more than 24 px wider, it opens again as wide as it was, as the right dock's rail does.
-Its toggle is in its head, on the tab bar's line: at its end while it is open, centred over the dock while folded, as
-the right dock's « over its rail; both say Collapse to icons and Expand panels, and Cmd + B does what it does. The
-sidebar is open or a dock, never hidden: hidden by anything else, it shows again at once. A press floats Spaces beside
-the dock, every time there, the open sidebar's list itself under a head with + (its machines' heads, each space's
-branch, wait and state), as tall as that list (440 px at most) and the window's room under it until the grip at its foot
-sizes it, which it keeps; its icon lit meanwhile and the keys in it: dragged by its head, it stays where it is dropped
-until its icon again, Esc, its ×, a press beside it or the dock's Settings and Add machine (which go on to their own)
-close it, or the sidebar opens.
+Folded, by its toggle, by Cmd + B or dragged narrower than 160 px and let go, the sidebar is a dock as wide as the
+right dock's rail, as Illustrator's and Photoshop's panels collapse to icons: Spaces, its icon and name, level with the
+right rail's first icon; under it each space's mark, its name's first letter as in the open list, its state's dot at
+the corner (a locked one's lock), the space in front on the chosen fill, its name, branch and wait its tip; a click
+goes to it, a right click opens its menu; with machines, each one's spaces under its name, which folds them as its head
+in the list does. At its foot are Settings… and Add machine…, centered, as the open sidebar's foot has them, Settings
+opening [Settings](#settings). Dragged more than 24 px wider, it opens again as wide as it was, as the right dock's
+rail does. Its toggle is in its head, on the tab bar's line: at its end while it is open, centred over the dock while
+folded, as the right dock's « over its rail; both say Collapse to icons and Expand panels, and Cmd + B does what it
+does. The sidebar is open or a dock, never hidden: hidden by anything else, it shows again at once. A press floats
+Spaces beside the dock, every time there, the open sidebar's list itself under a head with + (its machines' heads, each
+space's branch, wait and state), as tall as that list (440 px at most) and the window's room under it until the grip at
+its foot sizes it, which it keeps; its icon lit meanwhile and the keys in it: dragged by its head, it stays where it is
+dropped until its icon again, Esc, its ×, a press beside it or the dock's Settings and Add machine (which go on to
+their own) close it, or the sidebar opens.
 
 ## The tab bar
 
@@ -467,8 +467,10 @@ and ↓ change the section; Tab steps through the section's controls, a ring in 
 Enter or Space presses it; ×, Esc or a click beside closes the window. `herdr-fold.settings` opens it from a key or
 `herdr-app do`.
 
-General has one setting, Open agents in: Chat (the default) or Terminal, for every way in alike
-([New chats](#new-chats)); with Tab on it, ← and → choose too.
+General has two settings. Open agents in: Chat (the default) or Terminal, for every way in alike
+([New chats](#new-chats)); with Tab on it, ← and → choose too. Ask before pasting into another space (on by default) is
+the TUI's too, turned in either: off, Cmd + V is the app's own paste and Lock leaves the menus
+([Pasting](usage.md#pasting)).
 
 Notifications has two checkboxes, as every yes or no is. An agent waits on you (on by default): off, no note at the
 window's corner when an agent asks or finishes; errors always show. herdr-fold's layout then names herdr-fold as its
@@ -707,6 +709,9 @@ takes the TUI's keys, and a few are the app's own. Where a shared key does its w
 - Cmd + S and Cmd + F are herdr-fold's while one of its views has the keys (`mod:herdr-fold` in `keys.json`): they save
   and find in the editor tab shown and in the preview tab's code (a page, an SVG or Markdown beside its picture), and do
   nothing elsewhere.
+- Cmd + V in a terminal is herdr-fold's in this layout, and the app's own paste in the others; in a chat's prompt and an
+  editor tab the text is in the field while the question is open: Cmd + V keeps it, Tab takes it to the space you last
+  wrote in, Esc takes it out ([Pasting](usage.md#pasting)).
 - Cmd + K, then Cmd + T sets the app's theme, from herdr-fold's themes by the TUI's names.
 - Ctrl + B, then Shift + N opens the Mac's folder picker, then the space there, its agent started as Spaces' + starts
   one.
@@ -767,11 +772,12 @@ python3 lib/herdr_app.py install .
 herdr-app do layout.switch --name herdr-fold
 ```
 
-The first puts the mod, the layout, its themes and its keys (the `layout:herdr-fold` section of `keys.json`) into the
-app's home (`~/.config/herdr-app`, or `HERDR_APP_HOME`); run again after an update, it takes off what the earlier
-version put there and this one no longer brings, and what the app kept of a part of the layout that is gone. Your own
-layout stays as it was: the palette's Next layout or `Layout: Herdr` switches between the layouts (Cmd + Shift + L in
-the app's other layouts). To remove it all, switch to another layout, end the terminals it started for tabs (`python3
+The first puts the mod, the layout, its themes and its keys (the `layout:herdr-fold` section of `keys.json`, and the
+app's own Cmd + V moved from its `terminal` section, which wins over a layout's, to `global`) into the app's home
+(`~/.config/herdr-app`, or `HERDR_APP_HOME`); run again after an update, it takes off what the earlier version put
+there and this one no longer brings, and what the app kept of a part of the layout that is gone. Your own layout stays
+as it was: the palette's Next layout or `Layout: Herdr` switches between the layouts (Cmd + Shift + L in the app's
+other layouts). To remove it all, switch to another layout, end the terminals it started for tabs (`python3
 lib/herdr_app.py end-terminals`), close the app (while it runs, it keeps herdr-fold's settings and writes them back),
 then `python3 lib/herdr_app.py uninstall .`.
 
@@ -792,6 +798,8 @@ Without the layout, herdr-fold also opens beside a terminal, as a pane of that t
   committing and syncing its hooks, as git in a terminal does.
 - The message writer hands Claude or Codex what the TUI's does, and nothing else; its answer waits in a temporary
   folder of its own, removed once read (or ten minutes after it is written, should the pane be closed meanwhile).
+- A paste reads the Mac's clipboard at Cmd + V, and in a chat's prompt or an editor after a change no single key makes,
+  to show the question its first lines ([The clipboard](../SECURITY.md#the-clipboard)).
 - A tab's terminal is the app core's, on the space's machine, with that machine's shell: herdr-fold types nothing into
   it, and marks it with a label (`herdr-fold.tab`) to find it again.
 - Issues runs gh on the space's machine, with that machine's sign-in; the Mac's never goes there. Anyone may write an

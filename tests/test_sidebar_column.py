@@ -13,6 +13,7 @@ from support import SRC, FakeHerdrSocket, FakeTerminal, at_once, end_jobs, set_a
 
 sys.path.insert(0, os.path.join(SRC, "plugins", "sidebar"))
 import column  # noqa: E402
+import wire  # noqa: E402
 import panes  # noqa: E402
 import sidebar  # noqa: E402
 from column import Columns  # noqa: E402
@@ -68,15 +69,15 @@ class Column(unittest.TestCase):
 
     def test_a_refusal_is_herdrs_own_sentence(self):
         busy = {"error": {"code": "ui_busy", "message": "a popup pane is already open"}, "id": "pane.open"}
-        self.assertEqual(column.refusal(busy), "A popup pane is already open")
-        self.assertEqual(column.refusal(json.dumps(busy)), "A popup pane is already open")
-        self.assertEqual(column.refusal({"error": "no  such\npane"}), "No such pane")
+        self.assertEqual(wire.refusal(busy), "A popup pane is already open")
+        self.assertEqual(wire.refusal(json.dumps(busy)), "A popup pane is already open")
+        self.assertEqual(wire.refusal({"error": "no  such\npane"}), "No such pane")
         for none in ({"result": {}}, {"error": {"code": "ui_busy"}}, {"error": {"message": 3}}, "{not json", "plain",
                      "[1]", None, 7):
-            self.assertIsNone(column.refusal(none))
+            self.assertIsNone(wire.refusal(none))
         # the socket's error answer raises with it
         self.herdr()
-        with mock.patch.object(column, "read_line", lambda read: json.dumps(busy).encode() + b"\n"):
+        with mock.patch.object(wire, "read_line", lambda read: json.dumps(busy).encode() + b"\n"):
             with self.assertRaises(OSError) as failed:
                 column.call("pane.list", {})
         self.assertEqual(str(failed.exception), "A popup pane is already open")

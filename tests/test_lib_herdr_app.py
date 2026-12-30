@@ -37,6 +37,11 @@ def shared(home):
         return json.load(f)
 
 
+# the app's own keys as its first start writes them: an invented one, and the paste that gives way to herdr-fold's
+OWN = {"global": {"cmd-t": "tab.new"}, "terminal": {"cmd-v": "terminal.paste"}}
+WITH_PASTE = {"cmd-t": "tab.new", "cmd-v": "terminal.paste"}       # its global section with herdr-fold in
+
+
 class Install(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.mkdtemp()
@@ -52,8 +57,8 @@ class Install(unittest.TestCase):
             f.write(text)
 
     def started(self):
-        """The app as its first start leaves it: its own keys.json (an invented key of its own)."""
-        self.write("keys.json", json.dumps({"global": {"cmd-t": "tab.new"}}))
+        """The app as its first start leaves it: its own keys.json."""
+        self.write("keys.json", json.dumps(OWN))
 
     def test_install_puts_the_mod_the_layout_and_the_keys(self):
         self.assertEqual(herdr_app.install(PACKAGE, self.home, self.state), 0)
@@ -64,7 +69,7 @@ class Install(unittest.TestCase):
         for rel in [("layouts", "herdr-fold.json")] + [("themes", name) for name in os.listdir(themes)]:
             self.assertEqual(read(os.path.join(self.home, *rel)), read(os.path.join(PACKAGE, "app", *rel)))
         with open(os.path.join(PACKAGE, "app", "keys.json"), encoding="utf-8") as f:
-            self.assertEqual(keys(self.home), {"global": {"cmd-t": "tab.new"}, **json.load(f)})
+            self.assertEqual(keys(self.home), {**json.load(f), "global": WITH_PASTE})
 
     def test_an_app_never_started_gets_no_keys_file_its_first_start_would_take_for_the_persons(self):
         os.remove(os.path.join(self.home, "keys.json"))
@@ -82,7 +87,7 @@ class Install(unittest.TestCase):
         timer.start()
         self.addCleanup(timer.cancel)
         self.assertEqual(herdr_app.first_keys(PACKAGE, self.home, self.state, seconds=5), 0)
-        self.assertEqual(keys(self.home)["global"], {"cmd-t": "tab.new"})
+        self.assertEqual(keys(self.home)["global"], WITH_PASTE)
         self.assertEqual(keys(self.home)["layout:herdr-fold"]["cmd-shift-g"], "herdr-fold.changes")
 
     def broken(self, own=None):
@@ -105,8 +110,9 @@ class Install(unittest.TestCase):
         kept, changed = [], os.path.join(self.state, "changed-20261208-120000")
         self.assertEqual(herdr_app.first_keys(PACKAGE, self.home, self.state, changed, kept.append, seconds=0), 0)
         installed = keys(self.home)
-        self.assertEqual(installed["global"], {"cmd-q": "app.quit"})
-        self.assertEqual(installed["terminal"], {"cmd-c": "terminal.copy", "shift-enter": "send:\u001b\r"})
+        self.assertEqual(installed["global"], {"cmd-q": "app.quit", "cmd-v": "terminal.paste"})
+        self.assertEqual(installed["terminal"], {"cmd-c": "terminal.copy", "cmd-shift-v": "terminal.paste",
+                                                 "shift-enter": "send:\u001b\r"})
         self.assertEqual(installed["layout:herdr-fold"], herdr_app.package_keys(PACKAGE)["layout:herdr-fold"])
         # nothing of the person's was in it: nothing kept, nothing left
         self.assertEqual((kept, os.path.exists(changed)), ([], False))
@@ -171,19 +177,19 @@ class Install(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.home, "layouts", "herdr-fold.json")))
 
     def test_the_persons_other_keys_stay(self):
-        self.write("keys.json", json.dumps({"global": {"cmd-t": "tab.new"}, "layout:herdr-fold": {"cmd-k": "x.y"}}))
+        self.write("keys.json", json.dumps({**OWN, "layout:herdr-fold": {"cmd-k": "x.y"}}))
         herdr_app.install(PACKAGE, self.home, self.state)
         installed = keys(self.home)
-        self.assertEqual(installed["global"], {"cmd-t": "tab.new"})
+        self.assertEqual(installed["global"], WITH_PASTE)
         self.assertEqual(installed["layout:herdr-fold"]["cmd-k"], "x.y")
         self.assertEqual(installed["layout:herdr-fold"]["cmd-shift-g"], "herdr-fold.changes")
         herdr_app.uninstall(PACKAGE, self.home, self.state)
-        self.assertEqual(keys(self.home), {"global": {"cmd-t": "tab.new"}, "layout:herdr-fold": {"cmd-k": "x.y"}})
+        self.assertEqual(keys(self.home), {**OWN, "layout:herdr-fold": {"cmd-k": "x.y"}})
 
     def test_an_emptied_section_goes(self):
         herdr_app.install(PACKAGE, self.home, self.state)
         herdr_app.uninstall(PACKAGE, self.home, self.state)
-        self.assertEqual(keys(self.home), {"global": {"cmd-t": "tab.new"}})
+        self.assertEqual(keys(self.home), OWN)
 
     def test_unreadable_keys_are_left_alone(self):
         self.write("keys.json", "{")
@@ -274,10 +280,31 @@ class Install(unittest.TestCase):
             "cmd-shift-x": "herdr-fold.gone", "cmd-shift-y": "x.mine", "cmd-k": "herdr-fold.issues"}}))
         herdr_app.install(PACKAGE, self.home, self.state)
         installed = keys(self.home)
-        self.assertNotIn("global", installed)
+        self.assertEqual(installed["global"], {"cmd-v": "terminal.paste"})
         self.assertNotIn("cmd-shift-x", installed["layout:herdr-fold"])
         self.assertEqual(installed["layout:herdr-fold"]["cmd-shift-y"], "x.mine")
         self.assertEqual(installed["layout:herdr-fold"]["cmd-k"], "herdr-fold.issues")
+
+    def test_the_apps_own_paste_key_gives_way_while_herdr_fold_is_in_and_comes_back(self):
+        own = {"global": {"cmd-q": "app.quit"}, "terminal": {"cmd-c": "terminal.copy", "cmd-v": "terminal.paste"}}
+        self.write("keys.json", json.dumps(own))
+        for _ in range(2):                                                     # an install, then an update
+            herdr_app.install(PACKAGE, self.home, self.state)
+            installed = keys(self.home)
+            self.assertNotIn("cmd-v", installed["terminal"])                   # it would win over the layout's
+            self.assertEqual((installed["global"]["cmd-v"], installed["layout:herdr-fold"]["cmd-v"],
+                              installed["terminal"]["cmd-shift-v"]),
+                             ("terminal.paste", "herdr-fold.paste", "terminal.paste"))
+        herdr_app.uninstall(PACKAGE, self.home, self.state)
+        self.assertEqual(keys(self.home), own)
+
+    def test_a_paste_key_of_the_persons_own_stays_theirs(self):
+        own = {"terminal": {"cmd-c": "terminal.copy", "cmd-v": "mine.paste"}}
+        self.write("keys.json", json.dumps(own))
+        herdr_app.install(PACKAGE, self.home, self.state)
+        self.assertEqual(keys(self.home)["terminal"]["cmd-v"], "mine.paste")
+        herdr_app.uninstall(PACKAGE, self.home, self.state)
+        self.assertEqual(keys(self.home), own)
 
     def test_uninstall_takes_an_earlier_versions_keys_off(self):
         herdr_app.install(PACKAGE, self.home, self.state)
@@ -286,7 +313,7 @@ class Install(unittest.TestCase):
             json.dump(earlier, f)
         self.write("keys.json", json.dumps(herdr_app.merge_keys(keys(self.home), earlier)))
         herdr_app.uninstall(PACKAGE, self.home, self.state)
-        self.assertEqual(keys(self.home), {"global": {"cmd-t": "tab.new"}})
+        self.assertEqual(keys(self.home), OWN)
 
     def test_shared_values_the_mod_no_longer_names_go(self):
         self.write("shared.json", json.dumps({"herdr-fold.graph_folded": True, "herdr-fold.view": "changes",

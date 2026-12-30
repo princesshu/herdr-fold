@@ -27,11 +27,11 @@ from machine_graph import (BY_ADDRESS, CONTROLS, MOST, OTHER, clean, first_comma
                            state_words, to_add, update_sign)
 from screen import (CONTENT, INSET, MAIN_BUTTON, SPIN, SPINNER, Canvas, Style, after, icons_on, truncate,  # noqa: E402
                     width)
-from settings import CLOSE_CELLS  # noqa: E402
 from usage_view import Row  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
 from words import wait_since  # noqa: E402
 from widgets import Confirm, Menu, wrap  # noqa: E402
+from window import CLOSE_CELLS  # noqa: E402
 
 # two folders up from the plugin, where herdr-fold installs it: the package's record (install.sh's setup-folder) and
 # the machine list; a sidebar installed on its own has neither, and its ⋯ offers no Machines…

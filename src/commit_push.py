@@ -13,7 +13,7 @@ sys.path.append(os.path.join(HERE, "plugins", "sidebar"))     # last: its module
 import commit_message  # noqa: E402
 from git import stage_all, status  # noqa: E402
 from i18n import line, t  # noqa: E402
-from tui import find, getkey, printable, read_line, wait_and_exit  # noqa: E402
+from tui import find, getkey, printable, typed, wait_and_exit  # noqa: E402
 
 LIST_MAX = 12
 
@@ -62,7 +62,7 @@ def describe(problem):
 
 
 def edit_line(prompt, text):
-    """Prefilled single-line editor (the macOS Python line editor cannot prefill).
+    """Single-line editor, TEXT in it (the macOS Python line editor cannot prefill).
     ←/→ move · Backspace/Delete delete · Ctrl+A/E line start/end · Ctrl+U clear line · Enter done · Esc = original."""
     buf, pos = list(text), len(text)
     while True:
@@ -90,9 +90,9 @@ def edit_line(prompt, text):
             pos = len(buf)
         elif key == "\x15":
             buf, pos = [], 0
-        elif len(key) == 1 and key.isprintable():
-            buf.insert(pos, key)
-            pos += 1
+        elif typed(key):
+            buf[pos:pos] = typed(key)
+            pos += len(typed(key))
 
 
 def edit(message):
@@ -230,7 +230,7 @@ def main():
                 message, reason = None, str(err) or type(err).__name__
             if not message:
                 print("\n" + line("warn", t("commit.no_message", reason)))
-                message = read_line(t("commit.message_prompt") + " ").strip()
+                message = edit_line(t("commit.message_prompt") + " ", "").strip()
                 if not message:
                     sys.exit(0)
                 backend = t("commit.by_you")

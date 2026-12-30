@@ -25,6 +25,7 @@ import { agentList, checkedOver, chipColors, loginRun, overdue, partColor, plusM
 import { openAgentPanel, openAgents, toggleChats } from "./panel.js";
 import { agentMark, brandMark, button, BUTTON, diffBox, fileMark, fold, icon, iconButton, keyCap, ring, savePanel,
   SAVING, spinner, swatch, systemForms, toggle, viewId } from "./parts.js";
+import { PastedField, wrote } from "./paste.js";
 import { showPreview } from "./preview.js";
 import { firstStart, startTab } from "./start.js";
 import { notesOn, soundsOn } from "./settings.js";
@@ -259,6 +260,8 @@ export class Chat {
     this.costs = null;
     /** @type {any} the prompt (init's: a host call), and whether the cursor is in it */
     this.input = null;
+    /** @type {any} the prompt as Cmd+V reaches it (init's) */
+    this.pasted = null;
     this.typing = false;
     this.blank = true;                            // the prompt empty, as last drawn: its words over it
     /** @type {Answer | null} the card in the prompt's place (init's) */
@@ -353,6 +356,7 @@ export class Chat {
   init(cx) {
     this.input = TextareaState.new({ placeholder: "" });                // its words drawn over it (prompt())
     this.input.set_auto_grow(1, ROWS);
+    this.pasted = new PastedField(this.input);
     this.promptEvents();
     this.answer = new Answer((reply, cx) => this.reply(reply, cx), () => this.folder() || "/", cx);
     this.checkpoints = new Checkpoints(([command, ...args]) => this.core(CHECKPOINTS, [command, this.session, ...args],
@@ -365,6 +369,7 @@ export class Chat {
     }
     cx.timer.after(0, (cx) => {
       this.tab = this.ownTab();
+      this.pasted.stands(this.tab);
       this.front = this.inFront() && Boolean(window()?.active);
       this.readSetup(cx);                         // its rules and skills, the mode it starts in
       cx.spawn(async (cx) => {
@@ -400,6 +405,7 @@ export class Chat {
       else this.send(cx);
     });
     this.input.on("change", (_e, cx) => {
+      this.pasted.changed(cx);
       const menu = this.slashTyped(cx), list = this.mentionTyped(cx);
       if (menu || list || this.blank !== !this.input.value()) cx.notify();   // its words drawn over it, or gone
     });
@@ -889,6 +895,7 @@ export class Chat {
       if (this.address) this.labelTab(this.address, null);
     }
     this.say(text, cx);
+    if (this.space) wrote({ space: this.space.id, tab: this.tab, pane: null });
     this.files = [];
     this.recalled = ["", null];
     this.input.set_value("");

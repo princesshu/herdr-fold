@@ -35,7 +35,8 @@ import { money, whole } from "./report.js";
 import { SettingsView } from "./settings.js";
 import { dock, floatHead, floatPanel, sidebarFoot, sidebarHead, spacesButtons } from "./sidebar.js";
 import { FilesView } from "./files.js";
-import { SpacesView } from "./spaces.js";
+import { PasteQuestion, pasteSize } from "./paste.js";
+import { faceOf, SpacesView } from "./spaces.js";
 import { barEnd, TabsView } from "./tabs.js";
 import { statusBar } from "./status.js";
 import { standIn } from "./terminal.js";
@@ -276,6 +277,21 @@ const NET_EMPTY = [netGroup(null, [NET_HOME]), ...["harbor-web", "lab-pi", "lume
   .map((name) => netGroup(name, [], shut))];
 const NET_OFFERING = { ...netSeen({ ...NET_ON, offered: ["tidepool", "kelp-ci", "ci-runner"] }),
   setup: "/work/herdr-fold" };
+// a space locked by hand, and a machine whole
+const LOCKED = [{ ...LOCAL, rows: LOCAL.rows.map((row) => (row.id === "s2" || row.id === "s3" ? { ...row,
+  locked: true } : row)) }, { ...MACHINES[1], locked: true, rows: MACHINES[1].rows.map((row) => ({ ...row,
+  locked: true })) }];
+// a paste into harbor-web, lumen-api the space last written in
+const PASTED = { verdict: /** @type {const} */ ("ask"), space: "harbor-web", last: "lumen-api", back: { space: "s1",
+  tab: null, pane: null }, text: "Fix #42: GET /books returns an empty page past the last one. A page past the end "
+  + "should give the last page, and page=0 the first." };
+/** The question about a paste as its dialog draws it, ASKED's; its clicks go nowhere. @param {any} asked */
+const pasteQuestion = (t, asked) => {
+  const { width, height } = pasteSize(asked.verdict);
+  return popover(t, width, height, Object.assign(Object.create(PasteQuestion.prototype), { face: (
+    /** @type {any} */ t, /** @type {string} */ name, /** @type {boolean} */ locked) => faceOf(t, name, "ansi3",
+    locked) }).draw(t, asked), 16);
+};
 /** The Spaces view, MORE its drag; its clicks go nowhere. */
 const spacesView = (more = {}) => Object.assign(Object.create(SpacesView.prototype), { pressed: null, over: null,
   machines: [], mending: new Set(), ask: () => {}, ...more });
@@ -1202,7 +1218,7 @@ export function guide(proto, cx) {
       ["About: Tab on the author's link", "about", {}, false, "author"]]
       .map(([name, section, more, checking, chosen, opens = "chat"]) => [name, Object.assign(new SettingsView(null, cx,
         { keys: false, section }), { found: { ...ABOUT_FOUND, ...more }, checking: Boolean(checking),
-        chosen: chosen ?? null, opens, switches: { notes: true, sound: false } })]),
+        chosen: chosen ?? null, opens, asks: true, switches: { notes: true, sound: false } })]),
     repository: [["In sync", at({ status: { ...STATUS, ahead: 0, behind: 0 } })], ["Behind and ahead", at()],
       ["No upstream", at({ status: { ...STATUS, upstream: null } })],
       ["Folded", at({ folded: foldedSections(["repositories"]) })]],
@@ -2773,6 +2789,10 @@ function sections(g, t) {
         + "lab's root and win's drive", fixed(listHeight(AT_HOME), spacesList(t, AT_HOME)), { width: SIDEBAR,
         spec: "a space's row · nothing open: the avatar a 1 px outline in border, ~ and the name dim, no branch · a "
           + "click opens a terminal there · a root: root or the drive (C:), / or its letter on home's ansi6" }),
+      specimen(t, "spaces-locked", "harbor-web and notes locked by hand, lab whole: no paste goes in there",
+        fixed(listHeight(LOCKED), spacesList(t, LOCKED)), { width: SIDEBAR, spec: "a locked row's avatar on raised, "
+          + "its letter and name dim, a lock 12 in its state's place, its wait as ever; the one in front in full · a "
+          + "machine's lock in its dot's place" }),
       specimen(t, "spaces-drag", "notes dragged over harbor-web", fixed(listHeight([LOCAL]), spacesList(t, [LOCAL],
         { pressed: "s3", over: "s2" })), { width: SIDEBAR, spec: "the line where it goes, between two rows" }),
       specimen(t, "spaces-loading", "Loading", fixed(listHeight([{ ...GROUP, machine: null, rows: [], loading: true }]),
@@ -2831,6 +2851,13 @@ function sections(g, t) {
       specimen(t, "sidebar-head-folded", "Its toggle, in its head over the rail", div().w(RAIL).h(42)
         .child(sidebarHead(t, false)), { width: 120, small: true, spec: "centred over the rail, as the right's « · "
           + "Expand panels; open, Collapse to icons" })])]],
+    ["paste", () => [group(t, "A paste into another space", [
+      specimen(t, "paste-ask", "Asked once: ⌘ V again pastes here, Tab where you last wrote", pasteQuestion(t, PASTED),
+        { width: 472, spec: "440 wide, 12 inside · its mark 18, the question 13 semibold · the space last written in "
+          + "12 · the text's first three lines in code, 12 on 18 · each button its key, none solid: Enter does "
+          + "nothing" }),
+      specimen(t, "paste-locked", "A locked space: nothing went in", pasteQuestion(t, { ...PASTED,
+        verdict: "locked" }), { width: 472, spec: "the lock in the mark's place · U unlocks, and pastes nothing" })])]],
     ["search", () => [group(t, "Search results", [specimen(t, "hits", "Hits, one shown at its line",
       fixed(300, v_flex().size_full().child(g.search.hits(t)).child(g.search.lines(t))))])]],
     ["terminal", () => [group(t, "The tab's terminal", [specimen(t, "terminal-none", "When it could not start",

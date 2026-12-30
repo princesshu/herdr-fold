@@ -1,5 +1,9 @@
 {
+  "global": {
+    "cmd-v": "terminal.paste"
+  },
   "layout:herdr-fold": {
+    "cmd-v": "herdr-fold.paste",
     "cmd-shift-g": "herdr-fold.changes",
     "cmd-shift-i": "herdr-fold.issues",
     "cmd-shift-f": "herdr-fold.search",
@@ -48,6 +52,7 @@
     "cmd-f": "herdr-fold.find"
   },
   "terminal": {
+    "cmd-shift-v": "terminal.paste",
     "shift-enter": "send:\u001b\r"
   }
 }

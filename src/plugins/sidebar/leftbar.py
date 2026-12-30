@@ -14,6 +14,7 @@ KEY = "left"                # column.json's: {"open": its cells open, its frame 
 IDEAL, LEAST = 30, 20       # its cells inside the frame open: at first, as herdr's own bar; the fewest
 RAIL = 9                    # and folded, at least: a mark's square and two cells of air at each side
 MOST = 0.5                  # the share of the agent's side it takes at most, open
+SETTLER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "fold_spaces.py")    # the package's
 PUT_AWAY = "  # bar put away"   # the mark at the end of each of fold_spaces.py's lines in herdr's config
 # Spaces' name for the "new" button's workspace while its folder is chosen, its picker's popup's title as a step under
 # way (no folder gives a space this name): the picker builds the chosen folder's workspace and closes this one

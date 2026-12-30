@@ -217,6 +217,13 @@ export function stateMark(t, state) {
 }
 export const STATE_MARK = 10;      // px: a state mark's room
 
+/** The lock's mark, in a state mark's room: a locked space's (in its state's place), machine's or question's. */
+export const lockMark = (t) => div().w(STATE_MARK).flex_none().flex().items_center().justify_center()
+  .child(icon("lock", 12).text_color(t.dim));
+
+/** The same at a square tab's top-right corner, on the folded sidebar, in the state's dot's place. */
+export const cornerLock = (t) => div().absolute().top(0).right(0).child(icon("lock", 12).text_color(t.muted));
+
 /** A text field, as each of the mod's: bordered, no fill of its own, 32 high; INPUT, then MORE (switches) inside it.
  * @param {any} input @param {...any} more */
 export function field(t, id, input, ...more) {

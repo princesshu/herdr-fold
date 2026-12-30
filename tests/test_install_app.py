@@ -141,7 +141,7 @@ class InstallApp(AppInstall, unittest.TestCase):
         self.assertEqual(self.settings(), {"frame.welcomed": "skipped", "layout": "herdr-fold"})
         with open(os.path.join(self.app_home, "keys.json")) as f:
             keys = json.load(f)
-        self.assertEqual(keys["global"], first["global"])
+        self.assertEqual(keys["global"], {**first["global"], "cmd-v": "terminal.paste"})
         self.assertEqual(keys["layout:herdr-fold"]["cmd-n"], "herdr-fold.new-agent")
         self.assertIn(catalog_text("install.app_keys_joined"), out)
 
@@ -170,7 +170,7 @@ class InstallApp(AppInstall, unittest.TestCase):
     def test_an_update_repairs_a_keys_file_without_the_apps_own_keys_and_leaves_nothing(self):
         self.broken_keys()
         out = self.run_script("install.sh")
-        self.assertEqual(self.keys()["global"], {"cmd-q": "app.quit"})
+        self.assertEqual(self.keys()["global"], {"cmd-q": "app.quit", "cmd-v": "terminal.paste"})
         self.assertEqual(self.keys()["layout:herdr-fold"]["cmd-n"], "herdr-fold.new-agent")
         self.assertIn(catalog_text("install.app_keys_joined"), out)
         state = os.path.join(self.home, ".local", "state", "herdr-fold")

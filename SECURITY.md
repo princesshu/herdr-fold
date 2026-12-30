@@ -213,6 +213,17 @@ The archive mark and the name herdr-fold kept for it are dropped; nothing else o
 settings and Codex's `session_index.jsonl` stay as they are), and herdr-fold's token and commit indexes only stop
 finding the file.
 
+## The clipboard
+
+While Settings' Ask before pasting into another space is on (it is at first), herdr-fold reads the clipboard to paste it
+and to show the question its first lines ([Pasting](docs/usage.md#pasting)): at Cmd + V, again as you answer, and in the
+Herdr app's own text fields after a change no single key makes. The text goes from the clipboard to the pane or the
+field in memory, in the TUI through herdr's own socket: the paste puts it in no file, no log and no command's
+arguments. Kept are only the space you last wrote in, with its pane (`written.json` in the TUI sidebar's state folder,
+the app's own shared values), and the locked folders (`~/.local/state/herdr-fold/locks.json`). In the TUI a paste loses
+its control characters, so no text can end the paste itself and have its next line run. A lock is against a slip, not a
+guard: typing, Cmd + Shift + V and any program still write there. Off, herdr-fold reads the clipboard at no paste.
+
 ## Your AI tools' usage limits
 
 The status lines keep the 5-hour and weekly limits Claude tells them, with their reset times, in

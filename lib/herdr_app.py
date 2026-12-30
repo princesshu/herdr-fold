@@ -39,6 +39,9 @@ RECORD = "app-keys.json"        # in the installer's state folder: what the last
 THEMES_RECORD = "app-themes.json"    # and the themes it put in the app's themes/
 ASIDE = "app-keys-aside.json"   # and a keys.json set aside for the app to write its own keys, until they are merged
 APP_SECTIONS = ("global", "terminal")    # keys.json's sections the app's own keys stand in
+# the app's own key that gives way: its terminal section wins over a layout's in every layout, so while herdr-fold is
+# in, that paste stands in the global one (app/keys.json) and herdr-fold's layout has its own
+YIELDED = {"terminal": {"cmd-v": "terminal.paste"}}
 CLOSING = 10                    # seconds a running app may take to close
 FIRST_START = 30                # seconds an app opened the first time may take to write its own keys.json
 # herdr-core's Windows build as its release's manifest names it, and where the Mac keeps each version's once checked
@@ -364,7 +367,7 @@ def put_keys(package, home, state, changed=None, say=lambda kept: None):
     if changed and os.path.isfile(aside):
         mine = merge_keys(mine, persons(read_keys(aside) or {}, package, state))
     added = package_keys(package)
-    write_json(path, merge_keys(drop_keys(mine, recorded(state)), added))
+    write_json(path, drop_keys(merge_keys(drop_keys(mine, recorded(state)), added), YIELDED))
     settle(package, home, state, changed, say)             # before the record changes: persons() reads it
     write_json(os.path.join(state, RECORD), added)
     return 0
@@ -418,7 +421,9 @@ def uninstall(package, home, state, app_running=False, changed=None, say=lambda 
     shutil.rmtree(os.path.join(home, PICTURES), ignore_errors=True)
     mine = read_keys(os.path.join(home, KEYS))
     if mine:
-        write_json(os.path.join(home, KEYS), drop_keys(drop_keys(mine, package_keys(package)), recorded(state)))
+        kept = persons(mine, package, state)
+        back = {section: {**own, **kept.get(section, {})} for section, own in YIELDED.items()}      # yours over them
+        write_json(os.path.join(home, KEYS), merge_keys(kept, back if recorded(state) else {}))
     settle(package, home, state, changed, say)
     for record in (RECORD, THEMES_RECORD, ASIDE):
         if os.path.isfile(os.path.join(state, record)):

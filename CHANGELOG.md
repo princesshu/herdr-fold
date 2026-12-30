@@ -6,6 +6,23 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Both clients: Cmd + V asks once before it pastes into another space than the one you last wrote in (`Paste into
+  harbor-web?`, with the text's first lines): Cmd + V again pastes there, Tab goes to the space you last wrote in and
+  pastes there, Esc pastes nothing. In the space you last wrote in it pastes at once, as before
+  ([Pasting](docs/usage.md#pasting)).
+- Both clients: Lock in a space's right-click menu refuses every paste into it until Unlock; its row is grey, with a
+  lock. In the app a machine's menu locks all its spaces. A lock is its folder's, in both clients, over a restart too.
+- Settings, General: Ask before pasting into another space, one switch for both clients, on at first.
+
+### Changed
+
+- **Breaking:** Cmd + V is no longer the terminal's own paste in herdr-fold's TUI in Ghostty and in its layout in the
+  app: it asks first in another space. The terminal's own is Cmd + Shift + V, which never asks, also in a Ghostty window
+  without herdr. In the TUI this holds while no remote machine is saved; Settings switches it off.
+- The app: a space's right-click menu is herdr-fold's, with the app's own items.
+
 ## [0.10.7] - 2026-12-30
 
 The whole environment `herdr-fold 0.10.7` and its plugins `herdr-fold.sidebar 0.10.7`, `herdr-fold.sessions-view 0.10.7`

@@ -157,6 +157,15 @@ type = "shell"
 command = "/usr/bin/python3 ~/.config/herdr-fold/cmd_keys.py s"
 description = "save in the editor (Cmd+S)"
 
+# Paste (Ghostty: Cmd+V → Ctrl+B, Alt+V, while Settings' "Ask before pasting into another space" is on and no machine is
+# saved, src/paste_key.py): at once into the space last written in, another one asks first, a locked one takes nothing.
+# Cmd+Shift+V is the terminal's own paste then, and never asks
+[[keys.command]]
+key = "prefix+alt+v"
+type = "shell"
+command = "/usr/bin/python3 ~/.config/herdr-fold/plugins/sidebar/paste.py"
+description = "paste, asks first in another space than the one last written in (Cmd+V)"
+
 # Open a file the focused pane's output names, at its line, in the sidebar's preview tab — in a small window
 # (Ghostty: Cmd+Shift+L → Ctrl+B, Shift+L): the files its recent lines name that are there, the newest first
 [[keys.command]]

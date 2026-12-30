@@ -63,6 +63,8 @@ all.
 |---|---|
 | mouse | select text; in a Claude pane it is copied when you release |
 | Cmd + C | copy the selection (in other panes); text selected from a Claude or Codex reply is copied formatted too |
+| Cmd + V | paste: at once into the space you last wrote in, another one asks first, a locked one refuses it ([Pasting](usage.md#pasting)) |
+| Cmd + Shift + V | the terminal's own paste, which never asks |
 | Ctrl + click | open a link in your browser, also one that shows only its title |
 
 Cmd + click does not open links: herdr handles the mouse and does not see Cmd.
@@ -113,6 +115,7 @@ In herdr-fold's layout the app takes the TUI's keys. The same in both:
 | Cmd + Shift + C / Cmd + Shift + L | commit and push / open a file the output names |
 | Cmd + Shift + R / Cmd + Shift + U | find a chat / mark the agent unread |
 | Cmd + Shift + A | Waiting for you (in the app, upward from the status bar's agents item) |
+| Cmd + V / Cmd + Shift + V | paste, asking first in another space / the terminal's own paste, which never asks |
 | Cmd + W | close the tab (in the app, a space's last one leaves a fresh tab, so the space stays) |
 | Ctrl + B, then 1…9 | tab 1…9 of the space |
 | Ctrl + B, then w | the Spaces list (in the app, Go to space or tab) |
@@ -162,6 +165,7 @@ In another terminal, the same commands are on herdr's keys:
 | Cmd + Shift + C | Ctrl + B, then y |
 | Cmd + Shift + L | Ctrl + B, then Shift + L |
 | Cmd + F | Ctrl + B, then a |
+| Cmd + V | Ctrl + B, then Option + V |
 | Cmd + Shift + R | Ctrl + B, then m |
 | Cmd + Shift + U | Ctrl + B, then Shift + U |
 | Cmd + Shift + A | Ctrl + B, then d |

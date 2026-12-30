@@ -6,7 +6,6 @@ import contextlib
 import json
 import os
 import sys
-import tempfile
 import threading
 
 HELD = threading.local()      # the files this thread holds the lock of: a change inside a change locks once
@@ -19,6 +18,7 @@ def folder():
 
 def write(path, value, **dump):
     """VALUE as JSON in PATH (DUMP: json.dump's own options); OSError when it cannot be written."""
+    import tempfile                             # here alone: a paste that writes nothing does not wait for it
     folder = os.path.dirname(path)
     os.makedirs(folder, mode=0o700, exist_ok=True)
     if os.name != "nt":

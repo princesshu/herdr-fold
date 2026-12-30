@@ -37,6 +37,7 @@ HELPERS = {os.path.join("app", "mods", "herdr-fold", "helper.js"): {"AGENT_LAYER
                                                                     "FILEOPS": "fileops.py", "GIT": "git.py",
                                                                     "GITHUB": "github.py", "GRAPH": "graph_cli.py",
                                                                     "HARNESS": "harness.py", "JOB": "job.py",
+                                                                    "LOCKS": "locks.py",
                                                                     "MACHINE_GRAPH": "machine_graph.py",
                                                                     "MEDIA": "media.py",
                                                                     "NAMED_FILES": "named_files.py",

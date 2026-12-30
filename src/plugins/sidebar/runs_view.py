@@ -17,10 +17,10 @@ from icons import glyphs  # noqa: E402
 from loop import Loop  # noqa: E402
 from screen import (CHOSEN_CHIP, CONTENT, INSET, MAIN_BUTTON, SPIN, SPINNER, Canvas, Style, icons_on,  # noqa: E402
                     truncate, width)
-from settings import CLOSE_CELLS  # noqa: E402
 from usage_view import Row  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
 from widgets import TextInput, wrap  # noqa: E402
+from window import CLOSE_CELLS  # noqa: E402
 
 POLL, QUICK = 30.0, 5.0       # seconds between two reads while open; while a run works
 AGENTS = (None, "claude", "codex")

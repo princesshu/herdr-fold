@@ -16,6 +16,7 @@ from herdrlib import PLUGIN_STATE, herdr, machines, panes  # noqa: E402
 from i18n import t  # noqa: E402
 from leftbar import CONFIG, PUT_AWAY  # noqa: E402  the sidebar plugin's
 import leftbar  # noqa: E402
+import paste_key  # noqa: E402
 
 VIEWS = os.path.join("~", ".local", "state", "herdr", "client-shell", "local-*.json")   # herdr's own fold is kept there
 WIDTH = 10                    # cells: herdr's own words in the bar whole (" new menu"), "● L" under a machine's name
@@ -173,6 +174,8 @@ def main(args):
     elif args == ["list"]:
         pick()
     elif args in (["settle"], ["off"]):         # a machine added or removed, herdr-fold off: herdr and the tabs follow
+        if paste_key.settle(args == ["settle"] and paste_key.wanted(machines())) and args == ["settle"]:
+            print("late")                       # Settings': a Ghostty has yet to be told to read its config again
         if settle(path, state_of(path)) if args == ["settle"] else changed(path, None):
             herdr("server", "reload-config", check=False)
             panes.left_bars(herdr, PLUGIN_STATE)

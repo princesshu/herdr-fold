@@ -160,13 +160,13 @@ class Popup(unittest.TestCase):
         self.herdr.here = {"panes": HERE["panes"][1:], "workspaces": HERE["workspaces"]}     # tidepool's answered
         app.look_here()
         self.settle(app)
-        self.assertEqual(app.key, ("build-01", "w1:p1"))
+        self.assertEqual(app.agent, ("build-01", "w1:p1"))
         self.assertEqual(app.at, 0)
         self.herdr.machines = {}                                      # build-01 away: its rows go, the next lit
         app.look_machines()
         self.settle(app)
         self.settle(app)
-        self.assertEqual((app.key, app.at), ((None, "w1:p1"), 0))
+        self.assertEqual((app.agent, app.at), ((None, "w1:p1"), 0))
 
     def test_esc_the_close_button_or_a_click_outside_closes_it(self):
         for event in (Key("esc"), Mouse("press", 62, 0), Focus(False), Key("char", char="q")):

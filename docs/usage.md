@@ -25,11 +25,12 @@ A space is a row of the Spaces list in the bar at the left; herdr's own commands
 
 The bar is herdr-fold's own, a pane named `spaces` at the left of every tab, in place of herdr's sidebar: each space
 with its state, its branch and how long an agent waits, in the lower half Sessions, the space's chats. « at its top, or
-Cmd + B, folds it to a rail in every tab: each space its first letter on a color of its own, the space in front in full,
-the others faint, stronger under the mouse; » opens it again. A click shows a space or a chat, a right click moves a
-space up or down and closes it (open). Dragged wider or narrower, the bar is as wide in every tab, and folds past its
-least. All of it stays, over a restart and an update too. The tab in front has the bar at once, another one as you first
-come to it. Cmd + Shift + E, which leaves the agent alone in the tab, hides this bar as well.
+Cmd + B, folds it to a rail in every tab: each space its first letter on a color of its own, the space in front in
+full, the others faint, stronger under the mouse; » opens it again. A click shows a space or a chat, a right click
+moves a space up or down, locks it ([Pasting](#pasting)) and closes it (open). Dragged wider or narrower, the bar is as
+wide in every tab, and folds past its least. All of it stays, over a restart and an update too. The tab in front has
+the bar at once, another one as you first come to it. Cmd + Shift + E, which leaves the agent alone in the tab, hides
+this bar as well.
 
 **Menu** at its foot has what herdr's own had there: Reload config, and the keys of what only herdr's window can open:
 Settings (Ctrl + B, then s), Keybinds (Ctrl + B, then ?) and Detach (Ctrl + B, then q). As herdr's own bar is away, its
@@ -218,6 +219,38 @@ Notes and Slack get the formatted version, plain-text targets the plain one. Onl
 
 Cmd + F searches the Claude chat of the focused pane: type, Enter accepts, `n` / `N` jump to the next /
 previous match, Esc goes back to typing.
+
+## Pasting
+
+Cmd + V pastes at once into the space you last wrote in: where you last pasted, sent a chat's prompt in the app, or
+where an agent started working while its space was in front. In any other space it asks once, `Paste into harbor-web?`,
+with the space you last wrote in and the text's first lines, as the wrong agent takes a prompt like the right one. Until
+you have written somewhere, it does not ask.
+
+| Key | In the question |
+|---|---|
+| Cmd + V | pastes here, and this space is the one you last wrote in |
+| Tab | goes to the space you last wrote in and pastes there; nothing is sent |
+| U | in a locked space: unlocks it, and pastes nothing |
+| Esc | closes it: nothing is pasted |
+
+Enter does nothing there, as it follows a paste by habit. What goes in is what the question showed; with something else
+copied meanwhile, the app asks again.
+
+**Lock** in a space's right-click menu refuses every paste there, `harbor-web is locked`, until **Unlock** in the same
+menu; its row is grey, with a lock at its end, and an agent waiting there still says so. A lock is its folder's, so it
+is there after a restart, in both clients; a worktree has its own. In the app a machine's own menu locks every space on
+it.
+
+Agents, terminals, a chat's prompt and editor tabs are asked about; herdr-fold's own fields (a search, a filter, a
+commit message) are not. Typing is never held up, and Cmd + Shift + V is always the terminal's own paste: it asks
+nothing, a locked space included. **Ask before pasting into another space** in [Settings](sidebar.md), General, on at
+first, is one switch for both clients: off, Cmd + V is the terminal's own paste everywhere, and Lock leaves the menus.
+
+In the TUI Cmd + V asks in Ghostty, on the Mac, while no [remote machine](remote-machines.md) is saved in herdr: a
+key's command runs where the space in front is, so with one Cmd + V is Ghostty's own again. A Ghostty that cannot be
+told to read its settings again does it on Cmd + Shift + , and Settings then says so. In a Ghostty window without
+herdr, use Cmd + Shift + V. The app asks on every machine.
 
 ## Commit and push
 

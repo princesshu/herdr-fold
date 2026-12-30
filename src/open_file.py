@@ -16,7 +16,7 @@ from i18n import line, t  # noqa: E402
 from icons import icon  # noqa: E402
 from screen import after, icons_on  # noqa: E402
 from tui import (BOLD, CHOSEN, CLOSE_ROOM, CLOSED, FAINT, LOOK, MARGIN, RESET, RIGHT, button_at, buttons,  # noqa: E402
-                 clicked, close_button, mouse, printable, read_key, wait_and_exit)
+                 clicked, close_button, mouse, printable, read_key, typed, wait_and_exit)
 
 HOME = os.path.expanduser("~")
 FIRST_ROW = 3              # the list's first row on screen, under the title and the filter
@@ -61,8 +61,8 @@ class Picker:
             return "cancel"
         elif key in ("\x7f", "\x08"):
             self.filt, self.chosen = self.filt[:-1], 0
-        elif len(key) == 1 and key.isprintable():
-            self.filt, self.chosen, self.top = self.filt + key, 0, 0
+        elif typed(key):
+            self.filt, self.chosen, self.top = self.filt + typed(key), 0, 0
         return None
 
     def click(self, event, now, width, height):

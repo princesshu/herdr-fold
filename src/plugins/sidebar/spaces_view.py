@@ -15,13 +15,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import column  # noqa: E402
 import leftbar  # noqa: E402
+import locks  # noqa: E402
 import panels  # noqa: E402
+import paste  # noqa: E402
 import stack  # noqa: E402
 import theme  # noqa: E402
+import wire  # noqa: E402
 from herdr_cli import Herdr, title_of  # noqa: E402
-from icons import MARK_TEXT, MARKS  # noqa: E402
+from icons import MARK_TEXT, MARKS, glyphs  # noqa: E402
 from loop import Loop  # noqa: E402
-from screen import BAND, CONTENT, INSET, Canvas, Style, truncate, width  # noqa: E402
+from screen import BAND, CONTENT, INSET, Canvas, Style, icons_on, truncate, width  # noqa: E402
 from vt import Focus, Key, Mouse, Resize  # noqa: E402
 from widgets import Confirm, Heading, Menu, draw_tip  # noqa: E402
 from words import counted  # noqa: E402
@@ -50,7 +53,7 @@ STILL = 3.0                   # seconds a mark stays lit after the mouse's last 
 KEYS = {"w": -1, "s": 1}      # as herdr's own list has them, ↑ and ↓ too (config/herdr/config.toml)
 MOVES = {"Move up": -1, "Move down": 2}        # herdr puts a space before the one at the index, itself counted
 CLOSE = "Close space…"
-SETTLER = os.path.join(HERE, "..", "..", "fold_spaces.py")
+LOCKS = {"Lock": True, "Unlock": False}         # nothing can be pasted into a locked space (paste.py)
 REST, LIT = 0.82, 0.35        # how far a mark's color goes toward the background: at rest, under the mouse or the keys
 OWN_PLACES = {"home": "~", "root": "/"}         # a machine's own places' letters, as the app's
 DRIVE = re.compile(r"[A-Za-z]:")
@@ -100,6 +103,9 @@ class SpacesView(Loop):
         self.looked = clock() - IDLE
         self.machines_at = clock() + MACHINES
         self.marks_kept, self.marks = column.kept(state_dir).get("marks"), {}
+        self.folders, self.locked = {}, self.locks_kept()  # each space's folder; the locks, None where none counts
+        self.working = None                               # this space's agents at work as it last looked
+        self.icons = icons_on(state_dir)
         self.top = {"spaces": 0, "sessions": 0, "rail": 0}        # each list's first row in sight
         self.places = {}                                  # each list's rows on screen, for the wheel
         self.at = None                                    # what the keys are on, once ↑ or ↓ was pressed
@@ -120,7 +126,7 @@ class SpacesView(Loop):
         while not self.quit:
             try:
                 with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as line:
-                    line.connect(column.socket_path())
+                    line.connect(wire.socket_path())
                     line.sendall((json.dumps(asked) + "\n").encode())
                     for told in line.makefile("rb"):
                         self.answers.put(("told", self.told, told, None))
@@ -151,6 +157,14 @@ class SpacesView(Loop):
                     column.call("pane.list", {}).get("panes") or [])
         self.job("look", work, self.got)
 
+    @staticmethod
+    def locks_kept():
+        return locks.kept()["locked"] if paste.guards() else None
+
+    def shut(self, space):
+        """Whether SPACE (its id) is locked."""
+        return bool(self.locked) and locks.is_locked(self.locked, None, self.folders.get(space))
+
     def got(self, found):
         self.error = None
         spaces, panes = found
@@ -165,13 +179,25 @@ class SpacesView(Loop):
         self.sessions = [pane for pane in panes if pane.get("agent") and pane.get("workspace_id") == self.space
                          and CHAT in (pane.get("tokens") or {})]
         front = next((one for one in spaces if one.get("focused")), {})
-        self.front = front.get("workspace_id") == self.space and front.get("active_tab_id") == self.tab
+        was, self.front = self.front, front.get("workspace_id") == self.space and front.get("active_tab_id") == self.tab
+        self.folders, self.locked = wire.project_folders(panes), self.locks_kept()
+        self.follow_work(panes, was and self.front)
         labels = [one.get("label") or "" for one in spaces if one.get("label") != leftbar.PLACEHOLDER]
         kept = self.marks_kept if isinstance(self.marks_kept, dict) else {}
         self.marks = colored(labels, kept)
         if self.marks != kept and self.front:            # every tab's the same: one writes them
             self.marks_kept = self.marks
             column.keep(self.state_dir, {"marks": self.marks})
+
+    def follow_work(self, panes, seen):
+        """An agent of this space gone to work while it was in front (SEEN): what was written to it, so a paste here
+        asks nothing."""
+        now = {pane["pane_id"] for pane in panes
+               if pane.get("workspace_id") == self.space and pane.get("agent_status") == "working"}
+        fresh = now - self.working if self.working is not None else ()
+        self.working = now
+        if fresh and seen and self.locked is not None:
+            paste.wrote(self.state_dir, self.space, min(fresh))
 
     def look_machines(self):
         """A machine saved in herdr since: its spaces show in herdr's own bar alone, so that comes back (fold_spaces.py,
@@ -188,7 +214,7 @@ class SpacesView(Loop):
 
             def then(some):
                 if some:
-                    subprocess.Popen([sys.executable, "-B", SETTLER, "settle"], stdin=subprocess.DEVNULL,
+                    subprocess.Popen([sys.executable, "-B", leftbar.SETTLER, "settle"], stdin=subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             self.job("machines", work, then)
 
@@ -201,7 +227,9 @@ class SpacesView(Loop):
             self.resized()
         if now >= self.next_poll:
             self.next_poll = now + POLL
-            changed = self.follow(now)
+            changed, held = self.follow(now), (self.locked, self.icons)
+            self.locked, self.icons = self.locks_kept(), icons_on(self.state_dir)      # locked elsewhere, or in the app
+            changed = changed or (self.locked, self.icons) != held
         if now >= self.due():
             self.look()
         if now >= self.machines_at:
@@ -346,19 +374,21 @@ class SpacesView(Loop):
                  lambda _: setattr(self, "held", leftbar.kept(state_dir)))
 
     def open_menu(self, target, event):
-        """A right click on a space: its place in the list (home stays first), and Close; on the rail, too narrow to ask
-        before it closes one, the place alone, in short."""
+        """A right click on a space: its place in the list, Lock and Close; on home and root, which stay first, Lock
+        alone. On the rail, too narrow to ask before it closes one, the place in short, and Lock."""
         if not isinstance(target, tuple) or target[0] != "space":
             return
         at = next((n for n, one in enumerate(self.spaces) if one["workspace_id"] == target[1]), None)
-        if at is None or self.spaces[at].get("label") in OWN_PLACES:
+        if at is None:
             return
-        first = int(self.spaces[0].get("label") in OWN_PLACES)
-        moves = [name for name, step in MOVES.items() if first <= at + step <= len(self.spaces)]
+        own, first = (self.spaces[n].get("label") in OWN_PLACES for n in (at, 0))
+        moves = [name for name, step in MOVES.items() if not own and first <= at + step <= len(self.spaces)]
+        lock = [name for name, on in LOCKS.items() if self.locked is not None and self.folders.get(target[1])
+                and on != self.shut(target[1])]
+        rest = lock if own or self.railed() else lock + [CLOSE]
         if self.railed():
-            choices = [name.split()[-1].capitalize() for name in moves]
-        else:
-            choices = moves + [None] * bool(moves) + [CLOSE]
+            moves = [name.split()[-1].capitalize() for name in moves]
+        choices = moves + [None] * bool(moves and rest) + rest
         if choices:
             self.menu = (Menu(choices), event.y, event.x, target[1])
 
@@ -373,6 +403,10 @@ class SpacesView(Loop):
         step = next((step for name, step in MOVES.items() if name.lower().endswith(choice.lower())), None)
         if step:
             self.ask("workspace.move", workspace_id=space, insert_index=at + step)
+        elif choice in LOCKS:
+            folder = self.folders.get(space)
+            self.job("lock", lambda: (locks.lock(None, folder, LOCKS[choice]), self.back())[0],
+                     lambda held: setattr(self, "locked", held["locked"]))
         elif choice == CLOSE:
             one = self.spaces[at]
             asked = f"Close {one['label']} and its {counted(one['tab_count'], 'tab')}?"
@@ -392,7 +426,8 @@ class SpacesView(Loop):
             return "New space"
         if self.railed() and isinstance(target, tuple):
             one = next((one for one in self.spaces if one["workspace_id"] == target[1]), None)
-            return one and " · ".join(filter(None, (one["label"], (one.get("tokens") or {}).get("waiting"))))
+            return one and " · ".join(filter(None, (one["label"], self.shut(target[1]) and "locked",
+                                                    (one.get("tokens") or {}).get("waiting"))))
         return None
 
     def under(self, target, y):
@@ -495,9 +530,11 @@ class SpacesView(Loop):
             canvas.region(y, 0, canvas.width, target)
             tone = lambda role: "muted_row" if bg and role == "muted" else role             # noqa: B023, E731
             if n == 0:
-                mark, role = theme.mark(state)
-                canvas.put(y, CONTENT, mark, Style(fg=role, bg=bg))
+                shut = target[0] == "space" and self.shut(target[1])
+                mark, role = (glyphs(self.icons)["lock"], "muted") if shut else theme.mark(state)
+                canvas.put(y, CONTENT, mark, Style(fg=tone(role), bg=bg))
                 (text, role), *after = line
+                role = tone("muted") if shut and target not in own else role
                 wait = after[0] if after else None
                 room = end - NAME - (width(wait[0]) + 2 if wait else 0)
                 canvas.put(y, NAME, truncate(text, max(1, room)), Style(fg=role, bg=bg, bold=True))
@@ -511,8 +548,8 @@ class SpacesView(Loop):
 
     def draw_rail(self, canvas):
         """Folded: » at the top as the dock's «, then each space's letter on a square of its color, three rows apart as
-        the dock's rail's icons: this tab's in full color, the others faint, stronger under the mouse or the keys; +
-        last."""
+        the dock's rail's icons: this tab's in full color, the others faint, stronger under the mouse or the keys, a
+        locked one's gray, its lock beside the letter; + last."""
         x, cells = stack.rail_column(canvas.width), canvas.width
         first, end = stack.block(x, cells)
         stack.head_button(canvas, stack.ROW, x, OPEN, "fold", self.pointed == "fold", True)
@@ -527,10 +564,17 @@ class SpacesView(Loop):
             if one:
                 label = one.get("label") or ""
                 color = MARKS[self.marks.get(label) or next(iter(MARKS))]
-                own = one["workspace_id"] == self.space
-                bg = color if own else self.renderer.theme.paler(color, LIT if lit else REST)
+                own, shut = one["workspace_id"] == self.space, self.shut(one["workspace_id"])
+                if shut and not own:
+                    bg, style = "hover" if lit else "input", "text" if lit else "muted"
+                else:
+                    bg = color if own else self.renderer.theme.paler(color, LIT if lit else REST)
+                    style = MARK_TEXT if own or lit else "text"
                 stack.hover(canvas, (y,), first, end, bg)
-                canvas.put(y, x, letter(label), Style(fg=MARK_TEXT if own or lit else "text", bg=bg, bold=own))
+                style = Style(fg=style, bg=bg, bold=own)
+                canvas.put(y, x - shut, letter(label), style)
+                if shut:
+                    canvas.put(y, x + 1, glyphs(self.icons)["lock"], style)
             else:
                 canvas.put(y, x, NEW, Style(fg="text" if lit else "subtext"))
             for row in (y - 1, y + 1, y):

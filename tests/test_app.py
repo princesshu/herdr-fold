@@ -174,11 +174,12 @@ class Shape(unittest.TestCase):
         stray = [a for a in actions if a != "mod.open:herdr-fold" and a.removeprefix("herdr-fold.") not in taken]
         self.assertEqual(stray, [])
 
-    def test_shift_enter_in_a_terminal_types_a_new_line(self):
-        """In a terminal, in every layout, Shift+Enter sends ESC CR (Option+Enter), which Claude Code takes as a new
-        line, as Ghostty's own encoding gives it in the TUI; the app's own send action, no mod between."""
+    def test_the_terminals_keys_in_every_layout_are_the_apps_own_actions(self):
+        """Shift+Enter sends ESC CR (Option+Enter), which Claude Code takes as a new line, as Ghostty's own encoding
+        gives it in the TUI; Cmd+Shift+V pastes and never asks: the app's own actions, no mod between."""
         with open(os.path.join(APP, "keys.json"), encoding="utf-8") as f:
-            self.assertEqual(json.load(f)["terminal"], {"shift-enter": "send:\x1b\r"})
+            self.assertEqual(json.load(f)["terminal"],
+                             {"shift-enter": "send:\x1b\r", "cmd-shift-v": "terminal.paste"})
 
     def test_the_icons_are_the_ones_the_mod_draws(self):
         """icons/ holds each icon the mod's views name (icon("name"), its name passed on to it, or ICONS.name), or a

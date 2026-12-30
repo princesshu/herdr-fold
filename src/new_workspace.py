@@ -20,7 +20,7 @@ import widgets  # noqa: E402  the sidebar's, on the path herdrlib gives
 from icons import icon  # noqa: E402  the sidebar's, on the path herdrlib gives
 from screen import after, icons_on, truncate  # noqa: E402  the sidebar's, on the path herdrlib gives
 from tui import (BOLD, CHOSEN, CLOSE_ROOM, CLOSED, FAINT, GAP, LOOK, MARGIN, RESET, RIGHT, button_at,  # noqa: E402
-                 buttons, clicked, close_button, mouse, printable, read_key, wait_and_exit)
+                 buttons, clicked, close_button, mouse, printable, read_key, typed, wait_and_exit)
 
 HOME = os.path.expanduser("~")
 FIRST_ROW = 3              # the tree's first row on screen, under the title and the filter
@@ -146,8 +146,8 @@ class Picker:
             self.filt, self.chosen = "", 0
         elif key in ("\x1b", "\x03"):
             return "cancel"
-        elif len(key) == 1 and key.isprintable():
-            self.filt, self.chosen, self.top = self.filt + key, 0, 0
+        elif typed(key):
+            self.filt, self.chosen, self.top = self.filt + typed(key), 0, 0
         return None
 
     def shown(self, path, opened):

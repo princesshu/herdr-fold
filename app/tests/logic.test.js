@@ -239,7 +239,7 @@ test("Settings opens at the section last looked at, General at first; ↑ ↓ st
   assert.deepEqual([sectionStep("general", 1), sectionStep("about", 1), sectionStep("about", -1),
     sectionStep("general", -1)], ["notifications", "about", "notifications", "general"]);
   const about = aboutState(FOUND, { now: NOON * 1000 });
-  assert.deepEqual(settingsTargets("general", about), ["opens"]);
+  assert.deepEqual(settingsTargets("general", about), ["opens", "asks"]);
   assert.deepEqual(settingsTargets("notifications", about), ["notes", "sound", "alerts"]);
   assert.deepEqual(settingsTargets("about", about), aboutTargets(about));
 });
@@ -489,17 +489,18 @@ test("the palette's own group: herdr-fold's commands after the app's groups, in 
   const local = paletteEntries(commands, [], true, { github: false, plus: "New Codex" });
   assert.ok(!local.some((e) => e.name === "herdr-fold.issues"));     // off GitHub the key shows nothing: no row
   assert.equal(local.find((e) => e.name === "herdr-fold.new-agent")?.title, "New Codex");    // as + names it
-  // what is not for a list: the palette itself, Commit (its message is typed in Changes), a toast's press
-  for (const out of ["palette", "commit", "whats-new", "machine-notice"]) {
+  // what is not for a list: the palette itself, Commit (its message is typed in Changes), a toast's press, and Cmd+V's
+  // paste (a list's is the app's own, terminal.paste)
+  for (const out of ["palette", "commit", "whats-new", "machine-notice", "paste"]) {
     assert.ok(!PALETTE_OWNED.some(([name]) => name === `herdr-fold.${out}`));
   }
   // Close tab is herdr-fold's (a space's last tab keeps the space), in the app's Tab group and never beside its own
   assert.deepEqual(own.filter((e) => /close/i.test(e.name)).map((e) => [e.group, e.title, e.name]),
     [["Tab", "Close tab", "herdr-fold.close-tab"]]);
-  // each key keys.json binds in the layout is a row's, but the palette's own; a row shows it (entryKey)
+  // each key keys.json binds in the layout is a row's, but the palette's own and Cmd+V; a row shows it (entryKey)
   const bound = Object.entries(JSON.parse(readFileSync(new URL("../keys.json", import.meta.url), "utf8"))[
     "layout:herdr-fold"]).map(([keys, action]) => ({ section: "layout:herdr-fold", keys, action: String(action) }));
-  const mine = (/** @type {string} */ action) => /^herdr-fold\./.test(action) && action !== "herdr-fold.palette";
+  const mine = (/** @type {string} */ action) => /^herdr-fold\.(?!(?:palette|paste)$)/.test(action);
   for (const { keys, action } of bound.filter((k) => mine(k.action))) {
     assert.equal(entryKey(/** @type {any} */ (own.find((e) => e.name === action)), bound, "herdr-fold"), keys);
   }
@@ -2230,6 +2231,7 @@ test("folded, the sidebar is as wide as the traffic lights on macOS; opened, the
 test("on the folded sidebar a space's tip says its name, the line under it in the list and its wait", () => {
   assert.equal(spaceTip({ name: "lumen-api", label: "main", wait: "waiting 3m" }), "lumen-api\nmain\nwaiting 3m");
   assert.equal(spaceTip({ name: "notes", label: "", wait: null }), "notes");
+  assert.equal(spaceTip({ name: "harbor-web", label: "main", wait: null, locked: true }), "harbor-web · locked\nmain");
   assert.equal(spaceTip({ name: "~", label: "", wait: null, empty: true }),
     "home\nNothing open in the home folder. Click to open a terminal there.");
 });
@@ -3473,4 +3475,87 @@ test("a mod file reading the window's viewport_size() never takes herdr's window
       assert.ok(!/(^|[\s,])window(\s*,|\s*$)/.test(found[1]), `${name} imports window from herdr`);
     }
   }
+});
+
+// --- Cmd+V: the question before a paste into another space, and the locks (paste.js; the TUI's rule, one table)
+import { pasteVerdict, isLocked, pastedPart, pastePlace, pasteStart, spaceMenu, lockItem } from
+  "../mods/herdr-fold/logic.js";
+
+test("a paste's rule is the TUI's: both clients hold to tests/paste_cases.json", () => {
+  const cases = JSON.parse(readFileSync(new URL("../../tests/paste_cases.json", import.meta.url), "utf8"));
+  assert.ok(cases.length >= 8);
+  for (const one of cases) assert.equal(pasteVerdict(one.here, one.last, one.locked, one.ask), one.is, one.case);
+});
+
+test("a lock holds its folder on its machine alone, a machine's holds every space on it", () => {
+  const held = [{ machine: null, folder: "/work/harbor-web" }, { machine: "vps-edge", folder: null }];
+  assert.ok(isLocked(held, null, "/work/harbor-web"));
+  assert.ok(!isLocked(held, null, "/work/harbor-web/docs"));
+  assert.ok(!isLocked(held, "build-box", "/work/harbor-web"));
+  assert.ok(isLocked(held, "vps-edge", "/srv/any") && isLocked(held, "vps-edge", null));
+  assert.ok(!isLocked([{ machine: null, folder: null }], null, "/work/lumen-api"));     // this computer never as one
+});
+
+test("a paste is told from typing by the clipboard, which one key's change never reads", () => {
+  let read = 0;
+  const clip = (/** @type {string | undefined} */ text) => () => { read += 1; return text; };
+  for (const [before, after, end] of /** @type {[string, string, number][]} */ ([["", "a", 1], ["ab", "abc", 3],
+    ["ab", "axb", 2], ["abc", "ab", 2], ["abc", "ac", 1], ["same", "same", 4]])) {
+    assert.equal(pastedPart(before, after, end, clip(after)), null, `${before} > ${after}`);
+  }
+  assert.equal(read, 0);
+  assert.deepEqual(pastedPart("", "fix the page", 12, clip("fix the page")), { at: 0, was: "" });
+  assert.deepEqual(pastedPart("see: .", "see: #42.", 8, clip("#42")), { at: 5, was: "" });
+  assert.deepEqual(pastedPart("say old now", "say brand new now", 13, clip("brand new")), { at: 4, was: "old" });
+  assert.equal(pastedPart("", "a dictated line", 15, clip("something else")), null);
+  assert.equal(pastedPart("", "a dictated line", 15, clip(undefined)), null);
+});
+
+test("Tab's paste goes where the space was last written in, else to an agent, else to what takes text there", () => {
+  const space = { id: "s1", tabs: [{ id: "t1" }, { id: "t2" }, { id: "t3" }] };
+  const ps = [{ tab: "t1", pane: "p1", terminal: "a", status: null }, { tab: "t2", pane: "p2", terminal: "b",
+    status: "idle" }, { tab: "t2", pane: "p3", terminal: "c", status: null }, { tab: "t9", pane: "p9", terminal: "d",
+    status: "idle" }];
+  const at = (/** @type {string} */ tab, /** @type {string | null} */ pane, /** @type {string[]} */ ...fields) =>
+    pastePlace(space, { space: "s1", tab, pane }, ps, fields);
+  assert.deepEqual(at("t2", "p3"), { space: "s1", tab: "t2", pane: "p3" });
+  assert.deepEqual(at("t1", "gone"), { space: "s1", tab: "t1", pane: "p1" });
+  assert.deepEqual(at("gone", "gone"), { space: "s1", tab: "t2", pane: "p2" });
+  assert.deepEqual(at("t3", null, "t3"), { space: "s1", tab: "t3", pane: null });
+  assert.equal(pastePlace({ id: "s2", tabs: [{ id: "t5" }] }, { space: "s2", tab: "t5", pane: null }, ps, []), null);
+  assert.equal(pasteStart("\n  \n  first\nsecond"), "  first\nsecond");
+  assert.equal(pasteStart("x".repeat(9000)).length, 400);
+});
+
+test("a space's menu has the app's items and Lock over Close; none while the question is off", () => {
+  const names = (/** @type {string | null} */ git, /** @type {boolean | null} */ locked) =>
+    spaceMenu("s1", git, locked).map((item) => item && item[0]);
+  assert.deepEqual(names(null, false), ["Rename…", "Lock", null, "Close space…"]);
+  assert.deepEqual(names("main", true), ["Rename…", "New worktree…", "Open worktree…", "Unlock", null, "Close space…"]);
+  assert.deepEqual(names("linked", null), ["Rename…", "New worktree…", "Open worktree…", "Remove worktree…", null,
+    "Close space…"]);
+  assert.deepEqual([lockItem(false)[0], lockItem(true)[0]], ["Lock", "Unlock"]);
+});
+
+test("Cmd+V is herdr-fold's in its own layout alone; Cmd+Shift+V is the terminal's own paste in every one", () => {
+  const keys = JSON.parse(readFileSync(new URL("../keys.json", import.meta.url), "utf8"));
+  assert.deepEqual([keys.global["cmd-v"], keys["layout:herdr-fold"]["cmd-v"], keys.terminal["cmd-shift-v"]],
+    ["terminal.paste", "herdr-fold.paste", "terminal.paste"]);
+  assert.ok(!("cmd-v" in keys.terminal));                  // it would win over the layout's, in every layout
+});
+
+test("a paste's text stays in memory: never in a shared value, a popup's props or the log", () => {
+  const source = readFileSync(new URL("../mods/herdr-fold/paste.js", import.meta.url), "utf8");
+  for (const [, value] of source.matchAll(/setShared\(([^;]*)\);/g)) assert.doesNotMatch(value, /text|clip/i);
+  for (const [, value] of source.matchAll(/openOverlay\(([^;]*)\);/g)) assert.doesNotMatch(value, /text|clip/i);
+  assert.doesNotMatch(source, /console\./);
+});
+
+test("the question's answers are the tab bar's to do: a paste its own dialog timed would end with it", () => {
+  const source = (/** @type {string} */ name) => readFileSync(new URL(`../mods/herdr-fold/${name}`, import.meta.url),
+    "utf8");
+  const dialog = source("paste.js").split("export class PasteQuestion")[1];
+  assert.match(dialog, /say\(how\)/);
+  assert.doesNotMatch(dialog, /pasteAnswer\(|cx\.spawn\(|terminal\.paste/);
+  assert.match(source("main.js"), /asked\.startsWith\("paste-"\)\) pasteAnswer\(asked\.slice\(6\), cx\)/);
 });

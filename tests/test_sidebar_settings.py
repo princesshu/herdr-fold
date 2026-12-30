@@ -1,6 +1,6 @@
 """Tests for herdr-fold's Settings in the TUI (src/plugins/sidebar/settings.py, herdr's popup that the sidebar's More
-opens): its section list, General's Icons, About's rows in each state of the update check, its switch, Check now,
-What's new, the notices, and its three ways out; core/update.py and herdr stand-ins, nothing reaches the network."""
+opens): its section list, General's Icons and the paste that asks, About's rows in each state of the update check, its
+switch, Check now, What's new, the notices, its ways out; core/update.py and herdr stand-ins, no network."""
 import json
 import os
 import re
@@ -11,12 +11,15 @@ import time
 import unittest
 from unittest import mock
 
-from support import SRC, FakeTerminal, end_jobs, set_env, text
+from support import SRC, FakeTerminal, end_jobs, set_attrs, set_env, text
 
 sys.path.insert(0, os.path.join(SRC, "plugins", "sidebar"))
+import leftbar  # noqa: E402
+import locks  # noqa: E402
 import settings  # noqa: E402
 import sidebar  # noqa: E402
 import theme  # noqa: E402
+import window  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
 
 WIDE, HIGH = 64, 13                       # the popup's inside: herdr-plugin.toml's size less herdr's frame
@@ -88,6 +91,14 @@ class Popup(unittest.TestCase):
 
 
 class General(Popup):
+    def setUp(self):
+        super().setUp()
+        set_attrs(self, settings.sys, platform="darwin")
+        keys = os.path.expanduser(settings.paste.KEYS)
+        os.makedirs(os.path.dirname(keys))
+        with open(keys, "w", encoding="utf-8"):
+            pass
+
     def test_general_draws_as_the_mockup(self):
         # settings.html's TUI box: the section list, a rule down every row, the section from the same column; Icons
         # with its two options, what it is for under it
@@ -99,7 +110,11 @@ class General(Popup):
             line(" Nerd Font   Plain marks", " Notifications"),
             line(left=" About"),
             line("Plain marks where the terminal's font has no"),
-            line("Nerd Font icons")] + [line()] * 7)
+            line("Nerd Font icons"),
+            line(),
+            line("[✓] Ask before pasting into another space"),
+            line(),
+            line("Cmd+V asks, Cmd+Shift+V never does")] + [line()] * 3)
 
     def test_the_chosen_section_and_option_are_lit(self):
         # the chosen section on the selection's background a cell in from the popup's side and the rule, bold; the
@@ -116,6 +131,31 @@ class General(Popup):
         self.assertEqual(rows[2][AT + 11][1].bg, None)                           # a cell between the two
         self.assertEqual({style for _ch, style in rows[2][AT + 13:AT + 24]}, {settings.Style(fg="muted")})
         self.assertEqual((rows[1][AT][1], rows[4][AT][1]), (settings.Style(fg="text"), settings.Style(fg="muted")))
+
+    def test_the_box_has_a_paste_ask_or_not_for_both_clients_and_gives_ghostty_its_key_by_it(self):
+        # the package's settler run, as the app runs it: the plugin alone imports nothing of the package
+        app, settled, self.said = self.open(section=None), [], ""
+        set_attrs(self, settings.subprocess, run=lambda argv, **_: (
+            settled.append((argv[1:], locks.kept()["ask"])), mock.Mock(stdout=self.said))[1])
+        for event, on in ((Key("char", " "), False), (Key("enter"), True), (Mouse("press", AT, 7, 0), False)):
+            app.handle(event)
+            self.settle(app)
+            self.assertEqual((app.asks, locks.kept()["ask"], settled.pop()),
+                             (on, on, (["-B", leftbar.SETTLER, "settle"], on)))
+        self.assertEqual(self.rows(app)[7:10], [line("[ ] Ask before pasting into another space"), line(),
+                                                line("Cmd+V asks, Cmd+Shift+V never does")])
+        self.said = "late\n"                                 # a Ghostty too old to be told to read its config again
+        app.handle(Key("enter"))
+        self.settle(app)
+        self.assertEqual(self.rows(app)[9], line("Press Cmd+Shift+, for Ghostty to take it in"))
+
+    def test_where_ghostty_has_no_key_for_it_the_box_is_the_apps_and_says_so(self):
+        os.remove(os.path.expanduser(settings.paste.KEYS))
+        self.assertEqual(self.rows(self.open(section=None))[9:11],
+                         [line("In the Herdr app alone: a machine is saved,"),
+                          line("or the config of Ghostty or herdr is your own")])
+        with mock.patch.object(settings.sys, "platform", "linux"):
+            self.assertEqual(self.rows(self.open(section=None))[7:], [line()] * 6)
 
     def test_the_arrows_switch_the_icons_at_once_and_tab_never_flips_them(self):
         # no OK: the option chosen is the one in use, written to the sidebar's settings.json beside what it holds;
@@ -578,7 +618,7 @@ class Frame(Popup):
         tables = [table.split("\n[[", 1)[0] for table in tables]
         popups = [table for table in tables if 'placement = "popup"' in table]
         ids = sorted(re.search(r'^id = "([^"]+)"$', table, re.M).group(1) for table in popups)
-        self.assertEqual(ids, ["add-machine", "settings", "waiting"])     # and Waiting for you: no About of its own
+        self.assertEqual(ids, ["add-machine", "paste", "settings", "waiting"])        # no About of its own
         table = next(table for table in popups if 'id = "settings"' in table)
         size = {key: int(value) for key, value in re.findall(r"^(width|height) = (\d+)$", table, re.M)}
         self.assertEqual((size["width"] - 3, size["height"] - 2), (WIDE, HIGH))
@@ -601,7 +641,7 @@ class Frame(Popup):
             self.assertEqual([style.bg for _ch, style in app.canvas.rows[0][WIDE - 3:]], ["hover"] * 3)
             self.assertEqual(app.canvas.rows[0][WIDE - 2][1], settings.Style(fg="text", bg="hover"))
             self.assertNotIn("Close (Esc)", self.rows(app)[1])
-            now[0] += settings.TIP_DELAY
+            now[0] += window.TIP_DELAY
             self.assertTrue(app.tick())
             app.draw()
             self.assertTrue(self.rows(app)[1].endswith(" Close (Esc) ".rstrip()), self.rows(app)[1])

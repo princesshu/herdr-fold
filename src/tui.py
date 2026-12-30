@@ -13,7 +13,10 @@ import time
 import tty
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import herdrlib  # noqa: E402  the sidebar's modules on the path
+import clipboard  # noqa: E402
 from i18n import t  # noqa: E402
+from vt import PASTE_KEY  # noqa: E402
 
 
 _saved_mode = None
@@ -28,12 +31,12 @@ RIGHT = 1                 # and at its right one: herdr's own blank column there
 CLOSE_TIP, TIP_DELAY = "Close (Esc)", 0.5       # the close button's tip, once the mouse rests on it that long
 MOVE = 32                 # a mouse report's flag for a move (the moves asked for: mouse(True, moves=True))
 CLOSED = "close"          # read_key()'s answer for a click on the close button: the popup's cancel, whatever typed
+PASTED = "\x1b[200~"       # read_key()'s start of a Cmd+V, its text after it (typed())
 CLOSE_ROOM = 4            # what the close button takes of its row: its three cells and one of air before them
 
 
 def sidebar_theme():
     """The sidebar's colors (theme.py's roles): herdr-fold's theme setter writes them, else the terminal's own."""
-    import herdrlib                                       # the sidebar's modules on the path
     from theme import Theme
     return Theme.load(herdrlib.PLUGIN_STATE)
 
@@ -57,6 +60,14 @@ def printable(text):
     """TEXT for the screen: a control character becomes ? — a folder name or a title from elsewhere (a downloaded
     repository's) may hold escape codes, which would write the clipboard or the window title."""
     return "".join(ch if ch.isprintable() else "?" for ch in text)
+
+
+def typed(key):
+    """What KEY (getkey()'s) types into a field: its character, or a paste's words, the line breaks in it spaces, so
+    none is taken for Enter; "" for any other key."""
+    if key.startswith(PASTED):
+        return re.sub(r"\s*[\t\r\n]\s*", " ", key[len(PASTED):]).strip()
+    return key if len(key) == 1 and key.isprintable() else ""
 
 
 def cursor(shown):
@@ -179,7 +190,6 @@ def read_key(close, width, redraw, timeout=None, read=None):
 def close_button():
     """The close button as the sidebar draws its own: its glyph (Codicons' close, or × with its icons off) and its
     theme's colors (herdr-fold's theme setter writes them; else the terminal's own)."""
-    import herdrlib
     from icons import glyphs
     from screen import icons_on
     theme = sidebar_theme()
@@ -210,15 +220,21 @@ def key_mode():
 
 
 def getkey(timeout=None):
-    """One key; arrows and the like as escape sequences (e.g. "\\x1b[D"), a plain Esc on its own, Enter as "\\n";
-    None when none comes in TIMEOUT seconds. Reads straight from the file descriptor: sys.stdin's buffering would hide
-    the rest of a sequence from select()."""
+    """One key; arrows and the like as escape sequences (e.g. "\\x1b[D"), a plain Esc on its own, Enter as "\\n", Cmd+V
+    as PASTED and the clipboard's text; None when none comes in TIMEOUT seconds. Reads straight from the file
+    descriptor: sys.stdin's buffering would hide the rest of a sequence from select()."""
     global _pending
     key_mode()
     fd = sys.stdin.fileno()
     if timeout is not None and not _pending and not select.select([fd], [], [], timeout)[0]:
         return None
     data, _pending = (_pending, b"") if _pending else (os.read(fd, 1), b"")
+    if data == PASTE_KEY[:1]:                  # herdr runs no key in a popup: Cmd+V comes as Ghostty sends it
+        while data != PASTE_KEY and PASTE_KEY.startswith(data) and select.select([fd], [], [], 0.05)[0]:
+            data += os.read(fd, 1)
+        if data == PASTE_KEY:
+            return PASTED + clipboard.read()
+        _pending, data = data[1:2], data[:1]
     if data == b"\x1b" and select.select([fd], [], [], 0.05)[0]:
         data += os.read(fd, 1)                 # ESC [ … (CSI) or ESC O x (SS3); only the sequence's own bytes
         if data[1:] not in (b"[", b"O"):       # plain Esc followed by another key: that one belongs to the next call
@@ -235,12 +251,6 @@ def getkey(timeout=None):
     key = data.decode("utf-8", "replace")
     # "application mode" arrows (ESC O A…) are the same as the usual ones (ESC [ A…)
     return "\x1b[" + key[2:] if key.startswith("\x1bO") and len(key) == 3 else key
-
-
-def read_line(prompt):
-    """Read a whole line (in the usual, echoing mode)."""
-    restore_terminal()
-    return input(prompt)
 
 
 def wait_and_exit(code=0):

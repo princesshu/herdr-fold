@@ -50,6 +50,8 @@ TILDE_KEYS = {"1": "home", "3": "delete", "4": "end", "5": "pageup", "6": "paged
               "17": "f6", "18": "f7", "19": "f8", "20": "f9", "21": "f10", "23": "f11", "24": "f12"}
 CSI = re.compile(rb"\x1b\[([<?]?)([\d;]*)([A-Za-z~])")
 PASTE_START, PASTE_END = b"\x1b[200~", b"\x1b[201~"
+# Cmd+V as Ghostty sends it, herdr's key for it (src/paste_key.py): in a popup, where herdr runs no key, it comes here
+PASTE_KEY = b"\x02\x1bv"
 LONGEST = 32                  # an escape sequence longer than this is not one: its Esc is dropped
 
 
@@ -71,7 +73,8 @@ class Decoder:
 
     def flush(self):
         """After a pause: a lone Esc is the Esc key; any other unfinished bytes are dropped."""
-        events = [Key("esc")] if self.pending == b"\x1b" else []
+        events = [self.text(self.pending[:1])[0]] if self.pending[:1] == PASTE_KEY[:1] else []
+        events += [Key("esc")] if self.pending[len(events):] == b"\x1b" else []
         self.pending = b""
         return events
 
@@ -81,6 +84,10 @@ class Decoder:
             if end < 0:
                 return None, 0
             return Key("paste", data[len(PASTE_START):end].decode("utf-8", "replace")), end + len(PASTE_END)
+        if data.startswith(PASTE_KEY):
+            return Key("cmd+v"), len(PASTE_KEY)
+        if PASTE_KEY.startswith(data):
+            return None, 0
         if data[:1] != b"\x1b":
             return self.text(data)
         if len(data) == 1:

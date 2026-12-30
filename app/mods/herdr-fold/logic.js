@@ -606,7 +606,7 @@ export const switchOn = (id, kept) => (typeof kept === "boolean" ? kept : NOTE_S
 /** What Tab steps through in SECTION: General's one choice, Notifications' switches and its Herdr app alerts, About's
  * links and buttons (ABOUT: aboutState's). @param {string} section @param {ReturnType<typeof aboutState>} about */
 export const settingsTargets = (section, about) => (section === "about" ? aboutTargets(about)
-  : section === "notifications" ? [...Object.keys(NOTE_SWITCHES), "alerts"] : ["opens"]);
+  : section === "notifications" ? [...Object.keys(NOTE_SWITCHES), "alerts"] : ["opens", "asks"]);
 
 /** herdr-fold's layout file's TEXT with its root's toast as An agent waits on you (ON) says: off, MOD's (its part
  * closes each note at once); on, none (the app's own); null when so already, or another mod's.
@@ -1460,10 +1460,10 @@ export function spaceLabel(name) {
   return name === HOME_NAME ? "home" : root ? root[1] ?? "root" : name ?? "";
 }
 export const NOTHING_OPEN = "Nothing open in the home folder. Click to open a terminal there.";
-/** Row R's tip on the folded sidebar, where its mark alone shows: its name, its line in the list, its wait.
- * @param {{ name: string, label: string, wait: string | null, empty?: boolean }} r */
-export const spaceTip = (r) => [spaceLabel(r.name), r.empty ? NOTHING_OPEN : r.label, r.wait].filter(Boolean)
-  .join("\n");
+/** Row R's tip on the folded sidebar, where its mark alone shows: its name (locked), its line in the list, its wait.
+ * @param {{ name: string, label: string, wait: string | null, empty?: boolean, locked?: boolean }} r */
+export const spaceTip = (r) => [`${spaceLabel(r.name)}${r.locked ? " · locked" : ""}`, r.empty ? NOTHING_OPEN : r.label,
+  r.wait].filter(Boolean).join("\n");
 /** Whether NAME is the app's for a machine's own place, its home or a root, not a project. @param {string} name */
 const ownPlace = (name) => name === HOME_NAME || ROOT_PATH.test(name);
 /** Space S's name as shown, as the TUI names its space: its own folder's last part (a name given by hand gives way),
@@ -1587,6 +1587,65 @@ export function spaceColors(list, kept) {
 /** An avatar's fill for COLOR (kept): the strong one for a theme color's name, a picked #rrggbb as it is.
  * @param {string} color @param {Record<string, any>} t */
 export const avatarFill = (color, t) => (color.startsWith("#") ? color : MARK[color] ?? t[color] ?? MARK.ansi6);
+
+// Cmd+V's rule, the TUI's (core/locks.py's, both held to tests/paste_cases.json): into the space last written in at
+// once, into another it asks, into a locked one it does not go
+/** @typedef {{ machine: string | null, folder: string | null }} Lock a folder on a machine (null: this computer), or
+ * with none the whole machine */
+/** @typedef {{ space: string, tab: string | null, pane: string | null }} Written where something was last written */
+
+/** What a paste into space HERE does, LAST the one last written in (null: none open), as core/locks.py's verdict().
+ * @param {string} here @param {string | null} last @param {boolean} locked @param {boolean} ask
+ * @returns {"paste" | "ask" | "locked"} */
+export const pasteVerdict = (here, last, locked, ask) => (!ask ? "paste" : locked ? "locked"
+  : last !== null && here !== last ? "ask" : "paste");
+
+/** Whether FOLDER on MACHINE is locked by HELD: its own lock, or its machine's (FOLDER null: the machine itself).
+ * @param {Lock[]} held @param {string | null} machine @param {string | null} folder */
+export const isLocked = (held, machine, folder) => held.some((lock) => lock.machine === machine
+  && (lock.folder === folder || Boolean(machine) && lock.folder === null));
+
+/** The paste that made a text field's text BEFORE into AFTER, the cursor at END: what the clipboard has (CLIP, read
+ * only for a change no single key makes) in the place of WAS, from AT; null: typed, deleted, or something else's.
+ * @param {string} before @param {string} after @param {number} end @param {() => string | undefined} clip */
+export function pastedPart(before, after, end, clip) {
+  const rest = after.slice(end);
+  if (after === before || !before.endsWith(rest)) return null;
+  const typed = before === after.slice(0, Math.max(0, end - 1)) + rest;
+  if (typed || (after.length < before.length && before.startsWith(after.slice(0, end)))) return null;
+  const text = clip() ?? "", at = end - text.length;
+  if (text.length < 2 || at < 0 || after.slice(at, end) !== text || !before.startsWith(after.slice(0, at))
+    || before.length < at + rest.length) return null;
+  return { at, was: before.slice(at, before.length - rest.length) };
+}
+
+/** Where a paste into SPACE goes: the pane or tab WRITTEN names while it is open, else an agent's, else the first that
+ * takes text, a terminal's (PS: the app's panes()) or a tab of FIELDS (a chat's prompt, an editor); null: none does.
+ * @param {any} space @param {Written} written @param {any[]} ps @param {string[]} fields @returns {Written | null} */
+export function pastePlace(space, written, ps, fields) {
+  const places = (space.tabs ?? []).flatMap((/** @type {any} */ { id: tab }) => (fields.includes(tab)
+    ? [{ tab, pane: null, agent: true }] : ps.filter((p) => p.tab === tab && p.terminal)
+      .map((p) => ({ tab, pane: p.pane, agent: Boolean(p.status) }))));
+  const rank = (/** @type {any} */ p) => (p.tab === written.tab ? (p.pane === written.pane ? 0 : 1) : p.agent ? 2 : 3);
+  const [first] = places.sort((/** @type {any} */ a, /** @type {any} */ b) => rank(a) - rank(b));
+  return first ? { space: space.id, tab: first.tab, pane: first.pane } : null;
+}
+
+/** TEXT as a question about it shows its start: the empty lines before it left out, no more than its rows can hold.
+ * @param {string} text */
+export const pasteStart = (text) => text.replace(/^\s*\n/, "").slice(0, 400);
+
+/** A space's right-click menu, the app's own items and Lock, [label, command or act, its arguments, icon] each; GIT as
+ * a Row's, LOCKED null where a lock would refuse nothing. @param {string} id @param {string | null} git
+ * @param {boolean | null} locked @returns {([string, string, Record<string, string>, string] | null)[]} */
+export const spaceMenu = (id, git, locked) => [["Rename…", "space.rename", { id }, "square-pen"],
+  ...(git ? [["New worktree…", "worktree", { space: id, action: "new" }, "git-branch"],
+    ["Open worktree…", "worktree", { space: id, action: "open" }, "git-branch"]] : []),
+  ...(git === "linked" ? [["Remove worktree…", "worktree", { space: id, action: "remove" }, "git-branch"]] : []),
+  ...(locked === null ? [] : [lockItem(locked)]), null, ["Close space…", "space.close", { id }, "x"]];
+/** Lock, or Unlock where it is LOCKED, as spaceMenu has it: a machine's menu's one item too. @param {boolean} locked
+ * @returns {[string, string, Record<string, string>, string]} */
+export const lockItem = (locked) => [locked ? "Unlock" : "Lock", "lock", {}, "lock"];
 
 // the Spaces list's, on the grid: its head, its foot, a head's (a machine's, a network's), a row's, a worktree's; over
 // a group's head but the first (a network's, else a machine's), a network's machines in, one behind another further

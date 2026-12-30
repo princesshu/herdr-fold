@@ -6,7 +6,7 @@ import shlex
 import shutil
 import subprocess
 
-import column
+from wire import refusal
 from words import GENERIC_TITLES
 
 
@@ -23,7 +23,7 @@ class Herdr:
             raise RuntimeError(str(err)) from err
         if out.returncode != 0:
             line = ((out.stderr or out.stdout).strip().splitlines() or ["herdr failed"])[-1]
-            raise RuntimeError(column.refusal(line) or line)        # its error's own message, never its JSON
+            raise RuntimeError(refusal(line) or line)        # its error's own message, never its JSON
         try:
             data = json.loads(out.stdout) if out.stdout.strip() else {}
         except ValueError:

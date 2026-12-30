@@ -7,11 +7,14 @@ import { agents, focused, hc, home, machines, openOverlay, panes, pickFolder, ru
   spaces, terminals, watchFolder, window } from "herdr";
 import { chatWaits, newSpace } from "./chat.js";
 import { GIT, MACHINE_RESTART, THIS_COMPUTER, TREE } from "./helper.js";
+import { ICONS } from "./icons.js";
 import { atHome, avatarFill, CENTRED, folderKey, folderName, headed, HOME_NAME, homeFirst, homeId, homesEmpty,
-  homeSpace, homesSeen, hovering, importCommand, LIST, listHeight, nested, NETWORKS_FOLDED, NETWORKS_SEEN, nextWaits,
-  NOTHING_OPEN, placeKey, placeLabel, rowHeight, spaceColor, spaceColors, spaceLabel, spacesItems, spaceStatus,
-  spaceTip, spaceWaits, toAddWords, toggleUnread, waited, withHomes } from "./logic.js";
-import { cornerDot, icon, iconButton, listHead, networkMark, stateMark } from "./parts.js";
+  homeSpace, homesSeen, hovering, importCommand, LIST, listHeight, lockItem, nested, NETWORKS_FOLDED, NETWORKS_SEEN,
+  nextWaits, NOTHING_OPEN, placeKey, placeLabel, rowHeight, spaceColor, spaceColors, spaceLabel, spaceMenu, spacesItems,
+  spaceStatus, spaceTip, spaceWaits, toAddWords, toggleUnread, waited, withHomes } from "./logic.js";
+import { Menus } from "./menus.js";
+import { cornerDot, cornerLock, icon, iconButton, listHead, lockMark, networkMark, stateMark } from "./parts.js";
+import { guard, lock, machineLocked, spaceLocked } from "./paste.js";
 
 const WAITS = "herdr-fold.waits";                  // each agent waiting on you: since when, and Cmd + Shift + U's mark
 export const FOLDED = "herdr-fold.machines-folded";       // the machines whose spaces are folded away
@@ -124,10 +127,10 @@ export function spaceColorsKept() {
 
 /** @typedef {{ id: string, name: string, active: boolean, color: string, tree: boolean, label: string, ahead: number,
  *   behind: number, wait: string | null, status: string | null, home?: boolean, empty?: boolean,
- *   machine?: string | null }} Row */
+ *   machine?: string | null, git?: string | null, locked?: boolean }} Row GIT: "main", "linked" (a worktree), null */
 /** @typedef {{ machine: string | null, connected: boolean, state: string, rebuilt: boolean, error: string | null,
  *   busy: boolean, folded: boolean, wait: string | null, since: number | null, rows: Row[],
- *   loading: boolean }} Group */
+ *   loading: boolean, locked?: boolean }} Group */
 /** @typedef {import("./logic.js").SpacesItem} Item */
 
 /** MACHINE's spaces (null: this computer's) folded away under its head, or shown again.
@@ -138,20 +141,37 @@ function foldMachine(machine) {
   setShared(FOLDED, [...folded]);
 }
 
-/** Row R's mark, 18 square: its name's first letter on its color; a worktree's branch; a home with nothing open,
- * outlined. @param {Row} r */
+/** Whether row R is drawn grey: locked, and not the one in front. @param {{ locked?: boolean, active?: boolean }} r */
+const greyed = (r) => Boolean(r.locked && !r.active);
+
+/** Row R's mark, 18 square: its name's first letter on its color (greyed: on none); a worktree's branch; a home with
+ * nothing open, outlined.
+ * @param {{ name: string, color: string, tree?: boolean, empty?: boolean, locked?: boolean, active?: boolean }} r */
 function rowMark(t, r) {
   if (r.tree) return icon("git-branch", 13).text_color(t.dim);
   const mark = h_flex().size(MARK_SIDE).flex_none().rounded(4).items_center().justify_center().text_size(11)
     .font_bold();
-  return r.empty ? mark.border(1).border_color(t.border).text_color(t.dim).child(HOME_NAME)
-    : mark.bg(avatarFill(r.color, t)).text_color("#ffffff").child([...r.name][0]?.toUpperCase() ?? "?");
+  if (r.empty) return mark.border(1).border_color(t.border).text_color(t.dim).child(HOME_NAME);
+  return (greyed(r) ? mark.bg(t.raised).text_color(t.dim) : mark.bg(avatarFill(r.color, t)).text_color("#ffffff"))
+    .child([...r.name][0]?.toUpperCase() ?? "?");
+}
+
+/** A space of NAME and COLOR as the question about a paste names it: its name, and its mark, the lock's where it is
+ * LOCKED. @param {string} name @param {string} color @param {boolean} [locked] */
+export const faceOf = (t, name, color, locked = false) => ({ name: spaceLabel(name), mark: locked ? h_flex()
+  .size(MARK_SIDE).flex_none().rounded(4).items_center().justify_center().bg(t.raised).child(lockMark(t))
+  : rowMark(t, { name, color }) });
+
+/** Space ID as that question names it (faceOf's). @param {string} id @param {boolean} [locked] */
+export function spaceFace(t, id, locked = false) {
+  const space = spaces().find((s) => s.id === id);
+  return faceOf(t, space ? folderName(space, isHome(space)) : "", space ? spaceColor(space, spaceColorsKept()) : "",
+    locked);
 }
 const MARK_SIDE = 18, RAIL_ROW = 30;               // px: a row's mark; its square on the folded sidebar, an iconTab's
 
-/** The app's own menu of row R's space, by a right click; a stand-in has none. @param {Row} r */
-const rowMenu = (r) => r.empty || openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260,
-  props: { tab: "space", target: { id: r.id } } });
+// the app's own Worktree dialog, as its menu opens it: to make or remove one; its list, to open one
+const WORKTREE = { width: 440, height: 260 }, WORKTREE_LIST = { width: 560, height: 480 };
 
 export class SpacesView {
   /** PYTHON: main.js's, core/ on a space's machine. @param {(source: string, args: string[], root: string,
@@ -180,6 +200,7 @@ export class SpacesView {
     this.over = null;
     /** @type {string | null} the machine head the pointer is on (hovering's): its + shown */
     this.hovered = null;
+    this.menus = new Menus();          // a right click's: a space's, a machine's
     /** @type {any[]} hc's machines, with their state */
     this.machines = [];
     /** @type {any} */
@@ -189,6 +210,35 @@ export class SpacesView {
     this.refreshMachines(cx);
     cx.timer.every(15000, (cx) => this.refreshMachines(cx));
     cx.timer.every(250, (cx) => this.tick(cx));
+  }
+
+  /** The menu of row R's space, by a right click, in the place of the app's, which takes no item: its own ones and Lock
+   * (spaceMenu's); a stand-in has none. @param {Row} r */
+  rowMenu(r) {
+    const space = spaces().find((s) => s.id === r.id);
+    if (r.empty || !space) return;
+    this.openMenu(spaceMenu(r.id, r.git ?? null, guard().ask && space.folder ? Boolean(r.locked) : null),
+      () => (r.locked && machineLocked(space.machine) ? lock(space.machine, null, false)
+        : lock(space.machine, space.folder, !r.locked)));
+  }
+
+  /** The menu of MACHINE's head, by a right click: Lock, every space there. @param {string} machine */
+  machineMenu(machine) {
+    const locked = machineLocked(machine);
+    if (guard().ask) this.openMenu([lockItem(locked)], () => lock(machine, null, !locked));
+  }
+
+  /** ITEMS (spaceMenu's) as a menu at the pointer, Lock done by LOCKS. @param {ReturnType<typeof spaceMenu>} items
+   * @param {() => Promise<void>} locks */
+  openMenu(items, locks) {
+    const run = (/** @type {string} */ act, /** @type {Record<string, string>} */ args) => {
+      if (act === "lock") return void locks().catch(() => {});
+      if (act !== "worktree") return void command(act, args);
+      openOverlay({ mod: "worktree", kind: "dialog", ...(args.action === "open" ? WORKTREE_LIST : WORKTREE),
+        props: args });
+    };
+    this.menus.open(items.map((item) => item && { label: item[0], act: () => run(item[1], item[2]),
+      icon: { path: ICONS[/** @type {import("./icons.js").IconName} */ (item[3])], tint: true } }));
   }
 
   tick(cx) {
@@ -414,7 +464,8 @@ export class SpacesView {
       const name = folderName(w, home);
       return { id: w.id, name, active: w.active, color: spaceColor(w, colors), tree,
         label: (labels[w.id] = g ? placeLabel(g, tree, name) : ""), ahead: g?.ahead ?? 0, behind: g?.behind ?? 0,
-        wait: since[w.id] ? waited(now - since[w.id]) : null, status: spaceStatus(w, ran, asks), home };
+        wait: since[w.id] ? waited(now - since[w.id]) : null, status: spaceStatus(w, ran, asks), home,
+        git: g && !g.inside ? (g.linked ? "linked" : "main") : null, locked: spaceLocked(w) };
     };
     const empty = new Set(emptyHomes(spaces(), homeTest(spaces(), panes())));
     const standIn = (m) => ({ id: homeId(m), name: HOME_NAME, active: false, color: "ansi6", tree: false, label: "",
@@ -432,7 +483,7 @@ export class SpacesView {
       const waits = mine.map((r) => since[r.w.id]).filter(Boolean);
       return { machine: m, connected: !m || machine?.state === "connected", state: machine?.state ?? "asleep",
         rebuilt: this.rebuilt(machine) || Boolean(repair), error: repair?.error ?? null,
-        busy: this.mending.has(String(m)), folded: folded.has(m), loading: loading(m),
+        busy: this.mending.has(String(m)), folded: folded.has(m), loading: loading(m), locked: machineLocked(m),
         rows: [...(empty.has(m) && (!m || machine?.state === "connected") ? [standIn(m)] : []), ...mine.map(row)],
         wait: waits.length ? waited(now - Math.min(...waits)) : null, since: waits.length ? Math.min(...waits) : null };
     });
@@ -489,8 +540,10 @@ export class SpacesView {
     return h_flex().id(`rail-${r.id}`).relative().size(RAIL_ROW).flex_none().items_center().justify_center().rounded(8)
       .cursor_pointer().tooltip(spaceTip(r)).when(r.active, (e) => e.bg(t.selected))
       .when(!r.active, (e) => e.hover((s) => s.bg(t.hover))).on_click(() => this.go(r))
-      .on_mouse_down("right", () => rowMenu(r)).child(rowMark(t, r))
-      .when(Boolean(dot), (e) => e.child(cornerDot(dot, r.active ? t.selected : t.chrome, (RAIL_ROW - MARK_SIDE) / 2)));
+      .on_mouse_down("right", () => this.rowMenu(r)).child(rowMark(t, r))
+      .when(Boolean(r.locked), (e) => e.child(cornerLock(t)))
+      .when(Boolean(dot) && !r.locked, (e) => e.child(cornerDot(dot, r.active ? t.selected : t.chrome,
+        (RAIL_ROW - MARK_SIDE) / 2)));
   }
 
   /** Row R pressed: its space in front, or a terminal opened in a home with nothing open. @param {Row} r */
@@ -553,7 +606,7 @@ export class SpacesView {
       .pl(8 + item.indent).pr(8).gap(6).items_center().rounded(6).text_size(11).text_color(t.dim).cursor_pointer()
       .hover((s) => s.bg(t.hover).text_color(t.muted)).on_hover(hovering(this, id))     // dim on the hover: 2:1
       .when(Boolean(item.tip), (e) => e.tooltip(String(item.tip)))
-      .on_click((_e, cx) => (foldMachine(m), cx.notify()))
+      .on_click((_e, cx) => (foldMachine(m), cx.notify())).on_mouse_down("right", () => m && this.machineMenu(m))
       .when(item.lead === "monitor" || item.lead === "server", (e) => e.child(icon(item.lead === "server" ? "server"
         : "monitor", CENTRED.headMark[1])))
       .when(item.lead === "mark", (e) => e.child(networkMark(t, item.network, CENTRED.headMark[1])))
@@ -580,7 +633,8 @@ export class SpacesView {
           cx.stop_propagation();
           newSpace({ machine: m ?? "" }, (on) => machineHome(on, this.python)).catch(() => {});
         }).child(icon("plus", CENTRED.headAddIcon[1]))))
-      .child(div().size(CENTRED.headDot[1]).rounded_full().flex_none().bg(g.connected ? t.ansi2 : t.dim))
+      .child(g.locked ? lockMark(t) : div().size(CENTRED.headDot[1]).rounded_full().flex_none()
+        .bg(g.connected ? t.ansi2 : t.dim))
       .child(icon(g.folded ? "chevron-right" : "chevron-down", CENTRED.headChevron[1]));
   }
 
@@ -616,17 +670,18 @@ export class SpacesView {
         } else if (pressed === r.id) this.go(r);
         cx.notify();
       })
-      .on_mouse_down("right", () => rowMenu(r))
+      .on_mouse_down("right", () => this.rowMenu(r))
       .child(v_flex().flex_1().pl(8 + indent).pr(8).justify_center().rounded(8).when(r.active, (e) => e.bg(t.selected))
         .when(!r.active, (e) => e.hover((s) => s.bg(t.hover)))
         .child(h_flex().gap(8).items_center()
           .when(r.tree, (e) => e.pl(MARK_SIDE + 8)).child(rowMark(t, r))        // a worktree under its checkout
           .child(v_flex().flex_1().min_w(0).gap(2)
             .child(h_flex().gap(6).items_center()
-              .child(div().min_w(0).truncate().text_color(r.empty ? t.dim : t.foreground).child(spaceLabel(r.name)))
+              .child(div().min_w(0).truncate().text_color(r.empty || greyed(r) ? t.dim : t.foreground)
+                .child(spaceLabel(r.name)))
               .child(h_flex().flex_1().min_w(0).gap(6).justify_end().items_center().text_size(11)
                 .when(Boolean(r.wait), (e) => e.child(div().flex_none().text_color(t.ansi3).child(r.wait))))
-              .child(stateMark(t, r.status)))      // its most urgent agent's state, as the TUI's Spaces marks it
+              .child(r.locked ? lockMark(t) : stateMark(t, r.status)))      // its most urgent agent's, as the TUI's
             .when(Boolean(r.label), (e) => e.child(h_flex().min_w(0).gap(6).items_center().text_size(11)
               .text_color(t.dim).child(div().min_w(0).truncate().child(r.label))
               .when(r.ahead > 0, (l) => l.child(div().flex_none().text_color(t.ansi2).child(`↑${r.ahead}`)))

@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from herdrlib import herdr  # noqa: E402
 from i18n import t  # noqa: E402
-from tui import clicked, close_button, getkey, key_mode, mouse, search_path, wait_and_exit  # noqa: E402
+from tui import clicked, close_button, getkey, key_mode, mouse, search_path, typed, wait_and_exit  # noqa: E402
 
 RECORD = os.path.join(HERE, "setup-folder")
 PANE = ("plugin", "pane", "open", "--plugin", "herdr-fold.sidebar", "--entrypoint", "add-machine", "--focus")
@@ -81,7 +81,7 @@ def run(argv, env):
                 cancelled = True
                 break
             if key is not None and not taken and not clicked(key):
-                os.write(fd, key.encode())
+                os.write(fd, (typed(key) or key).encode())                     # a paste its words alone
             if taken or fd in ready:                # the button kept over what it writes
                 gone = "\x1b7\x1b[2;1H\x1b[2K\x1b8" if taken == "redraw" else ""      # its tip's row blank again
                 out.write(gone + close.overlay(os.get_terminal_size().columns))

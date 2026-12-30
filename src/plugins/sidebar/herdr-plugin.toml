@@ -116,6 +116,17 @@ width = 67
 height = 15
 command = ["/usr/bin/python3", "waiting_view.py"]
 
+# A paste's question (paste_view.py): Cmd+V into another space than the one last written in, or into a locked one;
+# paste.py opens it, as large as its words; herdr takes no other title than this one's
+[[panes]]
+id = "paste"
+platforms = ["macos"]
+title = "Paste"
+placement = "popup"
+width = 59
+height = 15
+command = ["/usr/bin/python3", "paste_view.py"]
+
 # Add a machine (add_machine.py, beside the plugin's folder): Ctrl+B, Shift+M and New space's Add machine… open it;
 # framed as Settings, its close button, Esc or Ctrl+C end it at any question, a click outside closes it too
 [[panes]]
