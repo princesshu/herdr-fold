@@ -4,8 +4,7 @@ among them). AppKit through ctypes: a few milliseconds, in any locale, and nothi
 import re
 
 BOARD = None                                      # the general one; the tests' and the demos' own by its name
-ESCAPED = re.compile(r"""([\\ ()\[\]{}<>"'`!#$&;|*?\t])""")                             # Ghostty's own list
-BREAKS = {"\n": r"$'\n'", "\r": r"$'\r'"}     # as a shell writes them: a bare one in a file's name ends the line
+ESCAPED = re.compile(r"""([\\ ()\[\]{}<>"'`!#$&;|*?])""")                         # Ghostty's own list, the tab apart
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 
 
@@ -60,8 +59,10 @@ def clean(text):
 
 
 def path(name):
-    """A file's path NAME as one word of a shell's line."""
-    return re.sub(r"[\r\n]", lambda found: BREAKS[found.group()], ESCAPED.sub(r"\\\1", name))
+    """A file's path NAME as one word of a shell's line, a control character in it as a shell writes one ($'\\012'): a
+    line break as it is would end the line, a space in its place the word."""
+    return re.sub(r"[\x00-\x1f\x7f-\x9f]", lambda found: "$'%s'" % "".join(
+        f"\\{byte:03o}" for byte in found.group().encode()), ESCAPED.sub(r"\\\1", name))
 
 
 def read():
