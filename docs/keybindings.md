@@ -30,7 +30,7 @@ all.
 | Cmd + Shift + I | the sidebar's Issues view, for a repository on GitHub, opened as Changes is |
 | Cmd + A | in the sidebar's field you are in (the commit message, a search): select its whole text, for Backspace, typing or a paste; in an editor's tab, [the editor's own](#the-editor-tab); in other panes it does nothing |
 | Cmd + Shift + C | commit and push, with a message written by Claude or Codex: Enter commits and pushes, `e` edits, `r` writes a new one, Esc cancels |
-| Cmd + Shift + L | open a file the focused pane's output names (`src/app.py:42`, a traceback's line), at that line: a text file in your editor, a picture in the sidebar's preview tab; the newest first, type to narrow the list |
+| Cmd + Shift + L | open a file the focused pane's agent links to or its output names (`src/app.py:42`, a traceback's line), at that line: a text file in your editor, a picture in the sidebar's preview tab; the newest first, type to narrow the list |
 | `e` | in the preview of a page or an SVG: Edit, the file in your editor in a tab of its own |
 | `+` or `=`, `-`, `0`, `1` | in the preview of an image, an SVG or a PDF: zoom in, out, Fit, 100% (the status row's − level +, a click on the level lists the levels); the arrows and `h` `j` `k` `l` move a zoomed picture, Ctrl + wheel zooms about the pointer, a drag moves it in whole cells |
 | `n` / `N` | in the preview of a changed file, which shows whole from its first change: the next / previous change |
@@ -65,9 +65,12 @@ all.
 | Cmd + C | copy the selection (in other panes); text selected from a Claude or Codex reply is copied formatted too |
 | Cmd + V | paste: at once into the space you last wrote in, another one asks first, a locked one refuses it ([Pasting](usage.md#pasting)) |
 | Cmd + Shift + V | the terminal's own paste, which never asks |
-| Ctrl + click | open a link in your browser, also one that shows only its title |
+| Ctrl + click | open a link, also one that shows only its title: a page in Chrome, or without it in your default browser; a file an agent marks as a link in the preview tab or your editor |
 
-Cmd + click does not open links: herdr handles the mouse and does not see Cmd.
+Cmd + click does not open links in the TUI: herdr handles the mouse and does not see Cmd. A path an agent only writes
+out is no link there: Cmd + Shift + L lists those ([Opening a file the agent
+named](usage.md#opening-a-file-the-agent-named)). In the app Cmd + click opens both. On a remote machine's herdr a page
+opens in the default browser of the computer in front of you.
 
 ## The editor tab
 

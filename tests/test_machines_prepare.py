@@ -7,6 +7,7 @@ import hashlib
 import http.server
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -523,6 +524,19 @@ class Payload(unittest.TestCase):
         for rel in ("prepare-unix.sh", "fetch-tool.sh", "lang/en.txt", "lib/files.sh", "lib/output.sh", "lib/i18n.sh"):
             self.assertTrue(os.path.isfile(os.path.join(stage, rel)), rel)
         self.assertIn(".config/herdr-fold/herdrlib.py", listed)
+
+    def test_a_page_clicked_there_is_left_to_the_computer_in_front(self):
+        """herdr runs a link's command where its server is: a machine that is a Mac would open the page on itself."""
+        rel = os.path.join("files", ".config", "herdr-fold", "plugins", "sidebar", "herdr-plugin.toml")
+        with open(os.path.join(PACKAGE, "src", "plugins", "sidebar", "herdr-plugin.toml"), encoding="utf-8") as f:
+            own = f.read()
+        self.assertEqual(re.findall(r"(?m)^pattern = (.*)$", own), ['"^file:"', '"^https?://"'])
+        for script in ("prepare-unix.sh", "prepare-windows.ps1"):
+            stage, _listed = self.stage(script)
+            with open(os.path.join(stage, rel), encoding="utf-8") as f:
+                sent = f.read()
+            self.assertEqual(re.findall(r"(?m)^pattern = (.*)$", sent), ['"^file:"'], script)
+            self.assertTrue(own.startswith(sent), script)                       # all before it as it was
 
     def test_the_sidebar_gets_the_macs_theme_colors(self):
         # without them a machine's sidebar falls back to the terminal's 16 colors: light buttons on a dark background

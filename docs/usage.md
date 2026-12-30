@@ -399,14 +399,18 @@ chats have no Checkpoints….
 
 ## Opening a file the agent named
 
-Cmd + Shift + L lists the files the focused pane's recent output names, the newest first: `src/app.py:42`,
-`src/app.ts(12,5)`, `README.md#L3`, a Python traceback's `File "…", line 9`, or a path alone. Only files that are
-there show, a relative path found from the pane's folder or its repository's top. Type to narrow the list; Enter, a
-double click or Open opens a text file at that line in your editor ([Editing files](#editing-files)); an image, a PDF,
-a page or an SVG shows in the sidebar's preview tab (`o` opening it in the browser), audio or a video too (`o` opening
-it in the player), and that tab's sidebar opens Files on it. It works on any pane: an agent's reply, a test run's
-failure, a compiler's errors. A remote machine's pane lists nothing: its files are on that machine, and the list shows
-only files that are on the Mac.
+Cmd + Shift + L lists the pictures and files the focused pane's Claude or Codex links to in its last answers, each with
+the answer's words for it, then the files the pane's recent output names, the newest first: `src/app.py:42`,
+`src/app.ts(12,5)`, `README.md#L3`, a Python traceback's `File "…", line 9`, or a path alone. Codex shows a file's link
+by its words alone, with no path to click, and a click on a picture it draws does nothing: this list has them both. Only
+files that are there show, a relative path found from the pane's folder or its repository's top. The answers are read
+from the chat herdr knows the pane by, else from the newest one started in its folder. Type to narrow the list, by those
+words too; Enter, a double click or Open opens a text file at that line in your editor ([Editing
+files](#editing-files)); an image, a PDF, a page or an SVG shows in the sidebar's preview tab (`o` opening it in the
+browser), audio or a video too (`o` opening it in the player), and that tab's sidebar opens Files on it. It works on any
+pane: an agent's reply, a test run's failure, a compiler's errors. A file the agent marks as a link opens the same way
+with Ctrl + click ([Copy and links](keybindings.md#copy-and-links)). A remote machine's pane lists nothing: its files
+are on that machine, and the list shows only files that are on the Mac.
 
 ## Editing files
 

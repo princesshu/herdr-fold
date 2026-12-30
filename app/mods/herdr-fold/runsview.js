@@ -8,6 +8,7 @@ import { openChat } from "./chat.js";
 import { chatSpace, showChat } from "./chats.js";
 import { MEDIA, RUN_WHERE, RUNS } from "./helper.js";
 import { toneInk, usageAgents } from "./layers.js";
+import { openPage } from "./links.js";
 import { primaryLit, said } from "./logic.js";
 import { actButton, button, footNote, icon, keepNote, PAD, segmented, small, spinner } from "./parts.js";
 import { showPreview } from "./preview.js";
@@ -160,7 +161,7 @@ export class RunsView {
       return void command("tab.new", { space: space.id, name: run.title.slice(0, 40), folder: run.folder,
         argv: ["claude", "attach", run.id] });
     }
-    if (what === "web" || what === "pr") return void cx.open_url(what === "pr" ? run.pr?.url : run.url);
+    if (what === "web" || what === "pr") return void openPage(what === "pr" ? run.pr?.url : run.url);
     if (what === "again") {
       this.form = { agent: run.agent, where: run.kind === "cloud" ? "cloud" : "here", when: "now",
         env: run.env_id ?? null, busy: false, note: null };

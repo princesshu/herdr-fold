@@ -270,12 +270,7 @@ class Changes(Family):
         self.git_job(how, work)
 
     def do_repo_web(self):
-        name = self.host.github
-
-        def then(error):
-            if error:
-                self.host.error = error
-        self.host.job("repo", lambda: github.open_in_browser(name), then)
+        self.host.do_open_url(f"https://github.com/{self.host.github}")
 
     # --- the issues
 
@@ -307,12 +302,7 @@ class Changes(Family):
         self.host.open_preview(issue_work.view_spec(self.host.github, issue), self.host.repo or self.host.root)
 
     def do_issue_web(self, issue):
-        name = self.host.github
-
-        def then(error):
-            if error:
-                self.host.error = f"{error}: {issue.url}"
-        self.host.job("issue", lambda: github.open_in_browser(name, issue.number), then)
+        self.host.do_open_url(issue.url)
 
     def do_issue_comment(self, issue):
         self.host.open_tab(f"issue: #{issue.number}", github.comment_argv(self.host.github, issue.number))
@@ -507,12 +497,7 @@ class Changes(Family):
         self.host.job("pull", lambda: github.review(name, pull.number), then)
 
     def do_pull_web(self, pull):
-        name = self.host.github
-
-        def then(error):
-            if error:
-                self.host.error = f"{error}: {pull.url}"
-        self.host.job("pull", lambda: github.open_in_browser(name, pull.number, "pr"), then)
+        self.host.do_open_url(pull.url)
 
     def do_pull_to_agent(self, pull):
         """The tab's Claude or Codex gets the pull request as a prompt, as an issue: to review it."""

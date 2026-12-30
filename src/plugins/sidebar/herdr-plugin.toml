@@ -263,3 +263,27 @@ id = "restore-panels-windows"
 title = "Sidebar: restore panels"
 command = ["python", "panes.py", "--restore"]
 platforms = ["windows"]
+
+# A link clicked in a pane (herdr's Ctrl + click): a file an agent marks as one (OSC 8, file:) in the user's editor or
+# the preview tab (open_link.py)
+[[actions]]
+id = "open-link"
+title = "Open the link clicked"
+command = ["/usr/bin/python3", "open_link.py"]
+platforms = ["macos", "linux"]
+
+[[link_handlers]]
+id = "file"
+title = "Open the file"
+pattern = "^file:"
+action = "open-link"
+platforms = ["macos", "linux"]
+
+# This Mac's alone, to the end: machines.sh leaves it out of a machine's copy. herdr runs a link's command where its
+# server is, and a machine's would open the page there; without it the computer in front of you opens it
+[[link_handlers]]
+id = "page"
+title = "Open the page"
+pattern = "^https?://"
+action = "open-link"
+platforms = ["macos"]

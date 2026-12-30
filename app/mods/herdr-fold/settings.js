@@ -9,6 +9,7 @@ import { AGENTS_OPEN, agentsOpen } from "./agents.js";
 import { UPDATE } from "./helper.js";
 import { ABOUT, aboutState, APP_SECTIONS, layoutToast, licenseOf, NOTE_SWITCHES, said, SECTIONS, sectionStep,
   SETTINGS, settingsSection, settingsTargets, soundsFor, switchOn } from "./logic.js";
+import { openPage } from "./links.js";
 import { button, choices, icon, iconButton, SPINNER } from "./parts.js";
 import { askFirst, guard } from "./paste.js";
 import { showPreview } from "./preview.js";
@@ -202,7 +203,7 @@ export class SettingsView {
     if (pressed) return this.press(pressed, cx);
     if (target === "author") {
       const url = shown.credits.flat().find((part) => "url" in part)?.url;
-      if (url) cx.open_url(url);
+      if (url) openPage(url);
     } else if (target === "box" && shown.box !== null) {
       this.on = !(this.on ?? shown.box);
       this.look(cx, ["switch", this.on ? "on" : "off"]);
@@ -255,7 +256,7 @@ export class SettingsView {
     if (!this.core) return;
     const found = /** @type {any} */ (shared(UPDATES));
     if (pressed.url) {
-      cx.open_url(pressed.url);
+      openPage(pressed.url);
       this.shut();
     } else if (pressed.id === "first" && found?.version) {
       cx.spawn(async () => {

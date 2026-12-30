@@ -203,11 +203,10 @@ and `Esc`, each a click away too; with none waiting it says `No agents waiting f
 
 Cmd + Shift + G (Changes), Cmd + Shift + I (Issues), Cmd + Shift + R (Chats), Cmd + Shift + E, Cmd + Shift + O and Cmd +
 Option + B (the rail) reach it from anywhere: [Keys](keybindings.md#panes-and-tabs); Cmd + Shift + A opens [Waiting for
-you](#waiting-for-you). Cmd + Shift + L opens a file the
-focused pane's output names at that line, a text file in your editor and a picture in the preview ([Opening a file the
-agent named](usage.md#opening-a-file-the-agent-named)). There an image, an SVG's picture and a PDF zoom as in the Herdr
-app: − level + at the status row's start, `+` `-` `0` `1`, Ctrl + wheel, a drag
-([its keys](keybindings.md#panes-and-tabs)).
+you](#waiting-for-you). Cmd + Shift + L opens a file the focused pane's agent links to or its output names at that line,
+a text file in your editor and a picture in the preview ([Opening a file the agent
+named](usage.md#opening-a-file-the-agent-named)). There an image, an SVG's picture and a PDF zoom as in the Herdr app: −
+level + at the status row's start, `+` `-` `0` `1`, Ctrl + wheel, a drag ([its keys](keybindings.md#panes-and-tabs)).
 
 More at the row's end (or a right click on the row) lists the shown view's own lines first (the Agent view's Open Usage,
 Open Runs, Show graph, Add a connector (Connectors' +) and Refresh; the open Chats list's Show archived), then the views

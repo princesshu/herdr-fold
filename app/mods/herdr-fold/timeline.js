@@ -1,6 +1,7 @@
 // @ts-check
 // The chat's timeline without the window: core/chat.py's steps as the rows it draws (a call and its result in one),
 // each row's time in this Mac's zone as its Language & Region settings write a time, and the plan strip's rows.
+import { mediaKind } from "./logic.js";
 
 /** A row: a step, a call with its outcome (ok null while it runs), a thought with its label.
  * @typedef {{ kind: string, at?: string | null, ok?: boolean | null, open?: boolean, label?: string,
@@ -60,19 +61,24 @@ const UNDERLINE = /^ {0,3}(?:=+|-+)[ \t]*$/;                         // a setext
 const FENCE = /^ {0,3}(```|~~~)/;
 const BLOCK = /^\s*(?:[-*+>|]|\d+[.)])(?:\s|$)/;                    // a list item, a quote, a table: never a heading
 
+/** Whether each line, given in turn, is code between two fences, or a fence. */
+function fences() {
+  /** @type {string | null} */
+  let fence = null;
+  return (/** @type {string} */ line) => {
+    const opens = FENCE.exec(line), code = Boolean(fence || opens);
+    if (opens && (!fence || opens[1] === fence)) fence = fence ? null : opens[1];
+    return code;
+  };
+}
+
 /** TEXT (Claude's markdown) as the timeline draws it: a heading's words bold on a line of its own, so it keeps the
  * step's line and margins (TextView's headings are larger, with margins of their own); code fences left alone.
  * @param {string} text */
 export function timelineMarkdown(text) {
-  const out = [];
-  let fence = null;
+  const out = [], coded = fences();
   for (const line of text.split("\n")) {
-    const opens = FENCE.exec(line);
-    if (fence) {
-      if (opens && opens[1] === fence) fence = null;
-      out.push(line);
-    } else if (opens) {
-      fence = opens[1];
+    if (coded(line)) {
       out.push(line);
     } else if (HEADING.test(line) && HEADING.exec(line)?.[1]) {
       out.push(`**${HEADING.exec(line)?.[1]}**`);
@@ -83,6 +89,57 @@ export function timelineMarkdown(text) {
     }
   }
   return out.join("\n");
+}
+
+// an image in markdown: its words, its address (a path's spaces too, as agents write them; a title after it); code
+// between backticks before it, left alone; a link round an image
+const ADDRESS = String.raw`<[^<>]+>|(?:[^()]|\([^()]*\))+`;
+const IMAGE = String.raw`!\[([^\]]*)\]\((${ADDRESS})\)`;
+const IMAGES = new RegExp(`(\`+)(?:(?!\\1)[\\s\\S])+\\1|${IMAGE}`, "g");
+const ALONE = new RegExp(`^\\s*(?:${IMAGE}\\s*)+$`);
+const LINKED = new RegExp(`\\[${IMAGE}\\]\\(`, "g");
+const PAGE = /^(?!file:)[a-z][a-z0-9+.-]+:/i;                         // an address elsewhere: https:, data:
+
+/** An image's ADDRESS without its brackets and title. @param {string} address */
+const bare = (address) => address.trim().replace(/\s+(?:"[^"]*"|'[^']*')$/, "").replace(/^<(.*)>$/, "$1");
+
+/** TEXT (an agent's markdown) in the parts the timeline draws: its words, and each picture of this Mac's on a line of
+ * its own (what it shows, its address); any other image, in a sentence or on a web page, a link among the words.
+ * @param {string} text @returns {{ words?: string, picture?: string, shows?: string }[]} */
+export function answerParts(text) {
+  /** @type {{ words?: string, picture?: string, shows?: string }[]} */
+  const parts = [];
+  /** @type {string[]} */
+  let lines = [];
+  const coded = fences(), said = () => {
+    if (lines.some((line) => line.trim())) parts.push({ words: timelineMarkdown(lines.join("\n")) });
+    lines = [];
+  };
+  for (const line of text.split("\n")) {
+    const code = coded(line);
+    const alone = !code && ALONE.test(line) ? [...line.matchAll(IMAGES)].map((m) => [m[2], bare(m[3])]) : [];
+    if (alone.length && alone.every(([, at]) => !PAGE.test(at) && ["image", "svg"].includes(mediaKind(at) ?? ""))) {
+      said();
+      parts.push(...alone.map(([shows, picture]) => ({ picture, shows })));
+    } else {
+      lines.push(code ? line : line.replace(LINKED, (_m, shows) => `[${shows || "image"}](`).replace(IMAGES,
+        (whole, ticks, shows, at) => (ticks ? whole : pictureLink(shows, at))));
+    }
+  }
+  said();
+  return parts;
+}
+
+/** An image as a link: what it SHOWS, else its file's name, on its ADDRESS. @param {string} shows
+ * @param {string} address */
+export const pictureLink = (shows, address) =>
+  `[${shows || bare(address).split("/").pop() || "image"}](<${bare(address)}>)`;
+
+/** A picture's SIZE (pixels) as the timeline draws it: as it is, or smaller, its shape kept, within ROOM.
+ * @param {number[]} size @param {{ w: number, h: number }} room */
+export function pictureSize([w, h], room) {
+  const scale = Math.min(1, room.w / w, room.h / h);
+  return { w: Math.max(1, Math.round(w * scale)), h: Math.max(1, Math.round(h * scale)) };
 }
 
 /** How long a thought took, as the extension says it. @param {number | null | undefined} ms */

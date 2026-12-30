@@ -11,6 +11,7 @@ import { CENTRED, chipGroups, countDue, counted, filterGroups, hovering, issueAg
   TYPES } from "./logic.js";
 import { BUTTON, button, choices, field, footNote, GAP, icon, iconButton, keepNote, PAD, small, SPINNER }
   from "./parts.js";
+import { openPage } from "./links.js";
 import { showPreview } from "./preview.js";
 
 const BUSY = { close: "Closing…", reopen: "Reopening…", assign: "Assigning…" };
@@ -481,7 +482,7 @@ export class IssuesView {
       .when(!asking && this.host.hovered === key, (e) => e.child(h_flex().flex_none().gap(GAP)
         .child(small(t, `${key}-agent`, icon("bot"), "To the agent", !this.busy, (cx) => this.toAgent(issue, cx)))
         .child(small(t, `${key}-web`, icon("external-link"), "Open in Browser", true,
-          (cx) => cx.open_url(issue.url)))));
+          () => openPage(issue.url)))));
   }
 
   /** The right click's menu on ISSUE, as the TUI sidebar's: all its keys do with it, Assign to me, and Priority… and

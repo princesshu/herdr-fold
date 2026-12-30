@@ -1,16 +1,17 @@
-"""Open a file the focused pane's output names (Cmd+Shift+L, in a herdr popup): the files its recent lines name that are
-there, the newest first, each with the line it gives; Open puts text at that line in the user's editor, in a tab of its
-own, and anything else in the sidebar's preview tab."""
+"""Open a file the focused pane names (Cmd+Shift+L, in a herdr popup): the files its agent's answers link to, by their
+words, then those its recent lines name that are there, the newest first, each with the line it gives; Open puts text
+at that line in the user's editor, in a tab of its own, and anything else in the sidebar's preview tab."""
 import os
 import subprocess
 import sys
+import textwrap
 import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from herdrlib import HERDR, PLUGIN_STATE  # noqa: E402
-import panes  # noqa: E402  the sidebar's, on the path herdrlib gives
-from named_files import LINES, folders, named, shown  # noqa: E402  the files' rules (core/named_files.py)
+from named_files import LINES, listed, shown  # noqa: E402  the files' rules (core/named_files.py)
+from open_link import open_found  # noqa: E402  the sidebar's, on the path herdrlib gives
 import preview  # noqa: E402
 from i18n import line, t  # noqa: E402
 from icons import icon  # noqa: E402
@@ -21,6 +22,7 @@ from tui import (BOLD, CHOSEN, CLOSE_ROOM, CLOSED, FAINT, LOOK, MARGIN, RESET, R
 HOME = os.path.expanduser("~")
 FIRST_ROW = 3              # the list's first row on screen, under the title and the filter
 DOUBLE = 0.4               # seconds within which a second click on a row opens it
+WORDS = 6                  # cells a row needs left after the file for the answer's words
 
 
 class Picker:
@@ -32,7 +34,7 @@ class Picker:
         self.last = None                          # the click before: its time and row (a second one there opens)
 
     def rows(self):
-        return [one for one in self.files if self.filt.lower() in shown(one, self.root).lower()]
+        return [one for one in self.files if self.filt.lower() in f"{shown(one, self.root)} {one.words}".lower()]
 
     def chosen_file(self):
         rows = self.rows()
@@ -94,8 +96,9 @@ def picker_buttons(width, any_file):
 
 
 def row(found, root, chosen, width, icons):
-    """A file's row: its folder faint, its name, its line faint; the chosen one lit across, as the sidebar's (its faint
-    parts in muted_row); a name too long for it cut at its start."""
+    """A file's row: its folder faint, its name, its line faint, then faint what the answer calls it, as far as it fits;
+    the chosen one lit across, as the sidebar's (its faint parts in muted_row); a name too long for it cut at its
+    start."""
     text = printable(shown(found, root))
     mark = icon(os.path.basename(found.path)) + after(True) if icons else ""
     cells = width - MARGIN - RIGHT - 2 - len(mark)
@@ -104,8 +107,11 @@ def row(found, root, chosen, width, icons):
     name, colon, at = rest.partition(":")
     lit, faint = (CHOSEN, LOOK["faint_lit"]) if chosen else ("", FAINT)
     plain = RESET + lit                                  # back to the row's own colors after a faint part
-    body = f"{faint}{folder + '/' if folder else ''}{plain}{name}{faint}{colon}{at}{plain}"
-    return " " * MARGIN + f"{lit} {mark}{body}{' ' * (cells - len(text))} {RESET}"
+    room = cells - len(text) - 2
+    words = "  " + textwrap.shorten(printable(found.words), room, placeholder="…") \
+        if found.words and room >= WORDS else ""
+    body = f"{faint}{folder + '/' if folder else ''}{plain}{name}{faint}{colon}{at}{words}{plain}"
+    return " " * MARGIN + f"{lit} {mark}{body}{' ' * (cells - len(text) - len(words))} {RESET}"
 
 
 def screen(picker, height, width):
@@ -131,26 +137,16 @@ def output(pane):
     return out.stdout if out.returncode == 0 else ""
 
 
-def open_found(h, found, root, pane, state_dir=PLUGIN_STATE):
-    """FOUND at its line: text in the user's editor (H: preview.Herdr), else in PANE's workspace's preview tab
-    (preview.show_file()); a new tab laid out as PANE's."""
-    info = h.call("pane", "get", pane)["pane"]
-    place = root if found.path.startswith(root.rstrip(os.sep) + os.sep) else os.path.dirname(found.path)
-    argv = preview.editable(found.path, place) and preview.editor(found.line)
-    if argv:
-        return preview.open_editor(h, info["workspace_id"], place, found.path, argv, state_dir, preview.as_tab(
-            h, info["tab_id"], place, found.path, state_dir, panes.bring))
-    return preview.show_file(h, info["workspace_id"], info["tab_id"], place, found.path, found.line, state_dir,
-                             panes.bring)
-
-
 def main():
     pane = os.environ.get("HERDR_ACTIVE_PANE_ID")
     if not pane:
         print(line("fail", t("common.not_in_herdr")))
         wait_and_exit(1)
-    root = os.environ.get("HERDR_ACTIVE_PANE_CWD") or os.getcwd()
-    picker, close = Picker(named(output(pane), folders(root)), root), close_button()
+    root, herdr = os.environ.get("HERDR_ACTIVE_PANE_CWD") or os.getcwd(), preview.Herdr()
+    info = herdr.call("pane", "get", pane)["pane"]
+    files = listed(output(pane), root, info.get("agent"), (info.get("agent_session") or {}).get("value"),
+                   info.get("cwd"))
+    picker, close = Picker(files, root), close_button()
     mouse(True, moves=True)
     while True:
         height, width = max(3, os.get_terminal_size().lines - 4), os.get_terminal_size().columns
@@ -165,7 +161,7 @@ def main():
         event = clicked(key)
         action = picker.click(event, time.monotonic(), width, height) if event else picker.press(key, height)
         if action == "open" and picker.chosen_file():
-            return open_found(preview.Herdr(), picker.chosen_file(), root, pane)
+            return open_found(herdr, picker.chosen_file(), root, pane, PLUGIN_STATE)
         if action == "cancel":
             return
 

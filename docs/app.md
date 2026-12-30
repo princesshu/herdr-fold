@@ -116,6 +116,10 @@ agent it cannot draw yet (Codex, OpenCode, Copilot, every agent without an adapt
 instead.
 Claude runs in a terminal of the app's core with no pane of its own, and ends with its tab. A long chat shows its latest
 steps, `Show earlier` the ones before; scrolled back, `Jump to latest` returns.
+A picture Claude puts on a line of its own (Markdown's image, a file on this Mac) is drawn there, a click on it opens it
+in the space's preview tab, to zoom; one in a sentence, one that is not there and one on a web page are links, and
+nothing is fetched from the web to draw a chat. A link to a page opens in the browser, one to a file as a click in
+[Files](#files) does, at its line (`src/app.py#L12`).
 A command Claude answers itself (`/context`, `/mcp`, one it does not know) and a line for the shell (`!ls docs`) are in
 the timeline too, the answer a step under what you typed; what the chat shows elsewhere is not told twice (`/model`,
 `/effort`, `/compact`, a server turned on or off). When Claude goes to another chat in there (`/branch`, or `/clear` and
@@ -350,7 +354,7 @@ The space's folder, read on the space's machine, as the TUI sidebar's Files show
 | Icons | Catppuccin Icons' for each file type and for a folder, closed or open, as the Changes view's |
 | Marks | git's letter on each changed file and a dot on a folder holding changes, in git's colors, as in the TUI |
 | A click | a text file opens in an editor tab ([Editing files](#editing-files)); an image, audio, a video, a PDF, a page, an SVG or Markdown in the space's preview tab; a folder opens or closes |
-| Right click | Open in Browser (a page, a PDF or an image on this Mac, in the default browser; Open in Preview for a picture no browser shows, as a PSD or an EXR; Open in Player for audio or a video), Close Preview (while the space has a preview tab), New File, New Folder, Rename (the name typed in its row; Enter makes it, Esc gives it up), Copy Path (the path on its machine, onto this computer's clipboard), Move to Trash (asked on its row first), and on a folder New space |
+| Right click | Open in Browser (a page, a PDF or an image on this Mac, in Chrome, or without it in the default browser; Open in Preview for a picture no browser shows, as a PSD or an EXR; Open in Player for audio or a video), Close Preview (while the space has a preview tab), New File, New Folder, Rename (the name typed in its row; Enter makes it, Esc gives it up), Copy Path (the path on its machine, onto this computer's clipboard), Move to Trash (asked on its row first), and on a folder New space |
 | The toolbar | the folder's name as written, then New File and New Folder, Refresh, Collapse Folders, and hidden files shown (the default) or not (Show Hidden Files, Hide Hidden Files), kept for the next start; with no folder, `No folder` |
 
 It follows the folder as it changes; a folder on another machine is looked at again every ten seconds.
@@ -506,6 +510,9 @@ the TUI's rail raises and lowers its terminal; More's Close terminal and Show te
 at the dock's foot too. Its height stays for the next fold, and the dock opened again takes it back to its foot;
 whether it shows stays for both, until the rail's Terminal, More's Show terminal or Cmd + Shift + O (Restore panels)
 shows it again.
+
+Cmd + click opens a link in any terminal: a page in the browser, a file by its path (`src/app.py:42`, on its machine) as
+a click in [Files](#files) does, at its line, a picture in the preview; a folder goes the app's own way.
 
 ## The preview tab
 
@@ -703,9 +710,9 @@ takes the TUI's keys, and a few are the app's own. Where a shared key does its w
   commits and pushes, ✦ writes another, Esc cancels. With nothing to commit it offers to push the commits ahead.
 - Cmd + Shift + E hides the dock entirely, open or its rail, and shows it again as it was; Cmd + Option + B stays
   the fold.
-- Cmd + Shift + L lists the files the focused terminal's output names at the window's top, by the TUI's rules
-  (core's `named_files.py`); a text file picked opens in its editor tab at its line. In this layout it takes the app's
-  Next layout key, which stays in the palette.
+- Cmd + Shift + L lists the files the focused terminal's agent links to, with its words for each, and those its output
+  names, at the window's top, by the TUI's rules (core's `named_files.py`); a text file picked opens in its editor tab
+  at its line. In this layout it takes the app's Next layout key, which stays in the palette.
 - Cmd + S and Cmd + F are herdr-fold's while one of its views has the keys (`mod:herdr-fold` in `keys.json`): they save
   and find in the editor tab shown and in the preview tab's code (a page, an SVG or Markdown beside its picture), and do
   nothing elsewhere.

@@ -3559,3 +3559,22 @@ test("the question's answers are the tab bar's to do: a paste its own dialog tim
   assert.doesNotMatch(dialog, /pasteAnswer\(|cx\.spawn\(|terminal\.paste/);
   assert.match(source("main.js"), /asked\.startsWith\("paste-"\)\) pasteAnswer\(asked\.slice\(6\), cx\)/);
 });
+
+test("every page opens the one way (links.js): Chrome, else the default browser, never the app's own", () => {
+  const folder = new URL("../mods/herdr-fold/", import.meta.url);
+  const sources = readdirSync(folder).filter((name) => name.endsWith(".js") && name !== "helper.js")
+    .map((name) => [name, readFileSync(new URL(name, folder), "utf8")]);
+  const having = (/** @type {string} */ words) => sources.filter(([, text]) => text.includes(words))
+    .map(([name]) => name);
+  assert.deepEqual(having("open_url("), []);
+  assert.deepEqual(having("TextView.markdown("), ["links.js"]);               // the one place its links are given
+});
+
+test("a link in a terminal is herdr-fold's to open: its rules in mod.json, its place in the layout", () => {
+  const read = (/** @type {string} */ name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
+  assert.deepEqual(read("../mods/herdr-fold/mod.json").link_handlers.map((/** @type {any} */ rule) => rule.kind),
+    ["url", "file"]);
+  assert.deepEqual(read("../layouts/herdr-fold.json").link_handlers, ["herdr-fold"]);
+  assert.match(readFileSync(new URL("../mods/herdr-fold/link.js", import.meta.url), "utf8"),
+    /export async function handleLink\(/);
+});

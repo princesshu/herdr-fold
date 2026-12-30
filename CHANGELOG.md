@@ -6,8 +6,27 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The app: a picture an agent puts in its answer is drawn in the chat, and a click on it opens it in the preview, to
+  zoom; one on a web page stays a link, never fetched ([The chat](docs/app.md#the-chat)).
+- The app: Cmd + click on a file in a terminal opens it as Files does, at its line, on another machine too; a file's
+  link in a chat opens the same way.
+- The TUI: Ctrl + click opens a file an agent marks as a link too, a picture in the preview, a text file in your editor
+  ([Copy and links](docs/keybindings.md#copy-and-links)).
+
+- Both clients: Cmd + Shift + L lists first the pictures and files the agent in the pane links to in its answers, each
+  with the answer's words for it, those Codex shows without their path or as a drawn picture too
+  ([Opening a file the agent named](docs/usage.md#opening-a-file-the-agent-named)).
+
+### Changed
+
+- Both clients, on a Mac: web pages open in Google Chrome where it is installed, else in your default browser: a link
+  clicked in a terminal, a chat or an issue, and every Open in Browser and Open on GitHub.
+
 ### Fixed
 
+- The app: Cmd + Shift + L over an agent that has just drawn its screen opens its list at once, not 2.5 seconds later.
 - Both clients: an issue closed or reopened a moment ago leaves the list it was in at its next look, where GitHub's
   search still finds it as it was.
 - The TUI: Issues in several tabs asks GitHub again a minute after its last answer in each; a tab that took another

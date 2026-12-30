@@ -1054,7 +1054,9 @@ class App(Loop):
         self.job("tab", lambda: preview.open_tab(self.herdr, workspace, self.repo or self.root, label, launch), then)
 
     def do_open_url(self, url):
-        self.note = "Opened in the browser" if media.open_in_browser(url) else "No browser to open it in"
+        """URL in the browser; where none is in front of you (a remote machine's sidebar), its address, to click."""
+        self.note = "Opened in the browser" if media.browsable() and media.open_in_browser(url) \
+            else f"No browser here: {url}"
 
     def do_icons(self, on):
         self.wear_icons(on)

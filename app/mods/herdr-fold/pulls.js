@@ -11,6 +11,7 @@ import { button, BUTTON, choices, field, footNote, GAP, icon, iconButton, keepNo
   from "./parts.js";
 import { chipMark, filterChips, filterMenu, funnel, keepFilters, keptFilters, MINE, sendToAgent, tabAgent }
   from "./issues.js";
+import { openPage } from "./links.js";
 import { showPreview } from "./preview.js";
 
 const ROW = 48;                   // px: a pull request's row, as an issue's
@@ -317,7 +318,7 @@ export class PullsView {
       .when(this.host.hovered === key, (e) => e.child(h_flex().flex_none().gap(GAP)
         .child(small(t, `${key}-agent`, icon("bot"), "To the agent", !this.busy, (cx) => this.toAgent(pull, cx)))
         .child(small(t, `${key}-web`, icon("external-link"), "Open in Browser", true,
-          (cx) => cx.open_url(pull.url)))));
+          () => openPage(pull.url)))));
   }
 
   /** The right click's menu on PULL: all its keys do with it. @param {Listed} pull

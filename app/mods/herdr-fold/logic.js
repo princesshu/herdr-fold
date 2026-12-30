@@ -205,10 +205,13 @@ const CHANGES = { M: "Modified", A: "Added", D: "Deleted", "?": "Untracked", U: 
 /** What git's CODE says of a change, as the mouse resting on its letter says it. @param {string} code */
 export const changeName = (code) => /** @type {Record<string, string>} */ (CHANGES)[code] ?? code;
 
-/** An issue's MARKDOWN as its preview shows it. Anyone may write an issue: an unseen word joiner splits each "![" and
- * each tag's "<", in code or not (no guess at where code is), so an image is a link, never fetched (that would tell its
- * host the viewer's address), and HTML shows as text. @param {string} markdown */
-export const safeMarkdown = (markdown) => markdown.replace(/!\[/g, "!⁠[").replace(/<(?=[A-Za-z/!?])/g, "<⁠");
+/** MARKDOWN with an unseen word joiner in each "![", in code or not (no guess at where code is): an image is a link,
+ * never fetched, which would tell its host the viewer's address. @param {string} markdown */
+export const unpictured = (markdown) => markdown.replace(/!\[/g, "!⁠[");
+
+/** An issue's MARKDOWN as its preview shows it. Anyone may write an issue: no image is fetched (unpictured), and HTML
+ * shows as text, each tag's "<" split the same way. @param {string} markdown */
+export const safeMarkdown = (markdown) => unpictured(markdown).replace(/<(?=[A-Za-z/!?])/g, "<⁠");
 
 /** A priority's color by its rank (LEVEL, core/github.py's: Urgent 0 to Low 3), as the TUI sidebar's traffic light;
  * the accent without one. @param {Record<string, string>} t @param {number | null | undefined} level */

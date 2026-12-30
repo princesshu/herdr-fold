@@ -2,9 +2,10 @@
 // A pull request's review in the preview tab, as GitHub's Files changed: its head (number, title, state, branches,
 // checks), its diff by file with each thread on its line, the comments added to the review, and the review's bar.
 import { div } from "gpui-kit";
-import { v_flex, h_flex, Input, InputState, Textarea, TextareaState, TextView } from "gpui-base";
+import { v_flex, h_flex, Input, InputState, Textarea, TextareaState } from "gpui-base";
 import { GITHUB } from "./helper.js";
-import { commentAt, loginColor, primaryLit, reviewReady, said, safeMarkdown } from "./logic.js";
+import { commentAt, loginColor, primaryLit, reviewReady, said } from "./logic.js";
+import { anyonesText } from "./links.js";
 import { button, field, icon, PAD, segmented, small } from "./parts.js";
 import { sendToAgent, tabAgent } from "./issues.js";
 import { checksMark, reviewWord } from "./pulls.js";
@@ -248,7 +249,7 @@ export class Review {
         .child(div().flex_none().font_semibold().text_color(t.foreground).child(comment.author))
         .child(div().flex_1().min_w(0).truncate().child(comment.ago))
         .when(buttons.length > 0, (e) => e.child(h_flex().flex_none().gap(8).items_center().children(buttons))))
-      .child(TextView.markdown(id, safeMarkdown(comment.body)).selectable());
+      .child(anyonesText(id, comment.body));
   }
 
   /** A thread under its line: its first comment with Reply, To the agent (on one's own pull request) and Resolve, its

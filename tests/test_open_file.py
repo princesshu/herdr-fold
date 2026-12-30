@@ -1,6 +1,6 @@
 """Tests for open_file.py (Cmd+Shift+L): the files a pane's output names that are there, the newest first, with their
-lines; the list as the folder picker's (filter while typing, mouse, Cancel and Open); Open shows the file at its line
-in the sidebar's preview tab, laid out as the pane's tab, Files on the file."""
+lines, in a list as the folder picker's; Open shows the file at its line, laid out as the pane's tab, Files on it. And
+for the sidebar's open_link.py, a link clicked in a pane: a page in the browser, a file as the list opens it."""
 import contextlib
 import fcntl
 import io
@@ -17,11 +17,13 @@ import tempfile
 import termios
 import time
 import unittest
+from unittest import mock
 
 from support import ANSI, catalog_text, set_attrs, set_env
 
 import open_file
 import named_files  # noqa: E402  the sidebar's copy of core's, on the path open_file's herdrlib gives
+import open_link  # noqa: E402  the sidebar's
 
 
 class Root(unittest.TestCase):
@@ -42,7 +44,7 @@ class Root(unittest.TestCase):
 class Named(Root):
     def names(self, text, cwd=None):
         return [(os.path.relpath(found.path, self.root), found.line)
-                for found in open_file.named(text, open_file.folders(cwd or self.root))]
+                for found in named_files.named(text, named_files.folders(cwd or self.root))]
 
     def test_a_path_with_its_line_as_tools_write_it(self):
         text = "src/app.py:42:7 failed\nsee src/web/page.tsx(12,5): error\nREADME.md#L3\nlib/db.rs:10-20"
@@ -78,10 +80,109 @@ class Named(Root):
         with contextlib.redirect_stdout(out):
             self.assertEqual(named_files.main(["named_files.py", self.root, "src/app.py:42\nREADME.md"]), 0)
         self.assertEqual(json.loads(out.getvalue()), {"files": [
-            {"path": self.path("README.md"), "line": None, "name": "README.md"},
-            {"path": self.path("src/app.py"), "line": 42, "name": "src/app.py:42"}]})
-        self.assertIs(open_file.named, named_files.named)                       # no copy of them in the picker
+            {"path": self.path("README.md"), "line": None, "name": "README.md", "words": ""},
+            {"path": self.path("src/app.py"), "line": 42, "name": "src/app.py:42", "words": ""}]})
+        self.assertIs(open_file.listed, named_files.listed)                      # no copy of them in the picker
         self.assertEqual(named_files.main(["named_files.py"]), 2)
+
+
+class Linked(Root):
+    """The file a link's address names: as Markdown writes a path, or a file: address."""
+
+    def file(self, address, cwd=None):
+        found = named_files.linked(address, named_files.folders(cwd or self.root))
+        return found and (os.path.relpath(found.path, self.root), found.line)
+
+    def test_a_path_as_markdown_writes_it(self):
+        with open(self.path("docs/two words.png"), "w") as f:
+            f.write("x")
+        with open(self.path("docs/50%25.png"), "w") as f:                # its name as it is comes before its decoding
+            f.write("x")
+        for address, found in (("docs/shot.png", ("docs/shot.png", None)),
+                               (self.path("lib/db.rs"), ("lib/db.rs", None)),
+                               ("./src/app.py:42", ("src/app.py", 42)), ("src/app.py:42:7", ("src/app.py", 42)),
+                               ("src/app.py#L12-L20", ("src/app.py", 12)), ("README.md#usage", ("README.md", None)),
+                               ("docs/two%20words.png", ("docs/two words.png", None)),
+                               ("docs/50%25.png", ("docs/50%25.png", None))):
+            with self.subTest(address):
+                self.assertEqual(self.file(address), found)
+        self.assertEqual(self.file("docs/shot.png", self.path("src/sub")), ("docs/shot.png", None))
+
+    def test_a_file_address_of_this_computers_alone(self):
+        page = self.path("src/app.py")
+        for host in ("", "localhost", named_files.socket.gethostname()):
+            self.assertEqual(self.file(f"file://{host}{page}#L3"), ("src/app.py", 3), host)
+        self.assertIsNone(self.file(f"file://lumen-ci{page}"))
+
+    def test_nothing_else_is_a_file(self):
+        for address in ("https://lumen.example/README.md", "mailto:README.md", "javascript:README.md", "", "#usage",
+                        "docs", "gone.png", "README.md\0.png", "file://"):
+            with self.subTest(address):
+                self.assertIsNone(self.file(address))
+
+    def test_the_herdr_app_asks_core_for_it(self):
+        for address, file in (("src/app.py:42", {"path": self.path("src/app.py"), "line": 42}), ("gone.png", None)):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(named_files.main(["named_files.py", "--link", self.root, address]), 0)
+            self.assertEqual(json.loads(out.getvalue()), {"file": file})
+
+
+class Answered(Root):
+    """What the pane's agent links to in its answers: Codex shows a link's words alone, a picture without a link."""
+
+    def setUp(self):
+        super().setUp()
+        self.home = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.home)
+        set_env(self, HOME=self.home, CODEX_HOME=None, CLAUDE_CONFIG_DIR=None)
+
+    def chat(self, rel, *entries):
+        path = os.path.join(self.home, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("".join(json.dumps(one) + "\n" for one in entries))
+
+    def codex(self, *said, role="assistant", kind="output_text"):
+        self.chat(".codex/sessions/2026/10/26/rollout-1.jsonl",
+                  {"type": "session_meta", "payload": {"id": "1", "cwd": self.root, "source": "cli"}},
+                  *({"type": "response_item", "payload": {"type": "message", "role": role, "content": [
+                      {"type": kind, "text": text}]}} for text in said))
+
+    def names(self, text="", agent="codex", session=None, cwd=None):
+        return [(os.path.relpath(one.path, self.root), one.line, one.words)
+                for one in named_files.listed(text, cwd or self.root, agent, session, self.root)]
+
+    def test_codex_pictures_and_links_the_last_linked_first_then_what_the_output_names(self):
+        self.codex("See [the page](src/web/page.tsx#L12).",
+                   "[Dark  view](docs/shot.png) and [docs](https://example.com)\n\n![Board](docs/shot.png)\n"
+                   "[gone](docs/gone.png) [notes](<README.md> \"Notes\")")
+        self.assertEqual(self.names("src/app.py:4 and docs/shot.png", cwd=self.path("src")), [
+            ("README.md", None, "notes"), ("docs/shot.png", None, "Board"), ("src/web/page.tsx", 12, "the page"),
+            ("src/app.py", 4, "")])
+
+    def test_only_what_the_agent_said_and_only_in_an_agents_pane(self):
+        self.codex("[mine](README.md)", role="user", kind="input_text")
+        self.assertEqual(self.names(), [])
+        self.codex("[its own](README.md)")
+        self.assertEqual(self.names(agent=None), [])
+        self.assertEqual(self.names(agent="zsh"), [])
+
+    def test_the_chat_herdr_names_not_the_folders_newest(self):
+        for session, name in (("a1", "README.md"), ("b2", "lib/db.rs")):
+            self.chat(f".claude/projects/-work/{session}.jsonl", {"type": "assistant", "message": {"content": [
+                {"type": "text", "text": f"[{session}]({name})"}]}})
+        self.assertEqual(self.names(agent="claude", session="a1"), [("README.md", None, "a1")])
+        self.assertEqual(self.names("lib/db.rs", agent="claude", session="none"), [("lib/db.rs", None, "")])
+
+    def test_long_words_are_cut_and_the_app_gets_them_beside_the_name(self):
+        self.codex("[The dashboard as it looks once every shelf is full](docs/shot.png)")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(named_files.main(["named_files.py", self.root, "", "codex"]), 0)
+        self.assertEqual(json.loads(out.getvalue())["files"], [{
+            "path": self.path("docs/shot.png"), "line": None, "name": "docs/shot.png",
+            "words": "The dashboard as it looks once every…"}])
 
 
 class Picker(Root):
@@ -138,6 +239,17 @@ class Picker(Root):
         for width in (40, 60):
             self.assertLessEqual(max(len(line) for line in self.lines(width)), width, width)
 
+    def test_a_linked_files_words_after_it_as_far_as_they_fit_found_by_typing_them(self):
+        self.picker.files.insert(0, named_files.Found(self.path("docs/shot.png"), None, "Dark view of the board"))
+        lines = [ANSI.sub("", one) for one in open_file.screen(self.picker, 8, 60).split("\n")]
+        self.assertIn("docs/shot.png  Dark view of the board", lines[2])
+        for width in range(20, 60):
+            row = ANSI.sub("", open_file.row(self.picker.files[0], self.root, False, width, False))
+            self.assertLessEqual(len(row), width)
+        self.assertNotIn("Dark", ANSI.sub("", open_file.row(self.picker.files[0], self.root, False, 24, False)))
+        self.picker.filt = "dark"
+        self.assertEqual([one.words for one in self.picker.rows()], ["Dark view of the board"])
+
     def test_the_wheel_on_an_empty_list_stays_on_the_top(self):
         self.press("z", "z")
         self.picker.click((65, 1, 3, True), 10.0, 60, 10)
@@ -167,12 +279,14 @@ class Picker(Root):
 
 
 class Open(Root):
+    """A file opened from the list, or from a link clicked (open_link.py): one way for both."""
+
     def setUp(self):
         super().setUp()
         self.state = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.state)
         self.brought = []
-        set_attrs(self, open_file.panes, bring=lambda call, tab, kinds, state_dir: self.brought.append(
+        set_attrs(self, open_link.panes, bring=lambda call, tab, kinds, state_dir: self.brought.append(
             (tab, set(kinds), state_dir)))
 
     class Herdr:
@@ -207,7 +321,7 @@ class Open(Root):
         """A view named in the seed would open the dock, in every tab."""
         self.assertTrue(open_file.preview.column.keep(self.state, {"rail": True}))
         lay_out = open_file.preview.as_tab(self.Herdr(), "w1:t1", self.root, self.path("docs/shot.png"), self.state,
-                                           open_file.panes.bring)
+                                           open_link.panes.bring)
         lay_out("w1:t5")
         self.assertEqual(self.seed(), {"selected": self.path("docs/shot.png"), "expanded": [self.path("docs")]})
 
@@ -223,6 +337,38 @@ class Open(Root):
         self.assertEqual(opened, [("w1", self.root, os.path.join("docs", "shot.png"), None, self.state, "w1:t1")])
         self.assertEqual(self.brought, [("w1:t5", {"sidebar"}, self.state)])
         self.assertEqual(self.seed(), {"show": "files", "selected": shot, "expanded": [self.path("docs")]})
+
+    def click(self, address):
+        """What open_link says of ADDRESS, the pages it opened and the files."""
+        pages, files = [], []
+        with mock.patch.object(open_link.media, "open_in_browser", lambda url: pages.append(url) or self.browser), \
+                mock.patch.object(open_link, "open_found", lambda *args: files.append(args[1:4])):
+            return open_link.open_link(self.Herdr(), address, self.root, "w1:p1", self.state), pages, files
+
+    def test_a_link_clicked_opens_its_page_in_the_browser_its_file_as_the_list_does(self):
+        self.browser = True
+        page = "https://github.com/lumenworks/lumen-api/pull/58"
+        self.assertEqual(self.click(page), (None, [page], []))
+        shot = self.path("docs/shot.png")
+        self.assertEqual(self.click(f"file://{shot}"),
+                         (None, [], [(named_files.Found(shot, None), self.root, "w1:p1")]))
+
+    def test_a_link_that_cannot_open_says_why(self):
+        self.browser = False
+        self.assertEqual(self.click("https://lumen.example")[0], "No browser to open it in")
+        said, pages, files = self.click("file:///gone/shot.png")
+        self.assertEqual((said, pages, files), ("The file the link names is not on this computer", [], []))
+
+    def test_herdr_gives_the_address_and_the_pane(self):
+        set_env(self, HERDR_PLUGIN_CLICKED_URL="file:///gone.png", HERDR_PANE_ID="w1:p1",
+                HERDR_PLUGIN_CONTEXT_JSON=json.dumps({"focused_pane_cwd": self.root}))
+        with mock.patch.object(open_link.preview, "Herdr") as herdr:
+            open_link.main()
+        self.assertEqual(herdr().call.call_args.args[:3], ("notification", "show", "The link was not opened"))
+        set_env(self, HERDR_PLUGIN_CLICKED_URL=None)                      # run from the palette: no link, nothing
+        with mock.patch.object(open_link.preview, "Herdr") as herdr:
+            open_link.main()
+        herdr.assert_not_called()
 
 
 FAKE_HERDR = r'''#!/usr/bin/python3

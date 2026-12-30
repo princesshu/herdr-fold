@@ -912,6 +912,10 @@ stage_payload() {   # stage_payload <stage> <script> [remove]: with remove, noth
     mkdir -p "$(dirname "$stage/files/$2")" && cp "$1" "$stage/files/$2" && echo "$2" >> "$stage/files.list"
   }
   while IFS='|' read -r src rel; do stage_file "$DOT/$src" "$rel"; done < <(remote_files "$kind" $parts)
+  # what the sidebar's manifest marks as this Mac's alone (a clicked page's browser) stays here
+  src="$stage/files/.config/herdr-fold/plugins/sidebar/herdr-plugin.toml"
+  [ ! -f "$src" ] || { sed '/^# This Mac.s alone, to the end/,$d' "$src" > "$stage/manifest" \
+    && mv "$stage/manifest" "$src"; }
   [ -f "$HOME/.config/herdr-fold/statusline.json" ] \
     && stage_file "$HOME/.config/herdr-fold/statusline.json" .config/herdr-fold/statusline.json
   # with the TUI, its prompt, and the sidebar's colors in the Mac's theme (its theme setter writes them on the Mac):

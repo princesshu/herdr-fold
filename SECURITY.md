@@ -187,7 +187,11 @@ The sidebar treats the folder it shows as a stranger's, a download or a clone:
   login (`claude auth login`, `codex login`, `opencode auth login`, `copilot login`, `gemini`: fixed words, one argument
   each) in a terminal tab; herdr-fold reads nothing of it and keeps no token. An agent's install line is only shown and
   copied, never run;
-- an issue handed to the agent goes as its number only, as anyone can write an issue.
+- an issue handed to the agent goes as its number only, as anyone can write an issue;
+- an image in an agent's answer is drawn in the app's chat only from a file on this Mac; one on a web page stays a link,
+  so an answer cannot send anything to its host by being read, and a link opens nothing until you click it;
+- a link clicked opens a page in the browser and a file in the preview or an editor, never with the app its type names
+  (a folder's, in the app, as the app itself opens one).
 
 A repository's filters and hooks still run when you stage, show a diff, commit or sync, as with git in a terminal:
 open only folders whose `.git` you trust. The details:

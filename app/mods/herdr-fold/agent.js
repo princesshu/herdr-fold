@@ -20,6 +20,7 @@ import { actionLook, afterSave, AGENT_ASK, AGENT_CHOSEN, AGENT_OPEN, AGENT_PROBL
 import { indexed, reportArgs } from "./report.js";
 import { CHAT_LABEL, CHAT_TAB, DOCK, find, lastLine, PANEL_PX, panelOpen, panelPx,
   said } from "./logic.js";
+import { openPage } from "./links.js";
 import { agentRows, listNote, panelRow, panelSurface } from "./menus.js";
 import { actButton, ACTION, agentMark, brandMark, BUTTON, codeFont, field, fold, GAP, icon, iconButton, PAD,
   propertyLine, scopeTag, spinner, SPRING, systemForms, toggle } from "./parts.js";
@@ -422,7 +423,7 @@ export class AgentView {
    * tab (looked at till it is in), its install line copied, its page opened. @param {import("./layers.js").Machine}
    * agent @param {string} id */
   offer(agent, id, cx) {
-    if (id === "page") return void (/^https:\/\//.test(agent.page ?? "") && cx.open_url(agent.page));
+    if (id === "page") return void (/^https:\/\//.test(agent.page ?? "") && openPage(agent.page));
     if (id === "copy") {
       cx.write_to_clipboard(agent.empty?.command ?? "");
       this.copied = true;
@@ -806,8 +807,7 @@ export class AgentView {
       const printed = screen.code === 0 ? printedAddress(screen.stdout) : null;
       const url = printed ? await this.core(CONNECTORS, ["login-url", `${printed}\n`], folder, null) : null;
       if (!url) throw new Error("its address is not printed yet");
-      if (typeof cx.open_url === "function") cx.open_url(url);
-      else await exec("open", [url]);
+      await openPage(url);
     });
   }
 
@@ -869,7 +869,7 @@ export class AgentView {
    * name?: string, address?: string }} way */
   add(way, cx) {
     this.addMenu = false;
-    if (way.url) cx.open_url(way.url);
+    if (way.url) openPage(way.url);
     else {
       const [name, url] = [InputState.new({ placeholder: "" }), InputState.new({ placeholder: "" })];
       if (way.name) {

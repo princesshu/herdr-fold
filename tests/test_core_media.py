@@ -191,6 +191,9 @@ class Browser(unittest.TestCase):
         self.home = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.home)
         set_env(self, HOME=self.home)
+        own = mock.patch.object(media, "CHROME_APPS", ("~/Applications/Google Chrome.app",))   # not this Mac's own
+        own.start()
+        self.addCleanup(own.stop)
 
     def handlers(self, rows):
         folder = os.path.join(self.home, "Library", "Preferences", "com.apple.LaunchServices")
@@ -198,10 +201,16 @@ class Browser(unittest.TestCase):
         with open(os.path.join(folder, "com.apple.launchservices.secure.plist"), "wb") as f:
             plistlib.dump({"LSHandlers": rows}, f, fmt=plistlib.FMT_BINARY)
 
-    def test_the_default_browser_opens_it(self):
+    def test_chrome_opens_a_page_where_it_is_installed(self):
+        self.handlers([{"LSHandlerURLScheme": "https", "LSHandlerRoleAll": "org.mozilla.firefox"}])
+        os.makedirs(os.path.join(self.home, "Applications", "Google Chrome.app"))
+        for page in ("https://github.com/lumenworks/lumen-api/pull/58", "/w/a.pdf"):
+            self.assertEqual(media.open_argv(page, "darwin"), ["open", "-b", "com.google.Chrome", page])
+
+    def test_without_chrome_the_default_browser_opens_it(self):
         self.handlers([{"LSHandlerURLScheme": "mailto", "LSHandlerRoleAll": "com.apple.mail"},
-                       {"LSHandlerURLScheme": "https", "LSHandlerRoleAll": "com.google.chrome"}])
-        self.assertEqual(media.open_argv("/w/a.pdf", "darwin"), ["open", "-b", "com.google.chrome", "/w/a.pdf"])
+                       {"LSHandlerURLScheme": "https", "LSHandlerRoleAll": "org.mozilla.firefox"}])
+        self.assertEqual(media.open_argv("/w/a.pdf", "darwin"), ["open", "-b", "org.mozilla.firefox", "/w/a.pdf"])
 
     def test_with_none_chosen_safari(self):
         self.assertEqual(media.open_argv("/w/a.html", "darwin"), ["open", "-b", "com.apple.Safari", "/w/a.html"])

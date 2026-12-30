@@ -2,8 +2,9 @@
 // What Claude waits on, answered in the chat's prompt place: the card agents.js makes of the request, its options by
 // click or key, a kept rule's scope, a No's words, a question's answers; the reply goes back through the hook.
 import { div } from "gpui-kit";
-import { v_flex, h_flex, Textarea, TextareaState, TextView } from "gpui-base";
+import { v_flex, h_flex, Textarea, TextareaState } from "gpui-base";
 import { cardFor, nextScope, promptText, replyFor } from "./agents.js";
+import { agentText } from "./links.js";
 import { diffBox, fold, icon, keyCap } from "./parts.js";
 import { CARD_HEAD, RHYTHM as R } from "./timeline.js";
 
@@ -139,7 +140,7 @@ export class Answer {
         .when(card.kind === "change" && Boolean(card.change), (e) => e.child(diffBox(t, code,
           /** @type {any} */ (card.change), this.root(), PLAN)))
         .when(card.kind === "plan", (e) => e.child(div().id("plan").max_h(PLAN).overflow_y_scrollbar()
-          .child(TextView.markdown("plan-text", String(card.detail)).text_size(13))))
+          .child(agentText("plan-text", String(card.detail), this.root()).text_size(13))))
         .when(card.kind === "question", (e) => e.child(this.questions(t))))
       .child(this.asking ? this.wordsField(t) : this.options(t));
   }

@@ -2,7 +2,7 @@
 // The preview tab, as the TUI sidebar's: one a space, showing a picture, a clip (an agent's with where it came from), a
 // PDF, a page, an SVG or Markdown, a diff, a commit, an issue or a review (review.js); a text file opens in the editor.
 import { div, image } from "gpui-kit";
-import { v_flex, h_flex, h_resizable, resizable_panel, Scrollbar, TextView, v_resizable, v_virtual_list,
+import { v_flex, h_flex, h_resizable, resizable_panel, Scrollbar, v_resizable, v_virtual_list,
   VirtualListScrollHandle } from "gpui-base";
 import { hc, home, panes, playSound, setShared, shared, spaces, terminals, window, run as command } from "herdr";
 import { Editing, openEditor } from "./editor.js";
@@ -10,8 +10,9 @@ import { CONNECTORS, GIT, GITHUB, MEDIA, MEDIA_DENSITY, MEDIA_SERVICES, NAMED_FI
   from "./helper.js";
 import { BRANDS } from "./icons.js";
 import { browsable, CHAT_LABEL, CHAT_TAB, changeSides, clipTime, commitRows, diffRows, editsInTab,
-  firstChange, lastLine, markdownFile, mediaKind, opener, previewName, previewTab, priorityColor, said, safeMarkdown,
+  firstChange, lastLine, markdownFile, mediaKind, opener, previewName, previewTab, priorityColor, said,
   stacks, TYPE_ICON, TYPES } from "./logic.js";
+import { anyonesText } from "./links.js";
 import { Menus } from "./menus.js";
 import { Review } from "./review.js";
 import { actButton, appZoom, BUTTON, chip, choices, codeSize, icon, iconButton, keepNote, small, THUMB_LEAST,
@@ -29,7 +30,7 @@ const GUTTER = 44, DIFF_GAP = 16;         // px: a diff's line numbers, and what
 const INSET = 24;                         // px of the board round a picture
 const FIT = 250;                          // ms the board's size stays before an SVG or a page is drawn for it
 const TICK = 200;                         // ms between two looks at the PDF's pages in view
-const NAMED = 360;                        // px: Cmd+Shift+L's list of files, a path and its line
+const NAMED = 480;                        // px: Cmd+Shift+L's list of files, a path, its line and its words
 const LABEL = 72;                         // px: the label column of where a picture or a clip came from
 const BARS = 80;                          // audio's waveform's bars, each its steps' loudest
 const LEVEL_FIELD = 64, LEVELS_MENU = 128;         // px: the zoom's level field and its menu
@@ -54,18 +55,22 @@ export function showPreview(what) {
   command("tab.select", { id: tab.id });
 }
 
-/** Cmd+Shift+L, as the TUI's: the files the focused terminal's recent rows name that are there (core/named_files.py
- * on its machine; CORE: main.js's python), the newest first, in a list at the window's top that typing narrows; one
+/** Cmd+Shift+L, as the TUI's: the files the focused terminal's agent links to, with its words, then those its rows name
+ * (core/named_files.py on its machine; CORE: main.js's python), in a list at the window's top that typing narrows; one
  * picked in the preview tab at its line. @param {import("./menus.js").Menus} menus the tab bar's, hearing the pick */
 export async function openNamed(core, menus) {
   const pane = panes().find((p) => p.focused && p.terminal);
   if (!pane?.terminal || !pane.cwd) return;
   const on = spaces().find((s) => s.active)?.machine ?? null;
-  const read = await hc(["read", pane.terminal, "--lines", String(OUTPUT_LINES)]);
-  const { files } = await core(NAMED_FILES, [pane.cwd, read.stdout ?? ""], pane.cwd, on);
-  const items = files.map((/** @type {{ path: string, line: number | null, name: string }} */ file) => ({
-    label: file.name, act: () => showPreview({ kind: "file", root: file.path.slice(0, file.path.lastIndexOf("/")),
-      path: file.path.slice(file.path.lastIndexOf("/") + 1), on, ...(file.line ? { line: file.line } : {}) }) }));
+  // a program that fills the screen has no rows above it: asked for them, the core waits 2.5 s after each redraw
+  const above = pane.scroll ? ["--lines", String(OUTPUT_LINES)] : [];
+  const read = await hc(["read", pane.terminal, ...above]);
+  const { files } = await core(NAMED_FILES, [pane.cwd, read.stdout ?? "", pane.program?.key ?? ""], pane.cwd, on);
+  /** @type {{ path: string, line: number | null, name: string, words: string }[]} */
+  const found = files;
+  const items = found.map(({ path, line, name, words }) => ({ label: name, note: words, act: () => showPreview({
+    kind: "file", root: path.slice(0, path.lastIndexOf("/")), path: path.slice(path.lastIndexOf("/") + 1), on,
+    ...(line ? { line } : {}) }) }));
   menus.atTop(items.length ? items : [{ label: "No file named in the output", off: true }],
     { width: NAMED, ...(items.length ? { find: "Filter files" } : {}) });
 }
@@ -846,7 +851,8 @@ export class Preview {
   page(t, editing) {
     return div().id("preview-page").flex_1().min_h(0).overflow_y_scrollbar().bg(t.canvas)
       .child(v_flex().w_full().max_w(860).px(24).py(20).text_size(13).text_color(t.foreground)
-        .child(TextView.markdown(`page-${this.what.n}`, safeMarkdown(editing.text())).selectable()));
+        .child(anyonesText(`page-${this.what.n}`, editing.text(),
+          `${this.what.root}/${this.what.path}`.replace(/\/[^/]*$/, ""), this.what.on ?? null)));
   }
 
   /** The room the code and the picture share, SIZE (logical px): which way they part, by its shape, follows it. */
@@ -919,7 +925,7 @@ export class Preview {
   issueView(t) {
     const { issue, ago } = /** @type {{ issue: any, ago: string[] }} */ (this.issue), what = this.what;
     const closed = issue.state === "CLOSED", color = closed ? t.muted : priorityColor(t, what.level);
-    const text = (markdown, n) => TextView.markdown(`issue-${what.n}-${n}`, safeMarkdown(markdown)).selectable();
+    const text = (markdown, n) => anyonesText(`issue-${what.n}-${n}`, markdown);
     const typed = issue.type ?? "", iconed = TYPES.includes(typed);
     return v_flex().id("issue").flex_1().min_h(0).overflow_y_scrollbar().child(v_flex().w_full().max_w(860).px(24)
       .py(20).gap(16)

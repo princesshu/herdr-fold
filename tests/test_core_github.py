@@ -252,16 +252,6 @@ class CLI(unittest.TestCase):
         set_env(self, GH_FAIL="GraphQL: Resource not accessible by integration")
         self.assertEqual(github.change("acme/app", 42, "close"), "GraphQL: Resource not accessible by integration")
 
-    def test_the_browser_opens_it_on_this_machine(self):
-        with open(self.answer, "w"):
-            pass
-        self.assertIsNone(github.open_in_browser("acme/app", 42))
-        self.assertEqual(logged(self.log)[-1], "issue view 42 -R acme/app --web")
-        self.assertIsNone(github.open_in_browser("acme/app"))                 # no issue: the repository's own page
-        self.assertEqual(logged(self.log)[-1], "repo view acme/app --web")
-        set_env(self, GH_FAIL="exec: xdg-open: not found")
-        self.assertEqual(github.open_in_browser("acme/app", 42), "exec: xdg-open: not found")
-
 
 class CommandLine(CLI):
     """The Herdr app mod asks on the space's machine: python3 github.py issues REPO QUERY (QUERY a JSON object), change

@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { bottomLayout, callWords, clock, connectorRow, filePlace, format, planStrip, planWords, restorable,
+import { answerParts, bottomLayout, callWords, clock, connectorRow, filePlace, format, pictureLink,
+  pictureSize, planStrip, planWords, restorable,
   restoredWords, restoreLabel, RHYTHM, setForms, signinRow, stepLayout, timeline, timelineMarkdown, userLayout }
   from "../mods/herdr-fold/timeline.js";
 
@@ -323,4 +324,39 @@ test("a restore's file is named, its folder from the chat's own, and its row and
   assert.equal(restoredWords(2, today.toISOString()), "Restored 2 files to before 13:32");
   setForms(null);
   assert.equal(restoreLabel(1), "Restore 1 file");
+});
+
+test("a picture on a line of its own is drawn, the words round it kept in order", () => {
+  assert.deepEqual(answerParts("Here it is:\n\n![The dashboard](renders/dashboard.png)\n\nIt loads in 2 s."), [
+    { words: "Here it is:\n" }, { picture: "renders/dashboard.png", shows: "The dashboard" },
+    { words: "\nIt loads in 2 s." }]);
+  const at = (/** @type {string} */ line) => answerParts(line).map((part) => part.picture);
+  assert.deepEqual(at("![](/w/a%20b.webp)"), ["/w/a%20b.webp"]);
+  assert.deepEqual(at("![x](</w/two words.png>)"), ["/w/two words.png"]);
+  assert.deepEqual(at("![x](/w/two words (1).png \"Its title\")"), ["/w/two words (1).png"]);     // as agents write it
+  assert.deepEqual(at("![x](file:///w/logo.svg)"), ["file:///w/logo.svg"]);
+  assert.deepEqual(at("  ![a](a.png) ![b](b.png)"), ["a.png", "b.png"]);
+});
+
+test("any other image is a link among the words: in a sentence, a page's own, no picture", () => {
+  const words = (/** @type {string} */ line) => answerParts(line).map((part) => part.words);
+  assert.deepEqual(words("- See ![the chart](out/chart.png) first"), ["- See [the chart](<out/chart.png>) first"]);
+  assert.deepEqual(words("![logo](https://lumen.example/logo.png)"), ["[logo](<https://lumen.example/logo.png>)"]);
+  assert.deepEqual(words("![](out/demo.mp4)"), ["[demo.mp4](<out/demo.mp4>)"]);
+  assert.deepEqual(words("[![build](https://ci.example/b.svg)](https://ci.example)"), ["[build](https://ci.example)"]);
+  assert.equal(pictureLink("", "file:///w/a.png"), "[a.png](<file:///w/a.png>)");
+});
+
+test("code keeps its words: between fences and backticks an image is text", () => {
+  for (const text of ["```md\n![x](a.png)\n```", "~~~\n```\n![x](a.png)\n~~~", "Write `![x](a.png)` there"]) {
+    assert.deepEqual(answerParts(text), [{ words: text }], text);
+  }
+});
+
+test("a picture is drawn as it is, or smaller within its room, its shape kept", () => {
+  const room = { w: 560, h: 320 };
+  assert.deepEqual(pictureSize([200, 100], room), { w: 200, h: 100 });
+  assert.deepEqual(pictureSize([2240, 640], room), { w: 560, h: 160 });
+  assert.deepEqual(pictureSize([1000, 1600], room), { w: 200, h: 320 });
+  assert.deepEqual(pictureSize([4000, 1], room), { w: 560, h: 1 });
 });

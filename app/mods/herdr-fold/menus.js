@@ -6,6 +6,7 @@ import { h_flex, InputState, v_flex } from "gpui-base";
 import { closeOverlay, openOverlay, setShared, shared, run as command } from "herdr";
 import { CENTRED, keyMenuBounds, MENU_GROUP, menuAt, menuHeight, menuPlace } from "./logic.js";
 import { toneInk } from "./layers.js";
+import { openPage } from "./links.js";
 import { agentMark, checked, field, icon, listName, scopeTag } from "./parts.js";
 import { RHYTHM as R } from "./timeline.js";
 
@@ -63,14 +64,19 @@ export class Menus {
    * @param {any} [bounds] @param {{ label: string, note?: string }} [head] @param {How} [how] */
   open(items, bounds, head, { width = MENU, find = undefined, none = "No match", point = undefined } = {}) {
     const token = (this.token = Math.random().toString(36).slice(2, 10));
-    this.acts = items.map((item) => item?.act ?? (() => {}));
-    this.keeps = items.map((item) => Boolean(item?.keep));
+    this.takes(items);
     const height = menuHeight(items, head, Boolean(find)), room = window.viewport_size();
     const at = point ? menuAt(point, height, room, width) : bounds ? menuPlace(bounds, height, room, width) : null;
     this.shown = { bounds, at, head, how: { width, find, none }, height };
     this.overlay = openOverlay({ mod: "herdr-fold", kind: "popup", props: { part: "menu", items: rows(items, token),
       head, find, none, token }, width, height, ...(at ? { at } : {}) });
     setShared(MENUS, [...menusOpen(), this.overlay]);
+  }
+
+  /** What each of ITEMS does once chosen (its act, or its url opened), and whether the menu stays. */
+  takes(items) {
+    this.acts = items.map((item) => item?.act ?? (item?.url ? () => openPage(item.url) : () => {}));
+    this.keeps = items.map((item) => Boolean(item?.keep));
   }
 
   /** Whether the menu this copy opened last is up still. */
@@ -88,8 +94,7 @@ export class Menus {
       menuGone(/** @type {string} */ (this.overlay));
       return this.open(items, bounds, head, { ...how, point: bounds ? undefined : at ?? undefined });
     }
-    this.acts = items.map((item) => item?.act ?? (() => {}));
-    this.keeps = items.map((item) => Boolean(item?.keep));
+    this.takes(items);
     setShared(MENU_LIVE, { token: this.token, items: rows(items, this.token) });
   }
 
@@ -119,21 +124,21 @@ export class Menus {
 
 /** ITEMS as a popup's props hold them, each one's command back to the copy that opened it (TOKEN's).
  * @param {(Item | null)[]} items @param {string} token */
-const rows = (items, token) => items.map((item, n) => item && { label: item.label, url: item.url, on: item.on,
+const rows = (items, token) => items.map((item, n) => item && { label: item.label, on: item.on,
   color: item.color, off: item.off, dim: item.dim, icon: item.icon, note: item.note, tone: item.tone, tip: item.tip,
   group: item.group, mark: item.mark, faint: item.faint, keep: item.keep, wide: item.wide, hidden: item.hidden,
   more: item.more, command: `menu-${token}-${n}` });
 
-/** The ITEMS a menu's filter shows for TYPED: those whose label holds it (a hidden one too), no rule, each under its
- * group's name; all but the hidden while nothing is. @template T @param {string} typed
- * @param {(T & { label: string, group?: boolean, hidden?: boolean, more?: boolean } | null)[]} items */
+/** The ITEMS a menu's filter shows for TYPED: those whose label or note holds it (a hidden one too), no rule, each
+ * under its group's name; all but the hidden while nothing is. @template T @param {string} typed
+ * @param {(T & { label: string, note?: string, group?: boolean, hidden?: boolean, more?: boolean } | null)[]} items */
 export function filtered(items, typed) {
   if (!typed) return items.filter((item) => !item?.hidden);
   const found = [];
   let group = null;
   for (const item of items) {
     if (item?.group) group = item;
-    else if (item && !item.more && item.label.toLowerCase().includes(typed.toLowerCase())) {
+    else if (item && !item.more && `${item.label} ${item.note ?? ""}`.toLowerCase().includes(typed.toLowerCase())) {
       if (group && !found.includes(group)) found.push(group);
       found.push(item);
     }
@@ -141,11 +146,10 @@ export function filtered(items, typed) {
   return found;
 }
 
-/** ITEM's choice made in the menu OVERLAY: its command sent back, or its URL opened; the menu closed.
+/** ITEM's choice made in the menu OVERLAY: its command sent back; the menu closed.
  * @param {Item & { command?: string }} item @param {string} overlay */
-function choose(item, overlay, cx) {
-  if (item.url) cx.open_url(item.url);
-  else command(`herdr-fold.${item.command}`);
+function choose(item, overlay) {
+  command(`herdr-fold.${item.command}`);
   if (!item.keep) closeOverlay(overlay);
 }
 
@@ -186,7 +190,7 @@ function choice(t, overlay, item, id, checks, slots) {
     .when(Boolean(item.off), (e) => e.text_color(t.dim))
     .when(Boolean(item.tip), (e) => e.tooltip(item.tip))
     .when(!item.off, (e) => e.cursor_pointer().hover((s) => s.bg(t.hover))
-      .on_click((_e, cx) => choose(item, overlay, cx)))
+      .on_click(() => choose(item, overlay)))
     .when(checks, (e) => e.child(checked(t, Boolean(item.on))))
     .when(slots && !item.wide, (e) => e.child(div().size(SLOT).flex_none().flex().items_center().justify_center()
       .when(Boolean(item.mark?.icon), (e) => e.child(icon(item.mark.icon, SLOT).text_color(ink(item.mark.color))))
@@ -218,7 +222,7 @@ export function menuFind(words, none, items, overlay) {
   });
   find.input.on("submit", (_e, cx) => {
     const first = firstChoice(find, typeof items === "function" ? items() : items);
-    if (first) choose(first, overlay, cx);
+    if (first) choose(first, overlay);
   });
   return find;
 }

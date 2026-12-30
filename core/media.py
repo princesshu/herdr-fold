@@ -21,7 +21,8 @@ import git  # noqa: E402
 from filekinds import IMAGES, kind_of  # noqa: E402
 
 WEB = IMAGES + (".svg", ".pdf", ".html", ".htm")     # what a browser shows: any other picture opens in Preview
-SAFARI = "com.apple.Safari"
+CHROME, SAFARI = "com.google.Chrome", "com.apple.Safari"
+CHROME_APPS = ("/Applications/Google Chrome.app", "~/Applications/Google Chrome.app")    # where it installs itself
 TEXT_LIMIT = 1 << 20          # bytes: the most a file opens to edit, as the Herdr app reads it (readTextFile)
 SNIFF = 8192                  # bytes looked at for a NUL, as git does
 AGENT_SETTINGS = re.compile(r"(?:^|/)\.(?:claude/settings(?:\.[^/]+)?\.json|codex/config\.toml)$")
@@ -447,7 +448,10 @@ def page_png(path, page, width, folder):
 
 
 def browser():
-    """The bundle of the browser macOS opens web pages with (LaunchServices' https handler), Safari when none is set."""
+    """The bundle of the browser a Mac's pages open in: Chrome where it is installed, else the one macOS opens web pages
+    with (LaunchServices' https handler), Safari when none is set."""
+    if any(os.path.isdir(os.path.expanduser(app)) for app in CHROME_APPS):
+        return CHROME
     plist = os.path.join(os.path.expanduser("~"), "Library", "Preferences", "com.apple.LaunchServices",
                          "com.apple.launchservices.secure.plist")
     try:
@@ -484,7 +488,7 @@ def clip(path):
 
 
 def open_argv(path, platform=sys.platform):
-    """The command that opens PATH where opener() says (the default browser, Preview, the player, each named, never
+    """The command that opens PATH where opener() says (browser()'s, Preview, the player, each named, never
     what the file's type says): macOS's open, Windows' Explorer, else the desktop's opener; a clip by its real file,
     clip()'s; None without one, or for what clip() refuses."""
     played = opener(path, platform) == "Player"

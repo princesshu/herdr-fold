@@ -1,12 +1,13 @@
 // @ts-check
 // The chat tab: an agent's chat drawn as a timeline from its session file (core/chat.py, read as it grows),
 // the agent itself in a core terminal with no pane, started with herdr-fold's hook and status line (agents.js).
-import { div } from "gpui-kit";
-import { v_flex, h_flex, Popover, Popup, ScrollHandle, Textarea, TextareaState, TextView } from "gpui-base";
+import { div, image } from "gpui-kit";
+import { v_flex, h_flex, Popover, Popup, ScrollHandle, Textarea, TextareaState } from "gpui-base";
 import { randomUUID } from "crypto";
 import { exec, focused, hc, home, knownAgents, notify, panes, playSound, readTextFile, setShared, shared, spaces,
   terminals, theme, window, writeTextFile, run as command } from "herdr";
-import { AGENT_SETUP, AGENT_STATE, CHAT, CHATS, CHECKPOINTS, CONNECTORS, COSTS, GIT, REPORT, SEARCH }
+import { AGENT_SETUP, AGENT_STATE, CHAT, CHATS, CHECKPOINTS, CONNECTORS, COSTS, GIT, MEDIA, MEDIA_DENSITY, REPORT,
+  SEARCH }
   from "./helper.js";
 import { ADAPTERS, agentChoices, AGENTS_OPEN, agentsOpen, atTyped, barFolds, budgetNotice, cardFor, claudeArgv,
   limitsOf,
@@ -22,6 +23,7 @@ import { agentRows, groupHead, keepInView, listNote, listWords, panelList, panel
   from "./menus.js";
 import { agentList, checkedOver, chipColors, loginRun, overdue, partColor, plusMenu, signIns, signInTab, switched,
   toneInk, usageAgents } from "./layers.js";
+import { agentText, linkedFile, openFile } from "./links.js";
 import { openAgentPanel, openAgents, toggleChats } from "./panel.js";
 import { agentMark, brandMark, button, BUTTON, diffBox, fileMark, fold, icon, iconButton, keyCap, ring, savePanel,
   SAVING, spinner, swatch, systemForms, toggle, viewId } from "./parts.js";
@@ -30,13 +32,14 @@ import { showPreview } from "./preview.js";
 import { firstStart, startTab } from "./start.js";
 import { notesOn, soundsOn } from "./settings.js";
 import { tokens } from "./report.js";
-import { bottomLayout, callWords, CARD_HEAD, clock, connectorRow, planStrip, planWords, RHYTHM as R, setForms,
-  signinRow, stepLayout, timeline, timelineMarkdown, userLayout } from "./timeline.js";
+import { answerParts, bottomLayout, callWords, CARD_HEAD, clock, connectorRow, pictureLink, pictureSize,
+  planStrip, planWords, RHYTHM as R, setForms, signinRow, stepLayout, timeline, userLayout } from "./timeline.js";
 import { CHAT_ID, CHAT_LABEL, CHAT_TAB, CHAT_TABS, CHAT_WAITS, chatIdOf, chatTabOf, chatWait, fileIcon, homeAsked,
   keepChatTab, keepWait, lastLine, said, spaceAt, tabToClose, waiting, WAY_OUT } from "./logic.js";
 
 const WORKING = 500, IDLE = 2000;     // ms between two reads of the session file, while the agent works and not
 const COLUMN = 680;                   // px: the timeline's and the prompt's width at most, mid-tab (connectors.html's)
+const PICTURE = { w: 560, h: 320 };   // px: a picture in an answer at most, as the column and a glance leave it
 const OUTPUT = 12;                    // an open call's output: its lines shown at most
 const NAME = 40;                      // a new chat tab's name: its first prompt's characters at most
 const NEW = "New chat";               // a new chat tab's name until its first message names it
@@ -210,6 +213,9 @@ export class Chat {
     this.offset = 0;
     /** @type {import("./timeline.js").Moment[]} */
     this.rows = [];
+    /** @type {Map<string, { path: string, png: string, size: number[] } | null>} the answers' pictures by address,
+     * null while one is made; one not there is asked again with the next steps */
+    this.pictures = new Map();
     this.reading = false;
     this.read = 0;                                // when the session file was last read
     /** @type {Map<string, boolean>} rows opened or folded by a click, by key */
@@ -688,6 +694,7 @@ export class Chat {
           this.steps.push(...got.steps);
           this.rows = timeline(this.steps, this.adapter.shown);
           if (got.steps.some((/** @type {any} */ step) => step.kind === "signin")) this.readSetup(cx);
+          this.readPictures(cx);
         }
         if (got.steps.length || left) this.nameTab(this.firstWords(), left ? given : [NEW]);
         if (got.steps.length || left || before !== JSON.stringify([this.status, this.pending, this.named, this.waits,
@@ -699,6 +706,36 @@ export class Chat {
         this.reading = false;
       }
     });
+  }
+
+  /** The pictures the answers show, the latest first: each file found from the chat's folder, made for the window. */
+  readPictures(cx) {
+    const folder = this.folder() || "/", asked = this.rows.filter((row) => row.kind === "text").reverse()
+      .flatMap((row) => answerParts(row.text)).flatMap((part) => part.picture ?? [])
+      .filter((at, n, all) => all.indexOf(at) === n && !this.pictures.has(at));
+    if (!asked.length) return;
+    for (const at of asked) this.pictures.set(at, null);
+    cx.spawn(async (cx) => {
+      for (const at of asked) {
+        const file = await linkedFile(at, folder, null).catch(() => null);
+        const made = file && await this.core(MEDIA, ["picture", file.path, "0", String(PICTURE.w * MEDIA_DENSITY)],
+          home(), null).catch(() => null);
+        if (made?.png) this.pictures.set(at, { path: file.path, png: made.png, size: made.pixels ?? made.size });
+        else this.pictures.delete(at);
+        cx.notify();
+      }
+    });
+  }
+
+  /** An answer's PART (answerParts'): its words, or its picture, a press on it opening the preview (its zoom there);
+   * the picture's words as a link until it is made, or where it is not there. @param {string} id */
+  part(t, part, id) {
+    const folder = this.folder() || "/", kept = part.picture ? this.pictures.get(part.picture) : null;
+    if (!kept) return agentText(id, part.words ?? pictureLink(part.shows, part.picture), folder);
+    const { w, h } = pictureSize(kept.size, PICTURE);
+    return div().id(id).w(w).h(h).max_w_full().rounded(8).border(1).border_color(t.border).overflow_hidden()
+      .cursor_pointer().hover((s) => s.border_color(t.accent)).tooltip(`Open ${kept.path.split("/").pop()}`)
+      .on_click(() => openFile({ path: kept.path, line: null }, folder, null)).child(image(kept.png).size_full());
   }
 
   /** How the chat waits on you after a look: its card, or its agent asking in its own terminal (blocked for WAY_OUT ms,
@@ -2165,8 +2202,8 @@ export class Chat {
     }
     if (row.kind === "text") {                    // its time at its first line's right end, as wide as it needs
       return h_flex().items_start().gap(R.gap)
-        .child(TextView.markdown(`text-${index}`, timelineMarkdown(row.text)).flex_1().min_w(0)
-          .line_height(`${step.line}px`))
+        .child(v_flex().flex_1().min_w(0).gap(R.inner).line_height(`${step.line}px`)
+          .children(answerParts(row.text).map((part, n) => this.part(t, part, `text-${index}-${n}`))))
         .child(line().flex_none().text_size(11).text_color(t.dim).child(clock(row.at)));
     }
     if (row.kind === "answered") return line().text_color(t.muted).child(row.output);
