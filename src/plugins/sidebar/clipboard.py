@@ -5,6 +5,7 @@ import re
 
 BOARD = None                                      # the general one; the tests' and the demos' own by its name
 ESCAPED = re.compile(r"""([\\ ()\[\]{}<>"'`!#$&;|*?\t])""")                             # Ghostty's own list
+BREAKS = {"\n": r"$'\n'", "\r": r"$'\r'"}     # as a shell writes them: a bare one in a file's name ends the line
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 
 
@@ -58,7 +59,12 @@ def clean(text):
     return CONTROL.sub(" ", text)
 
 
+def path(name):
+    """A file's path NAME as one word of a shell's line."""
+    return re.sub(r"[\r\n]", lambda found: BREAKS[found.group()], ESCAPED.sub(r"\\\1", name))
+
+
 def read():
     """The pasteboard's text as Cmd+V pastes it; "" where there is none."""
     links, text = pasteboard()
-    return clean(" ".join(ESCAPED.sub(r"\\\1", words) if file else words for file, words in links) or text)
+    return clean(" ".join(path(words) if file else words for file, words in links) or text)

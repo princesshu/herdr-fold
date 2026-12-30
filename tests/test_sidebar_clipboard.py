@@ -59,6 +59,21 @@ class Read(unittest.TestCase):
         self.put("files", *paths)
         self.assertEqual(clipboard.read(), f"{folder}/plain.txt {folder}/two\\ words\\ \\(1\\).png")
 
+    def test_a_line_break_in_a_files_name_never_ends_the_line(self):
+        # where a program does not mark a paste, the name's next line would run as a command
+        folder = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        paths = [os.path.join(folder, name) for name in ("a\nb $(id);c.txt", "d\r\ne'f.txt")]
+        for path in paths:
+            with open(path, "w", encoding="utf-8"):
+                pass
+        self.put("files", *paths)
+        pasted = clipboard.read()
+        self.assertNotRegex(pasted, r"[\r\n]")
+        for shell in ("/bin/zsh", "/bin/bash"):                  # the very names again, each one word
+            said = subprocess.run([shell, "-c", f"printf '%s\\0' {pasted}"], capture_output=True, check=True).stdout
+            self.assertEqual(said.decode().split("\0")[:-1], paths, shell)
+
     def test_a_link_is_its_address(self):
         self.put("link", "https://example.com/a?b=1&c=2")
         self.assertEqual(clipboard.read(), "https://example.com/a?b=1&c=2")
