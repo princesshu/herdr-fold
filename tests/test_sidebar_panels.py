@@ -3,8 +3,10 @@ bringing a pane back. herdr is a recorder."""
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 from support import SRC, at_once, set_attrs
@@ -153,6 +155,57 @@ class Started(unittest.TestCase):
         self.assertEqual(self.put(shell=None), ([], typed, "new1"))
         self.assertEqual(self.put({"plugin.pane.open"})[1:], (typed, "new1"))
         self.assertEqual(self.put({"layout.set_split_ratio"})[1:], (["settled w1:p9"], "w1:p9"))    # never a second
+
+
+class StartedInATab(unittest.TestCase):
+    """A tab's one program, opened by herdr with it in it (open_tab()): the preview's pager, an editor, gh."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.hold, self.asked = os.path.join(self.tmp, "hold"), []
+        os.makedirs(os.path.join(self.hold, "laying-out"))
+
+    def open(self, run="true", shell="/bin/bash", refused=()):
+        def call(method, params):
+            self.asked.append((method, params))
+            if method in refused:
+                raise OSError("refused")
+            return {"plugin_pane": {"pane": {"pane_id": "w1:p9", "tab_id": "w1:t3"}}}
+        set_attrs(self, panels.column, call=call)
+        return panels.open_tab("w1", "/repo", "preview: a.py", run, shell, self.hold, {"HERDR_FOLD_FILE": "/repo/a.py"})
+
+    def test_herdr_makes_the_tab_with_the_program_in_it_and_it_is_named(self):
+        self.assertEqual(self.open(), ("w1:p9", "w1:t3"))
+        (method, opened), named = self.asked
+        self.assertEqual((method, opened["entrypoint"], opened["placement"], opened["workspace_id"], opened["cwd"],
+                          opened["focus"], opened["env"]["SHELL"], opened["env"]["HERDR_FOLD_FILE"]),
+                         ("plugin.pane.open", "program", "tab", "w1", "/repo", False, "/bin/bash", "/repo/a.py"))
+        self.assertEqual(named, ("tab.rename", {"tab_id": "w1:t3", "label": "preview: a.py"}))
+        self.assertEqual(self.open(refused={"tab.rename"}), ("w1:p9", "w1:t3"))         # never a second tab
+
+    def test_with_no_shell_known_or_where_herdr_refuses_the_line_is_to_be_typed(self):
+        self.assertIsNone(self.open(shell=None))
+        self.assertEqual(self.asked, [])
+        self.assertIsNone(self.open(refused={"plugin.pane.open"}))
+
+    def test_the_program_starts_once_the_tab_is_laid_out_and_tells_it(self):
+        for shell in [path for path in ("/bin/bash", "/bin/zsh") if os.path.exists(path)]:
+            os.makedirs(os.path.join(self.hold, "laying-out"), exist_ok=True)
+            self.open(f"[ -d {self.hold} ] || echo started; exit", shell)
+            ran = subprocess.Popen([shell, "-c", self.asked[-2][1]["env"]["RUN"]], stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE, text=True, env={"HOME": self.tmp, "PATH": "/usr/bin:/bin"})
+            time.sleep(0.3)
+            self.assertIsNone(ran.poll(), shell)
+            os.rmdir(os.path.join(self.hold, "laying-out"))
+            self.assertEqual(ran.communicate(timeout=10)[0], "started\n", shell)
+
+    def test_with_nothing_to_wait_for_it_starts_at_once(self):
+        shutil.rmtree(self.hold)                                    # the one that opened it waited no longer
+        self.open("echo started; exit")
+        ran = subprocess.run(["/bin/bash", "-c", self.asked[0][1]["env"]["RUN"]], stdin=subprocess.DEVNULL, timeout=2,
+                             capture_output=True, text=True, env={"HOME": self.tmp, "PATH": "/usr/bin:/bin"})
+        self.assertEqual(ran.stdout, "started\n")
 
 
 class LeftRail(unittest.TestCase):

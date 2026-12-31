@@ -6,6 +6,18 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.12.5] - 2026-12-31
+
+The whole environment `herdr-fold 0.12.5` and its plugins `herdr-fold.sidebar 0.12.5`, `herdr-fold.sessions-view 0.12.5`
+and `herdr-fold.spaces 0.12.5`, with herdr-fold's mod for herdr's desktop app.
+
+### Fixed
+
+- The TUI: an issue, a pull request, a diff, a commit or a file opens in its tab with no command showing in it first
+  (`"$HERDR_FOLD_PYTHON" -B …`), nor do your editor and a new issue's or a comment's questions. With a shell other than
+  zsh or bash, on a connected machine and on Windows it still does for a moment.
+- The TUI: a double click on an issue, a change or a commit opens one preview tab; it opened two and closed one of them.
+
 ## [0.12.4] - 2026-12-31
 
 The whole environment `herdr-fold 0.12.4` and its plugins `herdr-fold.sidebar 0.12.4`, `herdr-fold.sessions-view 0.12.4`
@@ -1240,7 +1252,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.12.4...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.12.5...HEAD
+[0.12.5]: https://github.com/princesshu/herdr-fold/releases/tag/v0.12.5
 [0.12.4]: https://github.com/princesshu/herdr-fold/releases/tag/v0.12.4
 [0.12.3]: https://github.com/princesshu/herdr-fold/releases/tag/v0.12.3
 [0.12.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.12.2

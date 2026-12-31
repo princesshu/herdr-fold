@@ -218,13 +218,15 @@ class Hooks(unittest.TestCase):
 
 class Panes(unittest.TestCase):
     """The sidebar plugin's own panes: Settings in herdr's popup, the Usage, Runs and Machines views over the tab, the
-    left bar and the sidebar beside the agent, each a file of the plugin's but the sidebar's (its line in RUN)."""
+    left bar and the sidebar beside the agent, each a file of the plugin's but the sidebar's and a tab's one program
+    (their line in RUN)."""
 
     def test_the_sidebar_opens_its_popups_and_views_on_macos_and_linux(self):
         found = {table["id"].strip('"'): (ast.literal_eval(table["command"]), ast.literal_eval(table["platforms"]))
                  for table in tables("sidebar", "panes")}
         for name, line in (("spaces", 'exec /usr/bin/python3 -B "$HERDR_PLUGIN_ROOT/spaces_view.py"'),
-                           ("sidebar", 'exec "$SHELL" -lic "$RUN"')):          # started in the space's folder
+                           ("sidebar", 'exec "$SHELL" -lic "$RUN"'),           # started in the space's folder
+                           ("program", 'exec "$SHELL" -lic "$RUN"')):
             self.assertEqual(found.pop(name), (["/bin/sh", "-c", line], ["macos", "linux"]))
         self.assertEqual(found, {"settings": (["/usr/bin/python3", "settings.py"], ["macos", "linux"]),
                                  "waiting": (["/usr/bin/python3", "waiting_view.py"], ["macos", "linux"]),

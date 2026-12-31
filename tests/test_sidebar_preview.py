@@ -479,7 +479,8 @@ class Tabs(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)
         self.log = os.path.join(self.tmp, "log")
-        set_env(self, HERDR_LOG=self.log, PAGING="0")
+        set_env(self, HERDR_LOG=self.log, PAGING="0", SHELL="/bin/sh")      # a shell herdr is not asked to start
+        set_attrs(self, preview, OPENED=set())
         self.herdr = preview.Herdr(os.path.join(stubs(os.path.join(self.tmp, "bin"), {"herdr": FAKE_HERDR}), "herdr"))
         self.laid = []
 
@@ -555,6 +556,39 @@ class Tabs(unittest.TestCase):
         set_attrs(self, preview, READY=0.3)
         preview.open_preview(self.herdr, "w1", "/repo", SPEC, self.tmp, self.seeded(None), "w1:t1")
         self.assertIn("tab focus w1:t3", logged(self.log))
+
+    def test_herdr_starts_the_tabs_program_where_it_can_and_no_line_is_typed(self):
+        """Shown once its shell comes to the program too (it removes the folder told): the line typed would show."""
+        def open_tab(workspace, cwd, name, run, shell, hold, env):
+            def start():
+                while os.listdir(hold):                                     # until it is laid out
+                    time.sleep(0.01)
+                time.sleep(0.2)
+                with open(self.log, "a") as f:
+                    f.write("the pager starts\n")
+                os.rmdir(hold)
+            threading.Thread(target=start).start()
+            self.asked = (workspace, cwd, name, run, shell, env["HERDR_FOLD_SPEC_FILE"])
+            return "w1:p9", "w1:t3"
+        os.environ["SHELL"] = "/bin/zsh"
+        with mock.patch.object(preview.panels, "open_tab", open_tab):
+            self.show()
+        calls = logged(self.log)
+        path = preview.spec_file(self.tmp, "w1")
+        self.assertEqual(self.asked, ("w1", "/repo", "preview: a.py", preview.command(path).line, "/bin/zsh", path))
+        self.assertFalse([call for call in calls if call.startswith(("tab create", "pane run"))], calls)
+        self.assertLess(calls.index("pane rename w1:p9 preview"), calls.index("the pager starts"))
+        self.assertLess(calls.index("the pager starts"), calls.index("tab focus w1:t3"))
+
+    def test_a_double_click_opens_one_tab(self):
+        """The second click finds the first one's tab, its pager still starting: no other tab, none closed."""
+        preview.OPENED.add("w1:t2")
+        with open(preview.spec_file(self.tmp, "w1"), "w") as f:
+            f.write("{}")
+        threading.Timer(0.3, os.environ.update, kwargs={"PAGING": "1"}).start()
+        self.show()
+        self.assertEqual(logged(self.log)[-1], "tab focus w1:t2")
+        self.assertFalse([call for call in logged(self.log) if call.startswith(("tab create", "tab close"))])
 
     def test_the_asking_panes_own_tab_closes_last(self):
         # a sidebar in the old preview tab asks: closing that tab ends it, so nothing may come after

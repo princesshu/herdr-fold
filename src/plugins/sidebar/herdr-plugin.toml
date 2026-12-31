@@ -1,6 +1,6 @@
 id = "herdr-fold.sidebar"
 name = "Sidebar"
-version = "0.12.4"
+version = "0.12.5"
 min_herdr_version = "0.9.5"
 description = """\
   Your coding agents in one pane: the chats of Claude Code, Codex, OpenCode and GitHub Copilot CLI, each agent's \
@@ -90,6 +90,14 @@ id = "sidebar"
 platforms = ["macos", "linux"]
 title = "sidebar"
 placement = "split"
+command = ["/bin/sh", "-c", "exec \"$SHELL\" -lic \"$RUN\""]
+
+# A tab's one program (preview.py's open_tab(): the pager, the user's editor, gh's prompts), run the same way
+[[panes]]
+id = "program"
+platforms = ["macos", "linux"]
+title = "preview"
+placement = "tab"
 command = ["/bin/sh", "-c", "exec \"$SHELL\" -lic \"$RUN\""]
 
 # herdr-fold's Settings, More's last line (settings.py): General (the sidebar's icons), Notifications (herdr's toast)

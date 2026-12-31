@@ -1,5 +1,5 @@
 """The sidebar's preview: one tab per workspace, a picture, a page, a diff, a commit or an issue in the pager; a text
-file in the user's editor in a tab of its own. The spec goes to a file the pager reads; the line typed into a tab's
+file in the user's editor in a tab of its own. The spec goes to a file the pager reads; a line typed into a tab's
 shell stays in its history, so it names no path (a home folder names its account): paths go in Launch's env."""
 import json
 import os
@@ -8,6 +8,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from dataclasses import dataclass, field
@@ -52,10 +53,11 @@ GROUPS = {"default": "text", "comment": "muted", "identifier": "account", "const
           "statusline": "badge_text,badge", "tabbar": "badge_text,badge", "selection": "text,selection",
           "match-brace": "text,selection", "hlsearch": "button_text,button"}
 TINTS = {"cursor-line": "hover", "color-column": "hover"}
-READY = 1.5                   # seconds a new tab's sidebar may take to start before the tab is shown all the same
+READY = 1.5                   # seconds a new tab's panes may take to start before the tab is shown all the same
 QUICK = 2                     # seconds within which an editor that ends opened its own window
-STARTING = 1.5                # seconds a shell alone in an editor's pane may still be starting it
-OPENING = threading.Lock()    # a file asked for twice in a row: the first one's tab is up by the second's look
+STARTING = 1.5                # seconds a shell alone in a tab's pane may still be starting its program
+OPENING = threading.Lock()    # asked for twice in a row (a double click): the second finds the first one's tab
+OPENED = set()                # the preview tabs opened from here: their pager may still be starting
 
 
 def editor(line=None, env=os.environ, which=shutil.which, mac=sys.platform == "darwin"):
@@ -273,7 +275,7 @@ def spec_file(state_dir, workspace):
 
 @dataclass(frozen=True)
 class Launch:
-    """What a tab runs: the LINE typed into its shell, and the ENV herdr starts that shell with."""
+    """What a tab runs: a shell's LINE, and the ENV herdr starts that shell with."""
     line: str
     env: dict = field(default_factory=dict)
 
@@ -327,33 +329,34 @@ def open_preview(herdr, workspace, root, spec, state_dir, lay_out=None, here=Non
     """SPEC in WORKSPACE's preview tab, else in a new tab in ROOT laid out by LAY_OUT(tab) before the pager starts.
     A preview tab whose pager no longer runs, or whose spec file is gone, is closed after, HERE (the asking pane's tab)
     last: closing it ends the sidebar that asks."""
-    path = spec_file(state_dir, workspace)
-    watched = os.path.exists(path)
-    statefile.write(path, spec)
-    name, stale = label(LABEL + spec["title"]), []
-    panes = [p for p in herdr.call("pane", "list", "--workspace", workspace).get("panes") or [] if isinstance(p, dict)]
-    for tab in herdr.call("tab", "list", "--workspace", workspace).get("tabs") or []:
-        if not (isinstance(tab, dict) and tab.get("tab_id") and str(tab.get("label", "")).startswith(LABEL)):
-            continue
-        pane = next((p.get("pane_id") for p in panes if p.get("tab_id") == tab["tab_id"] and p.get("label") == PANE),
-                    None)
-        if pane and watched and paging(herdr, pane):
-            herdr.call("tab", "rename", tab["tab_id"], name)
-            herdr.call("tab", "focus", tab["tab_id"])
-            return
-        stale.append(tab["tab_id"])
-    made = []
+    path, name, stale, made = spec_file(state_dir, workspace), label(LABEL + spec["title"]), [], []
 
     def laid(tab):
         made.append(tab)
+        OPENED.add(tab)
         if lay_out:
             lay_out(tab)
 
-    try:
-        open_tab(herdr, workspace, root, name, command(path), PANE, laid, state_dir)
-    finally:
-        for tab in sorted(stale, key=lambda tab: tab == here) if made else ():   # only once a new one is there
-            herdr.call("tab", "close", tab)
+    with OPENING:
+        watched = os.path.exists(path)
+        statefile.write(path, spec)
+        panes = [p for p in herdr.call("pane", "list", "--workspace", workspace).get("panes") or []
+                 if isinstance(p, dict)]
+        for tab in herdr.call("tab", "list", "--workspace", workspace).get("tabs") or []:
+            if not (isinstance(tab, dict) and tab.get("tab_id") and str(tab.get("label", "")).startswith(LABEL)):
+                continue
+            pane = next((p.get("pane_id") for p in panes if p.get("tab_id") == tab["tab_id"]
+                         and p.get("label") == PANE), None)
+            if pane and watched and paging(herdr, pane, STARTING if tab["tab_id"] in OPENED else 0):
+                herdr.call("tab", "rename", tab["tab_id"], name)
+                herdr.call("tab", "focus", tab["tab_id"])
+                return
+            stale.append(tab["tab_id"])
+        try:
+            open_tab(herdr, workspace, root, name, command(path), PANE, laid, state_dir)
+        finally:
+            for tab in sorted(stale, key=lambda tab: tab == here) if made else ():   # only once a new one is there
+                herdr.call("tab", "close", tab)
 
 
 def as_tab(herdr, tab, root, path, state_dir, bring):
@@ -387,14 +390,20 @@ def close_preview(herdr, workspace):
             herdr.call("tab", "close", tab["tab_id"])
 
 
-def paging(herdr, pane):
-    """Whether the pager runs in PANE (once herdr starts again, a shell is left there)."""
-    try:
-        running = herdr.call("pane", "process-info", "--pane", pane)["process_info"]["foreground_processes"]
-        names = [str(p.get("name", "")) for p in running if isinstance(p, dict)]
-    except (RuntimeError, KeyError, TypeError, AttributeError):
-        return False
-    return any(name.replace("\\", "/").split("/")[-1].lower().startswith("python") for name in names)
+def paging(herdr, pane, wait=0):
+    """Whether the pager runs in PANE, or does within WAIT seconds (once herdr starts again, a shell is left there)."""
+    end = time.monotonic() + wait
+    while True:
+        try:
+            running = herdr.call("pane", "process-info", "--pane", pane)["process_info"]["foreground_processes"]
+            names = [str(p.get("name", "")) for p in running if isinstance(p, dict)]
+        except (RuntimeError, KeyError, TypeError, AttributeError):
+            return False
+        if any(name.replace("\\", "/").split("/")[-1].lower().startswith("python") for name in names):
+            return True
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.1)
 
 
 def open_editor(herdr, workspace, root, path, argv, state_dir, lay_out, name=None):
@@ -453,22 +462,31 @@ def label(text):
 
 
 def open_tab(herdr, workspace, root, name, launch, pane_name="issue", lay_out=None, state_dir=None):
-    """A new tab in ROOT labeled NAME, LAUNCH running in it once LAY_OUT(tab) has laid it out, shown once the sidebar
-    that put there draws (seeded() in STATE_DIR); other tabs stay. Its pane is named first: the dock (panes.py
-    --new-tab) leaves a new tab alone once its pane has a name. Its (pane, tab)."""
-    env = [arg for key, value in launch.env.items() for arg in ("--env", f"{key}={value}")]
-    created = herdr.call("tab", "create", "--workspace", workspace, "--cwd", root, "--label", label(name), *env,
-                         "--no-focus")
-    pane, tab = created["root_pane"]["pane_id"], created["tab"]["tab_id"]
-    herdr.call("pane", "rename", pane, pane_name)
-    try:
-        if lay_out:
-            lay_out(tab)
-    finally:
-        herdr.call("pane", "run", pane, launch.line)
-        end = time.monotonic() + READY                 # no half-drawn tab, no column starting empty, on screen
-        while lay_out and not seeded(state_dir, tab) and time.monotonic() < end:
-            time.sleep(0.05)
-        herdr.call("tab", "focus", tab)
-        panels.show_left(herdr.call, pane, root, plugin_state())        # with it, not once herdr's word of it came
+    """A new tab in ROOT labeled NAME, LAUNCH running in it once LAY_OUT(tab) has laid it out, shown once both
+    it and the sidebar start; other tabs stay. herdr starts LAUNCH where it can: a line typed into a shell shows. The
+    pane is named first: the dock (panes.py --new-tab) leaves a tab alone whose pane has a name. Its (pane, tab)."""
+    with tempfile.TemporaryDirectory(prefix="hold-") as hold:
+        laying = os.path.join(hold, "laying-out")
+        os.mkdir(laying)
+        made = panels.open_tab(workspace, root, label(name), launch.line, tab_panes.own_shell(), hold, launch.env)
+        if made:
+            pane, tab = made
+        else:
+            env = [arg for key, value in launch.env.items() for arg in ("--env", f"{key}={value}")]
+            created = herdr.call("tab", "create", "--workspace", workspace, "--cwd", root, "--label", label(name),
+                                 *env, "--no-focus")
+            pane, tab = created["root_pane"]["pane_id"], created["tab"]["tab_id"]
+        herdr.call("pane", "rename", pane, pane_name)
+        try:
+            if lay_out:
+                lay_out(tab)
+        finally:
+            os.rmdir(laying)
+            if not made:
+                herdr.call("pane", "run", pane, launch.line)
+            end = time.monotonic() + READY             # no half-drawn tab, no pane starting empty, on screen
+            while lay_out and time.monotonic() < end and (not seeded(state_dir, tab) or made and os.path.isdir(hold)):
+                time.sleep(0.05)
+            herdr.call("tab", "focus", tab)
+            panels.show_left(herdr.call, pane, root, plugin_state())    # with it, not once herdr's word of it came
     return pane, tab

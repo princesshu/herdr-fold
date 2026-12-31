@@ -132,14 +132,37 @@ def open_beside(entry, beside, cwd, direction="right", ratio=0.5, **env):
     return made
 
 
-def open_sidebar(beside, cwd, run, shell, direction="right", ratio=0.5):
-    """The sidebar's pane beside BESIDE (open_beside()): the user's SHELL (panes.py's own_shell()) reads its files
-    (PATH), runs the command RUN and stays after it. None, for RUN to be typed: no SHELL (a machine's pane, Windows), or
-    herdr refused."""
+def through(shell, run):
+    """RUN through the user's SHELL (panes.py's own_shell()), which reads its files (PATH) first and stays after it: the
+    ENV of an entry whose command is that shell's."""
+    return {"SHELL": shell, "RUN": f"unset {' '.join(GIVEN)}; {run}; exec {shlex.quote(shell)} -l"}
+
+
+def open_tab(workspace, cwd, name, run, shell, hold, env):
+    """A new tab NAME of WORKSPACE, not shown, RUN in it with ENV through SHELL (through()) once the folder HOLD is
+    empty (its tab laid out), 5 s at most, HOLD removed as it starts; its (pane, tab). None, for RUN to be typed: as
+    open_sidebar()'s."""
     if shell:
-        line = f"unset {' '.join(GIVEN)}; {run}; exec {shlex.quote(shell)} -l"
+        # no job control: a stopped editor would be out of reach of the shell after it. Ctrl+C is the program's alone
+        hold = shlex.quote(hold)
+        run = (f"set +m; trap : INT; n=0; until [ ! -d {hold} ] || rmdir {hold} 2>/dev/null || "
+               f"[ $((n+=1)) -gt 100 ]; do sleep 0.05; done; {run}")
         with contextlib.suppress(OSError, KeyError):
-            return open_beside("sidebar", beside, cwd, direction, ratio, SHELL=shell, RUN=line)
+            made = column.call("plugin.pane.open", {
+                "plugin_id": PLUGIN, "entrypoint": "program", "placement": "tab", "workspace_id": workspace,
+                "cwd": cwd, "env": {**env, **through(shell, run)}, "focus": False})["plugin_pane"]["pane"]
+            with contextlib.suppress(OSError):                          # named a number until here
+                column.call("tab.rename", {"tab_id": made["tab_id"], "label": name})
+            return made["pane_id"], made["tab_id"]
+    return None
+
+
+def open_sidebar(beside, cwd, run, shell, direction="right", ratio=0.5):
+    """The sidebar's pane beside BESIDE (open_beside()), the command RUN in it through SHELL (through()). None, for RUN
+    to be typed: no SHELL (a machine's pane, Windows), or herdr refused."""
+    if shell:
+        with contextlib.suppress(OSError, KeyError):
+            return open_beside("sidebar", beside, cwd, direction, ratio, **through(shell, run))
     return None
 
 

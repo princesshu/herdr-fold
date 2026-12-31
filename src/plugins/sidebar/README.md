@@ -199,15 +199,15 @@ Alt + Enter commits from the message there too.
   `~/.cache/herdr-fold/` the first time each is needed, PDFKit for a PDF's pages and WebKit for an SVG or a page. WebKit
   draws with every address blocked but the file's own folder, none of the page's scripts run, and an SVG as an image
   from its own bytes, so nothing reaches the network. Each picture is made in a folder of its own, gone with the tab.
-- herdr's command line, for the preview tab (`herdr tab create`, `herdr pane split`, `herdr pane run`, `herdr tab
-  rename`, `herdr tab focus`, `herdr pane process-info` to tell whether its pager still runs, `herdr tab close` on `q`
-  and for a preview tab whose pager no longer runs), to hand an issue to the tab's agent (`herdr pane send-text`:
-  typed in, not sent; `herdr agent focus`; with none there, `herdr tab create` and `herdr agent start` first, as a
-  reopened chat), to lay out a new tab and bring each tab's panes back when herdr
-  starts (`herdr workspace list`, `herdr pane list`, `herdr agent list`, `herdr pane split`, `herdr pane rename`,
-  `herdr pane run`), on the rail to move each tab's terminal under its agent and back (`herdr pane move`, through
-  a tab of its own that goes by itself; its program runs on), and to take a moved agent's sidebar and terminal along
-  into its new tab or space (`herdr pane move` on herdr's `pane.moved`).
+- herdr's command line, for the preview tab (`herdr tab create` and `herdr pane run` where herdr does not start its
+  program itself, `herdr pane split`, `herdr tab rename`, `herdr tab focus`, `herdr pane process-info` to tell whether
+  its pager still runs, `herdr tab close` on `q` and for a preview tab whose pager no longer runs), to hand an issue to
+  the tab's agent (`herdr pane send-text`: typed in, not sent; `herdr agent focus`; with none there, `herdr tab create`
+  and `herdr agent start` first, as a reopened chat), to lay out a new tab and bring each tab's panes back when herdr
+  starts (`herdr workspace list`, `herdr pane list`, `herdr agent list`, `herdr pane split`, `herdr pane rename`, `herdr
+  pane run`), on the rail to move each tab's terminal under its agent and back (`herdr pane move`, through a tab of its
+  own that goes by itself; its program runs on), and to take a moved agent's sidebar and terminal along into its new tab
+  or space (`herdr pane move` on herdr's `pane.moved`).
 - herdr's socket, for the right column's width: when it is dragged wider or narrower, the sidebar reads that tab's
   layout once it stays put, keeps each tab's right column at least as wide as its sidebar's row of icons (43 cells
   inside herdr's frame without Issues, 49 with them; under it, let go, the dock folds to its rail) and at most as wide
@@ -317,7 +317,8 @@ beside the agent, on the folder of the tab's panes; a new tab after it gets them
 (`python3 /path/to/sidebar/sidebar.py ~/my-project`).
 
 herdr starts the sidebar in its place through your own zsh or bash, so it finds the tools your shell does, and a shell
-stays there once it quits; with another shell, and on Windows, its command is typed into a new pane.
+stays there once it quits; with another shell, and on Windows, its command is typed into a new pane. The tabs it opens
+(the preview, your editor, `gh`'s questions) start the same way.
 
 Its actions: the four that switch its view, the dock folded or opened, Chats: find, and Restore panels. When the agent's
 pane of a tab closes and only the sidebar's own are left, an empty terminal takes its place; when one of those is closed
