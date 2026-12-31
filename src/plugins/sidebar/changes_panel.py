@@ -24,6 +24,11 @@ BUSY = {"commit": "Committing…", "sync": "Syncing…", "pull": "Pulling…", "
 EMPTY = git.Status()
 
 
+def other(totals, told):
+    """Whether TOTALS, a list's open and closed issues, are not those TOLD since; not where either is unknown."""
+    return bool(totals and told) and totals != told
+
+
 class Changes(Family):
     PANELS = ("changes", "issues")
 
@@ -44,7 +49,7 @@ class Changes(Family):
         listing = self.views["issues"].listing            # asked on screen; behind it only while it lists any
         if self.host.github and (self.host.showing("issues") or listing and listing.issues):
             self.fresh_issues(STALE)
-        if self.host.github and now >= self.next_count:
+        if self.host.github and now >= self.next_count and "issue_count" not in self.host.running:
             self.fresh_count(now)
         if self.spinning() and now >= self.spun + SPIN:
             self.spun = now
@@ -106,7 +111,8 @@ class Changes(Family):
 
     def fresh_issues(self, after):
         """The issues asked for again when their last answer is older than AFTER seconds and none is on its way: an
-        answer another sidebar of the repository got less than STALE seconds ago is taken (one question a minute)."""
+        answer another sidebar of the repository got less than STALE seconds ago is taken (one question a minute),
+        unless the number told since is another."""
         issues = self.views["issues"]
         if issues.board == "pulls":
             pulls = issues.pulls
@@ -119,20 +125,27 @@ class Changes(Family):
 
     def fresh_count(self, now):
         """The number by Issues' icon, asked of GitHub again once COUNTED seconds old, by one of the folder's sidebars
-        for all (stack.state()); nothing where they were never shown, a stranger's clone (SECURITY.md)."""
-        self.next_count = now + STALE
+        for all (stack.state(), looked at more often than that); a list held that has another is asked for at once, on
+        screen or not. Nothing where they were never shown, a stranger's clone (SECURITY.md)."""
+        self.next_count = now + COUNTED / 3
         name, state_dir, root = self.host.github, self.host.state_dir, self.host.root
 
         def work():
             kept = stack.state(state_dir, root).get("issues")
             if not kept or kept["repo"] != name:
                 return None
-            fresh = 0 <= time.time() - kept["at"] < COUNTED
-            return kept["totals"] if fresh else self.keep_count(name, github.issue_totals(name)) or kept["totals"]
+            if 0 <= time.time() - kept["at"] < COUNTED:
+                return kept["totals"]
+            self.keep_count(name, kept["totals"])         # the others see it asked
+            return self.keep_count(name, github.issue_totals(name)) or kept["totals"]
 
         def then(totals):
+            issues = self.views["issues"]
             if totals and name == self.host.github:
-                self.views["issues"].totals = totals
+                issues.totals = totals
+                if not issues.asked and issues.listing and other(issues.listing.totals, totals):
+                    issues.ask()
+                    self.do_load_issues(issues.query, shared=True)
 
         self.host.job("issue_count", work, then)
 
@@ -273,15 +286,15 @@ class Changes(Family):
 
     def do_load_issues(self, query, shared=False):
         """The issues of QUERY from GitHub, kept for the repository's other sidebars; SHARED: one of them got less
-        than STALE seconds ago taken instead (R and a change made here always ask GitHub)."""
-        name, state_dir = self.host.github, self.host.state_dir
+        than STALE seconds ago taken instead, with the number last told (R and a change made here always ask GitHub)."""
+        name, state_dir, told = self.host.github, self.host.state_dir, self.views["issues"].totals
         if not name:
             return
 
         def work():
             listing, age = shared and issue_work.kept(state_dir, name, query, STALE) or (None, 0.0)
-            if listing is None:
-                listing = github.issues(name, query)
+            if listing is None or other(listing.totals, told):
+                listing, age = github.issues(name, query), 0.0
                 issue_work.keep(state_dir, name, query, listing)
             self.keep_count(name, listing.totals)
             return listing, age

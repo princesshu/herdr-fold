@@ -776,6 +776,49 @@ class IssuesTab(Harness):
             self.assertEqual(self.app.shown(), "files")
             self.stop()                                         # its last question done while it is still this quick
 
+    def test_an_issue_made_on_github_shows_once_the_number_tells_of_it(self):
+        # the number is asked for more often than the list, which follows it at once: on screen, and an empty one
+        # behind another view too, so nobody has to click Issues for it
+        self.on_github()
+        lists = lambda: len([call for call in self.gh_calls() if call.startswith("issue list")])  # noqa: E731
+        listed = lambda: [issue.number for issue in self.app.views["issues"].listing.issues]  # noqa: E731
+        set_env(self, GH_OPEN="0", GH_ISSUES="[]")
+        with mock.patch.object(changes_panel, "COUNTED", 0.3):
+            self.start()
+            self.until(lambda s: "project" in s and "Issues" in self.tabs())
+            self.term.type(Key("f12"))
+            self.until(lambda s: "No open issues" in s)
+            self.term.type(Key("f9"))
+            self.until(lambda s: self.app.shown() == "files")
+            time.sleep(1)
+            self.assertEqual(lists(), 1)                         # the number as it was: the list not asked for
+            set_env(self, GH_OPEN="1", GH_ISSUES=None)          # the first one, made on GitHub, behind Files
+            self.until(lambda s: self.beside_issues() == "1" and listed() == [42])
+            self.term.type(Key("f12"))
+            self.until(lambda s: "#42 Login fails on Safari" in s)
+            set_env(self, GH_OPEN="2", GH_ISSUES=TWO_ISSUES)    # the second one, on screen
+            self.until(lambda s: "#43 Search skips hidden files" in s)
+            self.assertEqual(lists(), 3)
+            self.stop()
+
+    def test_another_tabs_answer_from_before_the_number_changed_is_not_taken(self):
+        self.on_github()
+        set_env(self, GH_OPEN="1")
+        self.start()
+        self.until(lambda s: "project" in s and "Issues" in self.tabs())
+        self.term.type(Key("f12"))
+        self.until(lambda s: self.beside_issues() == "1" and "#42 Login fails on Safari" in s)
+        self.stop()
+        other = sidebar.App(self.root, FakeTerminal(), preview.Herdr(), self.state)
+        other.github, other.views["issues"].totals = "acme/app", {"open": 2, "closed": 3}
+        set_env(self, GH_OPEN="2", GH_ISSUES=TWO_ISSUES)
+        other.work["issues"].fresh_issues(changes_panel.STALE)
+        for thread in threading.enumerate():
+            if thread.name.startswith("sidebar-") and thread is not threading.current_thread():
+                thread.join(5)
+        other.collect()
+        self.assertEqual([issue.number for issue in other.views["issues"].listing.issues], [43, 42])
+
     def test_never_looked_at_they_are_never_asked_for(self):
         # a repository whose issues were never shown here (a stranger's clone): gh is not run for its remote, not for
         # their number either (SECURITY.md)
@@ -824,13 +867,13 @@ class IssuesTab(Harness):
         self.assertEqual(self.gh_calls(), before)               # as kept: GitHub not asked again yet
         self.stop()
         set_env(self, GH_OPEN="7")                              # one made on GitHub
-        with mock.patch.object(changes_panel, "COUNTED", 0):
+        with mock.patch.object(changes_panel, "COUNTED", 0.3):
             self.start()
             self.until(lambda s: self.beside_issues() == "7")
             self.stop()
         self.assertTrue(all(call.startswith("api graphql") for call in self.gh_calls()[len(before):]))
         set_env(self, GH_OPEN=None)                             # offline: the last one known stays
-        with mock.patch.object(changes_panel, "COUNTED", 0):
+        with mock.patch.object(changes_panel, "COUNTED", 0.3):
             self.start()
             self.until(lambda s: self.beside_issues() == "7")
             self.stop()

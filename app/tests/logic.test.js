@@ -1313,7 +1313,7 @@ test("the row's counts and Issues come from the focused folder's repository, no 
   assert.match(bar, /new RepoLook\(/, "the tab bar, which always shows, looks at the repository");
 });
 
-test("the open issues' number by Issues' icon: the repository's once they were shown, asked again 5 minutes on", () => {
+test("the open issues' number by Issues' icon: the repository's once they were shown, asked again 30 s on", () => {
   const core = readFileSync(new URL("../../core/github.py", import.meta.url), "utf8");
   assert.equal(ISSUES_COUNTED, Number(/^COUNTED = (\d+)/m.exec(core)?.[1]));
   const kept = { "lumenworks/lumen-api": { totals: { open: 6, closed: 4 }, at: 1000 } };
@@ -2865,7 +2865,7 @@ test("the Start tab offers the chats' projects, newest first, never the home or 
 
 // --- Issues' and Pull requests' filters, core/github.py's groups (tests/test_core_github.py's Filters, the same list)
 import { CENTRED, chipGroups, counted, filterGroups, ISSUE_GROUPS, issueFacets, issueKind, issueSearch, issueSet,
-  listStale, menuAt, offered, ordered, passes, PULL_GROUPS, pullFacets, pullSearch, toggled, TOP_LABELS }
+  listOther, listStale, menuAt, offered, ordered, passes, PULL_GROUPS, pullFacets, pullSearch, toggled, TOP_LABELS }
   from "../mods/herdr-fold/logic.js";
 import { ISSUES_COUNTED, ISSUES_STALE } from "../mods/herdr-fold/helper.js";
 
@@ -2955,13 +2955,21 @@ test("a list shown is asked again a minute on, as the TUI's: core's one number, 
   assert.equal(listStale(1000, 1000 + ISSUES_STALE * 1000 - 1, false, ISSUES_STALE), false);
   assert.equal(listStale(1000, 1000 + ISSUES_STALE * 1000, true, ISSUES_STALE), false);
   assert.equal(listStale(null, 5, false, ISSUES_STALE), false);
+  // an issue made on GitHub: the number told since is another, the list asked at once; unknown on a side: not for that
+  assert.equal(listOther({ open: 0, closed: 4 }, { open: 1, closed: 4 }), true);
+  assert.equal(listOther({ open: 1, closed: 4 }, { open: 1, closed: 5 }), true);
+  assert.equal(listOther({ open: 1, closed: 4 }, { closed: 4, open: 1 }), false);
+  for (const [totals, told] of [[null, { open: 1, closed: 4 }], [{ open: 1, closed: 4 }, undefined]]) {
+    assert.equal(listOther(totals, told), false);
+  }
   const main = readFileSync(new URL("../mods/herdr-fold/main.js", import.meta.url), "utf8");
   assert.match(main, /\(!board\.listing && !board\.asked \|\| board\.stale\(\)\)\) board\.load\(cx\)/);
   for (const name of ["issues.js", "pulls.js"]) {
     const view = readFileSync(new URL(`../mods/herdr-fold/${name}`, import.meta.url), "utf8");
-    assert.match(view,
-      /stale\(\) \{\n {4}return listStale\(this\.at, Date\.now\(\), Boolean\(this\.asked\), ISSUES_STALE\)/, name);
+    assert.match(view, /return listStale\(this\.at, Date\.now\(\), Boolean\(this\.asked\), ISSUES_STALE\)/, name);
   }
+  const issues = readFileSync(new URL("../mods/herdr-fold/issues.js", import.meta.url), "utf8");
+  assert.match(issues, /\|\| !this\.asked && listOther\(this\.listing\?\.totals, told\);/);
 });
 
 test("a right click's menu opens with its corner at the pointer, a chained one at the first one's", () => {

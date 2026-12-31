@@ -103,7 +103,9 @@ the issue it fixes and the Graph, Issues by priority](../../../assets/screenshot
   `enhancement` or `feature` label, which then leaves the labels; an organization's own type its word under the title;
   without icons the type's word after the priority's); the column is there only when an issue listed has one, so the
   numbers line up. A closed one's marks are all muted. While shown, the list is asked for every minute; while it holds
-  any, behind another view too, so an issue made on GitHub or in another tab shows up and the chosen one stays chosen.
+  any, behind another view too; and at once, an empty one too, when the repository's number of issues changed (looked at
+  every 30 seconds, once they were shown), so an issue made on GitHub or in another tab shows up with no click and the
+  chosen one stays chosen.
   Open ones with a priority come first, the most pressing at the top: GitHub's own Priority field where the repository's
   organization uses it (Urgent, High, Medium, Low), else a priority label (`priority: high`, `P1`, `prio:3-low`, Jira's
   `Priority: Highest`, Kubernetes' `priority/critical-urgent`…), then a severity label (`severity: major`, `sev1`), then
@@ -217,9 +219,9 @@ Alt + Enter commits from the message there too.
   tab where that is more: herdr's narrowest split; a cell more where that is even, every icon on its very middle), and
   the width stays kept for the dock opened again.
 - For a repository with a remote on github.com: `gh`, the GitHub CLI, as you are signed in to it on that machine, for
-  the issues (once a minute while the view is shown or lists any, for all the sidebars of a repository; `R` at once)
-  and what you do with them there; a new issue and a comment are gh's own prompts, in a tab of their own. No token is
-  copied anywhere.
+  the issues (once a minute while the view is shown or lists any, their number alone every 30 seconds from the first
+  time you show them, for all the sidebars of a repository; `R` at once) and what you do with them there; a new issue
+  and a comment are gh's own prompts, in a tab of their own. No token is copied anywhere.
 - When you ask for a message: `claude` (or `codex`) gets the staged diff, the staged file names, and either the
   repository's `/commit` rules (`.claude/skills/commit/SKILL.md`, `.claude/commands/commit.md` or
   `.agents/skills/commit/SKILL.md`, read only from inside the repository, else `~/.claude/skills/commit/SKILL.md` or

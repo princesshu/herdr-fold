@@ -276,7 +276,7 @@ def changes(kind, cells, repo="app"):
 
 
 def changes_section(test):
-    return changes(Section, 22), "Cha", NERD["discard"], True
+    return changes(Section, 21), "Cha", NERD["discard"], True
 
 
 def changes_entry(test):

@@ -19,7 +19,8 @@ from words import since  # noqa: E402
 STATES = {"open": "Open", "closed": "Closed"}         # GitHub's own: is:open, is:closed
 LIMIT = 100
 STALE = 60                    # seconds: a list shown (or held) asked for again, both clients' (a new one shows up)
-COUNTED = 300                 # and the number by Issues' icon, where the list was shown once
+COUNTED = 30                  # and the number by Issues' icon, where the list was shown once: a list it differs from is
+                              # asked for again at once
 # review_state()'s words on a pull request's row, both clients'; each gives them its color, the filters' menu a
 # capital first letter
 REVIEW_WORDS = {"draft": "Draft", "yours": "your review", "changes": "changes requested", "approved": "approved",
@@ -305,24 +306,25 @@ def issue_rows(stdout):
 
 def issues(repo, query):
     """REPO's issues as QUERY asks for them, the latest change first; its search asked as well once they fill LIMIT
-    (fewer: the list holds every one already); each one's Priority field, and what the user may set (fields()). One
-    closed or reopened just now is left out: GitHub's search still finds it as it was, its state told as it is."""
-    def ask(*search):
-        return gh("issue", "list", "-R", repo, "--state", query.state, "--limit", str(LIMIT), "--search",
-                  " ".join((*search, "sort:updated-desc")), "--json", FIELDS)
-    done = ask()
-    if done is None or done.returncode != 0:
-        return Listing(error=failure(done))
+    (fewer: the list holds every one already); each one's Priority field, and what the user may set (fields()). From
+    the repository's own list: GitHub's search has a new one, or one closed, only once it is indexed."""
+    def ask(search=None):
+        done = gh("issue", "list", "-R", repo, "--state", query.state, "--limit", str(LIMIT), *(
+                  [] if search is None else ["--search", f"{search} sort:updated-desc".strip()]), "--json", FIELDS)
+        if done is None or done.returncode != 0:
+            raise RuntimeError(failure(done))
+        return issue_rows(done.stdout)
     try:
-        found, narrowed = issue_rows(done.stdout), None
-        if query.search and len(found) >= LIMIT:
-            done = ask(query.search)
-            if done is None or done.returncode != 0:
-                return Listing(error=failure(done))
-            narrowed = issue_rows(done.stdout)
+        found, narrowed = ask(), None
+        if len(found) >= LIMIT:                       # the latest made: those changed lately are the search's to find
+            found = {issue.number: issue for issue in (*ask(""), *found)}.values()
+            narrowed = ask(query.search) if query.search else None
+        found = sorted(found, key=lambda issue: issue.updated, reverse=True)[:LIMIT]
+    except RuntimeError as err:
+        return Listing(error=str(err))
     except (ValueError, TypeError, KeyError, AttributeError):
         return Listing(error="gh gave an answer that could not be read")
-    given, settable, me, totals = fields(repo, sorted({issue.number for issue in found + (narrowed or ())}))
+    given, settable, me, totals = fields(repo, sorted({issue.number for issue in (*found, *(narrowed or ()))}))
     def ranked_in(rows):
         return tuple(replace(issue, priority=given.get(issue.number, "")) for issue in rows
                      if issue.state.lower() == query.state)

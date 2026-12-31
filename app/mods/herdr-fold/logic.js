@@ -1174,6 +1174,12 @@ export const counted = (totals) => [["open", "Open"], ["closed", "Closed"]].map(
  * @param {number} stale */
 export const listStale = (at, now, asked, stale) => !asked && at !== null && now - at >= stale * 1000;
 
+/** Whether TOTALS, a list's open and closed issues, are not those TOLD since (one made, closed, reopened): it is asked
+ * again at once, as the TUI's; not where either is unknown. @typedef {{ open: number, closed: number }} Totals
+ * @param {Totals | null | undefined} totals @param {Totals | null | undefined} told */
+export const listOther = (totals, told) => Boolean(totals && told)
+  && (totals?.open !== told?.open || totals?.closed !== told?.closed);
+
 /** @typedef {Record<string, { totals: { open: number, closed: number }, at: number }> | null | undefined} Counts each
  * repository's issues as GitHub last told their number, AT ms: only one whose issues were shown is in it */
 

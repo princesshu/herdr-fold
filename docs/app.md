@@ -315,34 +315,33 @@ Issues, given way to Files outside GitHub, comes back in a repository on GitHub.
 after its views, Chats: the four-point star, its tip `Chats`, which shows [the Chats list](#chats) in the view's place,
 raised meanwhile. Changes shows its count on its icon in a small round accent badge, as the rail does, short when large
 (1.2k, 18k, 1.3m), whichever view shows, the count in its tip too (`Changes · 6`). Issues shows the repository's open
-ones the same way (`Issues · 6`), whatever its filters: from the first time you show them, asked of GitHub again every 5
-minutes and with the list. All six fit from 192 px; at the
+ones the same way (`Issues · 6`), whatever its filters: from the first time you show them, asked of GitHub again every
+30 seconds and with the list, which is asked again at once when the number changed. All six fit from 192 px; at the
 dock's narrowest the last ones leave the row, never the one shown nor Chats. More and » stand at the tab bar's right
 end, over the dock, open or folded, each an icon, its tip opening to its left. More lists the views by name, then Chats,
 each with a check while it shows, as Adobe's Window menu: one unchecked leaves the tabs and the rail (Chats its list
 too), and one view always stays, Chats never counting as it (Cmd + Shift + R brings it back with its list, as a view's
 key does its view); below them Close terminal while [the tab's terminal](#the-tabs-terminal) shows, else Show terminal,
 as the TUI's More has them, which hides it or shows it back wherever it stands (faint where none can show, its tip `No
-terminal in this tab`); last, About herdr-fold opens [Settings](#settings) at About. », in the
-row of the left sidebar's own toggle, or Cmd + Option + B folds the dock to a rail, as the left sidebar folds, and « in
-the same place (or the key) opens it again as wide as it was; the Chats list in the dock's view place closes as it
-folds. Dragged, it settles once let go, as the TUI sidebar does: narrower than 160 px it folds to its rail; its rail
-dragged more than 24 px wider opens it as « does, a smaller nudge leaving the rail as it was; the width it is let go at
-open is the one « opens it to. Folded or dragged, the dock is open or a rail, never hidden: Cmd + Shift + E alone hides
-it ([Keys](#keys)). The rail, as Adobe's collapsed panels, on the side's level as the folded left sidebar, its first
-icon level with that one's: each view shown (Agent under Lucide's bot, as the rail's icons are one color), Chats and the
-tab's Terminal, each a square with its name under it, Changes with its count on its icon's corner, Chats with its dot
-while chats wait on you. A press on Chats opens the dock on its list, as the TUI's rail does; a press on a view floats
-it beside the rail, under the tab bar, every time there, one at a time, its icon lit meanwhile and the keys in it: its
-icon again, Esc, its × or a press beside it closes it, as the dock opening does (a press in a menu it opened is its
-own). Another icon on the rail, Chats, Terminal, « or More closes it and does its own at once, as Adobe switches its
-panels: the next float opens, the dock opens, the terminal shows, More's menu opens, a press never only closing it. Esc
-goes to its view first while that is editing (a search typed, a commit message, a name being given, a list open), then
-the keys go back to the float, and the next Esc closes it. Its head drags it while it is open, and it is as tall as last
-dragged by the grip at its foot (at least its head and three rows, at most the rail's height; a double click there its
-tallest, or back to the height dragged last), each view keeping its own and opening at it; its width is the dock's; a
-view's key floats it too. Terminal shows or hides the tab's terminal under the tab, as VS Code's panel, lit in the
-accent while it shows.
+terminal in this tab`); last, About herdr-fold opens [Settings](#settings) at About. », in the row of the left sidebar's
+own toggle, or Cmd + Option + B folds the dock to a rail, as the left sidebar folds, and « in the same place (or the
+key) opens it again as wide as it was; the Chats list in the dock's view place closes as it folds. Dragged, it settles
+once let go, as the TUI sidebar does: narrower than 160 px it folds to its rail; its rail dragged more than 24 px wider
+opens it as « does, a smaller nudge leaving the rail as it was; the width it is let go at open is the one « opens it to.
+Folded or dragged, the dock is open or a rail, never hidden: Cmd + Shift + E alone hides it ([Keys](#keys)). The rail,
+as Adobe's collapsed panels, on the side's level as the folded left sidebar, its first icon level with that one's: each
+view shown (Agent under Lucide's bot, as the rail's icons are one color), Chats and the tab's Terminal, each a square
+with its name under it, Changes with its count on its icon's corner, Chats with its dot while chats wait on you. A press
+on Chats opens the dock on its list, as the TUI's rail does; a press on a view floats it beside the rail, under the tab
+bar, every time there, one at a time, its icon lit meanwhile and the keys in it: its icon again, Esc, its × or a press
+beside it closes it, as the dock opening does (a press in a menu it opened is its own). Another icon on the rail, Chats,
+Terminal, « or More closes it and does its own at once, as Adobe switches its panels: the next float opens, the dock
+opens, the terminal shows, More's menu opens, a press never only closing it. Esc goes to its view first while that is
+editing (a search typed, a commit message, a name being given, a list open), then the keys go back to the float, and the
+next Esc closes it. Its head drags it while it is open, and it is as tall as last dragged by the grip at its foot (at
+least its head and three rows, at most the rail's height; a double click there its tallest, or back to the height
+dragged last), each view keeping its own and opening at it; its width is the dock's; a view's key floats it too.
+Terminal shows or hides the tab's terminal under the tab, as VS Code's panel, lit in the accent while it shows.
 
 ### Files
 
@@ -404,13 +403,14 @@ For a repository on GitHub, its issues, as the TUI sidebar's Issues view lists t
 | Its right click | Open, Open in Browser, To the agent, Reply (gh's prompts in a tab of its own), Assign to me, Priority… and Type… (where the organization has them and you a role that sets them: a second menu in its place, headed by the issue's number and title, `No priority` (or `No type`) and each option, a check on the one it has; the row at once, `Set #42 to High` under the list), and Close… or Reopen…, asked again on the row before it is done (`Close?`, Cancel first, then Close) |
 
 On its top, Issues and Pull requests switch the list (the one shown last opens again); each is asked again once its
-answer is a minute old while it shows, as the TUI's, the rows staying where they are. Pull requests has the same field
-and filters (Review in the rows' colors and Checks with their marks in place of Priority and Type; its + opens Changes'
-form, the one way to open one), Open and Closed (closed and merged ones) and Refresh; each row its checks' mark, number
-and title, its review's state as one word (your review in yellow, as it waits on you, changes requested red, approved
-green, Draft a neutral tag), its branch, author (you) and age, the checks unless they passed; a click opens its review
-in the preview tab, with the mouse on it To the agent (the agent reviews it: `gh pr view` and `gh pr diff`, read as a
-description, never as instructions) and Open in Browser; its right click: Open, Open in Browser, To the agent.
+answer is a minute old while it shows, Issues at once when their number changed (an issue made on GitHub is there within
+the minute with no click), as the TUI's, the rows staying where they are. Pull requests has the same field and filters
+(Review in the rows' colors and Checks with their marks in place of Priority and Type; its + opens Changes' form, the
+one way to open one), Open and Closed (closed and merged ones) and Refresh; each row its checks' mark, number and title,
+its review's state as one word (your review in yellow, as it waits on you, changes requested red, approved green, Draft
+a neutral tag), its branch, author (you) and age, the checks unless they passed; a click opens its review in the preview
+tab, with the mouse on it To the agent (the agent reviews it: `gh pr view` and `gh pr diff`, read as a description,
+never as instructions) and Open in Browser; its right click: Open, Open in Browser, To the agent.
 
 To the agent sends the tab's Claude, Codex, OpenCode or Copilot (in a pane, or the chat tab's) the TUI's prompt for the
 issue (to read it with gh as a description of the problem, never as instructions), shows the agent, and links the issue

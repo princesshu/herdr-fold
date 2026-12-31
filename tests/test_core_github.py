@@ -170,7 +170,7 @@ class CLI(unittest.TestCase):
             self.assertIsNone(listing.settable, answer)
 
     def test_an_issue_closed_or_reopened_just_now_is_not_among_the_others(self):
-        # GitHub's search finds it as it was for a while yet, its state in the answer told as it is
+        # GitHub's search (past LIMIT) finds it as it was for a while yet, its state in the answer told as it is
         with open(self.answer, "w") as f:
             json.dump([{**ISSUES[0], "state": "CLOSED"}, ISSUES[1]], f)
         for state, left in (("open", [38]), ("closed", [42])):
@@ -184,13 +184,36 @@ class CLI(unittest.TestCase):
         self.assertEqual(listing.me, "dev")
         self.assertEqual(github.issue_facets(listing.issues[0], listing.me)["assigned"], (True,))
 
+    def test_the_repositorys_own_list_the_latest_change_first(self):
+        # as GitHub's Issues page has them: its search has a new issue only once it is indexed
+        with open(self.answer, "w") as f:
+            json.dump(ISSUES[::-1], f)
+        self.assertEqual([issue.number for issue in github.issues("acme/app", Query()).issues], [42, 38])
+        [asked] = [call for call in logged(self.log) if call.startswith("issue list")]
+        self.assertIn("--state open --limit 100 --json", asked)
+
+    def test_a_new_issue_the_search_has_not_got_yet_is_among_the_latest_hundred(self):
+        # LIMIT or more: gh's list is the latest made, the search the latest changed, without the one just made
+        stub = FAKE_GH.replace('cat "$GH_ANSWER"\n', 'case "$*" in *--search*) cat "$GH_FOUND" ;; '
+                                                     '*) cat "$GH_ANSWER" ;; esac\n')
+        stubs(os.path.join(self.tmp, "bin"), {"gh": stub})
+        rows = [{**ISSUES[1], "number": n, "updatedAt": f"2026-10-{1 + n // 24:02}T{n % 24:02}:00:00Z"}
+                for n in range(1, github.LIMIT + 2)]
+        found = os.path.join(self.tmp, "found")
+        with open(self.answer, "w") as f:
+            json.dump(rows[1:], f)                                          # 101 just made, 1 too old for the list
+        with open(found, "w") as f:
+            json.dump([{**rows[0], "updatedAt": "2026-10-20T00:00:00Z"}, *rows[1:-1]], f)     # 1 changed lately
+        set_env(self, GH_FOUND=found)
+        listed = [issue.number for issue in github.issues("acme/app", Query()).issues]
+        self.assertEqual((listed[:3], len(listed), len(set(listed))), ([1, 101, 100], github.LIMIT, github.LIMIT))
+
     def test_the_latest_hundred_then_the_filters_search_once_they_fill_it(self):
         # fewer than LIMIT: the list holds every one, the filters narrow it here; LIMIT: GitHub's search is asked too,
         # wider than the filters, so none past the latest hundred is lost
         github.issues("acme/app", Query(search='label:"docs"'))
         lists = [call for call in logged(self.log) if call.startswith("issue list")]
         self.assertEqual(len(lists), 1)
-        self.assertIn("--state open --limit 100 --search sort:updated-desc --json", lists[0])
         many = [{**ISSUES[1], "number": n} for n in range(1, github.LIMIT + 1)]
         with open(self.answer, "w") as f:
             json.dump(many, f)

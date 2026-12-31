@@ -6,6 +6,19 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-31
+
+The whole environment `herdr-fold 0.12.2` and its plugins `herdr-fold.sidebar 0.12.2`, `herdr-fold.sessions-view 0.12.2`
+and `herdr-fold.spaces 0.12.2`, with herdr-fold's mod for herdr's desktop app.
+
+### Fixed
+
+- Both clients: an issue made on GitHub shows up in Issues with no click. The number by Issues' icon is asked for every
+  30 seconds (it was 5 minutes), still only for a repository whose issues you have shown, and the list follows at once
+  when it changed; in the TUI behind another view too, where an empty list used to wait for a click.
+- Both clients: the list of issues is the repository's own, no longer GitHub's search, which has a new issue only once
+  it is indexed; past a hundred issues the search still finds those changed lately.
+
 ## [0.12.1] - 2026-12-31
 
 The whole environment `herdr-fold 0.12.1` and its plugins `herdr-fold.sidebar 0.12.1`, `herdr-fold.sessions-view 0.12.1`
@@ -1205,7 +1218,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.12.2...HEAD
+[0.12.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.12.2
 [0.12.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.12.1
 [0.12.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.12.0
 [0.11.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.11.0

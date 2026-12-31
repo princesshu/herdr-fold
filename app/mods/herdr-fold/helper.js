@@ -16497,7 +16497,8 @@ export const GITHUB = [
   "STATES = {\"open\": \"Open\", \"closed\": \"Closed\"}",
   "LIMIT = 100",
   "STALE = 60",
-  "COUNTED = 300",
+  "COUNTED = 30",
+  "",
   "",
   "",
   "REVIEW_WORDS = {\"draft\": \"Draft\", \"yours\": \"your review\", \"changes\": \"changes requested\", " +
@@ -16794,23 +16795,23 @@ export const GITHUB = [
   "",
   "",
   "",
-  " def ask(*search):",
-  "  return gh(\"issue\", \"list\", \"-R\", repo, \"--state\", query.state, \"--limit\", str(LIMIT), " +
-    "\"--search\",",
-  " \" \".join((*search, \"sort:updated-desc\")), \"--json\", FIELDS)",
-  " done = ask()",
-  " if done is None or done.returncode != 0:",
-  "  return Listing(error=failure(done))",
+  " def ask(search=None):",
+  "  done = gh(\"issue\", \"list\", \"-R\", repo, \"--state\", query.state, \"--limit\", str(LIMIT), *(",
+  " [] if search is None else [\"--search\", f\"{search} sort:updated-desc\".strip()]), \"--json\", FIELDS)",
+  "  if done is None or done.returncode != 0:",
+  "   raise RuntimeError(failure(done))",
+  "  return issue_rows(done.stdout)",
   " try:",
-  "  found, narrowed = issue_rows(done.stdout), None",
-  "  if query.search and len(found) >= LIMIT:",
-  "   done = ask(query.search)",
-  "   if done is None or done.returncode != 0:",
-  "    return Listing(error=failure(done))",
-  "   narrowed = issue_rows(done.stdout)",
+  "  found, narrowed = ask(), None",
+  "  if len(found) >= LIMIT:",
+  "   found = {issue.number: issue for issue in (*ask(\"\"), *found)}.values()",
+  "   narrowed = ask(query.search) if query.search else None",
+  "  found = sorted(found, key=lambda issue: issue.updated, reverse=True)[:LIMIT]",
+  " except RuntimeError as err:",
+  "  return Listing(error=str(err))",
   " except (ValueError, TypeError, KeyError, AttributeError):",
   "  return Listing(error=\"gh gave an answer that could not be read\")",
-  " given, settable, me, totals = fields(repo, sorted({issue.number for issue in found + (narrowed or ())}))",
+  " given, settable, me, totals = fields(repo, sorted({issue.number for issue in (*found, *(narrowed or ()))}))",
   " def ranked_in(rows):",
   "  return tuple(replace(issue, priority=given.get(issue.number, \"\")) for issue in rows",
   " if issue.state.lower() == query.state)",
@@ -37032,7 +37033,7 @@ export const RUN_NOTES = {
 };
 export const OUTPUT_LINES = 400;
 export const ISSUES_STALE = 60;
-export const ISSUES_COUNTED = 300;
+export const ISSUES_COUNTED = 30;
 export const REVIEW_WORDS = {
   "draft": "Draft",
   "yours": "your review",

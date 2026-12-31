@@ -7,8 +7,8 @@ import { agents, focused, hc, setShared, shared, spaces, terminals, theme, run a
 import { newAgentIn } from "./chat.js";
 import { COMMIT_MESSAGE, GITHUB, ISSUES_COUNTED, ISSUES_STALE } from "./helper.js";
 import { CENTRED, chipGroups, countDue, counted, filterGroups, hovering, issueAgent, issueFacets, issueSearch, issueSet,
-  ISSUE_GROUPS, issuesParts, LEVELS, listStale, ME, passes, priorityBar, priorityColor, said, toggled, TYPE_ICON,
-  TYPES } from "./logic.js";
+  ISSUE_GROUPS, issuesParts, LEVELS, listOther, listStale, ME, passes, priorityBar, priorityColor, said, toggled,
+  TYPE_ICON, TYPES } from "./logic.js";
 import { BUTTON, button, choices, field, footNote, GAP, icon, iconButton, keepNote, PAD, small, SPINNER }
   from "./parts.js";
 import { openPage } from "./links.js";
@@ -164,10 +164,12 @@ export class IssuesView {
     cx.notify();
   }
 
-  /** Whether its answer is older than ISSUES_STALE seconds, none on its way: asked again while it shows, as the TUI's
-   * (a new issue on GitHub shows up). */
+  /** Whether it is asked again while it shows, as the TUI's: its answer older than ISSUES_STALE seconds, or the number
+   * by the icon another since (a new issue on GitHub), none on its way. */
   stale() {
-    return listStale(this.at, Date.now(), Boolean(this.asked), ISSUES_STALE);
+    const told = /** @type {import("./logic.js").Counts} */ (shared(ISSUE_COUNTS))?.[this.host.github ?? ""]?.totals;
+    return listStale(this.at, Date.now(), Boolean(this.asked), ISSUES_STALE)
+      || !this.asked && listOther(this.listing?.totals, told);
   }
 
   /** Whether the latest answer filled its LIMIT: the menu counts the latest LIMIT, its search asked for the rest. */

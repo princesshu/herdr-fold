@@ -59,16 +59,16 @@ buttons, headers, menus and the line at the foot keep to its edges. Words stand 
 button after them on their row (a row's hover buttons, a field's ×), cut sooner where the row is narrow, never the
 button. Changes shows its count beside its icon in the accent, as the app does, as short as its room needs (`1k`, `12k`;
 a dot where none fits, as on the rail), and so does Issues the repository's open ones, whatever its filters: from the
-first time you show them in the folder, asked of GitHub again every 5 minutes and with the list. Chats shows a dot in
-the waiting color while a chat waits on you, each number in the button's tip, and Agent a dot while its setup has a
-problem, red for a server that failed over yellow for one to sign in to, the problems in its tip; nothing moves when a
-mark comes or goes. The button under the mouse stands whole on the hover background a list's row has under it, half a
-row of it above and below; so does a rail's icon, its five cells, and a menu's line from frame to frame, its text a cell
-in. Chats, under the AI sparkle, opens the Chats list over the sidebar, under its button, on the views' own background,
-with the keys; its lit button, Esc, a click outside it or another pane closes it, and a press on another of the dock's
-buttons (a view's, ») closes it and does its own at once, as a flyout switches; the chosen chat's task list stands under
-its row ([Chats](usage.md#chats)). More, the row's last button, opens the pane's own menu under it (over the list while
-it is open, Show archived first there).
+first time you show them in the folder, asked of GitHub again every 30 seconds and with the list, which follows it at
+once when it changed. Chats shows a dot in the waiting color while a chat waits on you, each number in the button's tip,
+and Agent a dot while its setup has a problem, red for a server that failed over yellow for one to sign in to, the
+problems in its tip; nothing moves when a mark comes or goes. The button under the mouse stands whole on the hover
+background a list's row has under it, half a row of it above and below; so does a rail's icon, its five cells, and a
+menu's line from frame to frame, its text a cell in. Chats, under the AI sparkle, opens the Chats list over the sidebar,
+under its button, on the views' own background, with the keys; its lit button, Esc, a click outside it or another pane
+closes it, and a press on another of the dock's buttons (a view's, ») closes it and does its own at once, as a flyout
+switches; the chosen chat's task list stands under its row ([Chats](usage.md#chats)). More, the row's last button, opens
+the pane's own menu under it (over the list while it is open, Show archived first there).
 
 The column keeps one width everywhere, in cells: it first opens as wide as the names need (80 cells inside herdr's
 frame, and a cell more, so herdr's rounding never hides them; let go a hair short of them, up to three cells, it

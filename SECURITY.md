@@ -145,7 +145,7 @@ The sidebar treats the folder it shows as a stranger's, a download or a clone:
   asked of the network and none of its scripts run (an SVG as an image, from its own bytes), so a file cannot learn
   who opened it;
 - gh asks GitHub about its issues only once you show them; from then on it asks for their number, by Issues' icon,
-  every 5 minutes;
+  every 30 seconds, and for the list once that number changed;
 - the Agent view reads the folder's agent files (`CLAUDE.md`, `.claude/`, `.mcp.json`) as text and starts none of its
   servers: Retry asks Claude to check one (`claude mcp get`, the name one argument, never through a shell), which
   Claude does only for a server it approved; the Herdr app's Agent panel reads the same, its Retry is the same check,
