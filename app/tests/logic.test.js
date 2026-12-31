@@ -23,7 +23,7 @@ import { accountEnv, afterCommit, background, branchLabel, changeColor, changeNa
   browsable, opener, changeSides, fileIcon, stillResumed, CHAT_TAB, orphanChats, menuPlace, menuHeight, VIEWS_APP,
   CHATS_BLOCK, BADGE, badgeSpot, DOCK, TAB_GAP, TAB_H, TAB_ICON, TAB_IN, TABS_H, TABS_IN, TABS_PAD, TABS_SIDE,
   RAIL_BELOW, shownPanels, panelsFollow, pickCommands, panelChoices, hideCommands, PAD, waitingChats, shortCount,
-  stuckSection, starShown,
+  changeRows, splitPath, stuckSection, starShown,
   chosenFor, keepChosen, chatsListed, chatsToggle, tabFit, repoTold, openIssues, countDue, issuesParts, NOTE_MS, CENTER,
   BOTTOM_PX,
   TERMINALS_WEIGHT, floatMin, floatMax, railFloatPx, keepFloat, dragPx, FLOAT_GRIP, restWidth, UNFOLD, SETTLE, dockRest,
@@ -679,6 +679,21 @@ test("a row's buttons, as the TUI sidebar's: a staged file unstages, a change st
   assert.deepEqual(rowActions("changes", "D"), ["discard", "stage"]);
   assert.deepEqual(rowActions("changes", "?"), ["discard", "stage"]); // a new file: to the Trash, never deleted
   assert.deepEqual(rowActions("changes", "U"), ["stage"]);           // a conflict is settled, not undone
+});
+
+test("many files of a folder changed alike are one row in the first one's place, under it once opened", () => {
+  const one = (/** @type {string} */ path, code = "M") => ({ path, code });
+  const flags = [one("public/flags/be.svg", "D"), one("public/flags/hu.svg", "D")];
+  const files = [one("README.md"), flags[0], one("public/flags/new.svg", "?"), flags[1], one("src/app.py")];
+  const row = (/** @type {{ path: string, code: string }} */ file, inside = false) => ({ file, inside });
+  const folder = { folder: "public/flags", code: "D", files: flags };
+  assert.deepEqual(changeRows(files, [], () => true), files.map((file) => row(file)));      // none told by core
+  assert.deepEqual(changeRows(files, [["public/flags", "D"]], () => false),
+    [row(files[0]), folder, row(files[2]), row(files[4])]);
+  assert.deepEqual(changeRows(files, [["public/flags", "D"]], (path, code) => path === "public/flags" && code === "D"),
+    [row(files[0]), folder, ...flags.map((file) => row(file, true)), row(files[2]), row(files[4])]);
+  assert.deepEqual(splitPath("README.md"), { name: "README.md", folder: "" });
+  assert.deepEqual(splitPath("vendor/inner/"), { name: "inner", folder: "vendor" });          // a repository inside
 });
 
 test("the commit modes, named as in the TUI sidebar, and what follows each commit", () => {

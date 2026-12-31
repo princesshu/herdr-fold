@@ -1,6 +1,7 @@
 """The git layer of the sidebar, Spaces and the app mod: nothing loses work (a pull is fast-forward only; no reset,
 clean or force push). Every command runs without optional locks or prompts, with a time limit, a file name never read
 as a pattern. The unasked status and diff run nothing a repository's config names (fsmonitor, filters, submodules)."""
+import collections
 import json
 import os
 import re
@@ -20,6 +21,8 @@ NO_STATUS = "No status: a filter in its git config cannot be turned off"
 WHOLE = "--unified=1000000"          # a changed file is shown whole, its changes in place, never the changes alone
 NO_DIFF = "No diff: a filter in its git config cannot be turned off"
 NO_FOLDER = "This folder was renamed or deleted"
+KINDS = "UMARD?"             # the order Changes counts a section's kinds of change in, a conflict first
+MANY = 10                    # a folder's files changed alike from this many on are one row of Changes, theirs
 GIT = shutil.which("git") or next(
     (p for p in ("/usr/bin/git", "/opt/homebrew/bin/git", "/usr/local/bin/git") if os.path.exists(p)), "git")
 
@@ -315,10 +318,26 @@ def unstage(root, paths):
     return None if out.returncode == 0 else last_line(out)
 
 
-def discard(root, path):
-    """Undo a tracked file's unstaged change; None on success, else the error."""
-    out = run(root, "restore", "--worktree", "--", path)
+def discard(root, paths):
+    """Undo tracked files' unstaged changes, all or none; None on success, else the error."""
+    out = run(root, "restore", "--worktree", "--", *paths)
     return None if out.returncode == 0 else last_line(out)
+
+
+def kinds(changes):
+    """How many of CHANGES each kind has, in KINDS' order: [(code, count)]."""
+    counts = collections.Counter(change.code for change in changes)
+    return [(code, counts[code]) for code in KINDS if counts[code]]
+
+
+def together(changes):
+    """The CHANGES both clients show as one row, a folder's MANY or more of one kind: {(folder, code): its changes}. No
+    conflict (each is settled in its file), nor a file of the repository's top, which has no folder to go by."""
+    found = {}
+    for change in changes:
+        found.setdefault((change.path.rstrip("/").rpartition("/")[0], change.code), []).append(change)
+    return {(folder, code): files for (folder, code), files in found.items()
+            if len(files) >= MANY and folder and code != "U"}
 
 
 def taken(changes):
@@ -444,26 +463,28 @@ def graph(root, n=20):
 
 # what the Herdr app mod asks for: the arguments each command takes after ROOT, at least and at most (None: any number)
 COMMANDS = {"status": (0, 0), "top": (0, 0), "place": (0, 1), "diff": (1, 1), "show": (1, 1), "graph": (0, 0),
-            "github": (0, 0), "bases": (0, 0), "stage": (0, None), "unstage": (1, None), "discard": (1, 1),
+            "github": (0, 0), "bases": (0, 0), "stage": (0, None), "unstage": (1, None), "discard": (1, None),
             "commit": (1, 1), "sync": (0, 0), "push": (0, 0), "pull": (0, 0)}
 
 
 def main(argv):
-    """The Herdr app mod runs this on the repository's machine, answering in JSON: status, top (ROOT's repository, else
-    the one inside, as Spaces names it), place (FOLDER: its active pane's), graph, github, bases; diff, show (the text,
-    else why none); stage (no PATH: all), unstage, discard, commit, sync, push, pull (worked, else what to do)."""
+    """The Herdr app mod runs this on the repository's machine, answering in JSON: status (of each section its kinds()
+    and together()'s folders too), top (ROOT's repository, else the one inside), place (FOLDER: its active pane's),
+    graph, github, bases; diff, show (the text, else why none); the rest: whether it worked, else what to do."""
     command, args = (argv[1], argv[2:]) if len(argv) > 1 else ("", [])
     least, most = COMMANDS.get(command, (0, -1))                # an unknown command: no count fits
     given = len(args) - 1                                        # after ROOT
     if not args or given < least or (most is not None and given > most):
         print("usage: git.py status|top|graph|github|bases|sync|push|pull ROOT, git.py place ROOT [FOLDER], "
-              "git.py diff|discard ROOT PATH, git.py show ROOT HASH, git.py stage ROOT [PATH…], "
-              "git.py unstage ROOT PATH…, git.py commit ROOT MESSAGE", file=sys.stderr)
+              "git.py diff ROOT PATH, git.py show ROOT HASH, git.py stage ROOT [PATH…], "
+              "git.py unstage|discard ROOT PATH…, git.py commit ROOT MESSAGE", file=sys.stderr)
         return 2
     root, rest = args[0], args[1:]
     if command == "status":
         st = status(root)
-        answer = dict(asdict(st), ignored=sorted(st.ignored))
+        sections = {name: {"kinds": kinds(files), "folders": list(together(files))}
+                    for name, files in (("staged", st.staged), ("changes", st.changes))}
+        answer = dict(asdict(st), ignored=sorted(st.ignored), sections=sections)
     elif command == "top":
         answer = {"root": top(root) or repo_inside(root)}
     elif command == "place":
@@ -484,8 +505,7 @@ def main(argv):
         answer = {"bases": bases(root)}
     else:
         if command in ("unstage", "discard") or (command == "stage" and rest):     # named files: None, or the error
-            error = {"stage": stage, "unstage": unstage}[command](root, rest) if command != "discard" \
-                else discard(root, rest[0])
+            error = {"stage": stage, "unstage": unstage, "discard": discard}[command](root, rest)
             ok, line = error is None, error or ""
         else:
             act = {"stage": stage_all, "commit": commit, "sync": sync, "push": push, "pull": pull}[command]

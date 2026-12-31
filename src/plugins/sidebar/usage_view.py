@@ -20,7 +20,8 @@ from icons import glyphs  # noqa: E402
 from layers import SWATCH, figures as meters  # noqa: E402
 from loop import Loop  # noqa: E402
 from prices import money  # noqa: E402
-from screen import CHOSEN_CHIP, CHOSEN_ROW, INSET, SPIN, SPINNER, Canvas, Style, icons_on, truncate, width  # noqa: E402
+from screen import CHOSEN_CHIP, CHOSEN_ROW, INSET, SPIN, SPINNER, Canvas, Style  # noqa: E402
+from screen import icons_on, tail, truncate, width  # noqa: E402
 from vt import Focus, Key, Mouse  # noqa: E402
 from words import tokens as short  # noqa: E402
 from chat_list import FILTER  # noqa: E402
@@ -70,16 +71,6 @@ def period_said(period, short=False):
     month = report.MONTHS[time.localtime().tm_mon - 1]
     return report.WINDOWS[period] if period in report.WINDOWS else report.PERIODS[period][1] or (
         month[:3] if short else month)
-
-
-def tail(path, cells):
-    """PATH in CELLS, its end kept from a folder's edge where one fits (…/routes/shelves.py), else by its letters."""
-    if width(path) <= cells:
-        return path
-    cut = next((n for n, ch in enumerate(path) if ch == os.sep and width(path[n:]) < cells), None)
-    while cut is None and width(path) > cells > 1:
-        path = "…" + path[2:] if path.startswith("…") else "…" + path[1:]
-    return "…" + path[cut:] if cut is not None else path if width(path) <= cells else ""
 
 
 def day_color(day):

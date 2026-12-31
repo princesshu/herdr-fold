@@ -5,6 +5,7 @@ import contextlib
 import fcntl
 import io
 import json
+import ntpath
 import os
 import pty
 import re
@@ -131,6 +132,19 @@ class Linked(Root):
                 self.assertIsNone(named_files.linked(address, places), address)
             named_files.named(r'https://lumen-ci/share/a.png File "\\lumen-ci\share\a.py", line 3', places)
         self.assertEqual([path for path in looked if re.match(r"[\\/]{2}", path)], [])
+
+    def test_a_share_written_as_windows_own_device_path_is_not_looked_for_either(self):
+        # \??\UNC\host is the same share, and a Python before 3.13 reads /?? on Windows as a whole path
+        looked = []
+        with mock.patch.object(named_files.os, "path", ntpath), mock.patch.object(ntpath, "isfile", looked.append), \
+                mock.patch.object(ntpath, "isabs", lambda path: path[:1] in ("/", "\\") or path[1:2] == ":"):
+            for address in ("/??/UNC/lumen-ci/share/a.png", r"\??\UNC\lumen-ci\share\a.png",
+                            "file:///%3F%3F/UNC/lumen-ci/share/a.png", "/x/../%3F%3F/UNC/lumen-ci/share/a.png",
+                            "/./??/UNC/lumen-ci/share/a.png", "a//??/UNC/lumen-ci/share/a.png"):
+                self.assertIsNone(named_files.linked(address, [r"C:\harbor-web"]), address)
+            named_files.linked("docs/a.png", [r"C:\harbor-web"])
+        self.assertIn(r"C:\harbor-web\docs\a.png", looked)
+        self.assertEqual([path for path in looked if re.match(r"[\\/](?:[\\/]|\?\?)", path)], [])
 
     def test_the_herdr_app_asks_core_for_it(self):
         for address, file in (("src/app.py:42", {"path": self.path("src/app.py"), "line": 42}), ("gone.png", None)):

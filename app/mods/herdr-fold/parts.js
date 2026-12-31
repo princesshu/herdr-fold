@@ -90,8 +90,9 @@ export function networkMark(t, network, size = 16) {
 /** A sign-in's spinner (connectors.html's .spin): 12, in the accent, a turn in 0.9 s. */
 export const spinner = (t) => icon("loader-circle", 12).text_color(t.accent).spin(900);
 
-/** A file's icon (logic.js's fileIcon, a path), 16 square, in its own colors. @param {string} path */
-export const fileMark = (path) => image(path).size(16).flex_none();
+export const MARK = 16;            // a file's icon's square, a folder's chevron in the middle of one
+/** A file's icon (logic.js's fileIcon, a path), MARK square, in its own colors. @param {string} path */
+export const fileMark = (path) => image(path).size(MARK).flex_none();
 const INSET = new Set(["elevenlabs"]);    // brands whose tall mark at full size outgrows the text (two bars)
 const INSET_BY = 4;                       // px such a mark is drawn smaller, centred in its square
 
@@ -244,7 +245,7 @@ export function small(t, id, label, tip, enabled, onClick) {
     .child(label);
 }
 
-export const END = 24;             // a row's last column: a section's count, its files' letters centered under it
+export const END = 24;             // a row's last column, git's letter in its middle
 
 /** A choice of a few, as GitHub's Open and Closed: LIST's [value, label] side by side, the CHOSEN one raised and bold
  * (a chosen chip, never the accent: that is a button's); a click on another gives PICK its value.

@@ -8,7 +8,7 @@ import { BY_EXTENSION, BY_NAME, FILE, ICONS, NETWORKS } from "./icons.js";
 import { agentsSaid, CHATS_BLOCK, commitRows, chatRows, diffRows, fieldWidth, findAll, FLOAT_GRIP, floatHeight,
   foldedSections,
   LIST, listHeight, menuHeight, networksSeen, paletteEntries, paletteKey, PALETTE_NAMED, panelChoices, pushOffer, RAIL,
-  RAIL_BELOW, searchRows, SETTINGS, shortCount, TAB_H, TAB_ICON, TABS_H, terminalChoice, TERMINALS, updateReady,
+  RAIL_BELOW, searchRows, SETTINGS, TAB_H, TAB_ICON, TABS_H, terminalChoice, TERMINALS, updateReady,
   VIEWS_APP } from "./logic.js";
 import { ISSUE_GROUPS, issueSet, PULL_GROUPS } from "./logic.js";
 import { AgentView } from "./agent.js";
@@ -77,7 +77,7 @@ const HALVES = {
 const PAGE = "mods/herdr-fold/styleguide-page.svg";      // a PDF's page, as the app's home names it
 // what the views' clicks would do: nothing, here
 const INERT = ["act", "change", "choose", "commit", "fold", "later", "pick", "refresh", "reveal", "search", "show",
-  "submit", "sync", "unask", "unlink", "watch", "write"];
+  "openFolder", "submit", "sync", "unask", "unlink", "watch", "write"];
 const INERT_ISSUES = ["act", "change", "clear", "drop", "load", "open", "openFilters", "set", "setMenu", "showMore",
   "terminal", "toAgent", "toggle", "unask"];
 const INERT_PULLS = ["cancel", "clear", "create", "drop", "load", "look", "open", "openFilters", "start", "toAgent",
@@ -95,7 +95,11 @@ const DOCKED = { id: "root",
 const STAGED = [{ path: "src/lumen/routes/books.py", code: "M" }];
 const CHANGES = [{ path: "docs/api.md", code: "M" }, { path: "src/lumen/pagination.py", code: "?" },
   { path: "src/lumen/store.py", code: "U" }, { path: "tests/test_shelves.py", code: "D" }];
-const STATUS = { branch: "main", upstream: "origin/main", ahead: 2, behind: 1, staged: STAGED, changes: CHANGES };
+const STATUS = { branch: "main", upstream: "origin/main", ahead: 2, behind: 1, staged: STAGED, changes: CHANGES,
+  sections: { staged: { kinds: [["M", 1]], folders: [] },          // as core/git.py counts them
+    changes: { kinds: [["U", 1], ["M", 1], ["D", 1], ["?", 1]], folders: [] } } };
+const FLAGS = { folder: "assets/flags", code: "D", files: Array.from({ length: 48 }, (_, n) => ({ code: "D",
+  path: `assets/flags/${n}.svg` })) };                             // a folder's files changed alike, one row
 const CHANGED = STAGED.length + CHANGES.length;        // the count on the Changes tab
 const COMMITS = [
   { hash: "4f1c2ab", subject: "refactor(store): keep books in the order added", author: "Ada", refs: ["main"],
@@ -432,7 +436,7 @@ function made(proto, fields = {}) {
   const state = Object.assign(Object.create(proto), {
     view: "changes", root: "/work/lumen-api", on: null, key: "styleguide", status: STATUS,
     github: "lumenworks/lumen-api", linked: null, commits: COMMITS, message: "", busy: null, asked: null, confirm: null,
-    open: null, hovered: null, offer: null, writing: null,
+    open: null, hovered: null, offer: null, writing: null, opened: new Set(),
     mode: "commit", folded: foldedSections([]), note: null, loading: false, searching: false,
     switches: { case: false, word: false, regex: false }, found: null, searched: null, results: [], peek: null,
     peekRows: [], changesScroll: ScrollHandle.new(), input: InputState.new({ placeholder: "Commit message" }),
@@ -1247,6 +1251,8 @@ export function guide(proto, cx) {
       at({ open: "staged:src/lumen/routes/books.py" })], ["Untracked", "changes", CHANGES[1], at()],
     ["Conflict", "changes", CHANGES[2], at()], ["Deleted", "changes", CHANGES[3], at()],
     ["Asking", "changes", CHANGES[1], at({ confirm: "changes:src/lumen/pagination.py" })]],
+    folders: [["Default", at()], ["Hover", at({ hovered: "changes:D assets/flags/" })],
+      ["Asking", at({ confirm: "changes:D assets/flags/" })]],
     graph: [["Default", at()], ["Selected", at({ open: "commit:9e8d7c6" })],
       // no commits, as it shows them: a slide is kept by its element's id, and the open ones' list has the same
       ["Folded", at({ folded: foldedSections(["graph"]), commits: [] })]],
@@ -2576,12 +2582,14 @@ function sections(g, t) {
     ["sections", () => [
       group(t, "Section header", g.sections.map(([name, state], i) => specimen(t, `section-${i}`, name,
         div().p(PAD / 2).child(state.section(t, "changes", "Changes", CHANGES)),
-        { spec: i ? "" : "h 26 · 13 bold · chip" }))),
-      group(t, "Count chip", [specimen(t, "chip", "Default, and large: short", h_flex().gap(8).child(chip(t, "1"))
-        .child(chip(t, "12")).child(chip(t, shortCount(18432))),
-      { width: 180, small: true, spec: "raised · px 6 · radius 4 · 11 semibold · 1.2k, 18k" })])]],
+        { spec: i ? "" : "h 26 · 13 bold · each kind's count 11" }))),
+      group(t, "Chip", [specimen(t, "chip", "An issue's state in its preview", h_flex().gap(8).child(chip(t, "Open"))
+        .child(chip(t, "Closed")), { width: 180, small: true, spec: "raised · px 6 · radius 4 · 11 semibold" })])]],
     ["rows", () => [group(t, "File row", g.rows.map(([name, kind, file, state], i) => specimen(t, `row-${i}`, name,
-        div().p(6).child(state.file(t, kind, file)), { spec: i ? "" : "h 26 · icon, name, folder, letter" })))]],
+        div().p(6).child(state.file(t, kind, file)), { spec: i ? "" : "h 26 · icon, name, folder, letter" }))),
+      group(t, "Folder row: its files changed alike", g.folders.map(([name, state], i) => specimen(t, `folder-${i}`,
+        name, div().p(6).child(state.folder(t, "changes", FLAGS)), { spec: i ? "" : "h 26 · chevron, folder, count, "
+          + "letter" })))]],
     ["graph", () => [group(t, "Graph", g.graph.map(([name, state], i) => specimen(t, `graph-${i}`, name,
         fixed(state.folded.has("graph") ? 26 : 32 + COMMITS.length * 24, state.graph(t)))))]],
     ["menus", () => [group(t, "Menus", [["Commit's arrow", b.modes], ["The repository's ⋯", b.remote],

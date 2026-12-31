@@ -65,6 +65,32 @@ export function rowActions(kind, code) {
   return code === "U" ? ["stage"] : ["discard", "stage"];
 }
 
+/** @typedef {{ path: string, code: string }} Changed a changed file
+ * @typedef {{ folder: string, code: string, files: Changed[] }} Folder a folder's files changed alike, one row */
+
+/** A section's FILES as its rows, the TUI's: those core/git.py's together() names (FOLDERS) one in the first's place,
+ * under it while OPENED. @param {Changed[]} files @param {[string, string][]} folders @param {(folder: string,
+ * code: string) => boolean} opened @returns {({ file: Changed, inside: boolean } | Folder)[]} */
+export function changeRows(files, folders, opened) {
+  const named = (/** @type {Changed} */ { path, code }) => `${code} ${splitPath(path).folder}`;
+  const together = new Map(folders.map(([folder, code]) => [`${code} ${folder}`, /** @type {Changed[]} */ ([])]));
+  for (const file of files) together.get(named(file))?.push(file);
+  return files.flatMap((file) => {
+    const all = together.get(named(file)), { folder } = splitPath(file.path);
+    if (!all) return [{ file, inside: false }];
+    if (all[0] !== file) return [];
+    return [{ folder, code: file.code, files: all },
+      ...(opened(folder, file.code) ? all.map((one) => ({ file: one, inside: true })) : [])];
+  });
+}
+
+/** A changed file's PATH as its row says it: its name and its folder; a repository inside ("inner/") by its own.
+ * @param {string} path */
+export function splitPath(path) {
+  const parts = path.replace(/\/$/, "").split("/"), name = parts.pop() ?? "";
+  return { name, folder: parts.join("/") };
+}
+
 /** A row's on_hover: HOLDER.hovered is KEY while the pointer is over it, so its buttons show only then.
  * @param {{ hovered: string | null }} holder @param {string} key */
 export const hovering = (holder, key) => (/** @type {boolean} */ over, /** @type {any} */ cx) => {

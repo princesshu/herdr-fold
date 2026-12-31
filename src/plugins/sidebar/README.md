@@ -75,9 +75,12 @@ the issue it fixes and the Graph, Issues by priority](../../../assets/screenshot
   like a secret's, such as `.env` or a key, by its name only), the empty field saying who writes it meanwhile (with text
   in it, ✦'s tip says so); Commit, Commit & Push or Commit & Sync, after a question when such a file goes in; the last
   20 commits in the Graph, kept at the view's bottom while the changes scroll above it, the head of the section in sight
-  kept at the list's top; each file's letter under its section's count, and `No uncommitted changes` in the sections'
-  place while there are none. Nothing moves the list: a commit, sync, pull or push running spins in the sync glyph's
-  place, its tip naming the step, and a failure stands on the sidebar's last row, red, until a key.
+  kept at the list's top, a scrollbar at the pane's edge while they do not fit; each section's head says how many files
+  of each kind it has (`7 M  48 D  2 U`, their number alone where that has no room), each file's letter under the last;
+  ten or more files of one folder changed alike are one row (`renders/tide 48 D`) that opens and folds, staged, unstaged
+  or discarded together (never conflicts, nor files of the repository's top folder); `No uncommitted changes` in the
+  sections' place while there are none. Nothing moves the list: a commit, sync, pull or push running spins in the sync
+  glyph's place, its tip naming the step, and a failure stands on the sidebar's last row, red, until a key.
 - **Pull requests**, the Issues view's other list (`p`, or its switch on top): each one's checks' mark, number,
   title and review's state (your review yellow), its branch, author and age, filtered as the issues (Assigned to me,
   Created by me, Review, Checks, Label); Enter shows its review in the preview tab, read only: each file's diff, each
@@ -158,7 +161,7 @@ a pane taller than wide, the status row's turn, `v` or the right click turning t
 | Everywhere | `1` to `5` show the row's views, Files to Agent (on the rail, the dock opened), the keys going to the view shown; on the rail `6` raises or lowers the tab's terminal; `q` quits, unless a field, a menu or a question has the keys; F9 F10 F11 F12 show Files to Issues and Ctrl + C quits even then; F7 opens the Chats list, F6 folds or opens the dock (Cmd + Option + B sends it); Esc closes the list once its menu, a name being typed or a question has taken its own Esc, and in a preview tab's sidebar, with nothing of its own to close, closes that tab |
 | Files | ↑ ↓ ← → or `j` `k` `h` `l`, PgUp PgDn, Home End or `g` `G`, Enter or Space opens, `n` new file, `N` new folder, `r` rename, Delete to the Trash, `m` the menu, `.` or the head's eye hides or shows hidden files (shown by default), `i` plain icons (on Windows alone), `R` refresh |
 | Search | type to search; a click or Alt + C, Alt + W, Alt + R the switches; Esc or the field's × clears the text and the folder or file; Tab or ↓ to the hits (PgUp PgDn Home End too), Enter opens a hit or folds a file's, Esc, Tab or another letter goes back to the field |
-| Changes | `c` or typing writes the message (Enter a new line; Esc, then Enter commits; → on the commit button its modes: Commit, Commit & Push, Commit & Sync), `A` or the star beside the message has it written, Enter stages or unstages, Space shows the diff, `d` discards, `S` syncs, `P` the branch's pull request (its review, or with none the form: Tab and Shift + Tab its parts, ← → Into and Draft or Ready for review, Enter on the button opens it, `A` there writes it again, Esc gives it up) |
+| Changes | `c` or typing writes the message (Enter a new line; Esc, then Enter commits; → on the commit button its modes: Commit, Commit & Push, Commit & Sync), `A` or the star beside the message has it written, Enter stages or unstages, Space shows the diff, `d` discards, on a folder's row → or Enter opens it and ← folds it (on a file in it, up to it), `S` syncs, `P` the branch's pull request (its review, or with none the form: Tab and Shift + Tab its parts, ← → Into and Draft or Ready for review, Enter on the button opens it, `A` there writes it again, Esc gives it up) |
 | Issues | `p` switches to Pull requests and back (there: `/` `s` filter, `c` a new one in Changes, `o` or Enter its review, `t` to the agent, `b` the browser, `R`, ← →); GitHub's: `/` `s` or Ctrl + / search (Backspace in the empty field takes the last filter's chip off), `c` a new issue, `a` `u` `l` the filters' menu at Assigned to me, Created by me or the labels (Pull requests' too), `o` or Enter opens it; herdr-fold's: `t` hands it to the agent, `r` replies, `b` opens it in the browser, `x` closes or reopens it (asked first), `R` asks again; ↑ ↓ PgUp PgDn Home End, ← → Open and Closed; a right click: all of it, Assign to me too |
 | Chats | every key goes to the list while it is open: type to filter; ↑ ↓ PgUp PgDn Home End; ← closes a group, → or Enter opens it; on a chat → lists its plan's done steps, ← folds them again; on a Claude chat → once more (or its right click's Checkpoints…) shows its checkpoints: Enter asks Claude what `Restore files to here…` would change, Enter again restores, Esc gives it up, `u` undoes the last restore, ← goes back; Enter goes to a running chat or reopens a closed one in a new tab; Space or Shift + ↑ ↓ marks closed ones (closing the list unmarks them); a right click: Open, Copy chat, Rename (Enter keeps the new name, Esc the old one), Archive, or with several marked, all of them at once, and Delete… for a closed one; Delete (fn + ⌫ on a Mac's own keyboard), while nothing is typed, asks the same of the chosen closed chat: Move the chat to the Trash? ← → or Tab choose, Enter presses the chosen button (Cancel at first), y moves it, n or Esc keeps it; its lit button, Esc or a click outside closes it |
 | Settings | herdr's popup, from More: ↑ ↓ choose the section; in General ← → switch the icons; in Notifications Space or Enter switches its box; in About Tab, Shift + Tab or ← → choose a button or a link, Enter presses it, Space switches Check for updates automatically; Esc, `q` or Ctrl + C closes it |
@@ -168,10 +171,10 @@ a pane taller than wide, the status row's turn, `v` or the right click turning t
 
 Everything works with the mouse too: a click, a right click for the menu, the wheel, and the row icons on hover. A
 control shown by an icon alone (the message's ✦, ↻, », a row's icons, the row's when narrow…) says what it does once the
-mouse rests on it for half a second, a changed file's row in Changes its whole path in the repository, and a name Files
-cuts short its whole path in the folder, on more rows when it is wider than the pane. The sections folded in Changes
-stay folded after an update or a restart (a sidebar started later, in another tab too, takes them); a new version comes
-back to the rows you were on.
+mouse rests on it for half a second, a changed file's or folder's row in Changes its whole path in the repository, and a
+name Files cuts short its whole path in the folder, on more rows when it is wider than the pane. The sections folded in
+Changes stay folded after an update or a restart (a sidebar started later, in another tab too, takes them); a new
+version comes back to the rows you were on.
 In a field, Shift with an arrow, Home or End selects, and Cmd + A its whole text (herdr-fold's Ghostty and herdr
 keys send F8); in the commit message a drag, a double click (a word) or a triple click (all of it) too. The wheel
 shows the rest of a message longer than the field, as does a drag past its edge, and while a drag selects, the wheel

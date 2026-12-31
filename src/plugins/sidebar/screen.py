@@ -73,6 +73,16 @@ def truncate(text, limit):
     return cut + ELLIPSIS + " " * (limit - 1 - width(cut))
 
 
+def tail(path, cells):
+    """PATH in CELLS, its end kept from a folder's edge where one fits (…/routes/shelves.py), else by its letters."""
+    if width(path) <= cells:
+        return path
+    cut = next((n for n, ch in enumerate(path) if ch in (os.sep, "/") and width(path[n:]) < cells), None)
+    while cut is None and width(path) > cells > 1:
+        path = "…" + path[2:] if path.startswith("…") else "…" + path[1:]
+    return "…" + path[cut:] if cut is not None else path if width(path) <= cells else ""
+
+
 def short_count(n, room=COUNT):
     """Count N in ROOM cells (COUNT at most): as it is up to 999, then in thousands (k) and millions (m), floored, one
     decimal under ten of its unit where it fits (none for .0), else whole, 999m at most; None where nothing fits."""

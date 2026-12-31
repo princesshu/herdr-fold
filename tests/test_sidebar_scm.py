@@ -14,14 +14,15 @@ sys.path.insert(0, os.path.join(SRC, "plugins", "sidebar"))
 from git import Change, Commit, Status  # noqa: E402
 from github import Pull  # noqa: E402
 from pulls import PullForm  # noqa: E402
-from scm import MESSAGE_ROWS, Entry, Gap, Scm, Section  # noqa: E402
+from scm import MESSAGE_ROWS, Entry, Folder, Gap, Scm, Section  # noqa: E402
 from icons import glyphs, icon  # noqa: E402
-from screen import Canvas  # noqa: E402
+from screen import CONTENT, Canvas  # noqa: E402
 from vt import Key, Mouse  # noqa: E402
 import widgets  # noqa: E402
 from widgets import Action  # noqa: E402
 
 OPEN, CLOSED = glyphs(False)["open"], glyphs(False)["closed"]     # its folds without a Nerd Font
+LETTER = -CONTENT - 1              # git's letter's column, from a row's end: the last one its content has
 
 
 def key(name, **mods):
@@ -76,7 +77,7 @@ class View(unittest.TestCase):
         return next((x0, y) for y, x0, _, target in self.canvas.regions if target == name)
 
     def test_a_chosen_row_stands_a_cell_in_from_each_side_its_content_a_cell_inside(self):
-        # as the message and Commit stand above them: a section's chevron and its count's chip, a change's name and
+        # as the message and Commit stand above them: a section's chevron and its counts, a change's name and
         # git's letter, a section's hover icons, a commit's line cut short, each a cell inside the highlight
         self.draw()
         for index, part in ((0, "Staged changes"), (1, "new.py")):
@@ -287,16 +288,29 @@ class View(unittest.TestCase):
 
     def test_the_counts(self):
         self.draw()
-        self.assertTrue(text(self.canvas, self.row_of("Staged changes")).rstrip().endswith("1"))
+        self.assertTrue(text(self.canvas, self.row_of("Staged changes")).rstrip().endswith(" 1 A"))
         y = self.row_of(f"{OPEN} Changes")
-        self.assertTrue(text(self.canvas, y).rstrip().endswith("4"))
-        badge = self.canvas.rows[y][len(text(self.canvas, y).rstrip()) - 1][1]
-        self.assertEqual((badge.fg, badge.bg), ("badge_text", "badge"))
+        said, row = text(self.canvas, y), self.canvas.rows[y]
+        self.assertTrue(said.rstrip().endswith("  2 M  1 D  1 U"), said)              # each kind, not their sum alone
+        self.assertEqual([row[said.index(part) + 2][1].fg for part in ("2 M", "1 D", "1 U")],
+                         ["modified", "deleted", "added"])
+        self.assertEqual(row[said.index("2 M")][1].fg, "text")
+
+    def test_the_counts_give_way_to_the_sections_name_and_its_icons(self):
+        self.draw(width=25)                                                   # no room for each kind: their sum
+        self.assertEqual(text(self.canvas, self.row_of(f"{OPEN} Changes")).split(), [OPEN, "Changes", "4"])
+        self.draw(width=32)
+        self.assertIn("2 M  1 D  1 U", text(self.canvas, self.row_of(f"{OPEN} Changes")))
+        self.view.handle(Mouse("move", *self.at(f"{OPEN} Changes")))
+        self.draw(width=32)
+        y = self.row_of(f"{OPEN} Changes")
+        self.assertNotIn("2 M", text(self.canvas, y))
+        inset_band(self, self.canvas, y, lit="hover")
 
     def test_thousands_of_changes_count_as_the_row_does(self):
         self.status = Status(branch="main", changes=[Change(f"f{i}.js", "?") for i in range(18432)])
         self.draw()
-        self.assertTrue(text(self.canvas, self.row_of(f"{OPEN} Changes")).rstrip().endswith(" 18k"), self.shown())
+        self.assertIn(" 18k U ", text(self.canvas, self.row_of(f"{OPEN} Changes")))
 
     def test_no_change_says_so_in_the_sections_place_and_a_section_with_none_has_no_head(self):
         self.status = Status(branch="main")
@@ -329,6 +343,133 @@ class View(unittest.TestCase):
         self.click(f"{OPEN} Changes")
         self.assertIn("changes", self.view.folded)                          # the head works where it sticks
 
+    def flags(self, count=30, code="D"):
+        """harbor-web's changes: COUNT files of public/flags alike, the rest a few."""
+        self.status = Status(branch="main", changes=[
+            Change("README.md", "M"), *(Change(f"public/flags/f{n:02}.svg", code) for n in range(count)),
+            Change("public/logo.svg", "M"), Change("src/app.py", "M")])
+
+    def test_many_files_of_a_folder_changed_alike_are_one_row_among_the_others(self):
+        self.flags()
+        self.draw()
+        y = self.row_of(f"{CLOSED} public/flags")
+        self.assertTrue(text(self.canvas, y).rstrip().endswith(" 30 D"), self.shown())
+        self.assertNotIn("f00.svg", self.shown())
+        self.assertIn("README.md", text(self.canvas, y - 1))                       # in the first one's place
+        self.assertIn("logo.svg public", text(self.canvas, y + 1))
+        self.assertIn("  3 M  30 D", text(self.canvas, self.row_of(f"{OPEN} Changes")))
+        letter = len(text(self.canvas, y).rstrip()) - 1
+        self.assertEqual((letter, self.canvas.rows[y][letter][1].fg), (45 + LETTER, "deleted"))
+        self.assertEqual(self.view.tip(("row", 2)), "public/flags")
+        self.flags(9)                                                              # a few: each its own row
+        self.draw()
+        self.assertIn("f08.svg public/flags", self.shown())
+
+    def test_a_click_opens_a_folders_row_and_folds_it_again(self):
+        self.flags()
+        self.draw()
+        self.assertIsNone(self.click("public/flags"))
+        self.draw()
+        y = self.row_of(f"{OPEN} public/flags")
+        self.assertEqual(text(self.canvas, y + 1).split()[:2], ["f00.svg", "D"])    # its folder not said again
+        self.assertEqual(text(self.canvas, y + 1).index("f00.svg"), text(self.canvas, y).index("public/flags"))
+        self.assertEqual(self.click("f01.svg"), Action("preview_diff", ("public/flags/f01.svg", False)))
+        self.click("public/flags")
+        self.draw()
+        self.assertNotIn("f00.svg", self.shown())
+
+    def test_the_arrows_open_a_folders_row_and_fold_it_as_in_files(self):
+        self.flags()
+        self.draw()
+        self.view.focus = "list"
+        self.press("down", "down", "right")
+        self.draw()
+        self.assertIsInstance(self.view.list.selected(), Folder)
+        self.press("right", "down")
+        self.assertEqual(self.view.list.selected().change.path, "public/flags/f01.svg")
+        self.press("left")                                                         # up to its row, then folded
+        self.assertIsInstance(self.view.list.selected(), Folder)
+        self.press("left")
+        self.draw()
+        self.assertNotIn("f00.svg", self.shown())
+        self.press("left", "enter")
+        self.draw()
+        self.assertIn("f00.svg", self.shown())
+
+    def test_a_folders_row_stages_and_discards_all_its_files(self):
+        paths = tuple(f"public/flags/f{n:02}.svg" for n in range(30))
+        self.flags()
+        self.draw()
+        self.view.handle(Mouse("move", *self.at("public/flags")))
+        self.draw()
+        inset_band(self, self.canvas, self.row_of("public/flags"), lit="hover")
+        self.assertEqual(self.view.handle(Mouse("press", *self.target(("stage", 2)))), Action("stage", (paths,)))
+        self.assertIsNone(self.view.handle(Mouse("press", *self.target(("discard", 2)))))
+        self.draw()
+        self.assertIn("Discard changes in 30 files in public/flags? This cannot be undone.", self.shown())
+        self.assertEqual(self.press("y"), Action("discard", (paths,)))
+        self.flags(code="?")                                                       # new files: to the Trash
+        self.view.focus = "list"
+        self.draw()
+        self.press("home", "down", "down", "d")
+        self.draw()
+        self.assertIn("Move the 30 new files in public/flags to the Trash?", self.shown())
+        self.press("n")
+        self.status = Status(branch="main", staged=self.status.changes)
+        self.draw()
+        self.view.handle(Mouse("move", *self.at("public/flags")))
+        self.draw()
+        self.assertEqual(self.view.handle(Mouse("press", *self.target(("unstage", 2)))), Action("unstage", (paths,)))
+
+    def test_a_folders_row_stays_open_while_it_is_listed_and_in_the_next_version(self):
+        self.view.repo = "/Users/dev/harbor-web"
+        self.flags()
+        self.draw()
+        self.click("public/flags")
+        self.flags(29)                                                             # one fewer: still open, still chosen
+        self.draw()
+        self.assertIn("f00.svg", self.shown())
+        self.assertIsInstance(self.view.list.selected(), Folder)
+        kept = json.loads(json.dumps(self.view.kept()))
+        self.view = Scm(icons=False)
+        self.view.repo = "/Users/dev/harbor-web"
+        self.view.take(kept)
+        self.draw()
+        self.assertIn("f00.svg", self.shown())
+        self.assertIsInstance(self.view.list.selected(), Folder)
+        self.view.repo, here = "/Users/dev/tide-kit", self.status                  # another repository's: its own
+        self.status = replace(here)
+        self.draw()
+        self.assertNotIn("f00.svg", self.shown())
+        self.view.repo, self.status = "/Users/dev/harbor-web", here
+        self.draw()
+        self.assertIn("f00.svg", self.shown())
+        self.flags(3)                                                              # settled meanwhile: folded anew
+        self.draw()
+        self.flags()
+        self.draw()
+        self.assertNotIn("f00.svg", self.shown())
+
+    def test_a_long_folder_keeps_its_end(self):
+        self.status = Status(branch="main", changes=[Change(f"apps/website/public/assets/flags/f{n}.svg", "D")
+                                                     for n in range(12)])
+        self.draw(width=32)
+        self.assertIn("…/assets/flags", text(self.canvas, self.row_of("flags")))
+
+    def test_a_list_longer_than_its_room_has_a_scrollbar(self):
+        def thumb():
+            return [y for y in range(24) if self.canvas.rows[y][44][0] == "▐"]
+        self.draw(height=24)
+        self.assertEqual(thumb(), [])                                              # it fits: none
+        self.status = Status(branch="main", changes=[Change(f"f{n:02}.txt", "M") for n in range(40)])
+        self.draw(height=24)
+        top, shown = self.row_of(f"{OPEN} Changes"), self.view.list.height
+        self.assertEqual(thumb(), list(range(top, top + shown * shown // 41)))
+        self.view.list.scroll(100)
+        self.draw(height=24)
+        self.assertEqual(thumb()[-1], top + shown - 1)                             # the end: at its foot
+        self.assertEqual(self.canvas.rows[thumb()[0]][44][1].fg, "muted")
+
     def test_a_changed_files_icon_wears_its_types_color(self):
         self.view.icons = True
         canvas = self.draw()
@@ -339,13 +480,13 @@ class View(unittest.TestCase):
         canvas = self.draw()
         x, y = self.at("app.py")
         self.assertEqual(canvas.rows[y][x][1].fg, "text")
-        self.assertEqual(text(canvas, y)[41], "M")
-        self.assertEqual(canvas.rows[y][41][1].fg, "modified")
+        self.assertEqual(text(canvas, y)[LETTER], "M")
+        self.assertEqual(canvas.rows[y][LETTER][1].fg, "modified")
         x, y = self.at("old.txt")
         self.assertTrue(canvas.rows[y][x][1].strike)
-        self.assertEqual(text(canvas, y)[41], "D")
-        self.assertEqual(text(canvas, self.row_of("draft.md"))[41], "U")
-        self.assertEqual(canvas.rows[self.row_of("draft.md")][41][1].fg, "added")
+        self.assertEqual(text(canvas, y)[LETTER], "D")
+        self.assertEqual(text(canvas, self.row_of("draft.md"))[LETTER], "U")
+        self.assertEqual(canvas.rows[self.row_of("draft.md")][LETTER][1].fg, "added")
 
     def test_the_mode_menu_and_the_remembered_mode(self):
         self.draw()
@@ -639,7 +780,7 @@ class View(unittest.TestCase):
         self.status = Status(branch="main", changes=[Change("a.txt", "U")])         # a conflict
         canvas = self.draw()
         y = self.row_of("a.txt")
-        self.assertEqual((text(canvas, y)[41], canvas.rows[y][41][1].fg), ("!", "conflict"))
+        self.assertEqual((text(canvas, y)[LETTER], canvas.rows[y][LETTER][1].fg), ("!", "conflict"))
         self.status = Status(error="fatal: not a git repository (or any of the parent directories): .git")
         self.draw()
         self.assertEqual(text(self.canvas, 0).strip(), "Not a git repository")
@@ -654,7 +795,7 @@ class View(unittest.TestCase):
         canvas = self.draw(width=24)
         y = self.row_of("a-very")
         self.assertIn("…", text(canvas, y))
-        self.assertEqual(text(canvas, y)[20], "M")                          # under its count's last digit
+        self.assertEqual(text(canvas, y)[LETTER], "M")
         self.assertTrue(text(canvas, self.rows_where(5, "button")[0]).rstrip().endswith("⌄"))
         self.assertLessEqual(len(text(canvas, self.row_of("commit number 0")).rstrip()), 24 - 3)   # its refs left out
 

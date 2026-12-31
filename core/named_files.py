@@ -26,8 +26,8 @@ PLACE = re.compile(r"(?::(\d+)(?:[:-]\d+)*|#L(\d+)[^/]*|#[^/]*)$")
 # most and its TITLE after it; each text read one way only, so none takes long
 LINK = re.compile(r"\[([^\[\]]*)\]\((?:<([^<>\n]+)>[^()\n]*|((?:[^()\n]|\([^()\n]*\))+))\)")
 TITLE = re.compile(r"(?<!\s)\s+(?:\"[^\"]*\"|'[^']*')$")
-# another computer's file on Windows (\\host\share): only looking for it would sign in there
-ELSEWHERE = re.compile(r"[\\/]{2}")
+# another computer's file on Windows (\\host\share, \??\UNC\host\share): only looking for it would sign in there
+ELSEWHERE = re.compile(r"[\\/](?:[\\/]|\?\?)")
 # a file that is there, the line named, and what the agent's answer calls it (a link's words; "" from the output)
 Found = collections.namedtuple("Found", "path line words", defaults=("",))
 
@@ -44,6 +44,7 @@ def where(name, places):
     """NAME as a file that is there: as it is, without a sentence's closing dot, or without a diff side's a/ or b/;
     a relative one in the first of PLACES that has it. One ELSEWHERE is never looked for."""
     for one in (name, name.rstrip("."), name[2:] if name[:2] in ("a/", "b/") else ""):
+        one = one and os.path.normpath(one)              # as it is looked for: /x/../?? is /??
         if not one or ELSEWHERE.match(one):
             continue
         one = os.path.expanduser(one)

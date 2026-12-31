@@ -182,14 +182,11 @@ class Changes(Family):
         untracked = {change.path for change in (self.host.status or EMPTY).changes if change.code == "?"}
 
         def work():
-            for path in paths:
-                if path in untracked:           # never deleted: an untracked file goes to the Trash
-                    ops.trash(os.path.join(repo, path))
-                else:
-                    error = git.discard(repo, path)
-                    if error:
-                        return error
-            return None
+            tracked = [path for path in paths if path not in untracked]
+            error = git.discard(repo, tracked) if tracked else None
+            for path in () if error else untracked.intersection(paths):     # never deleted: to the Trash
+                ops.trash(os.path.join(repo, path))
+            return error
 
         self.git_job("git", work, reload=True)
 

@@ -6,11 +6,11 @@ from dataclasses import dataclass
 
 import widgets
 from commit_message import secret_looking
-from git import Change, Commit, taken
+from git import Change, Commit, kinds, taken, together
 from github import checks_said, pending
 from icons import GIT_LETTER, file_role, glyphs, icon
 from screen import AIR, BAND, CONTENT, GIT_ROLE, MAIN_BUTTON, PAD, PLAIN, Canvas, Style, after, centered, short_count, \
-    truncate, width
+    tail, truncate, width
 from pulls import mark, review_word
 from vt import Key, Mouse
 from widgets import Action, Confirm, ListView, Menu, TextInput
@@ -21,19 +21,34 @@ MESSAGE_ROWS = 7              # the message field grows with its text up to this
 SIDE = 5                      # the cells of the AI's button beside the message, and of the mode's under it
 BRANCH_LEAST = 4              # the cells the repository row's branch needs at least: ⎇, a letter and …
 NONE = "No uncommitted changes"   # in the sections' place where neither has a file, as the app says it
+ACTS = {True: ("unstage",), False: ("discard", "stage")}    # a row's hover icons: staged or not
 
 
 @dataclass(frozen=True)
 class Section:
     kind: str                 # staged, changes or graph
     title: str
-    count: int = None
+    kinds: tuple = ()         # (code, how many) of its changes, git.kinds()
+
+    @property
+    def count(self):
+        return sum(many for _, many in self.kinds)
+
+
+@dataclass(frozen=True)
+class Folder:
+    """Many files of a folder changed alike, one row of theirs (git.together())."""
+    path: str
+    code: str
+    staged: bool
+    files: tuple              # their paths
 
 
 @dataclass(frozen=True)
 class Entry:
     change: Change
     staged: bool
+    inside: bool = False      # under its folder's row
 
 
 @dataclass(frozen=True)
@@ -72,6 +87,7 @@ class Scm:
         self.menu_at = None           # the row the repository's ⋯ opened its menu under (None: the mode's)
         self.status, self.graph = None, []        # the app's: git's status and the Graph's commits
         self.hover, self.canvas, self.top, self.height = None, None, 0, 1
+        self.opened = set()           # the folders' rows opened, each as opening() has it, while they are listed
         self.shown = None             # what the rows were built from: a mouse move must not rebuild 50 000 of them
         self.linked = None            # (number, title) of the issue the next commit fixes
         self.wanted = None            # where the version before this one was (kept()), once the rows are there
@@ -96,17 +112,20 @@ class Scm:
     # --- what is shown
 
     def sync(self, status, graph):
-        """The list's rows, built again only from a new status or graph or a section folded; the chosen one stays
+        """The list's rows, built again only from a new status or graph or a row folded or opened; the chosen one stays
         chosen when it is still there."""
-        folded = frozenset(self.folded)
-        if self.shown and self.shown[0] is status and self.shown[1] is graph and self.shown[2] == folded:
+        closed = (frozenset(self.folded), frozenset(self.opened))
+        if self.shown and self.shown[0] is status and self.shown[1] is graph and self.shown[2] == closed:
             return
-        self.shown = (status, graph, folded)
-        items = []
+        self.shown = (status, graph, closed)
+        items, listed = [], set()
         for kind, title, files in (("staged", "Staged changes", status.staged), ("changes", "Changes", status.changes)):
             if files:                                   # none: no section (NONE says so where none has any)
-                items.append(Section(kind, title, len(files)))
-                items += [] if kind in self.folded else [Entry(change, kind == "staged") for change in files]
+                rows = self.rows(files, kind == "staged")
+                listed |= {self.opening(row) for row in rows if isinstance(row, Folder)}
+                items.append(Section(kind, title, tuple(kinds(files))))
+                items += [] if kind in self.folded else rows
+        self.opened = {one for one in self.opened if one in listed or one[0] != self.repo}
         items = [row for i, item in enumerate(items)
                  for row in ((GAP, item) if i and isinstance(item, Section) else (item,))]
         refill(self.list, items)
@@ -114,24 +133,45 @@ class Scm:
         refill(self.graph_list, [Section("graph", "Graph")] + ([] if "graph" in self.folded else list(graph)))
         if self.wanted:
             for rows, name in ((self.list, "list"), (self.graph_list, "graph")):
-                found = next((i for i, item in enumerate(rows.items) if key_of(item) == self.wanted.get(name)), None)
-                if found is not None:
-                    rows.index = found
-                    rows.keep_visible()
+                choose(rows, self.wanted.get(name))
             if self.wanted.get("focus") in ("message", "button", "list", "graph"):
                 self.focus = self.wanted["focus"]
             self.wanted = None
 
+    def rows(self, files, staged):
+        """A section's FILES as its rows: those one row together (git.together()) at the first one's place, under it
+        once opened."""
+        folders, rows = together(files), []
+        for change in files:
+            key = (change.path.rstrip("/").rpartition("/")[0], change.code)
+            if key not in folders:
+                rows.append(Entry(change, staged))
+            elif folders[key][0] is change:
+                rows.append(Folder(*key, staged, tuple(one.path for one in folders[key])))
+                if self.opening(rows[-1]) in self.opened:
+                    rows += [Entry(one, staged, True) for one in folders[key]]
+        return rows
+
+    def opening(self, item):
+        """A folder's row as OPENED has it: its repository's, so another one's of the same name stays as it is."""
+        return self.repo, item.path, item.code, item.staged
+
     def kept(self):
-        """Where the view is, for the next version: the focus, and the chosen row of the changes and of the Graph."""
-        return {"focus": self.focus, "list": key_of(self.list.selected()), "graph": key_of(self.graph_list.selected())}
+        """Where the view is, for the next version: the focus, the folders opened, and the chosen row of the changes
+        and of the Graph."""
+        return {"focus": self.focus, "opened": sorted(self.opened, key=str), "list": key_of(self.list.selected()),
+                "graph": key_of(self.graph_list.selected())}
 
     def take(self, kept):
         self.wanted = kept if isinstance(kept, dict) else None
+        opened = self.wanted.get("opened") if self.wanted else None
+        self.opened = {tuple(one) for one in opened if isinstance(one, list)} if isinstance(opened, list) else set()
 
     def paths(self, item):
         if isinstance(item, Entry):
             return (item.change.path,)
+        if isinstance(item, Folder):
+            return item.files
         changes = self.status.staged if item.kind == "staged" else self.status.changes
         return tuple(change.path for change in changes)
 
@@ -172,6 +212,8 @@ class Scm:
                 if index is None:
                     break
                 self.row(canvas, y0 + row, stuck if not row and stuck is not None else index, graph)
+        for row in self.list.thumb():                    # the changes' scrollbar, at the pane's edge
+            canvas.put(first + row, cells - 1, "▐", Style(fg="muted"))
         if self.menu:
             wide = max(1, min(cells - 2 * PAD, self.menu.width()))               # its right edge the content's
             self.menu.draw(canvas, under if self.menu_at is None else self.menu_at, max(PAD, cells - PAD - wide), wide)
@@ -327,21 +369,23 @@ class Scm:
         canvas.region(y, 0, cells, ("graph" if graph else "row", index))
         if isinstance(item, Section):
             self.section(canvas, y, index, item, bg, hovered)
+        elif isinstance(item, Folder):
+            self.folder(canvas, y, index, item, bg, hovered)
         elif isinstance(item, Entry):
             self.entry(canvas, y, index, item, bg, hovered)
         else:
             self.commit_row(canvas, y, item, bg)
 
     def tip(self, target):
-        """A changed file's whole path in its repository, for the mouse resting on its row (as GitHub Desktop's); what
-        runs, on the sync glyph's spinner; who writes the message, on the star."""
+        """A changed file's whole path in its repository, or a folder's, for the mouse resting on its row (as GitHub
+        Desktop's); what runs, on the sync glyph's spinner; who writes the message, on the star."""
         if target == "sync" and self.working:
             return self.working
         if target == "suggest" and self.writer:
             return self.writer
         if isinstance(target, tuple) and target[0] == "row" and 0 <= target[1] < len(self.list.items):
             item = self.list.items[target[1]]
-            return item.change.path if isinstance(item, Entry) else None
+            return item.change.path if isinstance(item, Entry) else getattr(item, "path", None)
         return None
 
     def icons_at(self, canvas, y, end, index, kinds, bg):
@@ -353,39 +397,61 @@ class Scm:
         return x
 
     def section(self, canvas, y, index, item, bg, hovered):
-        """A section's row on its highlight, a cell inside it each side (CONTENT): its chevron and title, its count on
-        a chip at the end, its hover icons before it, AIR cells after the title."""
-        cells = canvas.width
+        """A section's row on its highlight, a cell inside it each side (CONTENT): its chevron and title, how many of
+        each kind it has at the end, its hover icons before them, AIR cells after the title."""
         mark = widgets.TURNS.mark(self.icons, ("section", item.kind), item.kind not in self.folded)
         x = canvas.put(y, CONTENT, mark + after(self.icons), Style(fg="muted", bg=bg))
-        end = cells - CONTENT
-        if item.count is not None:                       # the count on a chip, as the row's beside the icon
-            count = short_count(item.count)
-            end -= width(count) + 2
-            canvas.chip(y, end, width(count) + 2, "badge")
-            canvas.put(y, end + 1, count, Style(fg="badge_text", bg="badge"))
-        kinds = {"staged": ("unstage",), "changes": ("discard", "stage")}.get(item.kind, ())
-        air = 1                                          # a cell before the count's chip, or the content's end
-        if hovered and kinds and item.count:
-            end, air = self.icons_at(canvas, y, end - 1, index, kinds, bg), AIR
+        acts = ACTS[item.kind == "staged"] if hovered and item.count else ()
+        end, air = canvas.width - CONTENT, 1             # a cell before what stands at the end
+        if item.count:
+            taken = x + width(item.title) + (AIR + 2 * len(acts) if acts else 0) + 1     # what the counts leave be
+            end = self.counts(canvas, y, end, item.kinds, bg, end - taken)
+        if acts:
+            end, air = self.icons_at(canvas, y, end - 1, index, acts, bg), AIR
         canvas.put(y, x, truncate(item.title, end - x - air), Style(fg="text", bg=bg, bold=True))
+
+    def counts(self, canvas, y, end, kinds, bg, room):
+        """How many changes of each of KINDS, before column END: git's letters in their colors, the last one over the
+        files'; their number alone where ROOM is less. Returns its first column."""
+        parts = [(short_count(many), GIT_LETTER.get(code, code), GIT_ROLE[code]) for code, many in kinds]
+        said = "  ".join(f"{many} {letter}" for many, letter, _ in parts)
+        if width(said) > room:
+            parts, said = [], short_count(sum(many for _, many in kinds))
+        x = at = end - width(said)
+        canvas.put(y, x, said, Style(fg="text", bg=bg))
+        for many, letter, role in parts:
+            at += width(many) + 1
+            canvas.put(y, at, letter, Style(fg=role, bg=bg))
+            at += width(letter) + 2
+        return x
+
+    def folder(self, canvas, y, index, item, bg, hovered):
+        """The row of many files of a folder changed alike, among the files: its chevron, the folder's path (its end
+        kept), its hover icons, how many and git's letter."""
+        mark = widgets.TURNS.mark(self.icons, self.opening(item), self.opening(item) in self.opened)
+        x = canvas.put(y, CONTENT + 1 + len(after(self.icons)), mark + after(self.icons), Style(fg="muted", bg=bg))
+        end, air = canvas.width - CONTENT, 1
+        end = self.counts(canvas, y, end, ((item.code, len(item.files)),), bg, end)
+        if hovered:
+            end, air = self.icons_at(canvas, y, end - 1, index, ACTS[item.staged], bg), AIR
+        canvas.put(y, x, tail(item.path, end - x - air), Style(fg="text", bg=bg))
 
     def entry(self, canvas, y, index, item, bg, hovered):
         """A change's row under its section's name: its icon, name and folder, a cell of air before git's letter at the
         end; hovered, its icons before the letter, AIR cells after the words."""
         change, cells = item.change, canvas.width
-        x = CONTENT + 1 + len(after(self.icons))          # under the section's name
+        # under the name of its section, or of its folder's row
+        x = CONTENT + (1 + len(after(self.icons))) * (2 if item.inside else 1)
         folder, name = os.path.split(change.path.rstrip("/"))          # a nested repository is "inner/"
         if self.icons:
             x = canvas.put(y, x, icon(name) + after(True), Style(fg=file_role(name), bg=bg))
-        letter = cells - CONTENT - 2                      # under the last digit of its section's count
+        letter = cells - CONTENT - 1                      # under its section's last one
         canvas.put(y, letter, GIT_LETTER.get(change.code, change.code), Style(fg=GIT_ROLE[change.code], bg=bg))
         end = letter - 1                                  # the column after the words' last
         if hovered:
-            kinds = ("diff", "unstage") if item.staged else ("diff", "discard", "stage")
-            end = self.icons_at(canvas, y, letter, index, kinds, bg) - AIR
+            end = self.icons_at(canvas, y, letter, index, ("diff", *ACTS[item.staged]), bg) - AIR
         x = canvas.put(y, x, truncate(name, end - x), Style(fg="text", bg=bg, strike=change.code == "D"))
-        if folder and end - x - 1 > 1:
+        if folder and not item.inside and end - x - 1 > 1:
             canvas.put(y, x + 1, truncate(folder, end - x - 1), Style(fg="muted", bg=bg))
 
     def commit_row(self, canvas, y, commit, bg):
@@ -477,6 +543,16 @@ class Scm:
             rows.move(len(rows.items) * (1 if name == "end" else -1))
         elif name == "enter":
             return self.activate(item)
+        elif name == "right" and isinstance(item, Folder):          # as in Files' tree: open, then into it
+            if self.opening(item) in self.opened:
+                rows.move(1)
+            else:
+                self.activate(item)
+        elif name == "left" and isinstance(item, Folder) and self.opening(item) in self.opened:
+            self.activate(item)
+        elif name == "left" and isinstance(item, Entry) and item.inside:
+            rows.move(next(n for n in range(-1, -len(rows.items), -1)
+                           if isinstance(rows.items[rows.index + n], Folder)))
         elif name == "char" and event.char == " ":
             return self.preview(item)
         elif name == "char" and event.char == "d":
@@ -561,7 +637,7 @@ class Scm:
             item = self.list.items[index]
             if kind == "row":
                 self.focus, self.list.index = "list", index
-                return self.preview(item) if not isinstance(item, Section) else self.activate(item)
+                return self.activate(item) if isinstance(item, (Section, Folder)) else self.preview(item)
             if kind in ("stage", "unstage"):
                 return Action(kind, (self.paths(item),))
             if kind == "discard":
@@ -615,6 +691,10 @@ class Scm:
             self.folded.symmetric_difference_update({item.kind})
             widgets.TURNS.turn(("section", item.kind))
             return Action("remember_folded", (sorted(self.folded),))
+        if isinstance(item, Folder):
+            self.opened.symmetric_difference_update({self.opening(item)})
+            widgets.TURNS.turn(self.opening(item))
+            return None
         if isinstance(item, Entry):
             return Action("unstage" if item.staged else "stage", (self.paths(item),))
         return self.preview(item)
@@ -633,6 +713,12 @@ class Scm:
                 self.confirm = Confirm(f"Move {name} to the Trash?", "Move")
             else:
                 self.confirm = Confirm(f"Discard changes in {name}? This cannot be undone.", "Discard")
+        elif isinstance(item, Folder) and not item.staged:
+            if item.code == "?":
+                self.confirm = Confirm(f"Move the {len(item.files)} new files in {item.path} to the Trash?", "Move")
+            else:
+                self.confirm = Confirm(f"Discard changes in {len(item.files)} files in {item.path}? This cannot be "
+                                       "undone.", "Discard")
         elif isinstance(item, Section) and item.kind == "changes" and item.count:
             self.confirm = Confirm(f"Discard all {item.count} changes? This cannot be undone.", "Discard")
         else:
@@ -649,17 +735,26 @@ class Scm:
 def refill(rows, items):
     """ROWS (a ListView) with ITEMS, the chosen one still chosen when it is still there."""
     if items != rows.items:
-        chosen = rows.selected()
+        chosen = key_of(rows.selected())
         rows.set(items)
-        if chosen in items:
-            rows.index = items.index(chosen)
-            rows.keep_visible()
+        choose(rows, chosen)
+
+
+def choose(rows, key):
+    """The item of ROWS that KEY names (key_of()) chosen, where there is one."""
+    found = next((n for n, item in enumerate(rows.items) if key and key_of(item) == key), None)
+    if found is not None:
+        rows.index = found
+        rows.keep_visible()
 
 
 def key_of(item):
-    """ITEM as the next version finds it again: a file by its path and side, a section by its kind, a commit by hash."""
+    """ITEM as the next version, or the next status, finds it again: a file by its path and side, a folder's row by its
+    code too, a section by its kind, a commit by its hash."""
     if isinstance(item, Entry):
         return ["entry", item.change.path, item.staged]
+    if isinstance(item, Folder):
+        return ["folder", item.path, item.code, item.staged]
     if isinstance(item, Section):
         return ["section", item.kind]
     if isinstance(item, Commit):

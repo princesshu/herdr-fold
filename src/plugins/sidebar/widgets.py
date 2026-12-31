@@ -92,6 +92,15 @@ class ListView:
         elif self.index >= self.top + self.height:
             self.top = self.index - self.height + 1
 
+    def thumb(self):
+        """The rows of the view a scrollbar's thumb takes, their share the shown items'; none with every item shown."""
+        rows, items = self.height or 0, len(self.items)
+        if not rows or items <= rows:
+            return range(0)
+        size = max(1, rows * rows // items)
+        first = round(self.top * (rows - size) / (items - rows))
+        return range(first, first + size)
+
     def at(self, row):
         """The item index shown on ROW of the view, or None."""
         index = self.top + row

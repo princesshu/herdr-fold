@@ -6,12 +6,12 @@ import { v_flex, h_flex, InputState, Input, ScrollHandle, Scrollbar, v_virtual_l
 import { spaces, panes, focused, exec, hc, home, nextCommand, theme, layout, props, closeOverlay,
   shared, setShared, readTextFile, run as command } from "herdr";
 import { COMMIT_MESSAGE, FILEOPS, GIT, GITHUB, SEARCH } from "./helper.js";
-import { activeTerminal, afterCommit, background, branchLabel, changeColor, changeName, commitMode, excerpt, fileIcon,
-  floatStale, foldedSections, hovering, lastLine, launcher, letter, marked, MODES, PANEL_NAMES, panelPx,
+import { activeTerminal, afterCommit, background, branchLabel, changeColor, changeName, changeRows, commitMode, excerpt,
+  fileIcon, floatStale, foldedSections, hovering, lastLine, launcher, letter, marked, MODES, PANEL_NAMES, panelPx,
   panelsFollow, pushOffer, pythonCommand, railed, railFollow, rowActions, said, searchRows, searchSummary,
-  secretQuestion, shortCount, sidebarFollow, sidebarPx, stuckSection, swapDraft, syncLabel, written, noteShown,
-  MACHINE_NOTICE, noRepository } from "./logic.js";
-import { button, chip, codeFont, END, field, fileMark, fold, footNote, GAP, icon, iconButton, INDENT, noteToast, PAD,
+  secretQuestion, shortCount, sidebarFollow, sidebarPx, splitPath, stuckSection, swapDraft, syncLabel, written,
+  noteShown, MACHINE_NOTICE, noRepository } from "./logic.js";
+import { button, codeFont, END, field, fileMark, fold, footNote, GAP, icon, iconButton, INDENT, MARK, noteToast, PAD,
   segmented, small, SPINNER, SPRING } from "./parts.js";
 import { forgetMenus, MENU_LIVE, menuGone, Menus, menuFind, menuPopup } from "./menus.js";
 import { bottomChoice, checkUpdates, chosenView, FloatSize, followFolder, keepBottom, liveDockTabs, liveRail,
@@ -75,6 +75,14 @@ function place() {
 /** A row's key, the one chosen marked: "staged:PATH", "changes:PATH" or "commit:HASH". @param {string} kind
  * @param {string} id */
 const shown = (kind, id) => `${kind}:${id}`;
+
+const LETTER = 16;                 // px: git's letter by its count, the last one's middle the files' letters'
+/** How many changes of each of KINDS ([code, count], core/git.py's kinds()) the row KEY has: git's letters in their
+ * colors, the last one over the files' (END). @param {string} key @param {[string, number][]} kinds */
+const counts = (t, key, kinds) => h_flex().flex_none().gap(6).pr((END - LETTER) / 2).text_size(11)
+  .children(kinds.map(([code, count]) => h_flex().id(`${key}-${code}`).tooltip(`${count} ${changeName(code)
+    .toLowerCase()}`).child(shortCount(count))
+    .child(div().w(LETTER).text_center().text_color(changeColor(t, code)).child(letter(code)))));
 
 /** MENUS' choices (a right click's) run as they come back to the copy that opened them. @param {Menus} menus */
 const menuChoices = (menus, cx) => void cx.spawn(async (cx) => {
@@ -275,6 +283,8 @@ export default class HerdrFold extends View {
     /** @type {string | null} Cmd + Shift + C's question with nothing to commit: a push of the commits ahead */
     this.offer = null;
     this.folded = foldedSections(shared(FOLDED));
+    /** @type {Set<string>} the folders' rows opened (opening()), each while it is listed */
+    this.opened = new Set();
     this.changesScroll = ScrollHandle.new();   // the changes' list: the section whose rows show under its top sticks
     /** @type {string | null} the row or section the pointer is on (hovering's): its buttons shown */
     this.hovered = null;
@@ -382,6 +392,7 @@ export default class HerdrFold extends View {
         if (key !== this.key) return;
         Object.assign(this, { root, on: here.on, status, commits, github, linked: settled.linked,
           head: settled.head ?? this.head, offer: this.offer && pushOffer(status) });   // asked anew: pushed, changed
+        this.keepOpened();
         const board = this.board === "pulls" ? this.pulls : this.issues;      // asked once, then each minute
         if (this.view === "issues" && github && (!board.listing && !board.asked || board.stale())) board.load(cx);
         if (changes) this.pull.look(cx, commits[0]?.hash ?? null);
@@ -461,10 +472,12 @@ export default class HerdrFold extends View {
     this.confirm = null;
     this.act(cx, BUSY[action], async () => {
       if (action !== "discard") return git(action, this.root, this.on, files.map((f) => f.path));
-      for (const { path, code } of files) {
-        const advice = code !== "?" ? await git("discard", this.root, this.on, [path])
-          : await python(FILEOPS, ["trash", this.root, path], this.root, this.on).then((d) => (d.ok ? null : d.advice));
-        if (advice) return advice;
+      const tracked = files.filter((f) => f.code !== "?").map((f) => f.path);
+      const advice = tracked.length ? await git("discard", this.root, this.on, tracked) : null;
+      if (advice) return advice;
+      for (const { path } of files.filter((f) => f.code === "?")) {
+        const done = await python(FILEOPS, ["trash", this.root, path], this.root, this.on);
+        if (!done.ok) return done.advice;
       }
       return null;
     });
@@ -791,6 +804,26 @@ export default class HerdrFold extends View {
     cx.notify();
   }
 
+  /** A folder's row of section KIND as OPENED has it: its repository's, so another one's of the same name stays as it
+   * is. @param {string} kind @param {string} folder @param {string} code */
+  opening(kind, folder, code) {
+    return JSON.stringify([this.on, this.root, kind, folder, code]);
+  }
+
+  /** The folder's row OPENING (opening()) opened, or folded again. @param {string} opening */
+  openFolder(opening, cx) {
+    if (!this.opened.delete(opening)) this.opened.add(opening);
+    cx.notify();
+  }
+
+  /** The folders' rows opened that this repository's status still lists, and every other repository's. */
+  keepOpened() {
+    const own = JSON.stringify([this.on, this.root]).slice(0, -1);
+    const listed = new Set(Object.entries(this.status?.sections ?? {}).flatMap(([kind, { folders }]) =>
+      folders.map(([folder, code]) => this.opening(kind, folder, code))));
+    this.opened = new Set([...this.opened].filter((key) => listed.has(key) || !key.startsWith(`${own},`)));
+  }
+
   get ready() {
     return Boolean(this.root && !this.busy && !this.loading);
   }
@@ -866,71 +899,90 @@ export default class HerdrFold extends View {
    * the section whose rows show under the top stays there (stuckSection()), as the TUI's. */
   list(t) {
     const empty = this.loading ? "Loading changes…" : this.root ? "No uncommitted changes" : this.note || "No folder";
-    const parts = [["staged", "Staged changes", this.status?.staged ?? []],
-      ["changes", "Changes", this.status?.changes ?? []]].filter(([, , files]) => files.length > 0);
-    const shownRows = (kind, files) => 1 + (this.folded.has(kind) ? 0 : files.length);
-    const rows = parts.reduce((sum, [kind, , files]) => sum + shownRows(kind, files), 0);
-    const stuck = stuckSection(parts.map(([kind, , files]) => shownRows(kind, files) * 26), PAD / 2,
-      -this.changesScroll.offset().y, 26);
+    const parts = [["staged", "Staged changes"], ["changes", "Changes"]].map(([kind, title]) => {
+      const files = this.status?.[kind] ?? [], rows = changeRows(files, this.status?.sections?.[kind]?.folders ?? [],
+        (folder, code) => this.opened.has(this.opening(kind, folder, code)));
+      return { kind, title, files, rows, high: this.folded.has(kind) ? 0 : rows.length * 26 };
+    }).filter(({ files }) => files.length > 0);
+    const high = parts.reduce((sum, part) => sum + 26 + part.high, 0);
+    const stuck = stuckSection(parts.map((part) => 26 + part.high), PAD / 2, -this.changesScroll.offset().y, 26);
+    const head = parts[stuck ?? 0];
     // as tall as its rows, less when the panel is short: the open Graph below keeps a third
-    return div().flex_grow(0).flex_shrink(1).h(Math.max(44, rows * 26 + PAD)).spring("height", SPRING).min_h(44)
+    return div().flex_grow(0).flex_shrink(1).h(Math.max(44, high + PAD)).spring("height", SPRING).min_h(44)
       .relative().child(v_flex().id("changed").size_full().overflow_y_scrollbar().track_scroll(this.changesScroll)
         .on_scroll_wheel((/** @type {any} */ _e, /** @type {any} */ cx) => cx.notify())      // its head follows the
         .on_mouse_up("left", (/** @type {any} */ _e, /** @type {any} */ cx) => cx.notify()).p(PAD / 2)    // bar too
-        .children(parts.flatMap(([kind, title, files]) => [this.section(t, kind, title, files),
-          v_flex().id(`${kind}-files`).flex_none().overflow_hidden().h(this.folded.has(kind) ? 0 : files.length * 26)
-            .spring("height", SPRING).children(files.map((f) => this.file(t, kind, f)))]))
-        .when(!rows, (e) => e.child(div().px(PAD / 2).py(8).text_color(t.dim).child(empty))))
+        .children(parts.flatMap(({ kind, title, files, rows, high }) => [this.section(t, kind, title, files),
+          v_flex().id(`${kind}-files`).flex_none().overflow_hidden().h(high).spring("height", SPRING)
+            .children(rows.map((row) => ("file" in row ? this.file(t, kind, row.file, row.inside)
+              : this.folder(t, kind, row))))]))
+        .when(!high, (e) => e.child(div().px(PAD / 2).py(8).text_color(t.dim).child(empty))))
       .when(stuck !== null, (e) => e.child(div().absolute().top(0).left(0).right(PAD / 2).pl(PAD / 2).pt(PAD / 2)
-        .bg(t.surface).child(this.section(t, ...parts[stuck ?? 0], "-stuck"))));
+        .bg(t.surface).child(this.section(t, head.kind, head.title, head.files, "-stuck"))));
   }
 
-  /** A section's heading, as the TUI sidebar's: its chevron folds it, its count on a chip; with the mouse on it, what
-   * it does to all its FILES; STUCK: the copy held at the list's top (its own id). @param {string} kind
+  /** The row KEY's buttons with the mouse on it, each of ACTIONS done to all its FILES; a Discard asks first, in the
+   * row, ASKED its words. @param {string} key @param {string[]} actions @param {{ path: string, code: string }[]} files
+   * @param {string} asked */
+  acts(t, key, actions, files, asked) {
+    const asking = this.confirm === key, many = files.length > 1;
+    if (!files.length || !asking && this.hovered !== key) return [];
+    const tip = (/** @type {string} */ action) => `${action === "discard" && files.every(({ code }) => code === "?")
+      ? "Move to Trash" : TIPS[action]}${many ? " (all)" : ""}`;
+    const buttons = actions.map((action) => small(t, `${key}-${action}`,
+      asking && action === "discard" ? "Discard" : icon(ACTION_ICONS[action]), tip(action), this.ready,
+      (cx) => this.change(action, files, key, cx)));
+    if (!asking) return [h_flex().gap(GAP).children(buttons)];
+    return [div().flex_none().text_size(11).text_color(t.ansi1).child(asked), h_flex().gap(GAP)
+      .child(small(t, `${key}-cancel`, "Cancel", many ? "Keep changes" : "Keep change", this.ready,
+        (cx) => this.unask(cx))).children(buttons)];
+  }
+
+  /** A section's heading, as the TUI sidebar's: its chevron folds it, how many of each kind at its end; with the mouse
+   * on it, what it does to all its FILES; STUCK: the copy held at the list's top (its own id). @param {string} kind
    * @param {string} title @param {{ path: string, code: string }[]} files @param {string} [stuck] */
   section(t, kind, title, files, stuck = "") {
-    const key = `section-${kind}${stuck}`, asking = this.confirm === key;
-    const actions = { staged: ["unstage"], changes: ["discard", "stage"] }[kind] ?? [];
+    const key = `section-${kind}${stuck}`;
     return h_flex().id(key).h(26).flex_none().px(PAD / 2).gap(6).items_center().rounded(6).cursor_pointer()
       .hover((s) => s.bg(t.hover)).on_hover(hovering(this, key))
       .on_click((_e, cx) => this.fold(kind, cx))
       .child(fold(`${key}-fold`, !this.folded.has(kind), 14, t.muted))
       .child(div().flex_1().min_w(0).truncate().font_bold().child(title))
-      .when(asking, (e) => e.child(div().flex_none().text_size(11).text_color(t.ansi1).child("Discard all?")))
-      .when((this.hovered === key || asking) && files.length > 0, (e) => e.child(h_flex().gap(GAP)
-        .when(asking, (e) => e.child(small(t, `${key}-cancel`, "Cancel", "Keep changes", this.ready,
-          (cx) => this.unask(cx))))
-        .children(actions.map((action) => small(t, `${key}-${action}`,
-          asking && action === "discard" ? "Discard" : icon(ACTION_ICONS[action]), `${TIPS[action]} (all)`, this.ready,
-          (cx) => this.change(action, files, key, cx))))))
-      .when(files.length > 0, (e) => e.child(div().w(END).flex_none().flex().justify_center()
-        .child(chip(t, shortCount(files.length)))));
+      .children(this.acts(t, key, rowActions(kind, ""), files, "Discard all?"))
+      .when(this.confirm !== key, (e) => e.child(counts(t, key, this.status?.sections?.[kind]?.kinds ?? [])));
+  }
+
+  /** Many FILES of a FOLDER changed alike, one row among the files, as the TUI sidebar's: its chevron opens it, how
+   * many and git's letter at its end; with the mouse on it, what it does to them all.
+   * @param {"staged" | "changes"} kind @param {import("./logic.js").Folder} row */
+  folder(t, kind, { folder, code, files }) {
+    const opening = this.opening(kind, folder, code), key = shown(kind, `${code} ${folder}/`);
+    return h_flex().id(`folder-${key}`).h(26).flex_none().pl(INDENT).pr(PAD / 2).gap(6).items_center().rounded(6)
+      .cursor_pointer().hover((s) => s.bg(t.hover)).tooltip(folder).on_hover(hovering(this, key))
+      .on_click((_e, cx) => this.openFolder(opening, cx))
+      .child(div().w(MARK).flex_none().flex().justify_center()
+        .child(fold(`${key}-fold`, this.opened.has(opening), 14, t.muted)))
+      .child(div().flex_1().min_w(0).truncate().child(folder))
+      .children(this.acts(t, key, rowActions(kind, code), files, "Discard all?"))
+      .child(counts(t, key, [[code, files.length]]));
   }
 
   /** A changed file's row, as the TUI sidebar's: under its section's name, its type's icon, its name (struck through
-   * when deleted) and folder; with the mouse on it, its buttons; its letter under the section's count. */
-  file(t, kind, { path, code }) {
-    const parts = path.split("/"), name = parts.pop(), key = shown(kind, path);
-    const color = changeColor(t, code);
-    const asking = this.confirm === key;
-    return h_flex().id(`file-${key}`).h(26).flex_none().pl(INDENT).pr(PAD / 2).gap(6).items_center().rounded(6)
+   * when deleted) and folder, or INSIDE its folder's row its name alone; with the mouse on it, its buttons; its letter
+   * under the section's last. */
+  file(t, kind, { path, code }, inside = false) {
+    const { name, folder } = splitPath(path), key = shown(kind, path);
+    return h_flex().id(`file-${key}`).h(26).flex_none().pl(inside ? INDENT + MARK + 6 : INDENT).pr(PAD / 2).gap(6)
+      .items_center().rounded(6)
       .cursor_pointer().when(this.open === key, (e) => e.bg(t.selected)).hover((s) => s.bg(t.hover)).tooltip(path)
       .on_hover(hovering(this, key))
       .on_click((_e, cx) => this.pick(key, { kind: "diff", path }, cx))
       .child(fileMark(fileIcon(name)))
       .child(h_flex().flex_1().min_w(0).gap(6).items_center()
         .child(div().min_w(0).truncate().when(code === "D", (e) => e.line_through()).child(name))
-        .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(parts.join("/"))))
-      .when(asking, (e) => e.child(div().flex_none().text_size(11).text_color(t.ansi1).child("Discard?")))
-      .when(this.hovered === key || asking, (e) => e.child(h_flex().gap(GAP)
-        .when(asking, (e) => e.child(small(t, `${key}-cancel`, "Cancel", "Keep change", this.ready,
-          (cx) => this.unask(cx))))
-        .children(rowActions(kind, code)
-        .map((action) => small(t, `${key}-${action}`,
-          asking && action === "discard" ? "Discard" : icon(ACTION_ICONS[action]),
-          action === "discard" && code === "?" ? "Move to Trash" : TIPS[action], this.ready,
-          (cx) => this.change(action, [{ path, code }], key, cx))))))
-      .child(div().id(`${key}-letter`).w(END).flex_none().text_center().text_size(11).text_color(color)
+        .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(inside ? "" : folder)))
+      .children(this.acts(t, key, rowActions(kind, code), [{ path, code }], "Discard?"))
+      .child(div().id(`${key}-letter`).w(END).flex_none().text_center().text_size(11).text_color(changeColor(t, code))
         .tooltip(changeName(code)).child(letter(code)));
   }
 

@@ -6,6 +6,27 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-31
+
+The whole environment `herdr-fold 0.12.1` and its plugins `herdr-fold.sidebar 0.12.1`, `herdr-fold.sessions-view 0.12.1`
+and `herdr-fold.spaces 0.12.1`, with herdr-fold's mod for herdr's desktop app.
+
+### Changed
+
+- Both clients: in Changes, ten or more files of one folder changed alike are one row, the folder and their number
+  (`renders/tide  48 D`), so many deleted pictures no longer push every other change out of sight; it opens and folds,
+  and stages, unstages or discards them together ([The Changes view](docs/app.md#changes)).
+- Both clients: a section's head in Changes says how many files of each kind it has (`7 M  48 D  2 U`), not their
+  number alone.
+- The TUI: Changes shows a scrollbar while its list is longer than its room.
+- Both clients: Discard on many changed files undoes them in one step, all or none, not one after another.
+
+### Fixed
+
+- On Windows, a link to another computer's share written as `\??\UNC\host\share` is not looked for either, with a Python
+  older than the 3.13 herdr-fold installs.
+- The app: a repository inside the repository shows its name in Changes.
+
 ## [0.12.0] - 2026-12-31
 
 The whole environment `herdr-fold 0.12.0` and its plugins `herdr-fold.sidebar 0.12.0`, `herdr-fold.sessions-view 0.12.0`
@@ -1184,7 +1205,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.12.1
 [0.12.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.12.0
 [0.11.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.11.0
 [0.10.7]: https://github.com/princesshu/herdr-fold/releases/tag/v0.10.7

@@ -268,7 +268,19 @@ class CommandLine(Repo):
         self.run_git("add", "b.txt")
         self.assertEqual(self.cli("status", self.root), {
             "branch": "main", "upstream": None, "ahead": 0, "behind": 0, "error": None, "ignored": [],
-            "staged": [{"path": "b.txt", "code": "A"}], "changes": [{"path": "a.txt", "code": "M"}]})
+            "staged": [{"path": "b.txt", "code": "A"}], "changes": [{"path": "a.txt", "code": "M"}],
+            "sections": {"staged": {"kinds": [["A", 1]], "folders": []},
+                         "changes": {"kinds": [["M", 1]], "folders": []}}})
+
+    def test_many_files_of_a_folder_changed_alike_are_told_to_be_one_row(self):
+        for n in range(git.MANY):
+            self.write(f"public/flags/{n}.svg")
+        self.write("public/logo.svg")
+        self.commit_all()
+        shutil.rmtree(os.path.join(self.root, "public"))
+        self.write("draft.md")
+        self.assertEqual(self.cli("status", self.root)["sections"]["changes"],
+                         {"kinds": [["D", git.MANY + 1], ["?", 1]], "folders": [["public/flags", "D"]]})
 
     def test_a_places_repository_and_branch_or_none(self):
         self.write("a.txt")
@@ -338,7 +350,10 @@ class CommandLine(Repo):
         self.assertEqual(self.cli("discard", self.root, "a.txt"), {"ok": True, "advice": None})
         with open(os.path.join(self.root, "a.txt")) as f:
             self.assertEqual(f.read(), "kept\n")
-        self.assertFalse(self.cli("discard", self.root, "new.txt")["ok"])
+        self.write("a.txt", "changed\n")
+        self.assertFalse(self.cli("discard", self.root, "a.txt", "new.txt")["ok"])       # all of them or none
+        with open(os.path.join(self.root, "a.txt")) as f:
+            self.assertEqual(f.read(), "changed\n")
         self.assertTrue(os.path.exists(os.path.join(self.root, "new.txt")))
 
     def test_the_graph_newest_first(self):
@@ -430,6 +445,24 @@ class Status(Repo):
             self.assertEqual(git.status(self.root).error, "git is not installed")
 
 
+class Rows(unittest.TestCase):
+    """What Changes counts of a section, and which of its files are one row."""
+
+    def test_the_kinds_are_counted_a_conflict_first_new_files_last(self):
+        changes = [git.Change(f"{n}.txt", code) for n, code in enumerate("?MDUM")]
+        self.assertEqual(git.kinds(changes), [("U", 1), ("M", 2), ("D", 1), ("?", 1)])
+        self.assertEqual(git.kinds([]), [])
+
+    def test_a_folders_files_go_together_from_many_on_each_kind_on_its_own(self):
+        def files(folder, code, count):
+            return [git.Change(f"{folder}{n}.svg", code) for n in range(count)]
+        flags = files("flags/", "D", git.MANY)
+        self.assertEqual(git.together(flags + files("flags/", "M", 9) + files("flags/old/", "D", 9)),
+                         {("flags", "D"): flags})
+        for alone in (files("", "D", 50), files("src/", "U", 50)):        # the repository's top; conflicts
+            self.assertEqual(git.together(alone), {})
+
+
 class Actions(Repo):
     def test_stage_unstage_discard_commit(self):
         self.write("a.txt")
@@ -439,7 +472,7 @@ class Actions(Repo):
         self.assertEqual([c.path for c in git.status(self.root).staged], ["a.txt"])
         git.unstage(self.root, ["a.txt"])
         self.assertEqual(git.status(self.root).staged, [])
-        self.assertIsNone(git.discard(self.root, "a.txt"))
+        self.assertIsNone(git.discard(self.root, ["a.txt"]))
         with open(os.path.join(self.root, "a.txt")) as f:
             self.assertEqual(f.read(), "x\n")
         self.write("b.txt")
@@ -490,7 +523,7 @@ class Actions(Repo):
         self.assertIsNone(git.stage(self.root, ["pages/[id].tsx"]))
         self.assertEqual([c.path for c in git.status(self.root).staged], ["pages/[id].tsx"])
         self.assertIsNone(git.unstage(self.root, ["pages/[id].tsx"]))
-        self.assertIsNone(git.discard(self.root, "pages/[id].tsx"))
+        self.assertIsNone(git.discard(self.root, ["pages/[id].tsx"]))
         self.assertEqual(sorted(c.path for c in git.status(self.root).changes), ["pages/d.tsx", "pages/i.tsx"])
 
     def test_unstage_before_the_first_commit(self):

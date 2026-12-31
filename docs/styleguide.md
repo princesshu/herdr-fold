@@ -281,14 +281,19 @@ under the tab, a card 8 under the tab's, the centre's width, 240 high at first a
 panel); while it shows, Terminal is lit: the selected square, its icon and name in the accent. A tab with no terminal
 shows no card there, Terminal unlit with its tip.
 
-### Section header and count chip
+### Section header and chip
 
-![A section's header: default, with the mouse on it, asking, folded; the count chip, a large one
-short](../assets/styleguide/sections.webp)
+![A section's header: default, with the mouse on it, asking, folded; the chip](../assets/styleguide/sections.webp)
+
+A header's end counts its files by kind, 11, git's letter in its color after each number, the last letter over the
+files' letters; while it asks, its question has that room.
 
 ### File row
 
 ![A changed file's row in each state](../assets/styleguide/rows.webp)
+
+A folder's files changed alike, ten or more, are one row of the same size: a chevron in the file icon's square, the
+folder's path 13, their number and letter as a header's; opened, its files' icons stand under its name.
 
 ### Graph
 
