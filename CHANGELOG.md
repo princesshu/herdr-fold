@@ -6,6 +6,11 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-31
+
+The whole environment `herdr-fold 0.12.0` and its plugins `herdr-fold.sidebar 0.12.0`, `herdr-fold.sessions-view 0.12.0`
+and `herdr-fold.spaces 0.12.0`, with herdr-fold's mod for herdr's desktop app.
+
 ### Added
 
 - The app: a picture an agent puts in its answer is drawn in the chat, and a click on it opens it in the preview, to
@@ -14,7 +19,6 @@ All notable changes to this project are listed here. The format follows
   link in a chat opens the same way.
 - The TUI: Ctrl + click opens a file an agent marks as a link too, a picture in the preview, a text file in your editor
   ([Copy and links](docs/keybindings.md#copy-and-links)).
-
 - Both clients: Cmd + Shift + L lists first the pictures and files the agent in the pane links to in its answers, each
   with the answer's words for it, those Codex shows without their path or as a drawn picture too
   ([Opening a file the agent named](docs/usage.md#opening-a-file-the-agent-named)).
@@ -1178,7 +1182,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.12.0
 [0.11.0]: https://github.com/princesshu/herdr-fold/releases/tag/v0.11.0
 [0.10.7]: https://github.com/princesshu/herdr-fold/releases/tag/v0.10.7
 [0.10.6]: https://github.com/princesshu/herdr-fold/releases/tag/v0.10.6
