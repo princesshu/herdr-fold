@@ -120,6 +120,18 @@ class Linked(Root):
             with self.subTest(address):
                 self.assertIsNone(self.file(address))
 
+    def test_another_computers_share_is_never_even_looked_for(self):
+        # on Windows a look at \\\\host\\share signs in there, with the user's own name and password hash
+        looked, real = [], os.path.isfile
+        places = named_files.folders(self.root)
+        with mock.patch.object(named_files.os.path, "isfile", lambda path: looked.append(path) or real(path)):
+            for address in ("file:////lumen-ci/share/a.png", "//lumen-ci/share/a.png", r"\\lumen-ci\share\a.png",
+                            r"/\lumen-ci/share/a.png", "%5C%5Clumen-ci/share/a.png", "file:///%5Clumen-ci/share/a.png",
+                            "a///lumen-ci/share/a.png"):
+                self.assertIsNone(named_files.linked(address, places), address)
+            named_files.named(r'https://lumen-ci/share/a.png File "\\lumen-ci\share\a.py", line 3', places)
+        self.assertEqual([path for path in looked if re.match(r"[\\/]{2}", path)], [])
+
     def test_the_herdr_app_asks_core_for_it(self):
         for address, file in (("src/app.py:42", {"path": self.path("src/app.py"), "line": 42}), ("gone.png", None)):
             out = io.StringIO()
@@ -174,6 +186,17 @@ class Answered(Root):
                 {"type": "text", "text": f"[{session}]({name})"}]}})
         self.assertEqual(self.names(agent="claude", session="a1"), [("README.md", None, "a1")])
         self.assertEqual(self.names("lib/db.rs", agent="claude", session="none"), [("lib/db.rs", None, "")])
+
+    def test_a_links_address_is_read_with_its_title_and_brackets_and_no_text_takes_long(self):
+        for text, held, plain in (('[a](<two words.png> "Its title")', "two words.png", ""),
+                                  ('[a](shot (1).png "Its title")', "", "shot (1).png"), ("[a]( x.png )", "", "x.png")):
+            [(_, one, other)] = named_files.LINK.findall(text)
+            self.assertEqual((one, named_files.TITLE.sub("", other.strip())), (held, plain), text)
+        began = time.monotonic()
+        for text in ("[x](" + " " * 5000, "[x](a" + " " * 5000 + "b)", "[x](a" + ' "' * 5000 + ")", "[x](<a>" * 5000):
+            for _, _, plain in named_files.LINK.findall(text):
+                named_files.TITLE.sub("", plain.strip())
+        self.assertLess(time.monotonic() - began, 2)
 
     def test_long_words_are_cut_and_the_app_gets_them_beside_the_name(self):
         self.codex("[The dashboard as it looks once every shelf is full](docs/shot.png)")

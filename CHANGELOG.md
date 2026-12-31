@@ -30,6 +30,8 @@ and `herdr-fold.spaces 0.12.0`, with herdr-fold's mod for herdr's desktop app.
 
 ### Fixed
 
+- On Windows, Cmd + Shift + L never looks for a file on another computer's share (`\\host\share`, or a web address in
+  the output read as one), nor does a link clicked: only looking there would sign in with your account.
 - The app: Cmd + Shift + L over an agent that has just drawn its screen opens its list at once, not 2.5 seconds later.
 - Both clients: an issue closed or reopened a moment ago leaves the list it was in at its next look, where GitHub's
   search still finds it as it was.

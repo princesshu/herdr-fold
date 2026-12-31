@@ -22,10 +22,12 @@ TRACEBACK = re.compile(r'File "([^"\n]+)", line (\d+)')
 # a link's address: a scheme before it (never a file's name and line, main.py:12), its line or its section after it
 SCHEME = re.compile(r"([a-z][a-z0-9+.-]+):(?!\d)", re.I)
 PLACE = re.compile(r"(?::(\d+)(?:[:-]\d+)*|#L(\d+)[^/]*|#[^/]*)$")
-# a link or a picture in Markdown: its words, its address (between < and >, or with a pair of brackets in it at most),
-# its title left out
-LINK = re.compile(r"\[([^\[\]]*)\]\(\s*(?:<([^<>\n]+)>|((?:[^()\n]|\([^()\n]*\))+?))"
-                  r"(?:\s+(?:\"[^\"\n]*\"|'[^'\n]*'))?\s*\)")
+# a link or a picture in Markdown: its words, its address between < and >, or as it is, with a pair of brackets in it at
+# most and its TITLE after it; each text read one way only, so none takes long
+LINK = re.compile(r"\[([^\[\]]*)\]\((?:<([^<>\n]+)>[^()\n]*|((?:[^()\n]|\([^()\n]*\))+))\)")
+TITLE = re.compile(r"(?<!\s)\s+(?:\"[^\"]*\"|'[^']*')$")
+# another computer's file on Windows (\\host\share): only looking for it would sign in there
+ELSEWHERE = re.compile(r"[\\/]{2}")
 # a file that is there, the line named, and what the agent's answer calls it (a link's words; "" from the output)
 Found = collections.namedtuple("Found", "path line words", defaults=("",))
 
@@ -40,10 +42,12 @@ def folders(cwd):
 
 def where(name, places):
     """NAME as a file that is there: as it is, without a sentence's closing dot, or without a diff side's a/ or b/;
-    a relative one in the first of PLACES that has it."""
-    name = os.path.expanduser(name)
+    a relative one in the first of PLACES that has it. One ELSEWHERE is never looked for."""
     for one in (name, name.rstrip("."), name[2:] if name[:2] in ("a/", "b/") else ""):
-        for folder in ([""] if os.path.isabs(one) else places) if one else ():
+        if not one or ELSEWHERE.match(one):
+            continue
+        one = os.path.expanduser(one)
+        for folder in [""] if os.path.isabs(one) else places:
             path = os.path.normpath(os.path.join(folder, one))
             if os.path.isfile(path):
                 return path
@@ -96,7 +100,7 @@ def answered(agent, session, folder, places):
         said = []
     for text in reversed(said):
         for words, held, plain in reversed(LINK.findall(text)):
-            one = linked(held or plain, places)
+            one = linked(held or TITLE.sub("", plain.strip()), places)
             if one:
                 found.setdefault(one[:2], one._replace(words=textwrap.shorten(words, WORDS, placeholder="…")))
     return list(found.values())

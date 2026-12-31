@@ -92,8 +92,9 @@ export function timelineMarkdown(text) {
 }
 
 // an image in markdown: its words, its address (a path's spaces too, as agents write them; a title after it); code
-// between backticks before it, left alone; a link round an image
-const ADDRESS = String.raw`<[^<>]+>|(?:[^()]|\([^()]*\))+`;
+// between backticks before it, left alone; a link round an image. An address is read one way only (between < and >, or
+// as it is): with two ways, a line of many images would take minutes
+const ADDRESS = String.raw`<[^<>]+>[^()]*|(?!<[^<>]+>)(?:[^()]|\([^()]*\))+`;
 const IMAGE = String.raw`!\[([^\]]*)\]\((${ADDRESS})\)`;
 const IMAGES = new RegExp(`(\`+)(?:(?!\\1)[\\s\\S])+\\1|${IMAGE}`, "g");
 const ALONE = new RegExp(`^\\s*(?:${IMAGE}\\s*)+$`);

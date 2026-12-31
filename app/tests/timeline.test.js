@@ -336,6 +336,15 @@ test("a picture on a line of its own is drawn, the words round it kept in order"
   assert.deepEqual(at("![x](/w/two words (1).png \"Its title\")"), ["/w/two words (1).png"]);     // as agents write it
   assert.deepEqual(at("![x](file:///w/logo.svg)"), ["file:///w/logo.svg"]);
   assert.deepEqual(at("  ![a](a.png) ![b](b.png)"), ["a.png", "b.png"]);
+  assert.deepEqual(at("![x](</w/two (words.png> \"Its title\")"), ["/w/two (words.png"]);
+});
+
+test("a line of many images is read at once, whatever ends it", () => {
+  const began = Date.now();
+  for (const image of ["![](<a.png>)", "![]( <a.png>)", "![](a (1).png)", "![](<a.png> \"t\") "]) {
+    answerParts(`${image.repeat(400)}x`);
+  }
+  assert.ok(Date.now() - began < 2000);
 });
 
 test("any other image is a link among the words: in a sentence, a page's own, no picture", () => {
