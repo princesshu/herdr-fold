@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from close_tab import close  # noqa: E402
 from herdrlib import agents, herdr, pane_text  # noqa: E402
 from i18n import t  # noqa: E402
+from screen import width  # noqa: E402  the sidebar's, on the path herdrlib gives
 
 KEYS = ("a", "c", "x", "z", "shift+z", "s", "f", "w")   # Cmd + A, C, X, Z, Shift + Z, S, F and W
 # each editor's own select all, copy, cut, undo, redo, save, find and quit, by the program in front; macOS's nano is
@@ -23,8 +24,13 @@ EDITORS = {"micro": {"a": "ctrl+a", "c": "ctrl+c", "x": "ctrl+x", "z": "ctrl+z",
 PASSED = ("c", "x", "s")      # outside an editor these go on to the pane as they came, as herdr passed them before
 # how an agent shows what is selected, as herdr writes it in any theme: Claude on a ground of its own (its cursor is
 # the inverse), Codex inverse. Neither knows Cmd+X; Backspace deletes it, copied by them as the mouse let it go
-SELECTED = {"claude": "\x1b[48;", "codex": "\x1b[7m"}
-STYLE, RULE = re.compile(r"\x1b\[[\d;]*m"), "───"         # a rule stands over an agent's text field, and one under it
+GROUND = "\x1b[48;"
+SELECTED = {"claude": GROUND, "codex": "\x1b[7m"}
+STYLE = re.compile(r"(\x1b\[[\d;]*m)")
+RULE = "───"
+OVER = re.compile("(?:─| (?! )).*─$")   # the rule over Claude's field: a chat's long title takes all but its end
+MARGIN = 2                              # cells before the text in Claude's field: its sign, or blank
+TAKEN_BACK = 1.0                        # seconds Claude has to show a selection made again
 
 
 def editor_in(pane):
@@ -35,15 +41,60 @@ def editor_in(pane):
     return next((name for name in names if name in EDITORS), None)
 
 
+def field(rows, agent):
+    """AGENT's text field in ROWS, its screen: its first row and the one after its last, or None. Claude's is between
+    two rules; Codex's goes from the last › to the end of its ground, or to a rule where it has none."""
+    plain = [STYLE.sub("", row).rstrip() for row in rows]
+    if agent == "claude":
+        end = max((n for n, row in enumerate(plain) if row.startswith(RULE)), default=0)
+        over = max((n for n, row in enumerate(plain[:end]) if OVER.match(row)), default=None)
+        return None if over is None else (over + 1, end)
+    first = max((n for n, row in enumerate(plain) if row.startswith("›")), default=None)
+    if first is None:
+        return None
+    past = (lambda n: GROUND not in rows[n]) if GROUND in rows[first] else (lambda n: plain[n].startswith(RULE))
+    return first, next((n for n in range(first, len(rows)) if past(n)), len(rows))
+
+
+def lit(row):
+    """The first and the last cell of ROW that Claude shows selected, counted from 1 as the mouse's reports are."""
+    at, on, cells = 0, False, []
+    for part in STYLE.split(row.rstrip()):
+        if part.startswith("\x1b"):
+            on = part.startswith(GROUND) or on and part != "\x1b[0m"
+        elif part:
+            cells += [at + 1, at + width(part)] if on else []
+            at += width(part)
+    return cells[0], cells[-1]
+
+
 def selects(pane):
-    """Whether PANE's agent has text selected in its text field, the rows between the last two rules. Selected in an
-    answer it does not count: Backspace would take the last letter typed. Nor while the agent asks, its field away."""
+    """Whether Backspace deletes what is selected in PANE: it is in its agent's text field alone. Elsewhere it would
+    take the last letter typed, so one let go past the text in Claude's field is first made again, within it."""
     agent = next((a for a in agents() if a["pane_id"] == pane and a.get("agent") in SELECTED), None)
     if not agent or agent.get("agent_status") == "blocked":
         return False
-    rows = pane_text(pane, "--source", "visible", "--ansi").split("\n")
-    rules = [n for n, row in enumerate(rows) if STYLE.sub("", row).startswith(RULE)]
-    return len(rules) > 1 and any(SELECTED[agent["agent"]] in row for row in rows[rules[-2] + 1:rules[-1]])
+    mark, again, until = SELECTED[agent["agent"]], False, time.monotonic() + TAKEN_BACK
+    while True:
+        rows = pane_text(pane, "--source", "visible", "--ansi").split("\n")
+        first, end = field(rows, agent["agent"]) or (0, 0)
+        chosen = [n for n in range(first, end) if mark in rows[n]]
+        if not chosen or agent["agent"] == "codex":
+            return bool(chosen)
+        inside = mark not in rows[first - 1] + rows[end]
+        if not inside and first > 1 and mark in rows[first - 2]:
+            return False                                             # down into the field from an answer
+        spans = [lit(rows[n]) for n in chosen]
+        left, right = spans[0][0], spans[-1][1]
+        if max(span[1] for span in spans) <= MARGIN:
+            return False                                             # the field's sign alone
+        if inside and left > MARGIN or time.monotonic() > until:
+            return inside
+        if not again:
+            again = True
+            herdr("pane", "send-text", pane, f"\x1b[<0;{max(left, MARGIN + 1)};{chosen[0] + 1}M"
+                  f"\x1b[<32;{right};{chosen[-1] + 1}M\x1b[<0;{right};{chosen[-1] + 1}m", check=False)
+        time.sleep(0.03)
 
 
 def main(key):

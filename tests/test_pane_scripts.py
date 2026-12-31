@@ -36,8 +36,9 @@ class PaneEnv(unittest.TestCase):
         self.assertEqual(path, f"{home}/.config/herdr-fold/bin:/usr/bin:/bin")
 
 
-# an agent's screen as herdr writes it: a rule round its text field, Claude's selected text and Codex's
-RULE = "\x1b[0m\x1b[38;2;136;136;136m" + "─" * 40 + "\x1b[0m"
+# an agent's screen as herdr writes it: a rule round its text field, or Codex's ground; Claude's selected text, Codex's
+GREY, SHADE = "\x1b[0m\x1b[38;2;136;136;136m", "\x1b[0m\x1b[48;2;45;45;54m"
+RULE = f"{GREY}{'─' * 40}\x1b[0m\r"
 GROUND, INVERSE = "\x1b[0m\x1b[48;2;25;76;127m", "\x1b[0m\x1b[7m"
 
 
@@ -61,6 +62,7 @@ class CmdKeys(unittest.TestCase):
             f.write(f"#!/bin/sh\necho \"$*\" >> {self.log}\n"
                     f"[ \"$1 $2\" = \"agent list\" ] && cat {self.agents}\n"
                     f"[ \"$*\" = \"pane read $3 --source visible --ansi\" ] && cat {self.tmp}/$3 2>/dev/null\n"
+                    f"cd {self.tmp} && [ \"$1 $2\" = \"pane send-text\" ] && [ -f $3.after ] && mv $3.after $3\n"
                     f"[ \"$1 $2\" = \"tab get\" ] && echo '{json.dumps(tab)}'\n"
                     + "".join(f"[ \"$1 $2 $4\" = \"pane process-info {pane}\" ] && echo '{json.dumps(answer)}'\n"
                               for pane, answer in running.items())
@@ -126,29 +128,54 @@ class CmdKeys(unittest.TestCase):
         self.assertEqual(self.press("a", "w1:p3"), ["pane send-keys w1:p3 f8"])
         self.assertEqual(self.press("a", "w1:p2"), [])
 
-    def test_cmd_x_deletes_what_is_selected_in_the_agents_field_as_backspace_there_does(self):
-        # Claude shows it on a ground of its own, its cursor inverse; Codex inverse. Both copied it as it was selected
-        self.shows("w1:p1", RULE, f"❯\xa0alpha {GROUND}beta\x1b[0m gamma", RULE, "  Opus")
-        self.shows("w1:p4", RULE, f"\x1b[0m\x1b[1m›\x1b[0m alpha {INVERSE}beta\x1b[0m gamma", RULE, "  gpt")
-        for pane in ("w1:p1", "w1:p4"):
-            self.assertEqual(self.press("x", pane), [f"pane send-keys {pane} backspace"])
+    def test_cmd_x_deletes_what_is_selected_in_claudes_field_as_backspace_there_does(self):
+        # selected it stands on a ground of its own, the cursor inverse; the rule over it bare, with the chat's title,
+        # a long one from its start, or with how many rows are out of view
+        for over in (RULE, f"{GREY}{'─' * 20} Paging ─\x1b[0m\r", f"{GREY} Fix the empty page past the… ─\x1b[0m\r",
+                     f"{GREY}───\x1b[0m ↑ 13 more {GREY}{'─' * 20}\x1b[0m\r"):
+            self.shows("w1:p1", "⏺ Done.\r", over, "  row 13\r", f"  row {GROUND}14   \x1b[0m\r",
+                       f"{GROUND}  row\x1b[0m 15\r", RULE, "  Opus\r")
+            self.assertEqual(self.press("x", "w1:p1"), ["pane send-keys w1:p1 backspace"], over)
 
-    def test_cmd_x_finds_it_in_a_field_of_many_rows_scrolled(self):
-        self.shows("w1:p1", RULE, "⏺ Done.", "\x1b[0m\x1b[38;2;136;136;136m───\x1b[0m ↑ 13 more ───", "  row 13",
-                   f"  row {GROUND}14   \x1b[0m", f"{GROUND}  row\x1b[0m 15", RULE)
-        self.assertEqual(self.press("x", "w1:p1"), ["pane send-keys w1:p1 backspace"])
+    def test_cmd_x_deletes_what_is_selected_in_codexs_field(self):
+        # inverse, in a field on a ground of its own, or between rules where Codex does not know the terminal's
+        for over, ground in ((f"{SHADE}{' ' * 40}\x1b[0m\r", SHADE), (RULE, "\x1b[0m")):
+            self.shows("w1:p4", "› an earlier prompt\r", "• Done.\r", over, f"{ground}\x1b[1m›{ground} one\x1b[0m\r",
+                       f"{ground}  second {INVERSE}row\x1b[0m\r", over, "  gpt\r")
+            self.assertEqual(self.press("x", "w1:p4"), ["pane send-keys w1:p4 backspace"], over)
+
+    def test_cmd_x_first_takes_a_selection_let_go_past_claudes_field_back_into_it(self):
+        # past the field Claude's Backspace takes one letter alone: the mouse's way again, no farther than the field
+        inside = [f"❯\xa0\u4f60 {GROUND}beta      \x1b[0m\r", f"{GROUND}  gamma   \x1b[0m\r"]
+        self.shows("w1:p1", "\r", RULE, *inside, f"{GROUND}──────\x1b[0m──────\r", "  Opus\r")
+        self.shows("w1:p1.after", "\r", RULE, *inside, RULE, "  Opus\r")
+        self.assertEqual(self.press("x", "w1:p1"), [
+            "pane send-text w1:p1 \x1b[<0;6;3M\x1b[<32;10;4M\x1b[<0;10;4m", "pane send-keys w1:p1 backspace"])
+
+    def test_cmd_x_leaves_the_sign_before_a_whole_row_out_of_what_is_copied(self):
+        self.shows("w1:p1", RULE, f"{GROUND}❯\xa0alpha\x1b[0m\r", RULE)
+        self.shows("w1:p1.after", RULE, f"❯\xa0{GROUND}alpha\x1b[0m\r", RULE)
+        self.assertEqual(self.press("x", "w1:p1"), [
+            "pane send-text w1:p1 \x1b[<0;3;2M\x1b[<32;7;2M\x1b[<0;7;2m", "pane send-keys w1:p1 backspace"])
+
+    def test_cmd_x_deletes_nothing_that_could_not_be_taken_back(self):
+        self.shows("w1:p1", "\r", RULE, f"❯\xa0{GROUND}beta\x1b[0m\r", f"{GROUND}──\x1b[0m──────\r", "  Opus\r")
+        self.assertNotIn("pane send-keys w1:p1 backspace", self.press("x", "w1:p1"))
 
     def test_cmd_x_deletes_nothing_when_nothing_is_selected_in_the_field(self):
-        # a Backspace would take the last letter typed: selected in the conversation, or only the cursor there; nor
-        # while the agent asks, its field away
-        field = f"❯\xa0alpha{INVERSE} \x1b[0m"
-        self.shows("w1:p1", RULE, f"⏺ {GROUND}Done\x1b[0m.", RULE, field, RULE, f"  {GROUND}Opus\x1b[0m")
-        self.shows("w1:p4", f"{INVERSE}Done\x1b[0m.", RULE, "› alpha", RULE)
-        self.shows("w1:p2", RULE, f"{GROUND}a shell's{INVERSE}\x1b[0m", RULE)
-        for pane in ("w1:p1", "w1:p2", "w1:p4"):
-            self.assertEqual(self.press("x", pane), [f"pane send-keys {pane} super+x"])
+        # a Backspace would take the last letter typed: selected in an answer, down into the field from one, or only
+        # the cursor or the field's sign; nor while the agent asks, its field away
+        field = f"❯\xa0alpha{INVERSE} \x1b[0m\r"
+        self.shows("w1:p2", RULE, f"{GROUND}a shell's{INVERSE}\x1b[0m\r", RULE)
+        self.shows("w1:p4", "› asked\r", f"{INVERSE}Done\x1b[0m.\r", RULE, "› alpha\r", RULE)
+        for rows in ((f"⏺ {GROUND}Done\x1b[0m.\r", RULE, field, RULE, f"  {GROUND}Opus\x1b[0m\r"),
+                     (f"⏺ {GROUND}Done.\x1b[0m\r", f"{GROUND}{'─' * 9}\x1b[0m\r", f"{GROUND}❯\xa0al\x1b[0mpha\r", RULE),
+                     (RULE, f"{GROUND}❯\x1b[0m\xa0alpha\r", RULE)):
+            self.shows("w1:p1", *rows)
+            for pane in ("w1:p1", "w1:p2", "w1:p4"):
+                self.assertEqual(self.press("x", pane), [f"pane send-keys {pane} super+x"])
         self.report("blocked")
-        self.shows("w1:p1", RULE, f"❯\xa0{GROUND}beta\x1b[0m", RULE)
+        self.shows("w1:p1", RULE, f"❯\xa0{GROUND}beta\x1b[0m\r", RULE)
         self.assertEqual(self.press("x", "w1:p1"), ["pane send-keys w1:p1 super+x"])
 
     def test_elsewhere_copy_cut_and_save_go_on_to_the_pane_undo_does_nothing(self):

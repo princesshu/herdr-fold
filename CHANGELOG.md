@@ -6,6 +6,18 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.12.4] - 2026-12-31
+
+The whole environment `herdr-fold 0.12.4` and its plugins `herdr-fold.sidebar 0.12.4`, `herdr-fold.sessions-view 0.12.4`
+and `herdr-fold.spaces 0.12.4`, with herdr-fold's mod for herdr's desktop app.
+
+### Fixed
+
+- The TUI: Cmd + X did nothing in a Claude chat with a long title, which takes the place of the rule over its text
+  field, nor in Codex where its field is a shaded block with no rules round it. Both cut now.
+- The TUI: Cmd + X took one letter alone when the mouse had been let go below or above Claude's text field; it cuts
+  what is selected in the field. A whole row is cut without the sign or the blank before it.
+
 ## [0.12.3] - 2026-12-31
 
 The whole environment `herdr-fold 0.12.3` and its plugins `herdr-fold.sidebar 0.12.3`, `herdr-fold.sessions-view 0.12.3`
@@ -1228,7 +1240,8 @@ First release.
 - Privacy: no telemetry; the plugins' state readable by you alone; a hand-added machine's host key shown and confirmed
   before the first connection; a privacy test over every file and every commit. See [Security](SECURITY.md).
 
-[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.12.3...HEAD
+[Unreleased]: https://github.com/princesshu/herdr-fold/compare/v0.12.4...HEAD
+[0.12.4]: https://github.com/princesshu/herdr-fold/releases/tag/v0.12.4
 [0.12.3]: https://github.com/princesshu/herdr-fold/releases/tag/v0.12.3
 [0.12.2]: https://github.com/princesshu/herdr-fold/releases/tag/v0.12.2
 [0.12.1]: https://github.com/princesshu/herdr-fold/releases/tag/v0.12.1
