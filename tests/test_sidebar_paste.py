@@ -121,7 +121,9 @@ class Command(Case):
         with open(os.path.join(SRC, "plugins", "sidebar", "herdr-plugin.toml"), encoding="utf-8") as f:
             entries = [dict(re.findall(r'^(title|placement|id) = "(.*)"$', part.split("[[actions]]")[0], re.M))
                        for part in f.read().split("[[panes]]")[1:]]
-        self.assertEqual({one["title"] for one in entries if one["placement"] != "popup"}, set(paste.FIELDS))
+        titles = {one["id"]: one["title"] for one in entries if one["placement"] != "popup"}
+        self.assertNotIn(titles.pop("program"), paste.FIELDS)       # the user's editor runs there: a paste is guarded
+        self.assertEqual(set(titles.values()), set(paste.FIELDS))
         self.assertIn(paste_view.ENTRY, [one["id"] for one in entries])
 
     def test_nothing_to_paste_does_nothing(self):
