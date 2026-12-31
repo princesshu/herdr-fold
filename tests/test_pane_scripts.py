@@ -36,6 +36,11 @@ class PaneEnv(unittest.TestCase):
         self.assertEqual(path, f"{home}/.config/herdr-fold/bin:/usr/bin:/bin")
 
 
+# an agent's screen as herdr writes it: a rule round its text field, Claude's selected text and Codex's
+RULE = "\x1b[0m\x1b[38;2;136;136;136m" + "─" * 40 + "\x1b[0m"
+GROUND, INVERSE = "\x1b[0m\x1b[48;2;25;76;127m", "\x1b[0m\x1b[7m"
+
+
 class CmdKeys(unittest.TestCase):
     """cmd_keys.py KEY, as herdr runs it for a Cmd key: in an editor in front, its own key or nothing; elsewhere what
     the key did there. Panes: Claude (p1), a shell (p2), the sidebar (p3), Codex (p4), micro (p5), GNU nano (p6), vim
@@ -44,8 +49,8 @@ class CmdKeys(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.log = os.path.join(self.tmp, "calls")
-        agents = {"result": {"agents": [{"pane_id": "w1:p1", "agent": "claude"},
-                                        {"pane_id": "w1:p4", "agent": "codex"}]}}
+        self.agents = os.path.join(self.tmp, "agents")
+        self.report("idle")
         running = {pane: {"result": {"process_info": {"foreground_processes": [process]}}} for pane, process in (
             ("w1:p5", {"name": "/opt/homebrew/bin/micro"}), ("w1:p6", {"name": "nano", "argv0": "nano"}),
             ("w1:p7", {"name": "vim"}), ("w1:p8", {"name": "pico", "argv0": "nano"}))}    # /usr/bin/nano on a Mac
@@ -54,7 +59,8 @@ class CmdKeys(unittest.TestCase):
         self.stub = os.path.join(self.tmp, "herdr")
         with open(self.stub, "w") as f:
             f.write(f"#!/bin/sh\necho \"$*\" >> {self.log}\n"
-                    f"[ \"$1 $2\" = \"agent list\" ] && echo '{json.dumps(agents)}'\n"
+                    f"[ \"$1 $2\" = \"agent list\" ] && cat {self.agents}\n"
+                    f"[ \"$*\" = \"pane read $3 --source visible --ansi\" ] && cat {self.tmp}/$3 2>/dev/null\n"
                     f"[ \"$1 $2\" = \"tab get\" ] && echo '{json.dumps(tab)}'\n"
                     + "".join(f"[ \"$1 $2 $4\" = \"pane process-info {pane}\" ] && echo '{json.dumps(answer)}'\n"
                               for pane, answer in running.items())
@@ -65,6 +71,17 @@ class CmdKeys(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp)
 
+    def report(self, status):
+        """Claude in p1 and Codex in p4, both STATUS, as herdr lists them."""
+        with open(self.agents, "w") as f:
+            json.dump({"result": {"agents": [{"pane_id": pane, "agent": agent, "agent_status": status}
+                                             for pane, agent in (("w1:p1", "claude"), ("w1:p4", "codex"))]}}, f)
+
+    def shows(self, pane, *rows):
+        """ROWS on PANE's screen, as herdr writes them with their styles."""
+        with open(os.path.join(self.tmp, pane), "w", encoding="utf-8") as f:
+            f.write("\n".join(rows))
+
     def press(self, key, pane):
         """What the router did for KEY in PANE: herdr's calls that change something."""
         if os.path.exists(self.log):
@@ -74,7 +91,7 @@ class CmdKeys(unittest.TestCase):
                             "PATH": "/usr/bin:/bin"})
         with open(self.log) as f:
             return [line.strip() for line in f
-                    if not line.startswith(("agent list", "pane process-info", "pane get", "tab get"))]
+                    if not line.startswith(("agent list", "pane process-info", "pane get", "pane read", "tab get"))]
 
     def pressed(self, pane, keys):
         return {key: self.press(key, pane) for key in keys}
@@ -108,6 +125,31 @@ class CmdKeys(unittest.TestCase):
     def test_cmd_a_selects_the_sidebar_fields_text_and_nothing_else(self):
         self.assertEqual(self.press("a", "w1:p3"), ["pane send-keys w1:p3 f8"])
         self.assertEqual(self.press("a", "w1:p2"), [])
+
+    def test_cmd_x_deletes_what_is_selected_in_the_agents_field_as_backspace_there_does(self):
+        # Claude shows it on a ground of its own, its cursor inverse; Codex inverse. Both copied it as it was selected
+        self.shows("w1:p1", RULE, f"❯\xa0alpha {GROUND}beta\x1b[0m gamma", RULE, "  Opus")
+        self.shows("w1:p4", RULE, f"\x1b[0m\x1b[1m›\x1b[0m alpha {INVERSE}beta\x1b[0m gamma", RULE, "  gpt")
+        for pane in ("w1:p1", "w1:p4"):
+            self.assertEqual(self.press("x", pane), [f"pane send-keys {pane} backspace"])
+
+    def test_cmd_x_finds_it_in_a_field_of_many_rows_scrolled(self):
+        self.shows("w1:p1", RULE, "⏺ Done.", "\x1b[0m\x1b[38;2;136;136;136m───\x1b[0m ↑ 13 more ───", "  row 13",
+                   f"  row {GROUND}14   \x1b[0m", f"{GROUND}  row\x1b[0m 15", RULE)
+        self.assertEqual(self.press("x", "w1:p1"), ["pane send-keys w1:p1 backspace"])
+
+    def test_cmd_x_deletes_nothing_when_nothing_is_selected_in_the_field(self):
+        # a Backspace would take the last letter typed: selected in the conversation, or only the cursor there; nor
+        # while the agent asks, its field away
+        field = f"❯\xa0alpha{INVERSE} \x1b[0m"
+        self.shows("w1:p1", RULE, f"⏺ {GROUND}Done\x1b[0m.", RULE, field, RULE, f"  {GROUND}Opus\x1b[0m")
+        self.shows("w1:p4", f"{INVERSE}Done\x1b[0m.", RULE, "› alpha", RULE)
+        self.shows("w1:p2", RULE, f"{GROUND}a shell's{INVERSE}\x1b[0m", RULE)
+        for pane in ("w1:p1", "w1:p2", "w1:p4"):
+            self.assertEqual(self.press("x", pane), [f"pane send-keys {pane} super+x"])
+        self.report("blocked")
+        self.shows("w1:p1", RULE, f"❯\xa0{GROUND}beta\x1b[0m", RULE)
+        self.assertEqual(self.press("x", "w1:p1"), ["pane send-keys w1:p1 super+x"])
 
     def test_elsewhere_copy_cut_and_save_go_on_to_the_pane_undo_does_nothing(self):
         # as herdr passed Cmd + C (nothing selected), Cmd + X and Cmd + S on; Cmd + Z was Ghostty's undo alone

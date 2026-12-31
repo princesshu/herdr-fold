@@ -124,9 +124,9 @@ type = "shell"
 command = "/usr/bin/python3 ~/.config/herdr-fold/cmd_keys.py f"
 description = "search the Claude chat, or find in the editor (Cmd+F)"
 
-# Copy, cut, undo, redo and save in an editor's tab, as the editor's own keys (cmd_keys.py): Ghostty passes these on
-# once it has nothing to copy, undo or redo, and herdr's copy of its own selection comes first. In any other pane
-# Cmd+C, Cmd+X and Cmd+S go on to it as before, and Cmd+Z and Cmd+Shift+Z do nothing
+# Copy, cut, undo, redo and save in an editor's tab, as its own keys (cmd_keys.py), once Ghostty and herdr have nothing
+# of theirs to copy, undo or redo. Cmd+X also cuts what is selected in Claude's or Codex's text field; else it, Cmd+C
+# and Cmd+S go on to the pane, Cmd+Z and Cmd+Shift+Z do nothing
 [[keys.command]]
 key = "super+c"
 type = "shell"
@@ -137,7 +137,7 @@ description = "copy in the editor (Cmd+C)"
 key = "super+x"
 type = "shell"
 command = "/usr/bin/python3 ~/.config/herdr-fold/cmd_keys.py x"
-description = "cut in the editor (Cmd+X)"
+description = "cut in the editor, or in the agent's text field (Cmd+X)"
 
 [[keys.command]]
 key = "super+z"

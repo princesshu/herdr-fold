@@ -213,9 +213,12 @@ right column dragged wider beside it. Codex cuts its own line at the end, so its
 
 ## Copying and searching
 
-Select text with the mouse. In a Claude pane it is copied when you release; in other panes Cmd + C copies. Text
+Select text with the mouse. In a Claude or Codex pane it is copied when you release; in other panes Cmd + C copies. Text
 selected from a Claude or Codex reply is copied formatted too (headings, lists, tables, bold, code, links): Docs, Mail,
 Notes and Slack get the formatted version, plain-text targets the plain one. Only web and mail links stay links.
+
+Cmd + X cuts the text selected in Claude's or Codex's text field: they copy it as you select it, and the key deletes
+it. Selected in an answer, nothing is deleted.
 
 Cmd + F searches the Claude chat of the focused pane: type, Enter accepts, `n` / `N` jump to the next /
 previous match, Esc goes back to typing.

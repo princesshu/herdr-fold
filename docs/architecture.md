@@ -40,7 +40,7 @@ place, links three herdr plugins of its own, and puts its mod, layout, themes an
 | `src/paste_key.py` | gives Ghostty's Cmd + V to herdr's paste that asks first in another space (the sidebar plugin's `paste.py`) and Cmd + Shift + V its own paste, in a file of their own the Ghostty config includes, and takes them back: while a machine is saved, or with the question off in Settings; `fold_spaces.py settle` runs it, for Settings and the app too |
 | `src/close_tab.py` | closes a tab (Cmd + W), never a space's main tab; asks first for a tab with a chat |
 | `src/commit_push.py` | commit and push with an AI-written message (Cmd + Shift + C) |
-| `src/cmd_keys.py` | the Cmd keys an editor's tab gives the editor (Cmd + A, C, X, Z, Shift + Z, S, F, W); elsewhere their own work: Cmd + F searches the Claude chat, Cmd + A selects a sidebar field's text, Cmd + W closes the tab |
+| `src/cmd_keys.py` | the Cmd keys an editor's tab gives the editor (Cmd + A, C, X, Z, Shift + Z, S, F, W); elsewhere their own work: Cmd + F searches the Claude chat, Cmd + X cuts what is selected in Claude's or Codex's text field, Cmd + A selects a sidebar field's text, Cmd + W closes the tab |
 | `src/rich_clipboard.py` | formatted copy: the selected part of a reply, as HTML, RTF and plain text (written by the sidebar plugin's `richtext.py`) |
 | `src/bin/pbcopy` | herdr's own `pbcopy`: passes the selection to the system's, then runs `rich_clipboard.py` |
 | `src/claude_trust.py` | lists the git repositories of the herdr Claude panes that Claude does not trust yet, and trusts them on a yes |

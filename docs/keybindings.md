@@ -61,8 +61,9 @@ all.
 
 | Key | What it does |
 |---|---|
-| mouse | select text; in a Claude pane it is copied when you release |
+| mouse | select text; in a Claude or Codex pane it is copied when you release |
 | Cmd + C | copy the selection (in other panes); text selected from a Claude or Codex reply is copied formatted too |
+| Cmd + X | in Claude's and Codex's text field: cut the selected text, copied already as you selected it (Ctrl + _ in Claude brings it back); in an editor's tab, [the editor's own](#the-editor-tab) |
 | Cmd + V | paste: at once into the space you last wrote in, another one asks first, a locked one refuses it ([Pasting](usage.md#pasting)) |
 | Cmd + Shift + V | the terminal's own paste, which never asks |
 | Ctrl + click | open a link, also one that shows only its title: a page in Chrome, or without it in your default browser; a file an agent marks as a link in the preview tab or your editor |

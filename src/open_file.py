@@ -2,14 +2,13 @@
 words, then those its recent lines name that are there, the newest first, each with the line it gives; Open puts text
 at that line in the user's editor, in a tab of its own, and anything else in the sidebar's preview tab."""
 import os
-import subprocess
 import sys
 import textwrap
 import time
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the installed files
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from herdrlib import HERDR, PLUGIN_STATE  # noqa: E402
+from herdrlib import PLUGIN_STATE, pane_text  # noqa: E402
 from named_files import LINES, listed, shown  # noqa: E402  the files' rules (core/named_files.py)
 from open_link import open_found  # noqa: E402  the sidebar's, on the path herdrlib gives
 import preview  # noqa: E402
@@ -127,16 +126,6 @@ def screen(picker, height, width):
     return "\x1b[2J\x1b[H" + "\n".join(lines)
 
 
-def output(pane):
-    """PANE's recent rows, as text, wrapped lines joined back."""
-    try:
-        out = subprocess.run([HERDR, "pane", "read", pane, "--source", "recent-unwrapped", "--lines", str(LINES)],
-                             capture_output=True, text=True)
-    except OSError:
-        return ""
-    return out.stdout if out.returncode == 0 else ""
-
-
 def main():
     pane = os.environ.get("HERDR_ACTIVE_PANE_ID")
     if not pane:
@@ -144,8 +133,8 @@ def main():
         wait_and_exit(1)
     root, herdr = os.environ.get("HERDR_ACTIVE_PANE_CWD") or os.getcwd(), preview.Herdr()
     info = herdr.call("pane", "get", pane)["pane"]
-    files = listed(output(pane), root, info.get("agent"), (info.get("agent_session") or {}).get("value"),
-                   info.get("cwd"))
+    files = listed(pane_text(pane, "--source", "recent-unwrapped", "--lines", str(LINES)), root, info.get("agent"),
+                   (info.get("agent_session") or {}).get("value"), info.get("cwd"))
     picker, close = Picker(files, root), close_button()
     mouse(True, moves=True)
     while True:

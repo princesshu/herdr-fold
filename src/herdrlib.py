@@ -36,6 +36,15 @@ def herdr(*args, check=True):
     return data.get("result", {}) if isinstance(data, dict) else data       # `machine list --json` is a plain list
 
 
+def pane_text(pane, *how):
+    """What PANE shows, as `herdr pane read` with HOW gives it; "" when herdr does not."""
+    try:
+        out = subprocess.run([HERDR, "pane", "read", pane, *how], capture_output=True, text=True)
+    except OSError:
+        return ""
+    return out.stdout if out.returncode == 0 else ""
+
+
 def request(method, params, wait=2):
     """herdr's socket API, for what its command line has not (a workspace's move): the result part of the answer; an
     empty dict when herdr is not there, takes over WAIT seconds or refuses (an older one does not know METHOD)."""
